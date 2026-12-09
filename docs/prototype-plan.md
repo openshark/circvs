@@ -36,7 +36,7 @@ Server-authoritative, so hidden information (secret Turn Speeds, preparation all
 ## Gaps the rulebook leaves
 
 1. **Track.** The rules depend on the mapboard (lane count, square layout, which corner squares are parallel, safe corner speeds, start lanes, finish line), which is not in the PDF. We design an original 8-lane track that satisfies every rule that refers to the board. The figures are ours, so they're tuned, not copied.
-2. **Preparation Point Performance Chart** (rule 3.6). This chart was printed on the race log, not in the PDF. The text fixes part of it: 4 points in total, team speed and endurance categories 0–2, and driver modifier up to +2 (the driver hits chart runs to roll 8). The point cost of light and heavy cars is not given. If you have the race log sheet, its chart makes this exact. Otherwise we record our reading in `docs/rulings.md`.
+2. **Preparation Point Performance Chart** (rule 3.6). Not in the PDF; settled from the printed race log, see [rulings.md](rulings.md).
 
 ## Extensibility
 
@@ -61,4 +61,4 @@ SwiftPM writes `.build/` inside the package (external drive), but its global cac
 
 ## Open questions
 
-- Do you have the race log sheet with the Preparation Point Performance Chart?
+- Where the server runs so players outside the local network can join (needed by milestone 7).
