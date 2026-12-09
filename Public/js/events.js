@@ -1,3 +1,5 @@
+import { trayHTML } from "./dice.js";
+
 const RESULT = {
   none: "no effect",
   sideslip: "sideslip one lane out",
@@ -80,8 +82,17 @@ export function describe(event) {
   }
 }
 
-export function resultCard(events) {
-  const lines = events.map(describe).filter(Boolean);
+const DICE = { standingStart: 1, strained: 1, cornerStrain: 3, horseInjured: 2, wheelCheck: 2 };
+
+function dice(event) {
+  const [kind, p] = Object.entries(event)[0];
+  return DICE[kind] && p.roll != null ? trayHTML(p.roll, DICE[kind], p.dice) : "";
+}
+
+/// `id` keys the roll animation, so a card re-rendered with the same id does not roll again.
+export function resultCard(events, id) {
+  const lines = events.map((e) => [describe(e), dice(e)]).filter(([text]) => text);
   if (!lines.length) return "";
-  return `<div class="result-card"><h3>Results</h3><ul>${lines.map((l) => `<li>${l}</li>`).join("")}</ul></div>`;
+  return `<div class="result-card" data-card="${id}"><h3>Results</h3><ul>${lines.map(([text, tray]) =>
+    `<li${tray ? ' class="rolled"' : ""}>${tray}<span>${text}</span></li>`).join("")}</ul></div>`;
 }

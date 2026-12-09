@@ -73,7 +73,17 @@ Decision (2026-12-09, ttt): bone dice with a 3D cube roll. Demo: `Public/dice-de
 - Motion: a CSS 3D cube turns to the server's value in about 560 ms, plus a short stagger per extra die. Then the total pops and the chart row it hit flashes. Clicking the card skips to the result.
 - Reduced motion (`prefers-reduced-motion`): no spin, a 120 ms fade.
 - The client only plays back server rolls; the animation never picks a value.
-- Later: player-chosen dice style and motion (story: dice options).
+- Later: player-chosen dice style and motion (openshark/circvs#4).
+
+## Counters
+
+Decision (2026-12-09, ttt): top-down figures in faction colour (style A). Art in `Public/js/counters.js`; demo `Public/counters-demo.html`.
+
+- Car: D-shaped car body, wheels and driver. Team: four horses abreast with a faction yoke; an injured horse is outlined amber, a dead one grey.
+- Eggs and dolphins on stands along the spina.
+- Each counter fills one square and turns to face from car to team, so it follows the corners.
+- Drawn in the demo, not yet on the board: wreck, runaway team, driver on foot (combat and race-end milestones).
+- Later: player-chosen counter style (openshark/circvs#6).
 
 ## Players and accounts
 

@@ -4,16 +4,19 @@ import { drawChariots, drawLapMarkers, renderRoster } from "./chariots.js";
 import { MovePlotter } from "./plotter.js";
 import { resultCard, attackLine } from "./events.js";
 import { raceLog } from "./racelog.js";
+import { playDice } from "./dice.js";
 
 const status = document.getElementById("status");
 const board = document.getElementById("board");
 const panel = document.getElementById("panel");
 const roster = document.getElementById("roster");
+new MutationObserver(() => playDice(panel)).observe(panel, { childList: true, subtree: true });
 
 let track;
 let plotter;
 let seen = null;
 let card = "";
+let cards = 0;
 
 /// Result card for events since the last view, then the mover's race log.
 function top(view, f = view.stage.faction) {
@@ -25,7 +28,7 @@ function takeNewEvents(view) {
   const start = view.eventCount - view.events.length;
   const fresh = seen == null ? [] : view.events.slice(Math.max(seen - start, 0));
   seen = view.eventCount;
-  card = resultCard(fresh);
+  card = resultCard(fresh, ++cards);
 }
 
 function show(view) {

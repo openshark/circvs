@@ -80,12 +80,31 @@ main { padding: 0 0.75rem 0.75rem; }
 .faction-brown { --faction: #6e4423; }
 .faction-white { --faction: #f4f1ea; }
 
-.chariot .car { fill: var(--faction); stroke: var(--text); stroke-width: 0.06; }
-.chariot .team { fill: var(--faction); stroke: var(--line); stroke-width: 0.05; opacity: 0.85; }
-.chariot .harness { stroke: var(--text); stroke-width: 0.06; }
+.chariot .pole { stroke: #6e4a2c; stroke-width: 0.05; }
+.chariot .axle { fill: #6e4a2c; }
+.chariot .wheel { fill: #2b2b2e; }
+.chariot .body, .chariot .yoke { fill: var(--faction); stroke: #0e0f12; stroke-width: 0.025; }
+.chariot .well { fill: #000; opacity: 0.18; }
+.chariot .driver { fill: #d9b38c; }
+.chariot .helmet { fill: var(--faction); }
+.chariot .horse { fill: #8a5a35; stroke: #5b3a22; stroke-width: 0.02; }
+.chariot .horse .tail, .chariot .horse .mane { stroke: #5b3a22; stroke-width: 0.025; stroke-linecap: round; fill: none; }
+.chariot .horse.worn { stroke: #f2c14e; stroke-width: 0.035; }
+.chariot .horse.bad { fill: #a0503a; stroke: #ff6b5b; stroke-width: 0.035; }
+.chariot .horse.dead { fill: #5d5f66; stroke: #3a3c42; }
+.chariot .wheel.worn { fill: #f2c14e; }
+.chariot .wheel.bad { fill: #ff6b5b; }
+.chariot .wheel.dead { fill: #5d5f66; }
+.chariot .driver { stroke: #0e0f12; stroke-width: 0.02; }
+.chariot .driver.worn { stroke: #f2c14e; stroke-width: 0.04; }
+.chariot .driver.bad { stroke: #ff6b5b; stroke-width: 0.05; }
+.chariot .driver.dead { fill: #5d5f66; }
 
-.lap-markers .egg { fill: #f4f1ea; stroke: var(--line); stroke-width: 0.05; }
-.lap-markers .dolphin { fill: #3f8fb0; stroke: var(--line); stroke-width: 0.05; }
+.lap-markers .stand { fill: #8d7a55; }
+.lap-markers .shell { fill: #f4efe2; stroke: #8d7a55; stroke-width: 0.03; }
+.lap-markers .gloss { stroke: #fff; stroke-width: 0.03; fill: none; opacity: 0.7; }
+.lap-markers .skin { fill: #3f8fb0; stroke: #1f5068; stroke-width: 0.03; }
+.lap-markers .eye { fill: #0e2a38; }
 
 #new-race, #panel button {
   margin-left: 1rem;
@@ -107,7 +126,7 @@ main { padding: 0 0.75rem 0.75rem; }
   background: var(--faction); border: 1px solid var(--muted); border-radius: 2px; vertical-align: -0.1em;
 }
 
-.chariots { pointer-events: none; }
+.chariot:hover { filter: brightness(1.2); }
 #board .square.option { fill: #2f6f4f; cursor: pointer; }
 #board .square.option:hover { fill: #3f9a6a; }
 #board .square.path-step { fill: #5b5440; }
@@ -173,3 +192,26 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 #board .square.attack-target { fill: #ff6b5b; fill-opacity: 0.45; stroke: #ff6b5b; stroke-width: 0.12; }
 .attacks { flex-wrap: wrap; align-items: center; }
 button.attack { border-color: #ff6b5b; }
+
+.result-card li.rolled { list-style: none; margin-left: -1.1rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; padding: 0.2rem 0; }
+.result-card li.rolled > span:last-child { flex: 1 1 7rem; }
+.tray { display: inline-flex; align-items: center; gap: 0.25rem; flex: none; }
+.tray .total { min-width: 1.4em; font-size: 1.1rem; color: var(--label); font-variant-numeric: tabular-nums; }
+.result-card.rolling .total { visibility: hidden; }
+.result-card.settled .total { animation: dice-pop 180ms ease-out; }
+.result-card.fade .die { animation: dice-fade 120ms ease-out; }
+.die { width: 26px; height: 26px; perspective: 150px; flex: none; }
+.cube { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; }
+.cube .face { position: absolute; inset: 0; width: 100%; height: 100%; backface-visibility: hidden; }
+.cube .f1 { transform: translateZ(13px); }
+.cube .f6 { transform: rotateY(180deg) translateZ(13px); }
+.cube .f3 { transform: rotateY(90deg) translateZ(13px); }
+.cube .f4 { transform: rotateY(-90deg) translateZ(13px); }
+.cube .f2 { transform: rotateX(90deg) translateZ(13px); }
+.cube .f5 { transform: rotateX(-90deg) translateZ(13px); }
+.die .bone { fill: #e9dfc6; stroke: #8d7a55; stroke-width: 2; }
+.die .gloss { stroke: #fffaf0; stroke-width: 3; fill: none; opacity: 0.5; stroke-linecap: round; }
+.die .pip { fill: #3b2a1d; }
+@keyframes dice-pop { from { transform: scale(1.35); } }
+@keyframes dice-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .result-card.settled .total { animation: none; } }

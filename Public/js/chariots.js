@@ -1,12 +1,35 @@
 import { shapeCenter } from "./track.js";
+import * as art from "./counters.js";
 
 const SVG = "http://www.w3.org/2000/svg";
+const WHEEL_LIMIT = 10;
 
 function el(name, attrs = {}, text) {
   const node = document.createElementNS(SVG, name);
   for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
   if (text !== undefined) node.textContent = text;
   return node;
+}
+
+function details(e) {
+  const { team, car, driver } = e.stats;
+  const left = (h) => Math.max(h.speed - h.damage, 0);
+  return [
+    `${e.faction} · ${e.owner}`,
+    `Endurance ${team.endurance} of ${team.startingEndurance}${team.fatigue ? `, ${team.fatigue} tired` : ""}`,
+    `Driver ${driver.hits - driver.hitsTaken} of ${driver.hits} hits left, modifier ${driver.modifier}, CDM ${driver.currentModifier}`,
+    `Horses ${team.horses.map((h) => `${left(h)}/${h.speed}`).join(" ")}`,
+    `Car ${car.type}, wheel damage ${car.leftWheelDamage} left, ${car.rightWheelDamage} right (of ${WHEEL_LIMIT})`,
+    `Whip ${driver.hasWhip ? "yes" : "lost"}`,
+  ].join("\n");
+}
+
+function counter(markup, x, y, rotate, cls, square) {
+  const g = el("g", { transform: `translate(${x} ${y}) rotate(${rotate})`, class: cls });
+  // Clicks on a counter count as clicks on its square, for the move plotter.
+  if (square != null) g.dataset.id = square;
+  g.innerHTML = markup;
+  return g;
 }
 
 export function drawChariots(svg, track, entrants) {
@@ -17,10 +40,13 @@ export function drawChariots(svg, track, entrants) {
     const [cx, cy] = shapeCenter(track.squares[e.car].shape);
     const [tx, ty] = shapeCenter(track.squares[e.team].shape);
     const g = el("g", { class: `chariot faction-${e.faction}` });
-    g.append(el("title", {}, `${e.faction} · ${e.owner}`));
-    g.append(el("line", { x1: cx, y1: cy, x2: tx, y2: ty, class: "harness" }));
-    g.append(el("rect", { x: tx - 0.35, y: ty - 0.3, width: 0.7, height: 0.6, rx: 0.12, class: "team" }));
-    g.append(el("circle", { cx, cy, r: 0.32, class: "car" }));
+    g.append(el("title", {}, details(e)));
+    const heading = (Math.atan2(ty - cy, tx - cx) * 180) / Math.PI;
+    const { team, car, driver } = e.stats;
+    const horses = team.horses.map((h) => health(h.speed - h.damage, h.speed));
+    const wheels = [car.leftWheelDamage, car.rightWheelDamage].map((d) => health(WHEEL_LIMIT - d, WHEEL_LIMIT));
+    const hurt = health(driver.hits - driver.hitsTaken, driver.hits);
+    g.append(counter(art.car(wheels, hurt), cx, cy, heading, "car", e.car), counter(art.team(horses), tx, ty, heading, "team", e.team));
     layer.append(g);
   }
   svg.append(layer);
@@ -33,13 +59,11 @@ export function drawLapMarkers(svg, track, markers) {
   if (!rect) return;
   const layer = el("g", { class: "lap-markers" });
   const y = rect.origin.y + rect.height / 2;
-  const row = (count, x0, dir, cls) => {
-    for (let i = 0; i < count; i++) {
-      layer.append(el("ellipse", { cx: x0 + dir * i * 0.9, cy: y, rx: 0.28, ry: 0.38, class: cls }));
-    }
+  const row = (count, x0, dir, draw, cls) => {
+    for (let i = 0; i < count; i++) layer.append(counter(draw(), x0 + dir * i * 0.9, y, 0, cls));
   };
-  row(markers.eggs, rect.origin.x + 1, 1, "egg");
-  row(markers.dolphins, rect.origin.x + rect.width - 1, -1, "dolphin");
+  row(markers.eggs, rect.origin.x + 1, 1, art.egg, "egg");
+  row(markers.dolphins, rect.origin.x + rect.width - 1, -1, art.dolphin, "dolphin");
   svg.append(layer);
 }
 
@@ -66,7 +90,7 @@ export function horsesCell(team) {
 }
 
 export function wheelsCell(car) {
-  const wheel = (d, side) => tag(d, 10 - d, 10, `${side} wheel: ${d} damage of 10`);
+  const wheel = (d, side) => tag(d, WHEEL_LIMIT - d, WHEEL_LIMIT, `${side} wheel: ${d} damage of ${WHEEL_LIMIT}`);
   return `${wheel(car.leftWheelDamage, "Left")}/${wheel(car.rightWheelDamage, "Right")}`;
 }
 
