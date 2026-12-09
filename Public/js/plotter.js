@@ -17,7 +17,8 @@ function cost(a) {
   }
 }
 
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// Field-wise: the server's JSON key order is not stable on Linux.
+const same = (a, b) => a.type === b.type && a.count === b.count && a.side === b.side;
 
 /// Builds a path one step at a time against server previews, then commits it (plan: Move input).
 export class MovePlotter {
@@ -173,6 +174,9 @@ export class MovePlotter {
     const phase = this.preview.phase ?? this.start.phase;
     const left = this.done ? 0 : phase.remaining;
     const extras = this.done ? [] : this.preview.options.filter((o) => o.action.type === "sideslip" || same(o.action, { type: "brake", count: 1 }));
+    const boxedIn = !this.done && left > 0 && this.preview.options.every((o) => o.action.type === "brake");
+    const brakeAll = boxedIn && this.preview.options.find((o) => same(o.action, { type: "brake", count: left }));
+    if (brakeAll && left > 1) extras.push(brakeAll);
     const f = this.faction;
     this.panel.innerHTML = this.top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${f} moving</h2>
       <p class="mf"><strong>${left}</strong> of ${this.start.phase.turnSpeed + this.start.phase.strainAdded + this.start.phase.lashAdded} movement factors left</p>
@@ -181,7 +185,8 @@ export class MovePlotter {
       ${this.start.phase.strainRoll ? `<p class="hint">Whipped: +${this.start.phase.strainAdded}</p>` : ""}
       <ol class="steps">${this.path.map((a) => `<li>${LABEL[a.type](a)} <span class="cost">${cost(a)}</span></li>`).join("")}</ol>
       ${risk ? `<ul class="risk">${risk}</ul>` : ""}
-      <p class="hint">Click a highlighted square, or ↑ ← →. Click your team or Backspace to undo. Enter commits.</p>
+      ${boxedIn ? `<p class="warn">Boxed in: no free square ahead or beside you. Every MF must be spent (6.2.2), so brake the rest at 1 endurance each${attacks.length ? ", or attack" : ""}.</p>`
+        : `<p class="hint">Click a highlighted square, or ↑ ← →. Click your team or Backspace to undo. Enter commits.</p>`}
       ${attackButtons ? `<div class="actions attacks"><span class="hint">Attack (1 MF):</span> ${attackButtons}</div>` : ""}
       <div class="actions">
         ${extras.map((o, i) => `<button type="button" data-extra="${i}">${LABEL[o.action.type](o.action)} (${cost(o.action)})</button>`).join("")}
