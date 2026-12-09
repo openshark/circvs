@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>circvs · emblems and track</title>
+<meta name="claude:search" content="Design sheet for a browser chariot-racing game: eight faction emblems (sun, flame, wave, laurel, grapes, crescent, horns, star) shown as badges and on chariot counters, and two track-art directions, sunlit sand and evening arena, on a stretch of track with starting gates, spina, finish line and stands.">
+<style>
+:root { --bg: #1d1f24; --surface: #25282e; --text: #e8e4da; --muted: #9a958a; --line: #3a3e47; --label: #f2c14e; }
+.faction-yellow { --faction: #e9c23a; --on: #2a2108; }
+.faction-red    { --faction: #c8423b; --on: #fff4ec; }
+.faction-blue   { --faction: #3f6fc4; --on: #f0f5ff; }
+.faction-green  { --faction: #3f9a5a; --on: #f2fff4; }
+.faction-purple { --faction: #a463f2; --on: #fbf6ff; }
+.faction-black  { --faction: #15161a; --on: #f2c14e; }
+.faction-brown  { --faction: #6e4423; --on: #f7e6cf; }
+.faction-white  { --faction: #f4f1ea; --on: #1d1f24; }
+
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; padding: 0.75rem 1.25rem; border-bottom: 1px solid var(--line); }
+h1 { margin: 0; font-size: 1.1rem; letter-spacing: 0.08em; }
+h2 { font-size: 0.8rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin: 1.4rem 0 0.5rem; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { background: none; border: 0; color: var(--muted); padding: 0.4rem 0.75rem; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: #2d3038; color: var(--text); }
+.note { color: var(--muted); font-size: 0.85rem; margin: 0 0 0.6rem; max-width: 75ch; }
+main { padding: 0 1.25rem 2rem; max-width: 1200px; }
+
+.emblems { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 0.6rem; }
+.em { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem; text-align: center; }
+.em svg { display: block; margin: 0 auto; }
+.em .big { width: 64px; height: 64px; }
+.em .row { display: flex; justify-content: center; align-items: center; gap: 0.4rem; margin-top: 0.35rem; }
+.em .small { width: 18px; height: 18px; }
+.em .car { width: 54px; height: 54px; background: #4a4f5a; border-radius: 4px; }
+.em b { display: block; font-size: 0.82rem; text-transform: capitalize; margin-top: 0.25rem; }
+.em span { color: var(--muted); font-size: 0.72rem; }
+.grey .em .big, .grey .em .row { filter: grayscale(1); }
+
+.board { width: 100%; height: auto; display: block; border-radius: 8px; }
+
+/* badge */
+.badge { fill: var(--faction); stroke: #0e0f12; stroke-width: 0.05; }
+.ink { fill: var(--on); }
+.ink-s { stroke: var(--on); fill: none; stroke-linecap: round; stroke-linejoin: round; }
+
+/* counters (same art as the game) */
+.pole { stroke: #6e4a2c; stroke-width: 0.05; } .axle { fill: #6e4a2c; } .wheel { fill: #2b2b2e; }
+.body, .yoke { fill: var(--faction); stroke: #0e0f12; stroke-width: 0.025; }
+.well { fill: #000; opacity: 0.18; } .driver { fill: #d9b38c; stroke: #0e0f12; stroke-width: 0.02; } .helmet { fill: var(--faction); }
+.horse { fill: #8a5a35; stroke: #3d2614; stroke-width: 0.022; }
+.horse .tail, .horse .mane { stroke: #3d2614; stroke-width: 0.025; stroke-linecap: round; fill: none; }
+.stand { fill: #8d7a55; } .shell { fill: #f4efe2; stroke: #8d7a55; stroke-width: 0.03; }
+.gloss { stroke: #fff; stroke-width: 0.03; fill: none; opacity: 0.7; }
+.skin { fill: #3f8fb0; stroke: #1f5068; stroke-width: 0.03; } .eye { fill: #0e2a38; }
+
+/* track A: sunlit sand */
+.track-a { --sand-1: #dcc79c; --sand-2: #d2bb8c; --lane-line: #b89d68; --marble: #efe8da; --marble-edge: #b9ad94;
+  --wall: #a8977a; --tier-1: #b5653f; --tier-2: #c97a4f; --crowd-1: #f4efe2; --crowd-2: #3f6fc4; --crowd-3: #c8423b;
+  --gate: #8c7b5e; --gate-dark: #5a4c36; --finish: #ffffff; --sky: #e9dcc0; --label-ink: #7a6542; }
+/* track B: evening arena */
+.track-b { --sand-1: #3e3b35; --sand-2: #383530; --lane-line: #57503f; --marble: #d8d2c4; --marble-edge: #8f8778;
+  --wall: #26272b; --tier-1: #2b2d33; --tier-2: #32343b; --crowd-1: #6b6f7a; --crowd-2: #4a5f86; --crowd-3: #7d4842;
+  --gate: #4a4f5a; --gate-dark: #2a2d33; --finish: #e8e4da; --sky: #1a1c20; --label-ink: #f2c14e; }
+.sky { fill: var(--sky); }
+.sq { stroke: var(--lane-line); stroke-width: 0.035; }
+.sq.s1 { fill: var(--sand-1); } .sq.s2 { fill: var(--sand-2); }
+.rake { stroke: var(--lane-line); stroke-width: 0.012; opacity: 0.5; }
+.marble { fill: var(--marble); stroke: var(--marble-edge); stroke-width: 0.06; }
+.marble-d { fill: var(--marble-edge); }
+.water { fill: #6aa6c4; opacity: 0.8; }
+.wall { fill: var(--wall); }
+.tier1 { fill: var(--tier-1); } .tier2 { fill: var(--tier-2); }
+.crowd circle:nth-child(3n) { fill: var(--crowd-1); } .crowd circle:nth-child(3n+1) { fill: var(--crowd-2); } .crowd circle:nth-child(3n+2) { fill: var(--crowd-3); }
+.gate { fill: var(--gate); stroke: var(--gate-dark); stroke-width: 0.04; } .gate-hole { fill: var(--gate-dark); }
+.finish-line { stroke: var(--finish); stroke-width: 0.1; }
+.finish-post { fill: var(--finish); stroke: var(--gate-dark); stroke-width: 0.03; }
+.speed { fill: var(--label-ink); font-size: 0.42px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+</style>
+</head>
+<body>
+<header>
+  <h1>CIRCVS · emblems &amp; track</h1>
+  <span class="seg" id="tracks">
+    <button data-t="a" aria-pressed="true">A · Sunlit sand</button>
+    <button data-t="b" aria-pressed="false">B · Evening arena</button>
+  </span>
+  <span class="seg" id="grey">
+    <button data-g="0" aria-pressed="true">Colour</button>
+    <button data-g="1" aria-pressed="false">Greyscale check</button>
+  </span>
+</header>
+<main>
+  <h2>Faction emblems</h2>
+  <p class="note">One mark per faction, readable without colour: use Greyscale check to see them as a colour-blind player might. Each shows large, at roster-swatch size, and on the car counter. Original art.</p>
+  <div class="emblems" id="emblems"></div>
+  <h2>Track art</h2>
+  <p class="note">A stretch of the home straight: starting gates, the spina with its turning posts, lap markers and a central monument, the finish line, the outer wall and the stands. Speed numbers stay on the lanes.</p>
+  <svg class="board" id="board" viewBox="0 0.5 20 9.7"></svg>
+</main>
+
+<script>
+{
+const EMBLEMS = {
+  yellow: ["sun", `<circle r="0.15" class="ink"/>${Array.from({ length: 8 }, (_, i) =>
+      `<path d="M0 -0.22 L0 -0.31" class="ink-s" stroke-width="0.06" transform="rotate(${i * 45})"/>`).join("")}`],
+  red: ["flame", `<path d="M0 -0.32 C0.12 -0.18 0.22 -0.06 0.2 0.08 C0.18 0.22 0.08 0.3 0 0.3 C-0.08 0.3 -0.2 0.22 -0.2 0.08
+      C-0.2 -0.02 -0.12 -0.08 -0.1 -0.16 C-0.04 -0.08 -0.02 -0.02 0.02 0.0 C0.04 -0.12 0.02 -0.22 0 -0.32Z" class="ink"/>`],
+  blue: ["wave", `<path d="M-0.28 -0.06 q0.07 -0.1 0.14 0 t0.14 0 t0.14 0 t0.14 0" class="ink-s" stroke-width="0.07"/>
+      <path d="M-0.28 0.12 q0.07 -0.1 0.14 0 t0.14 0 t0.14 0 t0.14 0" class="ink-s" stroke-width="0.07"/>`],
+  green: ["laurel", `<path d="M0 0.3 C-0.02 0.1 0 -0.12 0.04 -0.3" class="ink-s" stroke-width="0.04"/>
+      ${[-0.2, -0.06, 0.08].map((y, i) => `<ellipse cx="-0.09" cy="${y}" rx="0.09" ry="0.04" transform="rotate(-35 -0.09 ${y})" class="ink"/>
+      <ellipse cx="0.1" cy="${y + 0.04}" rx="0.09" ry="0.04" transform="rotate(35 0.1 ${y + 0.04})" class="ink"/>`).join("")}`],
+  purple: ["grapes", `${[[0, -0.12], [-0.1, -0.12], [0.1, -0.12], [-0.05, -0.02], [0.05, -0.02], [-0.1, 0.08], [0.1, 0.08], [0, 0.08], [-0.05, 0.18], [0.05, 0.18], [0, 0.27]]
+      .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="0.058" class="ink"/>`).join("")}
+      <path d="M0 -0.18 L0.04 -0.3 M0.03 -0.25 q0.1 -0.06 0.14 0.02" class="ink-s" stroke-width="0.04"/>`],
+  black: ["crescent", `<circle cx="-0.03" r="0.27" class="ink"/><circle cx="0.08" cy="-0.06" r="0.23" fill="var(--faction)"/>`],
+  brown: ["horns", `<path d="M-0.3 -0.24 C-0.28 0.0 -0.14 0.1 0 0.1 C0.14 0.1 0.28 0.0 0.3 -0.24 C0.2 -0.08 0.12 -0.04 0 -0.04 C-0.12 -0.04 -0.2 -0.08 -0.3 -0.24Z" class="ink"/>
+      <ellipse cy="0.18" rx="0.11" ry="0.09" class="ink"/>`],
+  white: ["star", `<path d="${Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 0.13 : 0.31, a = -Math.PI / 2 + i * Math.PI / 5;
+      return `${i ? "L" : "M"}${(r * Math.cos(a)).toFixed(3)} ${(r * Math.sin(a)).toFixed(3)}`; }).join(" ")}Z" class="ink"/>`],
+};
+const badge = (f, s = 1) => `<g class="faction-${f}" transform="scale(${s})"><circle r="0.44" class="badge"/>${EMBLEMS[f][1]}</g>`;
+
+const horse = (y) => `<g class="horse" transform="translate(0 ${y})"><path d="M-0.42 0 L-0.3 0" class="tail"/>
+  <path d="M-0.31 0 C-0.31 -0.07 -0.15 -0.08 0 -0.072 C0.1 -0.066 0.15 -0.04 0.22 -0.034 L0.35 -0.03 C0.4 -0.03 0.4 0.03 0.35 0.03 L0.22 0.034 C0.15 0.04 0.1 0.066 0 0.072 C-0.15 0.08 -0.31 0.07 -0.31 0 Z"/>
+  <path d="M0.03 0 L0.26 0" class="mane"/><path d="M0.25 -0.032 l0.03 -0.03 l0.01 0.03 M0.25 0.032 l0.03 0.03 l0.01 -0.03"/></g>`;
+const car = (f) => `<line x1="0.2" y1="0" x2="0.5" y2="0" class="pole"/>
+  <rect x="-0.2" y="-0.42" width="0.3" height="0.08" rx="0.03" class="wheel"/><rect x="-0.2" y="0.34" width="0.3" height="0.08" rx="0.03" class="wheel"/>
+  <rect x="-0.07" y="-0.35" width="0.04" height="0.7" class="axle"/>
+  <path d="M-0.28 -0.28 H0.02 A0.28 0.28 0 0 1 0.02 0.28 H-0.28 Z" class="body"/>
+  <path d="M-0.2 -0.2 H0.02 A0.2 0.2 0 0 1 0.02 0.2 H-0.2 Z" class="well"/>
+  <circle cx="0.05" cy="0" r="0.1" class="driver"/><path d="M0.05 -0.1 A0.1 0.1 0 0 1 0.05 0.1 Z" class="helmet"/>
+  <g transform="translate(-0.17 0) rotate(-90)">${badge(f, 0.27)}</g>`;
+const team = () => `<line x1="-0.5" y1="0" x2="-0.12" y2="0" class="pole"/><rect x="-0.14" y="-0.4" width="0.05" height="0.8" class="axle"/>
+  ${[-0.3, -0.1, 0.1, 0.3].map(horse).join("")}<rect x="0.02" y="-0.42" width="0.07" height="0.84" rx="0.02" class="yoke"/>`;
+const egg = () => `<rect x="-0.16" y="0.26" width="0.32" height="0.08" rx="0.02" class="stand"/>
+  <path d="M0 -0.36 C0.2 -0.36 0.24 -0.02 0.22 0.08 C0.2 0.22 0.1 0.27 0 0.27 C-0.1 0.27 -0.2 0.22 -0.22 0.08 C-0.24 -0.02 -0.2 -0.36 0 -0.36Z" class="shell"/>`;
+const dolphin = () => `<rect x="-0.16" y="0.28" width="0.32" height="0.08" rx="0.02" class="stand"/>
+  <path d="M-0.36 0.2 C-0.3 -0.12 -0.08 -0.3 0.2 -0.22 C0.3 -0.19 0.36 -0.12 0.42 -0.08 C0.34 -0.05 0.3 -0.04 0.24 -0.05 C0.16 0 0.04 0.02 -0.06 0.06 C-0.14 0.1 -0.2 0.16 -0.24 0.2 L-0.16 0.3 L-0.38 0.28 L-0.44 0.1 Z" class="skin"/>
+  <path d="M0 -0.26 L-0.08 -0.38 L0.1 -0.25Z" class="skin"/><circle cx="0.24" cy="-0.15" r="0.022" class="eye"/>`;
+
+document.getElementById("emblems").innerHTML = Object.keys(EMBLEMS).map((f) => `
+  <div class="em"><svg class="big" viewBox="-0.5 -0.5 1 1">${badge(f)}</svg>
+    <div class="row"><svg class="small" viewBox="-0.5 -0.5 1 1">${badge(f)}</svg>
+      <svg class="car faction-${f}" viewBox="-0.55 -0.55 1.1 1.1">${car(f)}</svg></div>
+    <b>${f}</b><span>${EMBLEMS[f][0]}</span></div>`).join("");
+
+// ---- board strip ----
+const COLS = 20, LANES = 4, Y0 = 3.6;
+const SPEEDS = [8, 9, 12, 15];
+function board() {
+  let s = `<rect class="sky" width="20" height="10.2"/>`;
+  // spina: long marble island with turning posts, monument, basin, markers
+  s += `<rect class="marble" x="2.2" y="1.2" width="15.6" height="1.6" rx="0.2"/>`;
+  s += [6.2, 7.6, 12.4, 13.8].map((x) => `<rect class="marble-d" x="${x - 0.08}" y="1.9" width="0.16" height="0.75"/><circle class="marble" cx="${x}" cy="1.75" r="0.18"/>`).join("");
+  const posts = (x) => [-0.35, 0, 0.35].map((dx) => `<path d="M${x + dx - 0.14} 2.65 L${x + dx} 1.3 L${x + dx + 0.14} 2.65Z" class="marble"/>`).join("") +
+    `<rect x="${x - 0.6}" y="2.55" width="1.2" height="0.18" class="marble-d"/>`;
+  s += posts(2.9) + posts(17.1);
+  s += `<path d="M9.8 2.7 L9.8 0.9 L10 0.55 L10.2 0.9 L10.2 2.7Z" class="marble"/><rect x="9.55" y="2.45" width="0.9" height="0.3" class="marble-d"/>`;
+  for (let i = 0; i < 3; i++) {
+    s += `<g transform="translate(${4.2 + i * 0.5} 2.0) scale(0.6)">${egg()}</g>`;
+    s += `<g transform="translate(${15.8 - i * 0.5} 2.0) scale(0.6)">${dolphin()}</g>`;
+  }
+  // lanes
+  for (let l = 0; l < LANES; l++) for (let c = 0; c < COLS; c++) {
+    s += `<rect class="sq ${(l + c) % 2 ? "s1" : "s2"}" x="${c}" y="${Y0 + l}" width="1" height="1"/>`;
+    s += `<path class="rake" d="M${c + 0.1} ${Y0 + l + 0.33} h0.8 M${c + 0.1} ${Y0 + l + 0.66} h0.8"/>`;
+  }
+  for (let l = 0; l < LANES; l++) s += `<text class="speed" x="19.5" y="${Y0 + l + 0.5}">${SPEEDS[l]}</text>`;
+  // starting gates on the left
+  for (let l = 0; l < LANES; l++) s += `<rect class="gate" x="0" y="${Y0 + l + 0.05}" width="0.8" height="0.9"/><path class="gate-hole" d="M0.15 ${Y0 + l + 0.85} v-0.4 a0.25 0.25 0 0 1 0.5 0 v0.4z"/>`;
+  // finish line with posts
+  s += `<line class="finish-line" x1="15" y1="${Y0}" x2="15" y2="${Y0 + LANES}"/>`;
+  s += `<rect class="finish-post" x="14.85" y="${Y0 - 0.35}" width="0.3" height="0.35"/><rect class="finish-post" x="14.85" y="${Y0 + LANES}" width="0.3" height="0.3"/>`;
+  // outer wall and stands
+  const wy = Y0 + LANES;
+  s += `<rect class="wall" x="0" y="${wy}" width="20" height="0.3"/>`;
+  for (let r = 0; r < 4; r++) {
+    s += `<rect class="${r % 2 ? "tier2" : "tier1"}" x="0" y="${wy + 0.3 + r * 0.45}" width="20" height="0.45"/>`;
+    s += `<g class="crowd">${Array.from({ length: 54 }, (_, i) => `<circle cx="${0.2 + i * 0.37 + (r % 2) * 0.18}" cy="${wy + 0.52 + r * 0.45}" r="0.11"/>`).join("")}</g>`;
+  }
+  // chariots
+  const put = (art, x, y, f, rot = 0) => `<g class="faction-${f}" transform="translate(${x} ${y}) rotate(${rot})">${art}</g>`;
+  const chariot = (col, lane, f) => put(car(f), col + 0.5, Y0 + lane + 0.5, f) + put(team(), col + 1.5, Y0 + lane + 0.5, f);
+  s += chariot(2, 0, "red") + chariot(5, 1, "black") + chariot(8, 2, "white") + chariot(11, 3, "yellow") + chariot(4, 3, "blue") + chariot(16, 1, "purple");
+  document.getElementById("board").innerHTML = s;
+}
+board();
+
+const seg = (id, apply) => document.getElementById(id).addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  for (const x of e.currentTarget.children) x.setAttribute("aria-pressed", x === b);
+  apply(b);
+});
+const boardEl = document.getElementById("board");
+boardEl.classList.add("track-a");
+seg("tracks", (b) => { boardEl.classList.remove("track-a", "track-b"); boardEl.classList.add("track-" + b.dataset.t); });
+seg("grey", (b) => { document.body.classList.toggle("grey", b.dataset.g === "1"); boardEl.style.filter = b.dataset.g === "1" ? "grayscale(1)" : ""; });
+}
+</script>
+</body>
+</html>
