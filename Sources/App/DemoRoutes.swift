@@ -45,6 +45,8 @@ struct RaceView: Content {
     var dice: [[[Int]]]
     var eventCount: Int
     var forecasts: [StrainForecast]
+    /// Faction name → Turn Speed written, for counters drawn so far this turn.
+    var written: [String: Int]
     var outcome: CommitOutcome?
 
     /// `since`: events from that index; a preview's strain checks become forecasts.
@@ -59,6 +61,7 @@ struct RaceView: Content {
         // 5.2–5.5: counters are drawn one at a time, so only the drawn part of the order is shown.
         order = stage.faction.flatMap { race.order.firstIndex(of: $0) }.map { Array(race.order[...$0]) } ?? race.order
         awaitingOrders = race.awaitingOrders
+        written = Dictionary(uniqueKeysWithValues: race.chariots.compactMap { c in race.writtenSpeed(c.faction).map { (c.faction.rawValue, $0) } })
         chariots = race.chariots
         phase = race.currentPhase
         if case .awaitingStart(let f) = race.stage { canStrain = race.canStrain(f) } else { canStrain = false }
@@ -77,7 +80,7 @@ struct RaceView: Content {
         eventCount = race.events.count
         self.outcome = outcome
         forecasts = events.compactMap { event in
-            guard case .cornerStrain(let f, let square, let points, let lost, nil, nil) = event else { return nil }
+            guard case .cornerStrain(let f, let square, let points, let lost, nil, nil, _) = event else { return nil }
             let odds = CornerStrainChart.odds(points: points, modifier: race.chariot(f).stats.driver.currentModifier)
             return StrainForecast(square: square, points: points, enduranceLost: lost,
                                   flipChance: odds[.flip] ?? 0, effectChance: 1 - (odds[.none] ?? 0))

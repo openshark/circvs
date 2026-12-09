@@ -136,6 +136,15 @@ main { padding: 0 0.75rem 0.75rem; }
 #roster th { color: var(--muted); font-weight: 500; }
 
 .chariot:hover { filter: brightness(1.2); }
+.chariot.active { filter: drop-shadow(0 0 0.15px var(--label)) drop-shadow(0 0 0.35px var(--label)); }
+#board .combat { pointer-events: none; }
+#board .combat .strike { stroke: #ff6b5b; stroke-width: 0.09; stroke-dasharray: 0.22 0.14; stroke-linecap: round; }
+#board .combat .struck { fill: rgba(255, 107, 91, 0.18); stroke: #ff6b5b; stroke-width: 0.07; }
+#board .combat .badge { fill: #ff6b5b; stroke: #3d2614; stroke-width: 0.04; }
+#board .combat.lash .badge { fill: #f2c14e; }
+#board .combat .badge-text { fill: #1b1206; font-size: 0.32px; font-weight: 700; text-anchor: middle; }
+#roster tr.active td { background: rgba(242, 193, 78, 0.14); }
+#roster tr.active td:first-child { box-shadow: inset 2px 0 0 var(--label); }
 #board .square.option { fill: #2f6f4f; cursor: pointer; }
 #board .square.option:hover { fill: #3f9a6a; }
 #board .square.path-step { fill: #5b5440; }
@@ -204,7 +213,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 button.attack { border-color: #ff6b5b; }
 
 .result-card li.rolled { list-style: none; margin-left: -1.1rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; padding: 0.2rem 0; }
-.result-card li.rolled > span:last-child { flex: 1 1 7rem; }
+.result-card li.rolled > span:not(.tray) { flex: 1 1 7rem; }
 .tray { display: inline-flex; align-items: center; gap: 0.25rem; flex: none; }
 .tray .mod { color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .tray .total { min-width: 1.4em; font-size: 1.1rem; color: var(--label); font-variant-numeric: tabular-nums; }
@@ -257,3 +266,24 @@ button.attack { border-color: #ff6b5b; }
 #panel form#orders label { display: flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
 #panel form#orders input { width: 3.25rem; }
 #panel .warn { color: var(--label); font-size: 0.8rem; border-left: 2px solid var(--label); padding-left: 0.4rem; }
+
+/* Charts behind a roll, inside the result card */
+.result-card details.chart { flex-basis: 100%; margin: 0.25rem 0 0.4rem; font-size: 0.75rem; }
+.result-card details.chart summary { cursor: pointer; color: var(--muted); }
+.result-card details.chart table { border-collapse: collapse; margin-top: 0.25rem; }
+.result-card details.chart th, .result-card details.chart td { padding: 0.05rem 0.4rem; border-bottom: 1px solid var(--line); text-align: center; color: var(--muted); font-weight: 400; }
+.result-card details.chart tr.hit td, .result-card details.chart td.hit, .result-card details.chart th.hit { color: #1b1206; background: var(--label); font-weight: 700; }
+.result-card details.chart tr.hit-row td, .result-card details.chart tr.hit-row th { color: var(--text); }
+.result-card details.chart .hint { margin: 0.25rem 0 0; }
+
+/* Combat effects due on a chariot's next move */
+.next-tag { display: inline-block; padding: 0 0.3rem; border-radius: 3px; font-size: 0.68rem; font-weight: 700; color: #1b1206; background: var(--label); text-transform: none; }
+.next-tag.forced { background: #ff6b5b; }
+.next-tag.loss { background: #9ab7ff; }
+#board .next-tag { pointer-events: none; }
+#board .next-tag rect { fill: var(--label); stroke: #3d2614; stroke-width: 0.03; }
+#board .next-tag.forced rect { fill: #ff6b5b; }
+#board .next-tag.loss rect { fill: #9ab7ff; }
+#board .next-tag text { fill: #1b1206; font-size: 0.28px; font-weight: 700; text-anchor: middle; }
+#panel .written { margin: 0.25rem 0; }
+#panel .written strong { color: var(--label); font-size: 1.1rem; }

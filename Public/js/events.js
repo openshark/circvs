@@ -56,7 +56,9 @@ export function describe(event) {
     case "jostled": return `${f}: driver modifier now ${p.modifier}`;
     case "horseInjured":
       return `${f}: horse ${p.horse} rolled ${p.roll}, ${p.points} injury` + (p.dead ? `, dead (−${p.enduranceLost} endurance)` : "");
-    case "wheelCheck": return `${f}: ${p.left ? "left" : "right"} wheel check, rolled ${p.roll} against damage ${p.damage}`;
+    case "wheelCheck":
+      return `${f}: ${p.left ? "left" : "right"} wheel check (7.4.3), rolled ${p.roll} against damage ${p.damage}: `
+        + (p.roll > p.damage ? "holds" : p.roll === p.damage ? "holds, +1 damage" : "wheel lost");
     case "attacked": return attackLine(p._0);
     case "defended":
       return p._1 === "hold" ? `${f} holds`
@@ -87,6 +89,56 @@ export function describe(event) {
   }
 }
 
+let tables = null;
+
+export async function loadTables() {
+  tables = await (await fetch("/api/tables")).json();
+}
+
+const span = (b) => b.low == null ? `${b.high} or less` : b.high == null ? `${b.low}+` : b.low === b.high ? `${b.low}` : `${b.low}–${b.high}`;
+const hits = (b, n) => (b.low == null || n >= b.low) && (b.high == null || n <= b.high);
+
+function bandTable(title, head, bands, n, label) {
+  return `<details class="chart" open><summary>${title}</summary><table><tr><th>${head}</th><th>Result</th></tr>${bands.map((b) =>
+    `<tr${hits(b, n) ? ' class="hit"' : ""}><td>${span(b)}</td><td>${label(b.result)}</td></tr>`).join("")}</table></details>`;
+}
+
+const LASH_CODE = { none: "—", brake: "B", swerve: "S", movementLoss: "M", wound: "W", whipGrabbed: "G" };
+
+const STRAIN_CODE = { none: "—", sideslip: "S", doubleSideslip: "SS", jostle: "J", leftHorse: "LH", rightHorse: "RH", flip: "F" };
+
+/// 7.3.2: rows are strain points, columns 3 dice minus CDM; only the rows around this check.
+function cornerChart(p) {
+  const top = Math.max(1, Math.min(p.points - 2, tables.corner.length - 4));
+  const rows = tables.corner.slice(top - 1, top + 4).map((row, k) => {
+    const pts = top + k;
+    return `<tr${pts === p.points ? ' class="hit-row"' : ""}><th>${pts}</th>${row.map((x, i) =>
+      `<td${pts === p.points && i + 1 === p.column ? ' class="hit"' : ""}>${STRAIN_CODE[x]}</td>`).join("")}</tr>`;
+  }).join("");
+  const head = [1, 2, 3, 4, 5, 6, 7, 8, "9+"].map((c, i) => `<th${i + 1 === p.column ? ' class="hit"' : ""}>${c}</th>`).join("");
+  return `<details class="chart" open><summary>Corner strain chart (7.3.2)</summary><table><tr><th>Pts</th>${head}</tr>${rows}</table>
+    <p class="hint">Column: 3 dice minus CDM. S sideslip · SS double sideslip · J jostle · LH/RH left/right horse · F flip</p></details>`;
+}
+
+/// 7.3.2, 9.4.2, 9.5, 9.5.4, 9.5.5: the chart behind a roll, with the row (or cell) it landed on.
+function chart(event) {
+  if (!tables) return "";
+  const [kind, p] = Object.entries(event)[0];
+  if (kind === "carRam") return bandTable("Car damage table (9.5.4)", "3 dice + CDM", tables.carRam, p.total, (r) => CAR[r]);
+  if (kind === "wheelDamaged") return bandTable("Wheel damage chart (9.5.5)", "2 dice ± car", tables.wheel, p.roll, (r) => `${r} points`);
+  if (kind === "horseInjured") {
+    return bandTable("Horse injury table (9.5)", "2 dice ± car", tables.horse, p.roll, (r) => r ? `${r} point${r > 1 ? "s" : ""}` : "no injury");
+  }
+  if (kind === "cornerStrain") return p.column == null ? "" : cornerChart(p);
+  if (kind !== "lashedDriver") return "";
+  const col = Math.min(Math.max(p.factor, -4), 5) + 4;
+  const head = [-4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map((f, i) => `<th${i === col ? ' class="hit"' : ""}>${f > 0 ? "+" : ""}${f}</th>`).join("");
+  const rows = tables.lash.map((row, r) => `<tr${r + 2 === p.roll ? ' class="hit-row"' : ""}><th>${r + 2}</th>${row.map((x, i) =>
+    `<td${r + 2 === p.roll && i === col ? ' class="hit"' : ""}>${LASH_CODE[x]}</td>`).join("")}</tr>`).join("");
+  return `<details class="chart lash" open><summary>Lash factor chart (9.4.2)</summary><table><tr><th>Roll</th>${head}</tr>${rows}</table>
+    <p class="hint">B brake · S swerve · M movement loss · W wound · G whip grabbed · — no effect</p></details>`;
+}
+
 /// The event's own roll is its last group of dice; opposed rolls before it only set modifiers.
 function tray(event, groups) {
   const p = Object.values(event)[0];
@@ -96,8 +148,8 @@ function tray(event, groups) {
 }
 
 export function resultCard(events, id, dice = []) {
-  const lines = events.map((e, i) => [describe(e), tray(e, dice[i])]).filter(([text]) => text);
+  const lines = events.map((e, i) => [describe(e), tray(e, dice[i]), chart(e)]).filter(([text]) => text);
   if (!lines.length) return "";
-  return `<div class="result-card" data-card="${id}"><h3>Results</h3><ul>${lines.map(([text, tray]) =>
-    `<li${tray ? ' class="rolled"' : ""}>${tray}<span>${text}</span></li>`).join("")}</ul></div>`;
+  return `<div class="result-card" data-card="${id}"><h3>Results</h3><ul>${lines.map(([text, tray, table]) =>
+    `<li${tray ? ' class="rolled"' : ""}>${tray}<span>${text}</span>${table}</li>`).join("")}</ul></div>`;
 }

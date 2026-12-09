@@ -206,8 +206,8 @@ extension Race {
 
     /// 9.4.1, 8.5.
     mutating func lashTeam(_ ai: Int, _ di: Int, _ attack: Attack, dice: inout some Dice) {
-        let at = roll(2, &dice) + attackModifier(ai, attack)
-        let dt = roll(2, &dice) + defenceModifier(di)
+        let at = roll(1, &dice) + attackModifier(ai, attack)
+        let dt = roll(1, &dice) + defenceModifier(di)
         let faction = chariots[di].faction
         guard chariots[di].stats.team.endurance > 0 else {
             events.append(.lashedTeam(faction, attackerTotal: at, defenderTotal: dt, enduranceLost: 0, boost: 0, forced: false))

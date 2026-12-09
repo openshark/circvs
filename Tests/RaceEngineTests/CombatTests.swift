@@ -132,17 +132,17 @@ private func attacked(_ race: Race, _ kind: AttackKind, _ target: AttackTarget =
 
 @Suite struct LashTests {
     @Test func heldOffLashOffersOneMF() throws {
-        let race = try attacked(try sideBySide(), .lash, dice: [1, 1, 3, 3])
+        let race = try attacked(try sideBySide(), .lash, dice: [2, 2])
         let blue = race.chariot(.blue)
         #expect(blue.stats.team.endurance == 39)
         #expect(blue.next.optionalBoost == 1 && blue.next.forcedBoost == 0)
     }
 
     @Test func winningLashForcesTheDifference() throws {
-        let race = try attacked(try sideBySide(), .lash, dice: [5, 5, 3, 3])
+        let race = try attacked(try sideBySide(), .lash, dice: [6, 3])
         let blue = race.chariot(.blue)
-        #expect(blue.stats.team.endurance == 36)
-        #expect(blue.next.forcedBoost == 4)
+        #expect(blue.stats.team.endurance == 37)
+        #expect(blue.next.forcedBoost == 3)
     }
 
     @Test func lashBoostCountsInTheNextPhase() throws {

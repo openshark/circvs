@@ -20,7 +20,8 @@ public enum LashFactorChart {
         "S M — W M B — M B B",
     ]
 
-    private static let table: [[LashResult]] = rows.map { row in
+    /// Rows are rolls 2 to 12, columns are factors -4 to +5.
+    public static let table: [[LashResult]] = rows.map { row in
         row.split(separator: " ").map { code in
             switch code {
             case "B": .brake
@@ -46,30 +47,45 @@ public enum CarDamage: String, Codable, Sendable {
     case attacker, both, none, defender
 }
 
+/// One row of a range table: every total from `low` to `high` gives `result`; nil is open-ended.
+public struct Band<Result: Codable & Sendable & Equatable>: Codable, Sendable, Equatable {
+    public var low: Int?
+    public var high: Int?
+    public var result: Result
+
+    func contains(_ total: Int) -> Bool {
+        (low.map { total >= $0 } ?? true) && (high.map { total <= $0 } ?? true)
+    }
+}
+
 /// 9.5.4: three dice plus attacker CDM minus defender CDM.
 public enum CarDamageTable {
+    public static let bands: [Band<CarDamage>] = [
+        Band(low: nil, high: 6, result: .attacker),
+        Band(low: 7, high: 9, result: .both),
+        Band(low: 10, high: 12, result: .none),
+        Band(low: 13, high: nil, result: .defender),
+    ]
+
     public static func result(total: Int) -> CarDamage {
-        switch total {
-        case ...6: .attacker
-        case 7...9: .both
-        case 10...12: .none
-        default: .defender
-        }
+        bands.first { $0.contains(total) }!.result
     }
 }
 
 /// 9.5.5: two dice, plus 3 if the opposing car is heavy, minus 3 if light.
 public enum WheelDamageChart {
+    public static let bands: [Band<Int>] = [
+        Band(low: nil, high: 4, result: 1),
+        Band(low: 5, high: 7, result: 2),
+        Band(low: 8, high: 9, result: 3),
+        Band(low: 10, high: 11, result: 4),
+        Band(low: 12, high: 12, result: 5),
+        Band(low: 13, high: 13, result: 6),
+        Band(low: 14, high: 14, result: 7),
+        Band(low: 15, high: nil, result: 8),
+    ]
+
     public static func points(roll: Int) -> Int {
-        switch roll {
-        case ...4: 1
-        case 5...7: 2
-        case 8...9: 3
-        case 10...11: 4
-        case 12: 5
-        case 13: 6
-        case 14: 7
-        default: 8
-        }
+        bands.first { $0.contains(roll) }!.result
     }
 }

@@ -1,6 +1,6 @@
 # Rulings
 
-Data and readings that settle what the rulebook text leaves open. Each entry names its rule and source.
+Data and readings that settle what the rulebook text leaves open. Each entry names its rule and source. Where the rulebook is ambiguous, [player-notes.md](player-notes.md) decides (ttt, 2026-12-09).
 
 ## 3.6 Preparation Point Performance Chart
 
@@ -78,7 +78,8 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 
 - Attacks are made between plotted steps: the path so far is committed, then the attack is announced. The defender answers before any die is rolled.
 - Beside (9.2): the attacker's car square shares a span with the defender's team or car square in the next lane, and is parallel to it or partly ahead, never partly behind. On a straight that means directly abreast.
-- Lash team (9.4.1) gives no dice count: two dice each plus CDM, as in 9.4.2 (ttt, 2026-12-09).
+- Lash team (9.4.1): one die each plus CDM. Lash driver (9.4.2): two dice each for the factor, then two dice on the chart (ttt, 2026-12-09).
+- Lash MF (9.4.1) land on the defender's next movement phase. If they have not moved yet this turn, that is this turn, on top of the Turn Speed already written, and it can push them over a corner's safe speed. If they have moved, it is next turn and they can write a lower speed to absorb it. Ways out mid-move: spend MFs on lane changes, brake (one endurance per MF, 6.6), or brake or evade when the attack is declared (ttt, 2026-12-09).
 - Defensive brake (6.6.2) needs two endurance. Defensive evasion is a normal lane change (9.3.1). It is refused when the move to the inside is banned (7.3.3 S), or when it would take the chariot over a corner's safe speed while straining is barred or endurance is gone.
 - Speed for a forced or defensive move to the inside (9.3.1.2, 9.4.3 S) is the MFs the chariot used in its last movement phase; during its own phase it is the current phase speed.
 - Combat effects on the next movement phase (evasion cost, M and W losses, 9.6.3) lower the speed available, capped by the written Turn Speed. Lash gains are added on top. A forced gain is always taken. A gain the defender earned by holding off a lash is offered when it begins to move.

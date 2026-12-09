@@ -31,6 +31,16 @@ public func configure(_ app: Application) async throws {
     app.migrations.add(CreateRaceRecords())
     try await app.autoMigrate()
 
+    app.middleware.use(RevalidateMiddleware())
     app.middleware.use(FileMiddleware(publicDirectory: app.directory.publicDirectory, defaultFile: "index.html"))
     try await routes(app)
+}
+
+/// Browsers otherwise reuse cached modules after a deploy, mixing old and new scripts.
+struct RevalidateMiddleware: AsyncMiddleware {
+    func respond(to req: Request, chainingTo next: any AsyncResponder) async throws -> Response {
+        let res = try await next.respond(to: req)
+        if !req.url.path.hasPrefix("/api/") { res.headers.replaceOrAdd(name: .cacheControl, value: "no-cache") }
+        return res
+    }
 }
