@@ -1,0 +1,23 @@
+import { driverCell, CAR_LETTER, health, enduranceCell, wheelsCell, modifierTag } from "./chariots.js";
+
+/// Tier 1 of the tables plan: the moving chariot's race log, always in view.
+export function raceLog(c, phase, turn) {
+  const s = c.stats;
+  const horses = s.team.horses.map((h, i) => {
+    const left = Math.max(h.speed - h.damage, 0);
+    return `<span class="horse hp-${health(left, h.speed)}" title="Horse ${i + 1}: ${left} of ${h.speed}">${left}${h.damage ? `<small>/${h.speed}</small>` : ""}</span>`;
+  }).join("");
+  const bans = [];
+  if ((c.noStrainThroughTurn ?? 0) >= turn || s.driver.currentModifier < 0) bans.push("no straining");
+  if ((c.noInsideThroughTurn ?? 0) >= turn) bans.push("no moving in");
+  const rows = [
+    ["Turn speed", phase ? `${phase.turnSpeed}${phase.strainAdded ? ` + ${phase.strainAdded} whip` : ""}` : "–"],
+    ["Endurance", `${enduranceCell(s.team)}${c.exhausted ? " (spent)" : ""}`],
+    ["Driver", `${driverCell(s.driver)} · CDM ${modifierTag(s.driver.currentModifier)}`],
+    ["Horses", horses + (s.team.fatigue ? ` <small>−${s.team.fatigue} tired</small>` : "")],
+    ["Car", `<span class="car-type car-${s.car.type}">${CAR_LETTER[s.car.type]}</span> · wheels ${wheelsCell(s.car)}`],
+    ["Whip", s.driver.hasWhip ? "yes" : "lost"],
+  ];
+  if (bans.length) rows.push(["This turn", bans.join(", ")]);
+  return `<dl class="race-log faction-${c.faction}">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
+}

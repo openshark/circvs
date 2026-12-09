@@ -37,9 +37,13 @@ struct RaceView: Content {
     var canStrain: Bool
     var options: [MoveOption]
     var markers: LapMarkers
-    var recentEvents: [RaceEvent]
+    var events: [RaceEvent]
+    var eventCount: Int
+    var forecasts: [StrainForecast]
+    var outcome: CommitOutcome?
 
-    init(_ race: Race) {
+    /// `since`: events from that index; a preview's strain checks become forecasts.
+    init(_ race: Race, since: Int? = nil, outcome: CommitOutcome? = nil) {
         turn = race.turn
         switch race.stage {
         case .orders: stage = Stage(kind: "orders")
@@ -53,8 +57,25 @@ struct RaceView: Content {
         if case .awaitingStart(let f) = race.stage { canStrain = race.canStrain(f) } else { canStrain = false }
         options = race.options()
         markers = race.markers
-        recentEvents = Array(race.events.suffix(12))
+        let from = since ?? max(race.events.count - 12, 0)
+        events = Array(race.events[from...])
+        eventCount = race.events.count
+        self.outcome = outcome
+        forecasts = events.compactMap { event in
+            guard case .cornerStrain(let f, let square, let points, let lost, nil, nil) = event else { return nil }
+            let odds = CornerStrainChart.odds(points: points, modifier: race.chariot(f).stats.driver.currentModifier)
+            return StrainForecast(square: square, points: points, enduranceLost: lost,
+                                  flipChance: odds[.flip] ?? 0, effectChance: 1 - (odds[.none] ?? 0))
+        }
     }
+}
+
+struct StrainForecast: Content {
+    var square: SquareID
+    var points: Int
+    var enduranceLost: Int
+    var flipChance: Double
+    var effectChance: Double
 }
 
 struct PathRequest: Content {
@@ -113,21 +134,19 @@ actor DemoRace {
 
     /// Where the plotted path leaves the chariot, and the legal next steps from there.
     func preview(_ path: [MoveAction]) throws -> RaceView {
-        var trial = race
-        try trial.commit(path)
-        return RaceView(trial)
+        RaceView(try race.preview(path), since: race.events.count)
     }
 
     func route(from path: [MoveAction], to square: SquareID) throws -> RouteResponse {
-        var trial = race
-        try trial.commit(path)
+        let trial = try race.preview(path)
         guard let extra = trial.route(to: square) else { throw Abort(.unprocessableEntity, reason: "No route there this move") }
         return RouteResponse(path: path + extra)
     }
 
     func commit(_ path: [MoveAction]) throws -> RaceView {
-        try race.commit(path)
-        return view
+        let before = race.events.count
+        let outcome = try race.commit(path, dice: &dice)
+        return RaceView(race, since: before, outcome: outcome)
     }
 }
 

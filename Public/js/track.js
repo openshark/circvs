@@ -57,8 +57,9 @@ function bounds(shapes) {
 export function drawTrack(svg, track) {
   svg.replaceChildren();
   const b = bounds(track.squares.map((s) => s.shape));
-  const pad = 2.5;
-  svg.setAttribute("viewBox", `${b.minX - pad} ${b.minY - pad} ${b.maxX - b.minX + 2 * pad} ${b.maxY - b.minY + 2 * pad}`);
+  // Extra room on the left for the "Lane N" start labels.
+  const pad = 0.3, labelRoom = 2.3;
+  svg.setAttribute("viewBox", `${b.minX - pad - labelRoom} ${b.minY - pad} ${b.maxX - b.minX + 2 * pad + labelRoom} ${b.maxY - b.minY + 2 * pad}`);
 
   const spina = el("g");
   for (const shape of track.spina) spina.append(el("path", { d: shapePath(shape), class: "spina" }));

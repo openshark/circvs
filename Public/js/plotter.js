@@ -20,8 +20,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /// Builds a path one step at a time against server previews, then commits it (plan: Move input).
 export class MovePlotter {
-  constructor({ board, panel, track, view, show, onCommitted, onError }) {
-    Object.assign(this, { board, panel, track, show, onCommitted, onError });
+  constructor({ board, panel, track, view, show, top, onCommitted, onError }) {
+    Object.assign(this, { board, panel, track, show, top, onCommitted, onError });
     this.faction = view.stage.faction;
     this.start = view;
     this.preview = view;
@@ -119,8 +119,8 @@ export class MovePlotter {
   }
 
   clearMarks() {
-    for (const node of this.board.querySelectorAll(".option, .path-step, .path-head")) {
-      node.classList.remove("option", "path-step", "path-head");
+    for (const node of this.board.querySelectorAll(".option, .path-step, .path-head, .strain-risk")) {
+      node.classList.remove("option", "path-step", "path-head", "strain-risk");
     }
   }
 
@@ -139,22 +139,31 @@ export class MovePlotter {
     if (!this.done) {
       for (const o of this.preview.options) if (o.action.type !== "brake") this.mark(o.team, "option");
     }
+    const forecasts = this.path.length ? this.preview.forecasts : [];
+    for (const f of forecasts) this.mark(f.square, "strain-risk");
+    const flips = this.path.length ? this.preview.events.filter((e) => e.flipped) : [];
+    const pct = (x) => `${Math.round(x * 100)}%`;
+    const risk = forecasts.map((f) => `<li>Lane ${this.track.squares[f.square].lane} corner: ${f.points} strain points,
+      −${f.enduranceLost} endurance · flip ${pct(f.flipChance)} · any effect ${pct(f.effectChance)}</li>`).join("")
+      + flips.map(() => `<li class="danger">This path flips the chariot</li>`).join("");
+    const view = this.done ? this.start : this.preview;
 
     const phase = this.preview.phase ?? this.start.phase;
     const left = this.done ? 0 : phase.remaining;
     const extras = this.done ? [] : this.preview.options.filter((o) => o.action.type === "sideslip" || same(o.action, { type: "brake", count: 1 }));
     const f = this.faction;
-    this.panel.innerHTML = `<h2 class="faction-${f}"><span class="swatch"></span>${f} moving</h2>
+    this.panel.innerHTML = this.top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${f} moving</h2>
       <p class="mf"><strong>${left}</strong> of ${this.start.phase.turnSpeed + this.start.phase.strainAdded} movement factors left</p>
       ${this.start.phase.standingStartRoll ? `<p class="hint">Standing start: −${this.start.phase.standingStartRoll}</p>` : ""}
       ${this.start.phase.strainRoll ? `<p class="hint">Whipped: +${this.start.phase.strainAdded}</p>` : ""}
       <ol class="steps">${this.path.map((a) => `<li>${LABEL[a.type](a)} <span class="cost">${cost(a)}</span></li>`).join("")}</ol>
+      ${risk ? `<ul class="risk">${risk}</ul>` : ""}
       <p class="hint">Click a highlighted square, or ↑ ← →. Click your team or Backspace to undo. Enter commits.</p>
       <div class="actions">
         ${extras.map((o, i) => `<button type="button" data-extra="${i}">${LABEL[o.action.type](o.action)} (${cost(o.action)})</button>`).join("")}
         <button type="button" id="undo" ${this.path.length ? "" : "disabled"}>Undo</button>
         <button type="button" id="commit" ${this.done ? "" : "disabled"}>Commit move</button>
-      </div>`;
+      </div></div>`;
     this.panel.querySelectorAll("[data-extra]").forEach((b) =>
       b.addEventListener("click", () => this.serial(() => this.push(extras[Number(b.dataset.extra)].action))));
     this.panel.querySelector("#undo").addEventListener("click", () => this.serial(() => this.undo()));
