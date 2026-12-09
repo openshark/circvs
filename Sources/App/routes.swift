@@ -3,12 +3,16 @@ import Vapor
 
 extension Track: Content {}
 
-func routes(_ app: Application) throws {
+func routes(_ app: Application) async throws {
     app.get("health") { _ in "ok" }
 
     demoRoutes(app)
-    demoRaceRoutes(app, demos: DemoRaces())
-    roomRoutes(app, registry: RoomRegistry())
+    let store = RaceStore(db: app.db)
+    let demos = DemoRaces(store: store), registry = RoomRegistry(store: store)
+    let restored = (rooms: try await registry.restore(), demos: try await demos.restore())
+    app.logger.notice("Restored \(restored.rooms) rooms and \(restored.demos) demo races")
+    demoRaceRoutes(app, demos: demos)
+    roomRoutes(app, registry: registry)
 
     let tracks = app.grouped("api", "tracks")
     tracks.get { _ in Tracks.all.map { TrackSummary(id: $0.id, name: $0.name) } }

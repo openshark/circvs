@@ -26,8 +26,9 @@ public func configure(_ app: Application) async throws {
         app.databases.use(.sqlite(.file(path)), as: .sqlite)
     }
     app.migrations.add(CreatePlayers())
+    app.migrations.add(CreateSavedRaces())
     try await app.autoMigrate()
 
     app.middleware.use(FileMiddleware(publicDirectory: app.directory.publicDirectory, defaultFile: "index.html"))
-    try routes(app)
+    try await routes(app)
 }
