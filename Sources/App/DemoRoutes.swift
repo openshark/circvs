@@ -143,7 +143,7 @@ actor DemoRace {
         return view
     }
 
-    func begin(strain: Bool, boost: Bool) throws -> RaceView {
+    func begin(strain: Bool, boost: Bool = false) throws -> RaceView {
         let before = race.events.count
         try race.beginMove(strain: strain, boost: boost, dice: &dice)
         return RaceView(race, since: before)
