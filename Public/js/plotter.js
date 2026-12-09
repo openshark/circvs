@@ -1,4 +1,5 @@
 import { api } from "./api.js";
+import { TARGET } from "./events.js";
 
 const LABEL = {
   forward: () => "Forward",
@@ -73,9 +74,22 @@ export class MovePlotter {
   }
 
   async commit() {
-    if (!this.done) return;
+    if (!this.done && !this.path.length) return;
     try {
       this.onCommitted(await api.commit(this.path));
+    } catch (err) {
+      this.onError(err);
+    }
+  }
+
+  /// Attacks happen where the chariot is, so the plotted path is committed first.
+  async attack(option, kind) {
+    try {
+      if (this.path.length) {
+        const view = await api.commit(this.path);
+        if (view.outcome?.interrupted) return this.onCommitted(view);
+      }
+      this.onCommitted(await api.attack(option.defender, kind, option.target));
     } catch (err) {
       this.onError(err);
     }
@@ -119,8 +133,8 @@ export class MovePlotter {
   }
 
   clearMarks() {
-    for (const node of this.board.querySelectorAll(".option, .path-step, .path-head, .strain-risk")) {
-      node.classList.remove("option", "path-step", "path-head", "strain-risk");
+    for (const node of this.board.querySelectorAll(".option, .path-step, .path-head, .strain-risk, .attack-target")) {
+      node.classList.remove("option", "path-step", "path-head", "strain-risk", "attack-target");
     }
   }
 
@@ -147,25 +161,37 @@ export class MovePlotter {
       −${f.enduranceLost} endurance · flip ${pct(f.flipChance)} · any effect ${pct(f.effectChance)}</li>`).join("")
       + flips.map(() => `<li class="danger">This path flips the chariot</li>`).join("");
     const view = this.done ? this.start : this.preview;
+    const attacks = this.done ? [] : this.preview.attackOptions;
+    for (const o of attacks) {
+      const d = this.preview.chariots.find((c) => c.faction === o.defender);
+      this.mark(o.target === "team" ? d.team : d.car, "attack-target");
+    }
+    const attackButtons = attacks.flatMap((o) => o.kinds.map((k) =>
+      `<button type="button" class="attack" data-attack="${attacks.indexOf(o)}" data-kind="${k}">
+        ${k === "lash" ? "Lash" : "Ram"} ${o.defender}'s ${k === "lash" && o.target === "car" ? "driver" : TARGET[o.target]}</button>`)).join("");
 
     const phase = this.preview.phase ?? this.start.phase;
     const left = this.done ? 0 : phase.remaining;
     const extras = this.done ? [] : this.preview.options.filter((o) => o.action.type === "sideslip" || same(o.action, { type: "brake", count: 1 }));
     const f = this.faction;
     this.panel.innerHTML = this.top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${f} moving</h2>
-      <p class="mf"><strong>${left}</strong> of ${this.start.phase.turnSpeed + this.start.phase.strainAdded} movement factors left</p>
+      <p class="mf"><strong>${left}</strong> of ${this.start.phase.turnSpeed + this.start.phase.strainAdded + this.start.phase.lashAdded} movement factors left</p>
+      ${this.start.phase.lashAdded ? `<p class="hint">Lashed: +${this.start.phase.lashAdded}</p>` : ""}
       ${this.start.phase.standingStartRoll ? `<p class="hint">Standing start: −${this.start.phase.standingStartRoll}</p>` : ""}
       ${this.start.phase.strainRoll ? `<p class="hint">Whipped: +${this.start.phase.strainAdded}</p>` : ""}
       <ol class="steps">${this.path.map((a) => `<li>${LABEL[a.type](a)} <span class="cost">${cost(a)}</span></li>`).join("")}</ol>
       ${risk ? `<ul class="risk">${risk}</ul>` : ""}
       <p class="hint">Click a highlighted square, or ↑ ← →. Click your team or Backspace to undo. Enter commits.</p>
+      ${attackButtons ? `<div class="actions attacks"><span class="hint">Attack (1 MF):</span> ${attackButtons}</div>` : ""}
       <div class="actions">
         ${extras.map((o, i) => `<button type="button" data-extra="${i}">${LABEL[o.action.type](o.action)} (${cost(o.action)})</button>`).join("")}
         <button type="button" id="undo" ${this.path.length ? "" : "disabled"}>Undo</button>
-        <button type="button" id="commit" ${this.done ? "" : "disabled"}>Commit move</button>
+        <button type="button" id="commit" ${this.done || this.path.length ? "" : "disabled"}>${this.done ? "Commit move" : "Commit so far"}</button>
       </div></div>`;
     this.panel.querySelectorAll("[data-extra]").forEach((b) =>
       b.addEventListener("click", () => this.serial(() => this.push(extras[Number(b.dataset.extra)].action))));
+    this.panel.querySelectorAll("[data-attack]").forEach((b) =>
+      b.addEventListener("click", () => this.serial(() => this.attack(attacks[Number(b.dataset.attack)], b.dataset.kind))));
     this.panel.querySelector("#undo").addEventListener("click", () => this.serial(() => this.undo()));
     this.panel.querySelector("#commit").addEventListener("click", () => this.serial(() => this.commit()));
   }

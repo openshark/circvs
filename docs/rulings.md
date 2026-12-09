@@ -61,7 +61,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Blocked (6.7.1): the square ahead of the team holds a team or car. That also rules out both lane changes, which begin with that step forward.
 - Sideslip (6.7.3) is allowed only while blocked. The rule's other case, showing that you would otherwise be forced into a blocked position later in the turn, is not enforced yet; play-testing decides whether it is needed.
 - Sideslip target in a corner: the parallel square beside the team if there is one, else the furthest-forward square partially behind it.
-- A chariot that cannot spend its remaining MFs (6.7.4) loses all remaining endurance and its phase ends; the involuntary ram on it comes with combat (milestone 5).
+- A chariot that cannot spend its remaining MFs (6.7.4) loses all remaining endurance, then takes an involuntary ram on its horses from the chariot ahead before its phase ends.
 - Lane changes into the spina or outer wall (6.4.4) flip the chariot. Until flips exist (milestone 4) they are refused.
 
 ## Corners and endurance (6.5.1, 7, 8)
@@ -73,4 +73,15 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - While straining is banned (J, SS, negative CDM), moves that would need a new strain check are refused. An exhausted chariot with CDM 0 or more may still take a corner too fast and flips (8.4.1); with a negative CDM the move is refused instead.
 - Running out of endurance lowers both the permanent driver modifier and the CDM by one at once (8.4.4); the team loses one speed at the start of each later turn (8.4.3).
 - Damaged wheels are checked at the start of a phase of 14 or more MFs (after the standing-start and whip dice) and with every corner strain check (7.4.1).
-- Not yet: a dead horse stops the chariot until cut free, and involuntary rams are logged but not resolved. Both come with combat (milestone 5).
+
+## Combat (9)
+
+- Attacks are made between plotted steps: the path so far is committed, then the attack is announced. The defender answers before any die is rolled.
+- Beside (9.2): the attacker's car square shares a span with the defender's team or car square in the next lane, and is parallel to it or partly ahead, never partly behind. On a straight that means directly abreast.
+- Lash team (9.4.1) gives no dice count: two dice each plus CDM, as in 9.4.2 (ttt, 2026-12-09).
+- Defensive brake (6.6.2) needs two endurance. Defensive evasion is a normal lane change (9.3.1). It is refused when the move to the inside is banned (7.3.3 S), or when it would take the chariot over a corner's safe speed while straining is barred or endurance is gone.
+- Speed for a forced or defensive move to the inside (9.3.1.2, 9.4.3 S) is the MFs the chariot used in its last movement phase; during its own phase it is the current phase speed.
+- Combat effects on the next movement phase (evasion cost, M and W losses, 9.6.3) lower the speed available, capped by the written Turn Speed. Lash gains are added on top. A forced gain is always taken. A gain the defender earned by holding off a lash is offered when it begins to move.
+- Involuntary rams (9.6): when the forced chariot's car would enter an occupied square, its car rams whatever is there (9.6.2, with the CDM penalty). Otherwise its team ran into the other chariot, which counts as the other car ramming its horses (9.6.1, also used when team meets team). The forced chariot loses one speed next phase (9.6.3). A ram from the chariot ahead of a stuck chariot (6.7.4) carries no penalty, and the defender picks the horse.
+- Wounds (9.4.3 W): the modifier drops once when half or more of the hit boxes are gone, and once more at one third or fewer left. The current modifier drops with it.
+- Dead horses (9.5.2, 9.5.3): a death stops the chariot for the rest of its phase. Cutting free is rolled automatically at the start of the next movement phase. One dead horse is removed per success, and the next horse becomes the outside one. A forced brake (lash B) on a chariot held by a dead horse costs its two endurance without moving.

@@ -180,6 +180,13 @@ private func moving(_ chariots: [RaceChariot], speeds: [Faction: Int], turn: Int
         try r.perform(.brake(1))
         #expect(r.chariot(.red).stats.team.endurance == 0)
         #expect(r.events.contains(.stuck(.red, enduranceLost: 0)))
+        // 6.7.4: the chariot ahead rams the stuck team; red picks the horse (9.6.1).
+        let ram = try #require(r.currentPhase?.pendingAttack)
+        #expect(ram.attacker == .blue && ram.defender == .red && ram.target == .team && ram.fromAhead)
+        #expect(r.defenceOptions() == [.hold])
+        var roll = ScriptedDice([3, 3])
+        try r.defend(.hold, horse: 2, dice: &roll)
+        #expect(r.chariot(.red).stats.team.horses[2].damage == 1)
         #expect(r.currentPhase == nil)
     }
 }

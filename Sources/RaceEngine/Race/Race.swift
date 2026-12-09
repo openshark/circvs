@@ -17,6 +17,18 @@ public struct RaceChariot: Codable, Sendable, Hashable {
     public var noInsideThroughTurn: Int?
     /// 8.4: endurance has run out.
     public var exhausted = false
+    /// MFs used in the chariot's last movement phase: the speed for forced inside moves (9.4.3 S).
+    public var lastSpeed = 0
+    public var next = NextPhase()
+    /// 9.5.2: no attacking, braking or evading in a turn spent cutting a horse free.
+    public var cutFreeTurn: Int?
+}
+
+/// Combat effects on the chariot's coming movement phase (9.3.1.1, 9.4.1, 9.4.3 M, 9.6.3).
+public struct NextPhase: Codable, Sendable, Hashable {
+    public var speedLoss = 0
+    public var forcedBoost = 0
+    public var optionalBoost = 0
 }
 
 public struct StrainCheck: Codable, Sendable, Hashable {
@@ -26,7 +38,7 @@ public struct StrainCheck: Codable, Sendable, Hashable {
 }
 
 public enum FlipCause: String, Codable, Sendable {
-    case cornerStrain, wall, exhaustedInCorner, wheel
+    case cornerStrain, wall, exhaustedInCorner, wheel, driverDown
 }
 
 public enum MoveAction: Sendable, Hashable {
@@ -84,8 +96,10 @@ public struct MovementPhase: Codable, Sendable, Hashable {
     public var standingStartRoll: Int?
     public var strainRoll: Int?
     public var strainAdded = 0
-    /// Turn Speed plus MFs added by straining: compared with corner safe speeds (6.5.1.1, 7.3.1).
-    public var totalSpeed: Int { turnSpeed + strainAdded }
+    /// 9.4.1: MFs gained from enemy lashes.
+    public var lashAdded = 0
+    /// Turn Speed plus MFs added by straining or lashes (6.5.1.1, 7.3.1).
+    public var totalSpeed: Int { turnSpeed + strainAdded + lashAdded }
     public var remaining: Int
     public var used = 0
     public var path: [SquareID]
@@ -94,6 +108,11 @@ public struct MovementPhase: Codable, Sendable, Hashable {
     public var cornerStrainLoss = 0
     /// A corner strain check waiting for its dice.
     public var pendingCheck: StrainCheck?
+    /// 9.1.4: car squares already attacked from.
+    public var attackedFrom: [SquareID] = []
+    /// Announced and waiting for the defender's choice (9.3).
+    public var pendingAttack: Attack?
+    public var cuttingFree = false
 
     /// MFs this phase will actually use: the strain chart compares this with the safe speed.
     public var speed: Int { used + remaining }
@@ -117,7 +136,19 @@ public enum RaceEvent: Codable, Sendable, Hashable {
     case jostled(Faction, modifier: Int)
     case horseInjured(Faction, horse: Int, roll: Int, points: Int, dead: Bool, enduranceLost: Int)
     case wheelCheck(Faction, left: Bool, roll: Int, damage: Int)
-    case involuntaryRam(Faction, against: Faction, modifierPenalty: Int)
+    case attacked(Attack)
+    case defended(Faction, Defence, attackerTotal: Int?, defenderTotal: Int?, succeeded: Bool)
+    case braked(Faction, team: SquareID, car: SquareID)
+    case evaded(Faction, team: SquareID, car: SquareID)
+    case lashedTeam(Faction, attackerTotal: Int, defenderTotal: Int, enduranceLost: Int, boost: Int, forced: Bool)
+    case lashedDriver(Faction, factor: Int, roll: Int, result: LashResult)
+    case swerved(Faction, team: SquareID, car: SquareID)
+    case movementLoss(Faction, roll: Int)
+    case wounded(Faction, hitsLeft: Int, modifier: Int)
+    case whipGrabbed(Faction, keptBy: Faction?)
+    case carRam(Faction, total: Int, result: CarDamage)
+    case wheelDamaged(Faction, left: Bool, roll: Int, points: Int)
+    case cutFree(Faction, roll: Int, success: Bool)
     case exhausted(Faction)
     case flipped(Faction, FlipCause)
     case phaseEnded(Faction)
@@ -148,15 +179,19 @@ public struct Race: Codable, Sendable {
         case strainCheckPending
         case strainBanned
         case insideBanned
+        case attackPending
+        case cannotAttack
+        case notDefender
+        case cannotDefend
     }
 
     public let track: Track
-    public private(set) var chariots: [RaceChariot]
+    public internal(set) var chariots: [RaceChariot]
     public private(set) var turn = 1
-    public private(set) var stage = Stage.orders
+    public internal(set) var stage = Stage.orders
     public private(set) var order: [Faction] = []
     public private(set) var markers: LapMarkers
-    public private(set) var events: [RaceEvent] = []
+    public internal(set) var events: [RaceEvent] = []
     private var orders: [Faction: Int] = [:]
 
     public init(setup: RaceSetup, track: Track) {
@@ -180,7 +215,7 @@ public struct Race: Codable, Sendable {
         chariots.first { $0.faction == faction }!
     }
 
-    private func index(of faction: Faction) -> Int {
+    func index(of faction: Faction) -> Int {
         chariots.firstIndex { $0.faction == faction }!
     }
 
@@ -232,11 +267,20 @@ public struct Race: Codable, Sendable {
     }
 
     /// Straining is announced before any die is seen (6.5.2.2, first-turn special rule).
-    public mutating func beginMove(strain: Bool, dice: inout some Dice) throws {
+    /// `boost`: take the MF a held-off lash offers (9.4.1).
+    public mutating func beginMove(strain: Bool, boost: Bool = false, dice: inout some Dice) throws {
         guard case .awaitingStart(let faction) = stage else { throw Failure.wrongStage }
-        if strain, !canStrain(faction) { throw Failure.cannotStrain }
         let i = index(of: faction)
-        var phase = MovementPhase(faction: faction, turnSpeed: orders[faction]!, remaining: 0, path: [chariots[i].team])
+        let cutting = chariots[i].stats.team.hasDeadHorse
+        if strain, cutting || !canStrain(faction) { throw Failure.cannotStrain }
+        // 9.5.1, 9.4.3: injuries since the order was written cap it.
+        let written = min(orders[faction]!, chariots[i].stats.maximumTurnSpeed)
+        var phase = MovementPhase(faction: faction, turnSpeed: written, remaining: 0, path: [chariots[i].team])
+        let next = chariots[i].next
+        chariots[i].next = NextPhase()
+        if next.speedLoss > 0 {
+            phase.turnSpeed = min(phase.turnSpeed, max(chariots[i].stats.maximumTurnSpeed - next.speedLoss, 0))
+        }
 
         // Ruling: the standing-start die comes off the written Turn Speed, not below zero.
         if turn == 1 {
@@ -245,6 +289,7 @@ public struct Race: Codable, Sendable {
             phase.turnSpeed = max(phase.turnSpeed - roll, 0)
             events.append(.standingStart(faction, roll: roll))
         }
+        if cutting { cutFree(i, phase: &phase, dice: &dice) }
         if strain {
             let roll = dice.d6()
             let added = min(roll, chariots[i].stats.team.endurance)
@@ -253,6 +298,9 @@ public struct Race: Codable, Sendable {
             events.append(.strained(faction, roll: roll, added: added))
             loseEndurance(i, added)
         }
+        if !chariots[i].stats.team.hasDeadHorse {
+            phase.lashAdded = next.forcedBoost + (boost ? next.optionalBoost : 0)
+        }
         phase.remaining = phase.totalSpeed
         stage = .moving(phase)
         // 7.4.1: a damaged wheel is checked before a phase of 14 or more MFs.
@@ -260,16 +308,32 @@ public struct Race: Codable, Sendable {
         finishIfDone()
     }
 
+    /// 9.5.3: one die per live horse, less CDM, comes off the Turn Speed; below zero fails.
+    private mutating func cutFree(_ i: Int, phase: inout MovementPhase, dice: inout some Dice) {
+        phase.cuttingFree = true
+        chariots[i].cutFreeTurn = turn
+        let live = chariots[i].stats.team.horses.filter { !$0.isDead }.count
+        let roll = dice.roll(live)
+        let left = phase.turnSpeed - (roll - chariots[i].stats.driver.currentModifier)
+        events.append(.cutFree(chariots[i].faction, roll: roll, success: left >= 0))
+        guard left >= 0, let dead = chariots[i].stats.team.horses.firstIndex(where: \.isDead) else {
+            phase.turnSpeed = 0
+            return
+        }
+        chariots[i].stats.team.horses.remove(at: dead)
+        phase.turnSpeed = chariots[i].stats.team.hasDeadHorse ? 0 : left
+    }
+
     public var currentPhase: MovementPhase? {
         if case .moving(let phase) = stage { return phase }
         return nil
     }
 
-    private func occupant(_ id: SquareID, ignoring faction: Faction? = nil) -> Faction? {
+    func occupant(_ id: SquareID, ignoring faction: Faction? = nil) -> Faction? {
         racing.first { $0.faction != faction && ($0.team == id || $0.car == id) }?.faction
     }
 
-    private func isOccupied(_ id: SquareID, ignoring faction: Faction? = nil) -> Bool {
+    func isOccupied(_ id: SquareID, ignoring faction: Faction? = nil) -> Bool {
         occupant(id, ignoring: faction) != nil
     }
 
@@ -304,7 +368,7 @@ public struct Race: Codable, Sendable {
     }
 
     /// 6.7.3: in a corner, only a square totally beside or partially behind.
-    private func sideslipTarget(from id: SquareID, side: Track.Side) -> Square? {
+    func sideslipTarget(from id: SquareID, side: Track.Side) -> Square? {
         let candidates = track.beside(id, side: side)
         return candidates.first { track.relation(of: $0.id, to: id) == .parallel }
             ?? candidates.filter { track.relation(of: $0.id, to: id) == .partiallyBehind }.max { $0.span.mid < $1.span.mid }
@@ -318,12 +382,12 @@ public struct Race: Codable, Sendable {
         return .success((target.id, car))
     }
 
-    private func isWall(_ square: Square, _ side: Track.Side) -> Bool {
+    func isWall(_ square: Square, _ side: Track.Side) -> Bool {
         side == .inside ? square.lane == 1 : square.lane == track.laneCount
     }
 
     /// The corner square (team's or car's) that would need a new strain check (6.3.2, 7.2).
-    private func strainTrigger(team: SquareID, car: SquareID, phase: MovementPhase) -> (square: Square, safe: Int)? {
+    func strainTrigger(team: SquareID, car: SquareID, phase: MovementPhase) -> (square: Square, safe: Int)? {
         let corner = [team, car].map(track.square).filter { $0.safeSpeed != nil }
         guard let square = corner.min(by: { $0.safeSpeed! < $1.safeSpeed! }), let safe = square.safeSpeed,
               phase.speed > safe, safe < (phase.checkedSafeSpeed ?? .max)
@@ -334,9 +398,10 @@ public struct Race: Codable, Sendable {
     public func check(_ action: MoveAction) -> Failure? {
         guard let phase = currentPhase else { return .wrongStage }
         if phase.pendingCheck != nil { return .strainCheckPending }
+        if phase.pendingAttack != nil { return .attackPending }
         guard action.cost > 0, action.cost <= phase.remaining else { return .notEnoughMovement }
         let c = chariot(phase.faction)
-        if case .brake(let n) = action, c.stats.team.endurance < n { return .notEnoughEndurance }
+        if case .brake(let n) = action, c.stats.team.endurance < n || phase.cuttingFree { return .notEnoughEndurance }
         if action == .laneChange(.inside) || action == .sideslip(.inside), (c.noInsideThroughTurn ?? 0) >= turn {
             return .insideBanned
         }
@@ -475,61 +540,81 @@ public struct Race: Codable, Sendable {
         guard var phase = currentPhase, let check = phase.pendingCheck else { return .none }
         phase.pendingCheck = nil
         stage = .moving(phase)
-        let i = index(of: phase.faction)
+        let result = strainCheck(index(of: phase.faction), check, dice: &dice)
+        if currentPhase?.faction == phase.faction { finishIfDone() }
+        return result
+    }
+
+    /// 7.3.2, 7.3.3; also for chariots forced inside outside their own phase.
+    @discardableResult
+    mutating func strainCheck(_ i: Int, _ check: StrainCheck, dice: inout some Dice) -> CornerStrainResult {
+        let faction = chariots[i].faction
         // 7.4.1: a damaged wheel is also checked whenever the chariot strains in a corner.
         guard wheelChecks(i, dice: &dice) else { return .flip }
 
         let roll = dice.roll(3)
         let modifier = chariots[i].stats.driver.currentModifier
         let result = CornerStrainChart.result(points: check.points, column: CornerStrainChart.column(roll: roll, modifier: modifier))
-        events.append(.cornerStrain(phase.faction, square: check.square, points: check.points,
+        events.append(.cornerStrain(faction, square: check.square, points: check.points,
                                     enduranceLost: check.enduranceLost, roll: roll, result: result))
         switch result {
         case .none:
             break
         case .sideslip:
             chariots[i].noInsideThroughTurn = turn
-            guard forcedSideslip(i, lanes: 1) else { return result }
+            _ = forcedSideways(i, lanes: 1, side: .outside, swerve: false, dice: &dice)
         case .doubleSideslip:
             chariots[i].noInsideThroughTurn = turn
             chariots[i].noStrainThroughTurn = turn + 1
-            guard forcedSideslip(i, lanes: 2) else { return result }
+            _ = forcedSideways(i, lanes: 2, side: .outside, swerve: false, dice: &dice)
         case .jostle:
             chariots[i].stats.driver.currentModifier -= 3
             chariots[i].noStrainThroughTurn = turn
-            events.append(.jostled(phase.faction, modifier: chariots[i].stats.driver.currentModifier))
+            events.append(.jostled(faction, modifier: chariots[i].stats.driver.currentModifier))
             // 7.3.5.3: MFs over the new maximum are lost, except those already used.
             capSpeed(i, to: chariots[i].stats.maximumTurnSpeed)
         case .leftHorse, .rightHorse:
-            injureHorse(i, horse: result == .leftHorse ? 0 : 3, dice: &dice)
+            injureHorse(i, horse: result == .leftHorse ? 0 : chariots[i].stats.team.horses.count - 1, dice: &dice)
         case .flip:
             flip(i, .cornerStrain)
-            return result
         }
-        finishIfDone()
         return result
     }
 
-    private mutating func capSpeed(_ i: Int, to maximum: Int) {
+    mutating func capSpeed(_ i: Int, to maximum: Int) {
         guard var phase = currentPhase, phase.faction == chariots[i].faction else { return }
         phase.remaining = min(phase.remaining, max(maximum - phase.used, 0))
         stage = .moving(phase)
     }
 
-    /// 7.3.3 S/SS: free moves to the outside; 7.3.4 when they cannot be made. Returns false
-    /// if the chariot flipped.
-    private mutating func forcedSideslip(_ i: Int, lanes: Int) -> Bool {
+    /// 7.3.3 S/SS and 9.4.3 S: free sideways moves; 7.3.4 and 9.6 when blocked. A dead horse
+    /// holds the chariot still (9.5.2). Returns false if the chariot flipped.
+    mutating func forcedSideways(_ i: Int, lanes: Int, side: Track.Side, swerve: Bool, dice: inout some Dice) -> Bool {
         let faction = chariots[i].faction
+        guard !chariots[i].stats.team.hasDeadHorse else { return true }
         for lane in 1...lanes {
             let team = track.square(chariots[i].team)
-            if isWall(team, .outside) {
+            if isWall(team, side) {
                 flip(i, .wall)
                 return false
             }
-            guard let target = sideslipTarget(from: team.id, side: .outside), let car = target.previous else { return true }
-            if let blocker = occupant(target.id, ignoring: faction) ?? occupant(car, ignoring: faction) {
-                let penalty = lanes == 2 && lane == 1 ? -6 : -3
-                events.append(.involuntaryRam(faction, against: blocker, modifierPenalty: penalty))
+            guard let target = sideslipTarget(from: team.id, side: side), let car = target.previous else { return true }
+            let carBlocker = occupant(car, ignoring: faction)
+            if let blocker = carBlocker ?? occupant(target.id, ignoring: faction) {
+                // 9.6.3: the forced chariot stays put and is slower next phase.
+                chariots[i].next.speedLoss += 1
+                let b = chariot(blocker)
+                if carBlocker != nil {
+                    // 9.6.2: our car into their team or car; 7.3.4 doubles the penalty if no lane was slipped.
+                    let penalty = lanes == 2 && lane == 1 ? -6 : -3
+                    announceInvoluntary(Attack(attacker: faction, defender: blocker, kind: .ram,
+                                               target: b.team == car ? .team : .car, side: side.opposite,
+                                               involuntary: true, modifierPenalty: penalty))
+                } else {
+                    // 9.6.1: our team into them, as if their car rammed our horses.
+                    announceInvoluntary(Attack(attacker: blocker, defender: faction, kind: .ram, target: .team,
+                                               side: side, involuntary: true))
+                }
                 return true
             }
             chariots[i].team = target.id
@@ -538,14 +623,16 @@ public struct Race: Codable, Sendable {
                 phase.path.append(target.id)
                 stage = .moving(phase)
             }
-            events.append(.forcedSideslip(faction, team: target.id, car: car))
+            events.append(swerve ? .swerved(faction, team: target.id, car: car) : .forcedSideslip(faction, team: target.id, car: car))
+            if side == .inside { forcedInsideStrain(i, dice: &dice) }
         }
         return true
     }
 
-    /// 9.5 table, 9.5.1, 9.5.2: injury to one horse; a dead horse costs endurance.
-    private mutating func injureHorse(_ i: Int, horse: Int, dice: inout some Dice) {
-        let roll = dice.roll(2)
+    /// 9.5 table, 9.5.1, 9.5.2: injury to one horse; a dead horse costs endurance and stops
+    /// the chariot until cut free.
+    mutating func injureHorse(_ i: Int, horse: Int, modifier: Int = 0, dice: inout some Dice) {
+        let roll = dice.roll(2) + modifier
         var team = chariots[i].stats.team
         let wasDead = team.horses[horse].isDead
         let points = min(HorseInjuryTable.points(roll: roll), team.horses[horse].speed - team.horses[horse].damage)
@@ -554,9 +641,10 @@ public struct Race: Codable, Sendable {
         chariots[i].stats.team.horses = team.horses
         var lost = 0
         if dead {
-            let deadCount = team.horses.filter(\.isDead).count
-            let fraction = [4, 3, 2][min(deadCount, 3) - 1]
+            chariots[i].stats.team.horsesLost += 1
+            let fraction = [4, 3, 2][min(chariots[i].stats.team.horsesLost, 3) - 1]
             lost = max(chariots[i].stats.team.endurance, 0) / fraction
+            capSpeed(i, to: 0)
         }
         events.append(.horseInjured(chariots[i].faction, horse: horse + 1, roll: roll, points: points, dead: dead, enduranceLost: lost))
         loseEndurance(i, lost)
@@ -571,26 +659,32 @@ public struct Race: Codable, Sendable {
         }
     }
 
-    /// 7.4.3: two dice per damaged wheel; over the damage is fine, equal adds one, under
-    /// loses the wheel. Returns false if the chariot flipped.
-    private mutating func wheelChecks(_ i: Int, dice: inout some Dice) -> Bool {
+    /// Every damaged wheel. Returns false if the chariot flipped.
+    mutating func wheelChecks(_ i: Int, dice: inout some Dice) -> Bool {
         for left in [true, false] {
             let damage = left ? chariots[i].stats.car.leftWheelDamage : chariots[i].stats.car.rightWheelDamage
             guard damage > 0 else { continue }
-            let roll = dice.roll(2)
-            events.append(.wheelCheck(chariots[i].faction, left: left, roll: roll, damage: damage))
-            if roll == damage {
-                if left { chariots[i].stats.car.leftWheelDamage += 1 } else { chariots[i].stats.car.rightWheelDamage += 1 }
-            } else if roll < damage {
-                flip(i, .wheel)
-                return false
-            }
+            guard wheelCheck(i, left: left, dice: &dice) else { return false }
+        }
+        return true
+    }
+
+    /// 7.4.3: two dice; over the damage is fine, equal adds one, under loses the wheel.
+    mutating func wheelCheck(_ i: Int, left: Bool, dice: inout some Dice) -> Bool {
+        let damage = left ? chariots[i].stats.car.leftWheelDamage : chariots[i].stats.car.rightWheelDamage
+        let roll = dice.roll(2)
+        events.append(.wheelCheck(chariots[i].faction, left: left, roll: roll, damage: damage))
+        if roll == damage {
+            if left { chariots[i].stats.car.leftWheelDamage += 1 } else { chariots[i].stats.car.rightWheelDamage += 1 }
+        } else if roll < damage {
+            flip(i, .wheel)
+            return false
         }
         return true
     }
 
     /// 8.4.4: the first time endurance runs out, the driver modifier drops by one for good.
-    private mutating func loseEndurance(_ i: Int, _ amount: Int) {
+    mutating func loseEndurance(_ i: Int, _ amount: Int) {
         guard amount > 0 else { return }
         chariots[i].stats.team.endurance -= amount
         if chariots[i].stats.team.endurance <= 0, !chariots[i].exhausted {
@@ -601,7 +695,8 @@ public struct Race: Codable, Sendable {
         }
     }
 
-    private mutating func flip(_ i: Int, _ cause: FlipCause) {
+    mutating func flip(_ i: Int, _ cause: FlipCause) {
+        guard chariots[i].status == .racing else { return }
         chariots[i].status = .flipped
         events.append(.flipped(chariots[i].faction, cause))
         if let phase = currentPhase, phase.faction == chariots[i].faction { endPhase(phase.faction) }
@@ -609,22 +704,27 @@ public struct Race: Codable, Sendable {
 
     /// 6.2.2: every MF must be spent. 6.7.4: a chariot that can neither move nor brake loses
     /// its remaining endurance and, if blocked, takes an involuntary ram from the chariot ahead.
-    private mutating func finishIfDone() {
-        guard let phase = currentPhase, phase.pendingCheck == nil else { return }
+    mutating func finishIfDone() {
+        guard var phase = currentPhase, phase.pendingCheck == nil, phase.pendingAttack == nil else { return }
         if phase.remaining > 0 {
             guard legalActions().isEmpty else { return }
             let i = index(of: phase.faction)
             let lost = max(chariots[i].stats.team.endurance, 0)
             events.append(.stuck(phase.faction, enduranceLost: lost))
             loseEndurance(i, lost)
+            phase.remaining = 0
+            stage = .moving(phase)
             if let ahead = occupant(track.square(chariots[i].team).next, ignoring: phase.faction) {
-                events.append(.involuntaryRam(ahead, against: phase.faction, modifierPenalty: 0))
+                announceInvoluntary(Attack(attacker: ahead, defender: phase.faction, kind: .ram, target: .team,
+                                           side: .outside, involuntary: true, fromAhead: true))
+                return
             }
         }
         endPhase(phase.faction)
     }
 
-    private mutating func endPhase(_ faction: Faction) {
+    mutating func endPhase(_ faction: Faction) {
+        if let phase = currentPhase, phase.faction == faction { chariots[index(of: faction)].lastSpeed = phase.used }
         events.append(.phaseEnded(faction))
         let next = (order.firstIndex(of: faction) ?? order.count) + 1
         if let mover = order.dropFirst(next).first(where: { chariot($0).status == .racing }) {

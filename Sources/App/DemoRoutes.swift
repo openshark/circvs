@@ -36,6 +36,8 @@ struct RaceView: Content {
     var phase: MovementPhase?
     var canStrain: Bool
     var options: [MoveOption]
+    var attackOptions: [AttackOption]
+    var defenceOptions: [Defence]
     var markers: LapMarkers
     var events: [RaceEvent]
     var eventCount: Int
@@ -56,6 +58,8 @@ struct RaceView: Content {
         phase = race.currentPhase
         if case .awaitingStart(let f) = race.stage { canStrain = race.canStrain(f) } else { canStrain = false }
         options = race.options()
+        attackOptions = race.attackOptions()
+        defenceOptions = race.defenceOptions()
         markers = race.markers
         let from = since ?? max(race.events.count - 12, 0)
         events = Array(race.events[from...])
@@ -97,6 +101,18 @@ struct RouteResponse: Content {
 
 struct BeginRequest: Content {
     var strain: Bool
+    var boost: Bool?
+}
+
+struct AttackRequest: Content {
+    var defender: Faction
+    var kind: AttackKind
+    var target: AttackTarget
+}
+
+struct DefendRequest: Content {
+    var defence: Defence
+    var horse: Int?
 }
 
 /// One hot-seat race for trying the rules before online play exists.
@@ -127,9 +143,22 @@ actor DemoRace {
         return view
     }
 
-    func begin(strain: Bool) throws -> RaceView {
-        try race.beginMove(strain: strain, dice: &dice)
-        return view
+    func begin(strain: Bool, boost: Bool = false) throws -> RaceView {
+        let before = race.events.count
+        try race.beginMove(strain: strain, boost: boost, dice: &dice)
+        return RaceView(race, since: before)
+    }
+
+    func attack(_ request: AttackRequest) throws -> RaceView {
+        let before = race.events.count
+        try race.attack(request.defender, kind: request.kind, target: request.target)
+        return RaceView(race, since: before)
+    }
+
+    func defend(_ request: DefendRequest) throws -> RaceView {
+        let before = race.events.count
+        try race.defend(request.defence, horse: request.horse, dice: &dice)
+        return RaceView(race, since: before)
     }
 
     /// Where the plotted path leaves the chariot, and the legal next steps from there.
@@ -164,7 +193,12 @@ func demoRaceRoutes(_ app: Application, demo: DemoRace) {
         return await demo.view
     }
     r.post("orders") { req in try await demo.orders(try req.content.decode(OrdersRequest.self).speeds) }
-    r.post("begin") { req in try await demo.begin(strain: try req.content.decode(BeginRequest.self).strain) }
+    r.post("begin") { req in
+        let body = try req.content.decode(BeginRequest.self)
+        return try await demo.begin(strain: body.strain, boost: body.boost ?? false)
+    }
+    r.post("attack") { req in try await demo.attack(try req.content.decode(AttackRequest.self)) }
+    r.post("defend") { req in try await demo.defend(try req.content.decode(DefendRequest.self)) }
     r.post("preview") { req in try await demo.preview(try req.content.decode(PathRequest.self).path) }
     r.post("route") { req in
         let body = try req.content.decode(RouteRequest.self)

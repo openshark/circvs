@@ -2,7 +2,7 @@ import { api } from "./api.js";
 import { drawTrack, setStartPhase } from "./track.js";
 import { drawChariots, drawLapMarkers, renderRoster } from "./chariots.js";
 import { MovePlotter } from "./plotter.js";
-import { resultCard } from "./events.js";
+import { resultCard, attackLine } from "./events.js";
 import { raceLog } from "./racelog.js";
 
 const status = document.getElementById("status");
@@ -16,8 +16,7 @@ let seen = null;
 let card = "";
 
 /// Result card for events since the last view, then the mover's race log.
-function top(view) {
-  const f = view.stage.faction;
+function top(view, f = view.stage.faction) {
   const c = f && view.chariots.find((x) => x.faction === f);
   return `<div class="live-info">${card}${c ? raceLog(c, view.phase, view.turn) : ""}</div>`;
 }
@@ -59,13 +58,47 @@ function renderOrders(view) {
 
 function renderAwaitingStart(view) {
   const f = view.stage.faction;
+  const c = view.chariots.find((x) => x.faction === f);
+  const n = c.next;
+  const dead = c.stats.team.horses.some((h) => h.damage >= h.speed);
+  const notes = [
+    view.turn === 1 && "standing start: a die comes off the Turn Speed",
+    dead && "a dead horse must be cut free first: one die per live horse, less CDM, comes off the Turn Speed",
+    n.speedLoss && `−${n.speedLoss} speed from combat`,
+    n.forcedBoost && `+${n.forcedBoost} MF forced by a lash`,
+  ].filter(Boolean);
   panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${f} to move</h2>
-    <p class="hint">Turn ${view.turn} · order ${view.order.join(", ")}${view.turn === 1 ? " · standing start: a die comes off the Turn Speed" : ""}</p>
+    <p class="hint">Turn ${view.turn} · order ${view.order.join(", ")}</p>
+    ${notes.map((x) => `<p class="hint">${x}</p>`).join("")}
+    ${n.optionalBoost ? `<label class="hint"><input type="checkbox" id="boost"> Take +${n.optionalBoost} MF from a held-off lash</label>` : ""}
     <button id="go" type="button">Move</button>
-    <button id="whip" type="button" ${view.canStrain ? "" : "disabled"}>Whip and move</button></div>`;
-  const begin = (strain) => api.begin(strain).then(refresh).catch(fail);
+    <button id="whip" type="button" ${view.canStrain && !dead ? "" : "disabled"}>Whip and move</button></div>`;
+  const begin = (strain) => api.begin(strain, panel.querySelector("#boost")?.checked ?? false).then(refresh).catch(fail);
   panel.querySelector("#go").addEventListener("click", () => begin(false));
   panel.querySelector("#whip").addEventListener("click", () => begin(true));
+}
+
+function renderDefence(view) {
+  const a = view.phase.pendingAttack;
+  const d = view.chariots.find((x) => x.faction === a.defender);
+  const pick = a.fromAhead
+    ? `<label class="hint">Horse to take it <select id="horse">${d.stats.team.horses.map((h, i) =>
+        `<option value="${i}">${i + 1} (${Math.max(h.speed - h.damage, 0)} left)</option>`).join("")}</select></label>` : "";
+  const help = {
+    hold: "take the attack",
+    brake: "back one square, −2 endurance",
+    evade: "lane change away, paid from the next move",
+  };
+  panel.innerHTML = top(view, a.defender) + `<div class="controls"><h2 class="faction-${a.defender}"><span class="swatch"></span>${a.defender} defends</h2>
+    <p>${attackLine(a)}.</p>
+    <p class="hint">Brake or evade needs 2 dice + CDM at least equal to the attacker's (9.3.2).</p>
+    ${pick}
+    <div class="actions">${view.defenceOptions.map((o) =>
+      `<button type="button" data-defence="${o}" title="${help[o]}">${o[0].toUpperCase() + o.slice(1)}</button>`).join("")}</div></div>`;
+  panel.querySelectorAll("[data-defence]").forEach((b) => b.addEventListener("click", () => {
+    const horse = panel.querySelector("#horse");
+    api.defend(b.dataset.defence, horse ? Number(horse.value) : undefined).then(refresh).catch(fail);
+  }));
 }
 
 async function refresh(view) {
@@ -77,6 +110,7 @@ async function refresh(view) {
   status.textContent = `${track.name} · turn ${view.turn}`;
   if (view.stage.kind === "orders") renderOrders(view);
   else if (view.stage.kind === "awaitingStart") renderAwaitingStart(view);
+  else if (view.phase.pendingAttack) renderDefence(view);
   else plotter = new MovePlotter({ board, panel, track, view, show, top, onCommitted: refresh, onError: fail });
 }
 
