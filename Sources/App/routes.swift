@@ -7,7 +7,7 @@ func routes(_ app: Application) throws {
     app.get("health") { _ in "ok" }
 
     demoRoutes(app)
-    demoRaceRoutes(app, demo: try DemoRace(seed: 1))
+    demoRaceRoutes(app, demos: DemoRaces())
     roomRoutes(app, registry: RoomRegistry())
 
     let tracks = app.grouped("api", "tracks")

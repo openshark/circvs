@@ -4,7 +4,7 @@ import Testing
 import VaporTesting
 
 /// A browser: keeps the guest cookie the server issues.
-private final class Client: @unchecked Sendable {
+final class Client: @unchecked Sendable {
     let app: Application
     var cookie: String?
 
@@ -26,7 +26,7 @@ private final class Client: @unchecked Sendable {
     }
 }
 
-private struct Empty: Encodable {}
+struct Empty: Encodable {}
 
 @Suite struct RoomTests {
     private func withApp(_ test: (Application) async throws -> Void) async throws {
@@ -102,5 +102,26 @@ private struct Empty: Encodable {}
         try await withApp { app in
             try await Client(app).call(.GET, "api/rooms/NOPE00", status: .notFound)
         }
+    }
+}
+
+@Suite struct DemoTests {
+    @Test func eachGuestHasTheirOwnDemoRace() async throws {
+        let app = try await Application.make(.testing)
+        do {
+            try await configure(app)
+            let ann = Client(app), bo = Client(app)
+            let a = try #require(try await ann.call(.POST, "api/demo/race?seed=7", Empty(), as: RaceView.self))
+            try await ann.call(.POST, "api/demo/race/orders",
+                               OrdersRequest(speeds: Dictionary(uniqueKeysWithValues: a.awaitingOrders.map { ($0.rawValue, 0) })),
+                               as: RaceView.self)
+            let b = try #require(try await bo.call(.GET, "api/demo/race", as: RaceView.self))
+            #expect(b.stage.kind == "orders" && b.awaitingOrders.count == 8)
+            #expect(try await ann.call(.GET, "api/demo/race", as: RaceView.self)?.stage.kind != "orders")
+        } catch {
+            try await app.asyncShutdown()
+            throw error
+        }
+        try await app.asyncShutdown()
     }
 }

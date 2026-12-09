@@ -12,6 +12,11 @@ public func configure(_ app: Application) async throws {
         }
     }
 
+    // Linux otherwise emits object keys in varying order.
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = .sortedKeys
+    ContentConfiguration.global.use(encoder: encoder, for: .json)
+
     if let url = Environment.get("DATABASE_URL") {
         try app.databases.use(.postgres(url: url), as: .psql)
     } else if app.environment == .testing {

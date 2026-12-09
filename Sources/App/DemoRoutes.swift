@@ -191,27 +191,43 @@ extension Race.Failure: AbortError {
     public var reason: String { "\(self)" }
 }
 
-func demoRaceRoutes(_ app: Application, demo: DemoRace) {
-    let r = app.grouped("api", "demo", "race")
-    r.get { _ in await demo.view }
+/// One hot-seat race per guest, so visitors and tabs of other players never move each other's race.
+actor DemoRaces {
+    private var races: [PlayerID: DemoRace] = [:]
+
+    func race(for player: PlayerID) throws -> DemoRace {
+        if let race = races[player] { return race }
+        let race = try DemoRace(seed: .random(in: 1...UInt64(UInt32.max)))
+        races[player] = race
+        return race
+    }
+}
+
+func demoRaceRoutes(_ app: Application, demos: DemoRaces) {
+    let r = app.grouped("api", "demo", "race").grouped(GuestMiddleware())
+    @Sendable func demo(_ req: Request) async throws -> DemoRace {
+        try await demos.race(for: req.player.member.id)
+    }
+    r.get { req in try await demo(req).view }
     r.post { req -> RaceView in
         let seed = req.query[UInt64.self, at: "seed"] ?? UInt64.random(in: 1...UInt64(UInt32.max))
-        try await demo.reset(seed: seed)
-        return await demo.view
+        let race = try await demo(req)
+        try await race.reset(seed: seed)
+        return await race.view
     }
-    r.post("orders") { req in try await demo.orders(try req.content.decode(OrdersRequest.self).speeds) }
+    r.post("orders") { req in try await demo(req).orders(try req.content.decode(OrdersRequest.self).speeds) }
     r.post("begin") { req in
         let body = try req.content.decode(BeginRequest.self)
-        return try await demo.begin(strain: body.strain, boost: body.boost ?? false)
+        return try await demo(req).begin(strain: body.strain, boost: body.boost ?? false)
     }
-    r.post("attack") { req in try await demo.attack(try req.content.decode(AttackRequest.self)) }
-    r.post("defend") { req in try await demo.defend(try req.content.decode(DefendRequest.self)) }
-    r.post("preview") { req in try await demo.preview(try req.content.decode(PathRequest.self).path) }
+    r.post("attack") { req in try await demo(req).attack(try req.content.decode(AttackRequest.self)) }
+    r.post("defend") { req in try await demo(req).defend(try req.content.decode(DefendRequest.self)) }
+    r.post("preview") { req in try await demo(req).preview(try req.content.decode(PathRequest.self).path) }
     r.post("route") { req in
         let body = try req.content.decode(RouteRequest.self)
-        return try await demo.route(from: body.path, to: body.to)
+        return try await demo(req).route(from: body.path, to: body.to)
     }
-    r.post("commit") { req in try await demo.commit(try req.content.decode(PathRequest.self).path) }
+    r.post("commit") { req in try await demo(req).commit(try req.content.decode(PathRequest.self).path) }
 }
 
 extension RaceSetup.Failure: AbortError {

@@ -58,8 +58,20 @@ function show(view) {
   })));
 }
 
-function fail(err) {
+let resyncing = false;
+
+/// A rejected action means this screen is stale (another tab, a lost response): reload the real state.
+async function fail(err) {
   status.textContent = err.message;
+  if (resyncing || !track) return;
+  resyncing = true;
+  try {
+    if (online()) await loadRoom();
+    else if (location.pathname === "/demo") await refresh();
+  } catch { /* keep the original message */ } finally {
+    resyncing = false;
+    status.textContent = err.message;
+  }
 }
 
 function renderOrders(view) {
@@ -76,7 +88,7 @@ function renderOrders(view) {
       const team = Math.max(c.stats.team.horses.reduce((t, h) => t + Math.max(h.speed - h.damage, 0), 0) - c.stats.team.fatigue, 0);
       const max = Math.max(team + c.stats.driver.currentModifier, 0);
       return `<label class="faction-${c.faction}"><span class="swatch"></span>${c.faction}
-        <input type="number" name="${c.faction}" min="0" max="${max}" value="${Math.min(max, 12)}"> / ${max}</label>`;
+        <input type="number" name="${c.faction}" min="0" max="${max}" value="${max}"> / ${max}</label>`;
     }).join("")}<button type="submit">Start turn</button></form></div>`;
   panel.querySelector("form").addEventListener("submit", async (e) => {
     e.preventDefault();
