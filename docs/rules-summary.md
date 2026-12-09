@@ -32,7 +32,7 @@ A tactical chariot race on an oval track drawn as a square grid: 8 lanes, two st
 
 Each corner lane has a printed safe speed (inner lanes slower). If a chariot's total speed for the turn exceeds it:
 - lose 1 endurance per point over, and
-- roll 3d6 − DM on the **Corner Strain chart** (points over vs. roll): no effect, sideslip outward, double sideslip, **jostle** (DM −3, recovers +1 per turn, no straining while negative), outside-horse injury, or **flip** (out of the race).
+- roll 3d6 − current DM on the **Corner Strain chart** (roll row × points-over column): no effect, sideslip outward, double sideslip, **jostle** (DM −3, recovers +1 per turn, no straining while negative), outside-horse injury, or **flip** (out of the race).
 
 Damaged wheels also force a flip check (2d6 vs. damage taken) when moving at 14+ or straining in a corner.
 
