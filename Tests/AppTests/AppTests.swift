@@ -52,3 +52,27 @@ import VaporTesting
         #expect(setup.preparations(visibleTo: "Player 1").values.allSatisfy { $0.isValid })
     }
 }
+
+@Suite struct DemoRaceTests {
+    @Test func previewDoesNotMoveButCommitDoes() async throws {
+        let demo = try DemoRace(seed: 2)
+        let start = await demo.view
+        let speeds = Dictionary(uniqueKeysWithValues: start.chariots.map { ($0.faction.rawValue, 0) })
+        _ = try await demo.orders(speeds)
+        // Turn 1, speed 0: every phase ends as soon as it begins.
+        for _ in 0..<8 { _ = try await demo.begin(strain: false) }
+        var next = speeds
+        next["red"] = 2
+        _ = try await demo.orders(next)
+        var view = await demo.view
+        while view.stage.faction != .red { view = try await demo.begin(strain: false) }
+        view = try await demo.begin(strain: false)
+        #expect(view.phase?.remaining == 2)
+        let before = view.chariots.first { $0.faction == .red }!.team
+        let preview = try await demo.preview([.forward])
+        #expect(preview.chariots.first { $0.faction == .red }!.team != before)
+        #expect(await demo.view.chariots.first { $0.faction == .red }!.team == before)
+        let done = try await demo.commit([.forward, .forward])
+        #expect(done.stage.faction != .red)
+    }
+}

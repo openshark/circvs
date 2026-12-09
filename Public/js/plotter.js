@@ -1,0 +1,163 @@
+import { api } from "./api.js";
+
+const LABEL = {
+  forward: () => "Forward",
+  laneChange: (a) => `Lane change ${a.side}`,
+  sideslip: (a) => `Sideslip ${a.side}`,
+  brake: (a) => `Brake ${a.count}`,
+};
+
+function cost(a) {
+  switch (a.type) {
+    case "forward": return 1;
+    case "laneChange": return a.side === "inside" ? 2 : 1;
+    case "sideslip": return 3;
+    default: return a.count;
+  }
+}
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/// Builds a path one step at a time against server previews, then commits it (plan: Move input).
+export class MovePlotter {
+  constructor({ board, panel, track, view, show, onCommitted, onError }) {
+    Object.assign(this, { board, panel, track, show, onCommitted, onError });
+    this.faction = view.stage.faction;
+    this.start = view;
+    this.preview = view;
+    this.path = [];
+    this.queue = Promise.resolve();
+    this.onClick = (e) => this.serial(() => this.click(e));
+    this.onKey = (e) => this.key(e);
+    board.addEventListener("click", this.onClick);
+    document.addEventListener("keydown", this.onKey);
+    this.render();
+  }
+
+  /// Steps build on the previous preview, so input is handled one at a time.
+  serial(task) {
+    this.queue = this.queue.then(task, task);
+    return this.queue;
+  }
+
+  stop() {
+    this.board.removeEventListener("click", this.onClick);
+    document.removeEventListener("keydown", this.onKey);
+    this.clearMarks();
+  }
+
+  get done() {
+    return this.preview.stage.kind !== "moving" || this.preview.stage.faction !== this.faction;
+  }
+
+  get head() {
+    return this.preview.chariots.find((c) => c.faction === this.faction).team;
+  }
+
+  async setPath(path) {
+    try {
+      this.preview = path.length ? await api.preview(path) : this.start;
+      this.path = path;
+    } catch (err) {
+      this.onError(err);
+    }
+    this.render();
+  }
+
+  push(action) {
+    return this.setPath([...this.path, action]);
+  }
+
+  undo() {
+    if (this.path.length) return this.setPath(this.path.slice(0, -1));
+  }
+
+  async commit() {
+    if (!this.done) return;
+    try {
+      this.onCommitted(await api.commit(this.path));
+    } catch (err) {
+      this.onError(err);
+    }
+  }
+
+  async click(e) {
+    const id = Number(e.target.closest("[data-id]")?.dataset.id);
+    if (Number.isNaN(id)) return;
+    if (id === this.head) return this.undo();
+    const option = this.preview.options.find((o) => o.team === id && o.action.type !== "brake");
+    if (option) return this.push(option.action);
+    if (this.done) return;
+    try {
+      const { path } = await api.route(this.path, id);
+      await this.setPath(path);
+    } catch (err) {
+      this.onError(err);
+    }
+  }
+
+  key(e) {
+    if (e.target.closest("input, textarea")) return;
+    const moves = {
+      ArrowUp: { type: "forward" },
+      ArrowLeft: { type: "laneChange", side: "inside" },
+      ArrowRight: { type: "laneChange", side: "outside" },
+    };
+    if (moves[e.key]) {
+      this.serial(() => {
+        const option = this.preview.options.find((o) => same(o.action, moves[e.key]));
+        if (option) return this.push(option.action);
+      });
+    } else if (e.key === "Backspace") {
+      this.serial(() => this.undo());
+    } else if (e.key === "Enter") {
+      this.serial(() => this.commit());
+    } else {
+      return;
+    }
+    e.preventDefault();
+  }
+
+  clearMarks() {
+    for (const node of this.board.querySelectorAll(".option, .path-step, .path-head")) {
+      node.classList.remove("option", "path-step", "path-head");
+    }
+  }
+
+  mark(id, cls) {
+    for (const node of this.board.querySelectorAll(`[data-id="${id}"]`)) node.classList.add(cls);
+  }
+
+  render() {
+    this.show(this.preview);
+    this.clearMarks();
+    const startTeam = this.start.chariots.find((c) => c.faction === this.faction).team;
+    let squares = [startTeam];
+    if (!this.done) squares = this.preview.phase.path;
+    for (const id of squares) this.mark(id, "path-step");
+    this.mark(this.head, "path-head");
+    if (!this.done) {
+      for (const o of this.preview.options) if (o.action.type !== "brake") this.mark(o.team, "option");
+    }
+
+    const phase = this.preview.phase ?? this.start.phase;
+    const left = this.done ? 0 : phase.remaining;
+    const extras = this.done ? [] : this.preview.options.filter((o) => o.action.type === "sideslip" || same(o.action, { type: "brake", count: 1 }));
+    const f = this.faction;
+    this.panel.innerHTML = `<h2 class="faction-${f}"><span class="swatch"></span>${f} moving</h2>
+      <p class="mf"><strong>${left}</strong> of ${this.start.phase.turnSpeed + this.start.phase.strainAdded} movement factors left</p>
+      ${this.start.phase.standingStartRoll ? `<p class="hint">Standing start: −${this.start.phase.standingStartRoll}</p>` : ""}
+      ${this.start.phase.strainRoll ? `<p class="hint">Whipped: +${this.start.phase.strainAdded}</p>` : ""}
+      <ol class="steps">${this.path.map((a) => `<li>${LABEL[a.type](a)} <span class="cost">${cost(a)}</span></li>`).join("")}</ol>
+      <p class="hint">Click a highlighted square, or ↑ ← →. Click your team or Backspace to undo. Enter commits.</p>
+      <div class="actions">
+        ${extras.map((o, i) => `<button type="button" data-extra="${i}">${LABEL[o.action.type](o.action)} (${cost(o.action)})</button>`).join("")}
+        <button type="button" id="undo" ${this.path.length ? "" : "disabled"}>Undo</button>
+        <button type="button" id="commit" ${this.done ? "" : "disabled"}>Commit move</button>
+      </div>`;
+    this.panel.querySelectorAll("[data-extra]").forEach((b) =>
+      b.addEventListener("click", () => this.serial(() => this.push(extras[Number(b.dataset.extra)].action))));
+    this.panel.querySelector("#undo").addEventListener("click", () => this.serial(() => this.undo()));
+    this.panel.querySelector("#commit").addEventListener("click", () => this.serial(() => this.commit()));
+  }
+}

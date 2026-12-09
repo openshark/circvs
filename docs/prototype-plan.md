@@ -44,6 +44,27 @@ Server-authoritative, so hidden information (secret Turn Speeds, preparation all
 - **Rule set as configuration**: `RuleSet { advanced, optional: Set<OptionalRule>, campaign }`. Advanced and optional behaviour plugs into named hook points that Release 1 already has: chariot flip, end of turn, move start, attack resolution.
 - **State shaped for later layers**: drivers, teams and cars are separate entities from day one (they split apart in the Advanced Game), and a race result is a value the Campaign can consume.
 
+## Move input
+
+Decision (2026-12-09, ttt): plot the move one square at a time, then commit.
+
+- Click squares one at a time; only legal next squares are highlighted. Show MFs left, and lane-change and corner-strain costs, as the path grows. Clicking the last square undoes it. Commit when every MF is spent (6.2.2).
+- Keyboard does the same: Up forward, Left/Right lane change, Backspace undo, Enter commit.
+- Clicking a square further ahead fills in the cheapest legal path to it, then adjustable. No drag, no direction gadget.
+- Attacks interrupt the path: beside a rival, Lash or Ram appears on that square. Choosing one sends the path so far; the server pauses for the defender to hold, brake or evade, then the attacker plots the rest.
+- The server decides legality and cost; the client only previews. A committed path is applied atomically, all or nothing.
+- Confirmed by ttt over the alternatives (reachability map, lane plan with auto-advance, drag, move menu). Possible later upgrade: a reachability map shading every square the chariot can end on with its strain cost; clicking one draws the cheapest route, then adjustable step by step.
+
+## Tables and charts
+
+Decision (2026-12-09, ttt): the engine does every lookup, so players see what a table means for them, in three tiers.
+
+1. Always visible: a docked race-log panel for your chariot (Turn Speed, endurance, driver hits, wheel and horse damage, whip), plus a compact strip per rival.
+2. In context: while plotting through a corner, strain risk shows on the path (strain points, flip chance) with the corner strain chart row highlighted. Attack, damage and wreck lookups appear as a result card with the roll and the row it hit.
+3. On demand: a reference drawer with every table, readable and searchable.
+
+Not doing for now: fixed chart positions on the board, or free-floating windows; add later if players ask.
+
 ## Players and accounts
 
 Decision (2026-12-09, ttt): guest-first accounts that can be claimed later. Getting into a race fast matters now; persistent player data matters later (campaigns, stats, leagues, rewards).
@@ -74,8 +95,8 @@ SwiftPM writes `.build/` inside the package (external drive), but its global cac
 
 1. **Skeleton.** Package, Vapor app serving the client, track data and validator, track rendered in SVG, `swift test` passing.
 2. **Setup.** Factions and draw (3.2–3.4), preparation points and rolls (3.6), lap markers (3.7).
-3. **Movement.** Turn Speed orders, draw order, forward, lane changes (straight and corner), braking, sideslip, voluntary strain, first-turn standing start.
-4. **Corners and endurance.** Corner strain and the chart, jostle and CDM recovery, wheel-damage flip checks, zero endurance.
+3. **Movement.** Turn Speed orders, draw order, forward, lane changes (straight and corner), braking, sideslip, voluntary strain, first-turn standing start. Plot-and-commit move input (see Move input).
+4. **Corners and endurance.** Corner strain and the chart, jostle and CDM recovery, wheel-damage flip checks, zero endurance. Race-log panel and inline strain risk (see Tables and charts).
 5. **Combat.** Attack geometry, defender reactions, lash team and driver, ram horses and car, involuntary rams, dead horses and cutting free.
 6. **Race end.** Egg and dolphin markers, last stretch, finish and both tiebreaks.
 7. **Online play.** Guest players in Postgres (see Players and accounts). Create and join a race by link, one seat per player (a player may hold several factions per 3.4), reconnect to a running race, per-player hidden information. Deployed to Fly.io (see Deploy).
