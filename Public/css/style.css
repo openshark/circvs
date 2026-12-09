@@ -52,8 +52,8 @@ main { padding: 0 1.25rem 1.25rem; }
 
 .lane-label {
   fill: var(--text);
-  font-size: 0.26px;
-  text-anchor: middle;
+  font-size: 0.4px;
+  text-anchor: end;
   dominant-baseline: central;
 }
 
@@ -71,3 +71,39 @@ main { padding: 0 1.25rem 1.25rem; }
 .start-phase .seg-turn2 { opacity: 0.35; }
 
 .phase-toggle { margin-left: auto; color: var(--muted); font-size: 0.875rem; }
+
+.faction-yellow { --faction: #e9c23a; }
+.faction-red { --faction: #c8423b; }
+.faction-blue { --faction: #3f6fc4; }
+.faction-green { --faction: #3f9a5a; }
+.faction-purple { --faction: #a463f2; }
+.faction-black { --faction: #15161a; }
+.faction-brown { --faction: #6e4423; }
+.faction-white { --faction: #f4f1ea; }
+
+.chariot .car { fill: var(--faction); stroke: var(--text); stroke-width: 0.06; }
+.chariot .team { fill: var(--faction); stroke: var(--line); stroke-width: 0.05; opacity: 0.85; }
+.chariot .harness { stroke: var(--text); stroke-width: 0.06; }
+
+.lap-markers .egg { fill: #f4f1ea; stroke: var(--line); stroke-width: 0.05; }
+.lap-markers .dolphin { fill: #3f8fb0; stroke: var(--line); stroke-width: 0.05; }
+
+#reroll {
+  margin-left: 1rem;
+  background: var(--lane-a);
+  color: var(--text);
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+  padding: 0.25rem 0.6rem;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+#roster { border-collapse: collapse; margin: 1rem; font-size: 0.85rem; }
+#roster th, #roster td { padding: 0.25rem 0.75rem; text-align: left; border-bottom: 1px solid var(--line); }
+#roster th { color: var(--muted); font-weight: 500; }
+#roster .swatch {
+  display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.4em;
+  background: var(--faction); border: 1px solid var(--muted); border-radius: 2px; vertical-align: -0.1em;
+}

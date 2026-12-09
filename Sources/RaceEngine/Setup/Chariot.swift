@@ -1,0 +1,85 @@
+public enum Faction: String, Codable, Sendable, CaseIterable, Comparable {
+    case yellow, red, blue, green, purple, black, brown, white
+
+    public static func < (a: Faction, b: Faction) -> Bool {
+        allCases.firstIndex(of: a)! < allCases.firstIndex(of: b)!
+    }
+}
+
+public enum CarType: String, Codable, Sendable, CaseIterable {
+    case light, normal, heavy
+
+    /// Added to the opposing chariot's damage rolls (9.5, 9.5.5).
+    public var opponentDamageModifier: Int {
+        switch self {
+        case .light: -3
+        case .normal: 0
+        case .heavy: 3
+        }
+    }
+}
+
+public struct Driver: Codable, Sendable, Hashable {
+    public var modifier: Int
+    public var currentModifier: Int
+    public var hits: Int
+    public var hitsTaken = 0
+    public var hasWhip = true
+
+    public init(modifier: Int, hits: Int) {
+        self.modifier = modifier
+        currentModifier = modifier
+        self.hits = hits
+    }
+}
+
+public struct Car: Codable, Sendable, Hashable {
+    /// 3.6.2: every wheel has ten damage boxes.
+    public static let wheelBoxes = 10
+
+    public var type: CarType
+    public var leftWheelDamage = 0
+    public var rightWheelDamage = 0
+
+    public init(type: CarType) {
+        self.type = type
+    }
+}
+
+public struct Horse: Codable, Sendable, Hashable {
+    /// Also the horse's number of damage boxes (3.5).
+    public var speed: Int
+    public var damage = 0
+
+    public init(speed: Int) {
+        self.speed = speed
+    }
+
+    public var currentSpeed: Int { max(speed - damage, 0) }
+    public var isDead: Bool { damage >= speed }
+}
+
+public struct Team: Codable, Sendable, Hashable {
+    /// Horse one is on the left, the inside (3.6.3).
+    public var horses: [Horse]
+    public var startingEndurance: Int
+    public var endurance: Int
+
+    public init(speeds: [Int], endurance: Int) {
+        horses = speeds.map(Horse.init)
+        startingEndurance = endurance
+        self.endurance = endurance
+    }
+
+    public var speed: Int { horses.reduce(0) { $0 + $1.currentSpeed } }
+}
+
+public struct Chariot: Codable, Sendable, Hashable {
+    public var faction: Faction
+    public var driver: Driver
+    public var car: Car
+    public var team: Team
+
+    /// 4.0: Turn Speed may be up to team speed plus current driver modifier.
+    public var maximumTurnSpeed: Int { max(team.speed + driver.currentModifier, 0) }
+}

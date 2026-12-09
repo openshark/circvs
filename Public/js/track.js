@@ -57,7 +57,7 @@ function bounds(shapes) {
 export function drawTrack(svg, track) {
   svg.replaceChildren();
   const b = bounds(track.squares.map((s) => s.shape));
-  const pad = 0.5;
+  const pad = 2.5;
   svg.setAttribute("viewBox", `${b.minX - pad} ${b.minY - pad} ${b.maxX - b.minX + 2 * pad} ${b.maxY - b.minY + 2 * pad}`);
 
   const spina = el("g");
@@ -83,8 +83,9 @@ export function drawTrack(svg, track) {
     }
   }
   for (const start of track.startPositions) {
+    // Left of the rearmost box, which the car covers.
     const [x, y] = shapeCenter(track.squares[start.car].shape);
-    startLabels.append(el("text", { x, y, class: "lane-label" }, `Lane ${start.lane}`));
+    startLabels.append(el("text", { x: x - 0.6, y, class: "lane-label" }, `Lane ${start.lane}`));
   }
   svg.append(squares, labels, startBoxes, startLabels);
 

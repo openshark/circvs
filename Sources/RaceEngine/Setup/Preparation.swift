@@ -1,0 +1,54 @@
+/// 3.6: Preparation Point spending, one level per category, costs 0–2 each
+/// (Performance Chart, docs/rulings.md).
+public struct Preparation: Codable, Sendable, Hashable {
+    public static let totalPoints = 4
+
+    public var driver: Int
+    public var car: CarType
+    public var teamSpeed: Int
+    public var endurance: Int
+
+    public init(driver: Int, car: CarType, teamSpeed: Int, endurance: Int) {
+        self.driver = driver
+        self.car = car
+        self.teamSpeed = teamSpeed
+        self.endurance = endurance
+    }
+
+    public var carCost: Int {
+        switch car {
+        case .light: 0
+        case .normal: 1
+        case .heavy: 2
+        }
+    }
+
+    public var pointsSpent: Int { driver + carCost + teamSpeed + endurance }
+
+    public var isValid: Bool {
+        [driver, teamSpeed, endurance].allSatisfy((0...2).contains) && pointsSpent == Self.totalPoints
+    }
+
+    /// 3.6.1–3.6.4, rolled in that order: driver hits, team speed, endurance.
+    public func roll(for faction: Faction, dice: inout some Dice) -> Chariot {
+        let hits = SetupTables.driverHits(roll: dice.d6(), modifier: driver)
+        let speeds = SetupTables.teamSpeed[teamSpeed][dice.d6() - 1]
+        let stamina = SetupTables.endurance[endurance][dice.d6() - 1]
+        return Chariot(
+            faction: faction,
+            driver: Driver(modifier: driver, hits: hits),
+            car: Car(type: car),
+            team: Team(speeds: speeds, endurance: stamina)
+        )
+    }
+}
+
+extension Preparation {
+    public static let allValid: [Preparation] = CarType.allCases.flatMap { car in
+        (0...2).flatMap { driver in
+            (0...2).flatMap { speed in
+                (0...2).map { Preparation(driver: driver, car: car, teamSpeed: speed, endurance: $0) }
+            }
+        }
+    }.filter(\.isValid)
+}
