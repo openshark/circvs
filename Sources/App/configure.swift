@@ -15,6 +15,7 @@ public func configure(_ app: Application) async throws {
     // Linux otherwise emits object keys in varying order.
     let encoder = JSONEncoder()
     encoder.outputFormatting = .sortedKeys
+    encoder.dateEncodingStrategy = .iso8601
     ContentConfiguration.global.use(encoder: encoder, for: .json)
 
     if let url = Environment.get("DATABASE_URL") {
@@ -27,6 +28,7 @@ public func configure(_ app: Application) async throws {
     }
     app.migrations.add(CreatePlayers())
     app.migrations.add(CreateSavedRaces())
+    app.migrations.add(CreateRaceRecords())
     try await app.autoMigrate()
 
     app.middleware.use(FileMiddleware(publicDirectory: app.directory.publicDirectory, defaultFile: "index.html"))

@@ -14,6 +14,7 @@ struct PrepareRequest: Content {
 struct MeResponse: Content {
     var id: PlayerID
     var name: String
+    var race: String?
 }
 
 struct RenameRequest: Content {
@@ -29,7 +30,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
 
     api.get("me") { req in
         let p = try req.player
-        return MeResponse(id: p.member.id, name: p.name)
+        return MeResponse(id: p.member.id, name: p.name, race: try await registry.directory?.current(p.member.id))
     }
     api.patch("me") { req -> MeResponse in
         let p = try req.player
@@ -37,7 +38,14 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
         guard (1...24).contains(name.count) else { throw Abort(.badRequest, reason: "Names are 1 to 24 characters") }
         p.name = name
         try await p.save(on: req.db)
-        return MeResponse(id: p.member.id, name: p.name)
+        return MeResponse(id: p.member.id, name: p.name, race: try await registry.directory?.current(p.member.id))
+    }
+
+    api.get("lobby") { req in try await registry.lobby(for: try req.player.member.id) }
+    api.webSocket("lobby", "live") { _, ws in
+        let id = UUID()
+        await registry.listen(id) { version in ws.send("\(version)") }
+        ws.onClose.whenComplete { _ in Task { await registry.stopListening(id) } }
     }
 
     let rooms = api.grouped("rooms")
@@ -47,7 +55,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
         guard (2...8).contains(seats) else { throw Abort(.badRequest, reason: "2 to 8 players") }
         guard let track = Tracks.track(id: body.track ?? "oval") else { throw Abort(.badRequest, reason: "Unknown track") }
         let me = try req.player.member
-        let room = await registry.create(track: track, host: me, seats: seats)
+        let room = try await registry.create(track: track, host: me, seats: seats)
         return await room.view(for: me.id, since: nil)
     }
 
@@ -62,13 +70,19 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     }
     room.post("join") { req in
         try await handle(req) { room, me in
-            try await room.join(try req.player.member)
+            try await registry.join(room, try req.player.member)
             return await room.view(for: me, since: nil)
         }
     }
     room.post("leave") { req in
         try await handle(req) { room, me in
-            try await room.leave(me)
+            try await registry.leave(room, me)
+            return HTTPStatus.noContent
+        }
+    }
+    room.post("cancel") { req in
+        try await handle(req) { room, me in
+            try await registry.cancel(room, by: me)
             return HTTPStatus.noContent
         }
     }
@@ -128,5 +142,6 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     // The client is one page; room links load it and read the code from the path.
     let index = app.directory.publicDirectory + "index.html"
     app.get("r", ":code") { req in try await req.fileio.asyncStreamFile(at: index) }
+    app.get("lobby") { req in try await req.fileio.asyncStreamFile(at: index) }
     app.get("demo") { req in try await req.fileio.asyncStreamFile(at: index) }
 }

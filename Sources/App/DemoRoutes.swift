@@ -56,7 +56,8 @@ struct RaceView: Content {
         case .moving(let p): stage = Stage(kind: "moving", faction: p.faction)
         case .over: stage = Stage(kind: "over")
         }
-        order = race.order
+        // 5.2–5.5: counters are drawn one at a time, so only the drawn part of the order is shown.
+        order = stage.faction.flatMap { race.order.firstIndex(of: $0) }.map { Array(race.order[...$0]) } ?? race.order
         awaitingOrders = race.awaitingOrders
         chariots = race.chariots
         phase = race.currentPhase
@@ -68,7 +69,10 @@ struct RaceView: Content {
         finalTurn = race.finalTurn
         standings = race.standings
         let from = since ?? max(race.events.count - 12, 0)
-        events = Array(race.events[from...])
+        events = race.events[from...].map { event in
+            guard case .turnStarted(let turn, _) = event else { return event }
+            return .turnStarted(turn: turn, order: [])
+        }
         dice = Array(race.eventDice[from...])
         eventCount = race.events.count
         self.outcome = outcome

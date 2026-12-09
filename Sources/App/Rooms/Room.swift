@@ -43,6 +43,13 @@ struct RoomView: Content {
 /// One online race from lobby to finish. All rules decisions stay in the engine; the room
 /// only checks that the caller owns the faction the action is for.
 actor Room {
+    enum Status: String, Codable {
+        case open, setup, racing, finished, cancelled
+
+        var started: Bool { self != .open && self != .cancelled }
+        var ended: Bool { self == .finished || self == .cancelled }
+    }
+
     enum Phase: Codable {
         case lobby
         case setup(RaceSetup)
@@ -58,6 +65,7 @@ actor Room {
         var phase: Phase
         var dice: SeededDice
         var version: Int
+        var created: Date
     }
 
     let code: String
@@ -68,8 +76,11 @@ actor Room {
     private var phase = Phase.lobby
     private var dice: SeededDice
     private(set) var version = 0
+    let created: Date
     private var listeners: [UUID: @Sendable (Int) -> Void] = [:]
     private let store: RaceStore?
+    private var lastSummary: RaceSummary?
+    private var onSummary: (@Sendable (RaceSummary, Int) -> Void)?
 
     init(code: String, track: Track, host: Member, seats: Int, seed: UInt64, store: RaceStore?) {
         self.code = code
@@ -78,10 +89,11 @@ actor Room {
         self.seats = seats
         members = [host]
         dice = SeededDice(seed: seed)
+        created = Date()
         self.store = store
         store?.save(code, kind: .room, version: 0, state: Snapshot(
             code: code, trackID: track.id, host: host.id, seats: seats, members: [host], phase: .lobby,
-            dice: SeededDice(seed: seed), version: 0))
+            dice: SeededDice(seed: seed), version: 0, created: created))
     }
 
     init(_ saved: Snapshot, store: RaceStore?) throws {
@@ -94,12 +106,37 @@ actor Room {
         phase = saved.phase
         dice = saved.dice
         version = saved.version
+        created = saved.created
         self.store = store
     }
 
     private var snapshot: Snapshot {
         Snapshot(code: code, trackID: track.id, host: host, seats: seats, members: members, phase: phase, dice: dice,
-                 version: version)
+                 version: version, created: created)
+    }
+
+    var status: Status {
+        switch phase {
+        case .lobby: .open
+        case .setup: .setup
+        case .racing(let race): race.stage == .over ? .finished : .racing
+        }
+    }
+
+    var summary: RaceSummary {
+        var turn: Int?
+        if case .racing(let race) = phase { turn = race.turn }
+        return RaceSummary(code: code, host: members.first { $0.id == host }?.name ?? "", track: track.name, seats: seats,
+                           players: members.map(\.name), status: status, turn: turn, created: created)
+    }
+
+    func isMember(_ player: PlayerID) -> Bool {
+        members.contains { $0.id == player }
+    }
+
+    func observe(_ body: @escaping @Sendable (RaceSummary, Int) -> Void) {
+        onSummary = body
+        lastSummary = summary
     }
 
     // MARK: Live updates
@@ -117,6 +154,11 @@ actor Room {
         version += 1
         store?.save(code, kind: .room, version: version, state: snapshot)
         for send in listeners.values { send(version) }
+        let now = summary
+        if now != lastSummary {
+            lastSummary = now
+            onSummary?(now, version)
+        }
     }
 
     // MARK: Lobby
@@ -134,9 +176,15 @@ actor Room {
 
     func leave(_ player: PlayerID) throws {
         guard case .lobby = phase else { throw Abort(.conflict, reason: "This race has already started") }
-        guard player != host else { throw Abort(.forbidden, reason: "The host cannot leave their own race") }
+        guard player != host else { throw Abort(.forbidden, reason: "The host cancels the race instead of leaving") }
         members.removeAll { $0.id == player }
         changed()
+    }
+
+    func checkCancel(by player: PlayerID) throws -> [PlayerID] {
+        guard player == host else { throw Abort(.forbidden, reason: "Only the host can cancel the race") }
+        guard case .lobby = phase else { throw Abort(.conflict, reason: "This race has already started") }
+        return members.map(\.id)
     }
 
     /// 3.2–3.4: the host starts once at least two players are in.
@@ -274,37 +322,131 @@ actor Room {
     }
 }
 
-/// Live races are held in memory (plan: Deploy, State); a restart ends them.
+/// Every room is held in memory and saved behind by `RaceStore`.
 actor RoomRegistry {
     private var rooms: [String: Room] = [:]
+    private var hosts: [String: PlayerID] = [:]
+    private var recorded: [String: Int] = [:]
+    private var lobbyVersion = 0
+    private var listeners: [UUID: @Sendable (Int) -> Void] = [:]
     private static let alphabet = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
     private let store: RaceStore?
+    nonisolated let directory: RaceDirectory?
 
-    init(store: RaceStore? = nil) {
+    init(store: RaceStore? = nil, directory: RaceDirectory? = nil) {
         self.store = store
+        self.directory = directory
     }
 
     func restore() async throws -> Int {
         guard let store else { return 0 }
         for (code, data) in try await store.load(.room) {
             guard let saved = try? JSONDecoder().decode(Room.Snapshot.self, from: data) else { continue }
-            rooms[code] = try Room(saved, store: store)
+            await track(try Room(saved, store: store), host: saved.host)
         }
         return rooms.count
     }
 
-    func create(track: Track, host: Member, seats: Int) -> Room {
+    private func track(_ room: Room, host: PlayerID) async {
+        let code = room.code
+        rooms[code] = room
+        hosts[code] = host
+        await room.observe { summary, version in Task { await self.changed(summary, version: version) } }
+        bumpLobby()
+    }
+
+    private func changed(_ summary: RaceSummary, version: Int) async {
+        guard version > recorded[summary.code, default: -1] else { return }
+        recorded[summary.code] = version
+        bumpLobby()
+        guard let directory, let host = hosts[summary.code] else { return }
+        do {
+            try await directory.record(summary, host: host)
+            if summary.status.ended { try await directory.releaseAll(race: summary.code) }
+        } catch {
+            directory.db.logger.error("Recording race \(summary.code) failed: \(error)")
+        }
+    }
+
+    private func bumpLobby() {
+        lobbyVersion += 1
+        for send in listeners.values { send(lobbyVersion) }
+    }
+
+    func create(track: Track, host: Member, seats: Int) async throws -> Room {
         var code: String
         repeat {
             code = String((0..<6).map { _ in Self.alphabet.randomElement()! })
         } while rooms[code] != nil
         let room = Room(code: code, track: track, host: host, seats: seats, seed: .random(in: 1 ... .max), store: store)
-        rooms[code] = room
+        if let directory {
+            try await directory.record(await room.summary, host: host.id)
+            do {
+                try await directory.claim(host.id, race: code)
+            } catch {
+                try? await directory.record(cancelledSummary(await room.summary), host: host.id)
+                throw error
+            }
+        }
+        await self.track(room, host: host.id)
         return room
+    }
+
+    private func cancelledSummary(_ summary: RaceSummary) -> RaceSummary {
+        var summary = summary
+        summary.status = .cancelled
+        return summary
     }
 
     func room(_ code: String) throws -> Room {
         guard let room = rooms[code.uppercased()] else { throw Abort(.notFound, reason: "No race with code \(code)") }
         return room
+    }
+
+    func join(_ room: Room, _ member: Member) async throws {
+        guard let directory, await !room.isMember(member.id) else { return try await room.join(member) }
+        try await directory.claim(member.id, race: room.code)
+        do {
+            try await room.join(member)
+        } catch {
+            try? await directory.release(member.id, race: room.code)
+            throw error
+        }
+    }
+
+    func leave(_ room: Room, _ player: PlayerID) async throws {
+        try await room.leave(player)
+        try await directory?.release(player, race: room.code)
+    }
+
+    func cancel(_ room: Room, by player: PlayerID) async throws {
+        _ = try await room.checkCancel(by: player)
+        let code = room.code
+        let summary = cancelledSummary(await room.summary)
+        rooms[code] = nil
+        store?.delete(code)
+        bumpLobby()
+        try await directory?.record(summary, host: player)
+        try await directory?.releaseAll(race: code)
+    }
+
+    // MARK: Lobby
+
+    func listen(_ id: UUID, _ send: @escaping @Sendable (Int) -> Void) {
+        listeners[id] = send
+        send(lobbyVersion)
+    }
+
+    func stopListening(_ id: UUID) {
+        listeners[id] = nil
+    }
+
+    func lobby(for player: PlayerID) async throws -> LobbyView {
+        var all: [RaceSummary] = []
+        for room in rooms.values { all.append(await room.summary) }
+        all.sort { $0.created > $1.created }
+        return LobbyView(version: lobbyVersion, yours: try await directory?.current(player),
+                         open: all.filter { $0.status == .open },
+                         running: all.filter { $0.status == .setup || $0.status == .racing })
     }
 }
