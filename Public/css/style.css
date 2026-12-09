@@ -37,9 +37,9 @@ main { padding: 0 0.75rem 0.75rem; }
   width: 100%; height: auto; display: block; border-radius: 6px;
   --lane-a: #dcc79c; --lane-b: #d2bb8c; --line: #b89d68; --start: #c4ab7a; --spina: #efe8da; --finish: #fff;
 }
-#board .stands { fill: url(#crowd); }
-#board .tier { fill: #b5653f; }
-#board .crowd-a { fill: #f4efe2; } #board .crowd-b { fill: #3f6fc4; } #board .crowd-c { fill: #c8423b; }
+#board .stands { fill: url(#seating); }
+#board .tier { fill: #8f7f63; }
+#board .tier-edge { fill: #786a52; }
 #board .spina { stroke: #b9ad94; stroke-width: 0.06; }
 #board .monument { fill: #efe8da; stroke: #b9ad94; stroke-width: 0.05; }
 #board .monument-base { fill: #b9ad94; }

@@ -54,13 +54,10 @@ function bounds(shapes) {
   return { minX, minY, maxX, maxY };
 }
 
-function crowdPattern() {
+function seatingPattern() {
   const defs = el("defs");
-  const p = el("pattern", { id: "crowd", width: 1.11, height: 0.9, patternUnits: "userSpaceOnUse" });
-  p.append(el("rect", { width: 1.11, height: 0.9, class: "tier" }));
-  [["crowd-a", 0.2, 0.22], ["crowd-b", 0.57, 0.22], ["crowd-c", 0.94, 0.22],
-   ["crowd-c", 0.38, 0.67], ["crowd-a", 0.75, 0.67], ["crowd-b", 1.11, 0.67], ["crowd-b", 0, 0.67]]
-    .forEach(([cls, cx, cy]) => p.append(el("circle", { cx, cy, r: 0.13, class: cls })));
+  const p = el("pattern", { id: "seating", width: 1, height: 0.8, patternUnits: "userSpaceOnUse" });
+  p.append(el("rect", { width: 1, height: 0.8, class: "tier" }), el("rect", { y: 0.68, width: 1, height: 0.12, class: "tier-edge" }));
   defs.append(p);
   return defs;
 }
@@ -93,7 +90,7 @@ export function drawTrack(svg, track) {
   svg.setAttribute("viewBox", `${b.minX - pad - labelRoom} ${b.minY - pad} ${b.maxX - b.minX + 2 * pad + labelRoom} ${b.maxY - b.minY + 2 * pad}`);
 
   const [vx, vy, vw, vh] = svg.getAttribute("viewBox").split(" ").map(Number);
-  svg.append(crowdPattern(), el("rect", { x: vx, y: vy, width: vw, height: vh, class: "stands" }));
+  svg.append(seatingPattern(), el("rect", { x: vx, y: vy, width: vw, height: vh, class: "stands" }));
 
   const spina = el("g");
   for (const shape of track.spina) spina.append(el("path", { d: shapePath(shape), class: "spina" }));
