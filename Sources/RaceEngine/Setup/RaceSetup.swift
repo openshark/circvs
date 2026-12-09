@@ -3,6 +3,8 @@
 public struct LapMarkers: Codable, Sendable, Hashable {
     public var eggs = 3
     public var dolphins = 3
+    /// One per half lap (10.1); the last is taken by the first finisher (10.2).
+    public static let total = 6
 
     public init() {}
 }

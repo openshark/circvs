@@ -1,6 +1,6 @@
 import { api } from "./api.js";
 import { drawTrack, setStartPhase } from "./track.js";
-import { drawChariots, drawLapMarkers, renderRoster } from "./chariots.js";
+import { drawChariots, drawLapMarkers, renderRoster, ordinal } from "./chariots.js";
 import { MovePlotter } from "./plotter.js";
 import { resultCard, attackLine } from "./events.js";
 import { raceLog } from "./racelog.js";
@@ -36,7 +36,9 @@ function show(view) {
   setStartPhase(board, inStart);
   drawLapMarkers(board, track, view.markers);
   drawChariots(board, track, view.chariots);
-  renderRoster(roster, view.chariots.map((c) => ({ ...c, lane: track.squares[c.team].lane, chariot: c.stats })));
+  renderRoster(roster, view.chariots.map((c) => ({
+    ...c, lane: track.squares[c.team].lane, chariot: c.stats, place: view.standings.indexOf(c.faction) + 1 || null,
+  })));
 }
 
 function fail(err) {
@@ -46,7 +48,7 @@ function fail(err) {
 function renderOrders(view) {
   panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Turn ${view.turn}: write Turn Speeds</h2>
     <p class="hint">Hot seat: each faction's speed, 0 up to team speed plus driver modifier (6.1.2).</p>
-    <form id="orders">${view.chariots.filter((c) => c.status !== "flipped").map((c) => {
+    <form id="orders">${view.chariots.filter((c) => c.status === "racing").map((c) => {
       const team = Math.max(c.stats.team.horses.reduce((t, h) => t + Math.max(h.speed - h.damage, 0), 0) - c.stats.team.fatigue, 0);
       const max = Math.max(team + c.stats.driver.currentModifier, 0);
       return `<label class="faction-${c.faction}"><span class="swatch"></span>${c.faction}
@@ -104,14 +106,52 @@ function renderDefence(view) {
   }));
 }
 
+/// Distance along the course: half laps done, then position in the current segment.
+function progress(c) {
+  const sq = track.squares[c.team];
+  const seg = track.segments.find((x) => x.id === sq.segment);
+  const mid = (sq.span.lower + sq.span.upper) / 2;
+  if (seg.kind === "start") return mid / 100;
+  const len = Math.max(...track.squares.filter((x) => x.segment === sq.segment && x.lane === sq.lane).map((x) => x.span.upper));
+  const within = mid / len / 2;
+  return c.cornersEntered + (seg.kind === "corner" ? within : 0.5 + within);
+}
+
+/// Finishers by place, then the rest by distance covered, flipped chariots last.
+function finishingOrder(view) {
+  const finishers = view.standings.map((f) => view.chariots.find((c) => c.faction === f));
+  const rest = view.chariots.filter((c) => c.status !== "finished")
+    .sort((a, b) => (a.status === "flipped") - (b.status === "flipped") || progress(b) - progress(a));
+  return [...finishers, ...rest];
+}
+
+function renderOver(view) {
+  const rows = finishingOrder(view).map((c, i) => {
+    const note = c.status === "finished" ? `${c.finishRemaining} MF left` : c.status === "flipped" ? "flipped" : "did not finish";
+    return `<li class="faction-${c.faction} ${c.status}"><span class="place">${ordinal(i + 1)}</span>
+      <span class="swatch" title="${c.faction}"></span>${c.owner}<span class="note">${note}</span></li>`;
+  }).join("");
+  panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Race over</h2>
+    <ol class="standings">${rows}</ol>
+    <p class="hint">Finishers by MFs left at the line, then draw order (10.4, 10.5); the rest by distance covered.</p></div>`;
+}
+
+function raceState(view) {
+  if (view.stage.kind === "over") return "race over";
+  if (view.finalTurn) return "final turn";
+  if (view.markers.dolphins === 0 && view.markers.eggs === 1) return "last stretch";
+  return `${6 - view.markers.eggs - view.markers.dolphins} of 6 half laps led`;
+}
+
 async function refresh(view) {
   view ??= await api.race();
   plotter?.stop();
   plotter = null;
   takeNewEvents(view);
   show(view);
-  status.textContent = `${track.name} · turn ${view.turn}`;
-  if (view.stage.kind === "orders") renderOrders(view);
+  status.textContent = `${track.name} · turn ${view.turn} · ${raceState(view)}`;
+  if (view.stage.kind === "over") renderOver(view);
+  else if (view.stage.kind === "orders") renderOrders(view);
   else if (view.stage.kind === "awaitingStart") renderAwaitingStart(view);
   else if (view.phase.pendingAttack) renderDefence(view);
   else plotter = new MovePlotter({ board, panel, track, view, show, top, onCommitted: refresh, onError: fail });

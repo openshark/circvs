@@ -36,7 +36,7 @@ export function drawChariots(svg, track, entrants) {
   svg.querySelector(".chariots")?.remove();
   const layer = el("g", { class: "chariots" });
   for (const e of entrants) {
-    if (e.status === "flipped") continue;
+    if (e.status !== "racing") continue;
     const [cx, cy] = shapeCenter(track.squares[e.car].shape);
     const [tx, ty] = shapeCenter(track.squares[e.team].shape);
     const g = el("g", { class: `chariot faction-${e.faction}` });
@@ -103,6 +103,8 @@ export function driverCell(d) {
   return `${modifierTag(d.modifier)} <span class="pips hp-${health(left, d.hits)}" title="${left} of ${d.hits} hits left">${"●".repeat(left)}${"○".repeat(d.hits - left)}</span>`;
 }
 
+export const ordinal = (n) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : Math.min(n % 10, 4) % 4] ?? "th"}`;
+
 export const CAR_LETTER = { light: "L", normal: "N", heavy: "H" };
 
 // Ln, CDM, Spd, End, Whl.
@@ -111,7 +113,7 @@ const NUMERIC = new Set([0, 3, 6, 7, 8]);
 export function renderRoster(table, entrants) {
   const rows = [...entrants].sort((a, b) => a.lane - b.lane).map((e) => {
     const c = e.chariot;
-    const out = e.status === "flipped";
+    const out = e.status !== "racing";
     const cdm = c ? modifierTag(c.driver.currentModifier) : "–";
     const cells = [
       `<span title="Currently in lane ${e.lane}">${e.lane}</span>`,
@@ -123,9 +125,9 @@ export function renderRoster(table, entrants) {
       c ? Math.max(c.team.horses.reduce((t, h) => t + Math.max(h.speed - h.damage, 0), 0) - (c.team.fatigue ?? 0), 0) : "–",
       c ? enduranceCell(c.team) : "–",
       c ? wheelsCell(c.car) : "–",
-      out ? "out" : "",
+      e.status === "finished" ? (e.place ? ordinal(e.place) : "home") : out ? "out" : "",
     ];
-    return `<tr class="faction-${e.faction} ${out ? "out" : ""}">${cells.map((v, i) =>
+    return `<tr class="faction-${e.faction} ${e.status === "finished" ? "home" : out ? "out" : ""}">${cells.map((v, i) =>
       `<td${NUMERIC.has(i) ? ' class="num"' : ""}>${v}</td>`).join("")}</tr>`;
   });
   table.innerHTML = `<thead><tr><th class="num" title="Current lane">Ln</th><th>Player</th><th title="Driver modifier, then hit boxes">Driver</th>

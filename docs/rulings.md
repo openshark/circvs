@@ -85,3 +85,11 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Involuntary rams (9.6): when the forced chariot's car would enter an occupied square, its car rams whatever is there (9.6.2, with the CDM penalty). Otherwise its team ran into the other chariot, which counts as the other car ramming its horses (9.6.1, also used when team meets team). The forced chariot loses one speed next phase (9.6.3). A ram from the chariot ahead of a stuck chariot (6.7.4) carries no penalty, and the defender picks the horse.
 - Wounds (9.4.3 W): the modifier drops once when half or more of the hit boxes are gone, and once more at one third or fewer left. The current modifier drops with it.
 - Dead horses (9.5.2, 9.5.3): a death stops the chariot for the rest of its phase. Cutting free is rolled automatically at the start of the next movement phase. One dead horse is removed per success, and the next horse becomes the outside one. A forced brake (lash B) on a chariot held by a dead horse costs its two endurance without moving.
+
+## Race end (10)
+
+- Half laps (10.1): each chariot counts the corners it enters in race order, alternating from turn 1. Turn 1 takes a dolphin and turn 2 an egg, so after five corners the dolphins are gone and one egg remains (10.2). Backing out of a corner and re-entering it does not count twice.
+- A marker comes down only for the first chariot to reach that count.
+- Finishing (10.2, 10.3): a chariot that has entered five corners finishes when its team leaves the back straight. That removes the last egg if it is still up, so the first finisher makes the current turn the final turn. Nothing else is needed: the corner after it is not taken, and no strain check is due on that step.
+- MFs left are counted after paying for the crossing step. A defensive or forced move over the line finishes with 0 left.
+- The race ends when the final turn ends, or when no chariot is still racing. Finishers are placed by MFs left, then by draw order in that turn (10.4, 10.5). Every other chariot is unplaced.
