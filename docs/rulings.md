@@ -63,3 +63,14 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Sideslip target in a corner: the parallel square beside the team if there is one, else the furthest-forward square partially behind it.
 - A chariot that cannot spend its remaining MFs (6.7.4) loses all remaining endurance and its phase ends; the involuntary ram on it comes with combat (milestone 5).
 - Lane changes into the spina or outer wall (6.4.4) flip the chariot. Until flips exist (milestone 4) they are refused.
+
+## Corners and endurance (6.5.1, 7, 8)
+
+- A strain check is due when the team or car enters a corner square whose safe speed is below the MFs the chariot will use this phase (used plus remaining), and below any safe speed already checked this phase (7.2.1, 7.2.2). Strain points and endurance loss use the lowest safe speed entered (6.5.1.1).
+- A committed path runs until a check gives anything but "no effect"; the player then plots the rest from the new position. Previews assume "no effect" and show the odds.
+- Corner-strain horse injuries roll two dice on the 9.5 table with no car modifier. "Left outside" is horse 1, "right outside" horse 4.
+- A double sideslip from lane 7 moves to lane 8, then flips against the wall (7.3.4).
+- While straining is banned (J, SS, negative CDM), moves that would need a new strain check are refused. An exhausted chariot with CDM 0 or more may still take a corner too fast and flips (8.4.1); with a negative CDM the move is refused instead.
+- Running out of endurance lowers both the permanent driver modifier and the CDM by one at once (8.4.4); the team loses one speed at the start of each later turn (8.4.3).
+- Damaged wheels are checked at the start of a phase of 14 or more MFs (after the standing-start and whip dice) and with every corner strain check (7.4.1).
+- Not yet: a dead horse stops the chariot until cut free, and involuntary rams are logged but not resolved. Both come with combat (milestone 5).

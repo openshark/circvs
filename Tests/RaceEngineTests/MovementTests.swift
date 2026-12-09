@@ -251,11 +251,13 @@ private func moving(_ chariots: [RaceChariot], speeds: [Faction: Int], turn: Int
     @Test func pathIsAllOrNothing() throws {
         var race = try ready(speed: 3)
         #expect(throws: Race.Failure.notEnoughMovement) {
-            try race.commit([.forward, .forward, .laneChange(.inside)])
+            var dice = ScriptedDice([])
+            try race.commit([.forward, .forward, .laneChange(.inside)], dice: &dice)
         }
         #expect(race.chariot(.red).team == sq(4, "home", 5))
         #expect(race.currentPhase?.remaining == 3)
-        try race.commit([.forward, .laneChange(.inside)])
+        var dice = ScriptedDice([])
+        try race.commit([.forward, .laneChange(.inside)], dice: &dice)
         #expect(race.chariot(.red).team == sq(3, "home", 7))
         #expect(race.currentPhase == nil)
     }
