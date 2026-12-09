@@ -184,6 +184,7 @@ extension Race {
         chariots[i].car = car
         chariots[i].next.speedLoss += MoveAction.laneChange(side).cost
         events.append(.evaded(chariots[i].faction, team: team, car: car))
+        if passedMarker(i) { return }
         if side == .inside { forcedInsideStrain(i, dice: &dice) }
     }
 

@@ -216,3 +216,13 @@ button.attack { border-color: #ff6b5b; }
 @keyframes dice-pop { from { transform: scale(1.35); } }
 @keyframes dice-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .result-card.settled .total { animation: none; } }
+.standings { list-style: none; padding-left: 0; margin: 0.4rem 0; }
+.standings li { margin: 0.2rem 0; display: flex; align-items: center; gap: 0.4rem; }
+.standings .place { min-width: 2.2em; font-weight: 600; font-variant-numeric: tabular-nums; }
+.standings .swatch { flex: none; }
+.standings li { white-space: nowrap; }
+.standings .note { margin-left: auto; padding-left: 1rem; color: var(--muted); font-size: 0.85em; }
+.standings li:not(.finished) { color: var(--muted); }
+.standings li.finished:first-child { font-size: 1.1em; }
+#roster tr.home td { color: var(--muted); }
+#roster tr.home td:last-child { color: #6fcf8a; font-weight: 600; }

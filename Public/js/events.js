@@ -74,6 +74,11 @@ export function describe(event) {
     case "whipGrabbed": return `${f} loses the whip${p.keptBy ? `, ${p.keptBy} keeps it` : ""}`;
     case "carRam": return `${f} rams a car, total ${p.total}: ${CAR[p.result]}`;
     case "wheelDamaged": return `${f}: ${p.left ? "left" : "right"} wheel takes ${p.points} (rolled ${p.roll})`;
+    case "markerRemoved":
+      return `${f} first into the corner: ${p.egg ? "an egg" : "a dolphin"} comes down (${p.eggs} eggs, ${p.dolphins} dolphins left)`;
+    case "finalTurn": return `${f} completes the last stretch: this is the final turn`;
+    case "finished": return `${f} crosses the finish line with ${p.remaining} MF left`;
+    case "raceOver": return p.standings.length ? `Race over. Winner: ${p.standings[0]}` : "Race over, no finishers";
     case "cutFree": return `${f} cuts a dead horse free, rolled ${p.roll}: ${p.success ? "free" : "failed, no move this turn"}`;
     case "stuck": return `${f}: stuck, −${p.enduranceLost} endurance`;
     case "exhausted": return `${f}: endurance gone, driver modifier −1`;

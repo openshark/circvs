@@ -39,6 +39,8 @@ struct RaceView: Content {
     var attackOptions: [AttackOption]
     var defenceOptions: [Defence]
     var markers: LapMarkers
+    var finalTurn: Int?
+    var standings: [Faction]
     var events: [RaceEvent]
     var dice: [[[Int]]]
     var eventCount: Int
@@ -52,6 +54,7 @@ struct RaceView: Content {
         case .orders: stage = Stage(kind: "orders")
         case .awaitingStart(let f): stage = Stage(kind: "awaitingStart", faction: f)
         case .moving(let p): stage = Stage(kind: "moving", faction: p.faction)
+        case .over: stage = Stage(kind: "over")
         }
         order = race.order
         awaitingOrders = race.awaitingOrders
@@ -62,6 +65,8 @@ struct RaceView: Content {
         attackOptions = race.attackOptions()
         defenceOptions = race.defenceOptions()
         markers = race.markers
+        finalTurn = race.finalTurn
+        standings = race.standings
         let from = since ?? max(race.events.count - 12, 0)
         events = Array(race.events[from...])
         dice = Array(race.eventDice[from...])

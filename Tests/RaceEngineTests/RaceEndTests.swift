@@ -1,0 +1,121 @@
+import Testing
+@testable import RaceEngine
+
+private let oval = Tracks.oval
+
+private func chariot(_ faction: Faction, lane: Int, _ segment: String, at index: Int, corners: Int) -> RaceChariot {
+    let team = oval.squares(lane: lane, segment: segment)[index].id
+    var c = RaceChariot(
+        faction: faction, owner: "p",
+        stats: Chariot(faction: faction, driver: Driver(modifier: 0, hits: 7), car: Car(type: .normal),
+                       team: Team(speeds: [5, 4, 4, 5], endurance: 40)),
+        team: team, car: oval.square(team).previous!)
+    c.cornersEntered = corners
+    return c
+}
+
+private var lastStretch: LapMarkers {
+    var m = LapMarkers()
+    m.dolphins = 0
+    m.eggs = 1
+    return m
+}
+
+/// Orders in and the turn drawn; returns the race waiting on the first mover.
+private func ordered(_ chariots: [RaceChariot], speeds: [Faction: Int], markers: LapMarkers = LapMarkers()) throws -> Race {
+    var race = Race(track: oval, chariots: chariots, turn: 2, markers: markers)
+    for c in chariots { try race.submitTurnSpeed(speeds[c.faction] ?? 0, for: c.faction, by: "p") }
+    var order = ScriptedDice(Array(repeating: 1, count: 20))
+    race.startTurnIfReady(dice: &order)
+    return race
+}
+
+/// Each mover in draw order begins and runs `forward` steps, then brakes off the rest.
+private func play(_ race: inout Race, forward: [Faction: Int]) throws {
+    var none = ScriptedDice([])
+    while case .awaitingStart(let f) = race.stage {
+        try race.beginMove(strain: false, dice: &none)
+        guard race.currentPhase?.faction == f else { continue }
+        if let steps = forward[f], steps > 0 { try race.commit(Array(repeating: .forward, count: steps), dice: &none) }
+        if let left = race.currentPhase, left.faction == f, left.remaining > 0 { try race.commit([.brake(left.remaining)], dice: &none) }
+    }
+}
+
+@Suite struct LapMarkerTests {
+    @Test func firstIntoTurnOneTakesADolphin() throws {
+        var race = try ordered([chariot(.red, lane: 4, "home", at: 32, corners: 0)], speeds: [.red: 4])
+        try play(&race, forward: [.red: 4])
+        #expect(race.chariot(.red).cornersEntered == 1)
+        #expect(race.markers.dolphins == 2 && race.markers.eggs == 3)
+    }
+
+    @Test func followersTakeNoMarker() throws {
+        var race = try ordered([chariot(.red, lane: 4, "home", at: 33, corners: 0), chariot(.blue, lane: 5, "home", at: 33, corners: 0)],
+                               speeds: [.red: 2, .blue: 2])
+        try play(&race, forward: [.red: 2, .blue: 2])
+        #expect(race.chariot(.red).cornersEntered == 1 && race.chariot(.blue).cornersEntered == 1)
+        #expect(race.markers.dolphins == 2)
+    }
+
+    @Test func turnTwoTakesAnEgg() throws {
+        var markers = LapMarkers()
+        markers.dolphins = 2
+        var race = try ordered([chariot(.red, lane: 4, "back", at: 33, corners: 1)], speeds: [.red: 2], markers: markers)
+        try play(&race, forward: [.red: 2])
+        #expect(race.markers.eggs == 2)
+    }
+
+    @Test func onlyTheNextCornerInRaceOrderCounts() {
+        let c = chariot(.red, lane: 4, "home", at: 0, corners: 1)
+        let race = Race(track: oval, chariots: [c], turn: 2)
+        #expect(!race.enteringCorner(c, team: oval.squares(lane: 4, segment: "turn1")[0].id))
+        #expect(race.enteringCorner(c, team: oval.squares(lane: 4, segment: "turn2")[0].id))
+    }
+}
+
+@Suite struct FinishTests {
+    @Test func leavingTheLastStretchFinishesWithoutStrain() throws {
+        // Lane 1 is safe at 8; at 12 a corner would strain, but 10.3 lets finishers off.
+        var race = try ordered([chariot(.red, lane: 1, "back", at: 31, corners: 5)], speeds: [.red: 12], markers: lastStretch)
+        var none = ScriptedDice([])
+        try race.beginMove(strain: false, dice: &none)
+        try race.commit([.forward, .forward, .forward], dice: &none)
+        let red = race.chariot(.red)
+        #expect(red.status == .finished && red.finishRemaining == 9)
+        #expect(race.markers.eggs == 0 && race.finalTurn == 2)
+        #expect(race.stage == .over)
+        #expect(race.standings == [.red])
+    }
+
+    @Test func theFinalTurnIsPlayedOut() throws {
+        var race = try ordered([chariot(.red, lane: 4, "back", at: 33, corners: 5), chariot(.blue, lane: 5, "back", at: 20, corners: 5)],
+                               speeds: [.red: 3, .blue: 3], markers: lastStretch)
+        try play(&race, forward: [.red: 1, .blue: 3])
+        #expect(race.stage == .over)
+        #expect(race.standings == [.red])
+        #expect(race.chariot(.blue).status == .racing)
+    }
+
+    @Test func mostMFsLeftWins() throws {
+        var race = try ordered([chariot(.red, lane: 4, "back", at: 30, corners: 5), chariot(.blue, lane: 5, "back", at: 33, corners: 5)],
+                               speeds: [.red: 6, .blue: 6], markers: lastStretch)
+        try play(&race, forward: [.red: 4, .blue: 1])
+        #expect(race.chariot(.red).finishRemaining == 2 && race.chariot(.blue).finishRemaining == 5)
+        #expect(race.standings == [.blue, .red])
+    }
+
+    @Test func equalMFsGoToTheEarlierDraw() throws {
+        var race = try ordered([chariot(.red, lane: 4, "back", at: 33, corners: 5), chariot(.blue, lane: 5, "back", at: 33, corners: 5)],
+                               speeds: [.red: 4, .blue: 4], markers: lastStretch)
+        let first = race.order[0]
+        try play(&race, forward: [.red: 1, .blue: 1])
+        #expect(race.standings == [first, first == .red ? .blue : .red])
+    }
+
+    @Test func lappedChariotsDoNotFinish() throws {
+        var race = try ordered([chariot(.red, lane: 4, "back", at: 33, corners: 3)], speeds: [.red: 2], markers: lastStretch)
+        try play(&race, forward: [.red: 2])
+        #expect(race.chariot(.red).status == .racing && race.chariot(.red).cornersEntered == 4)
+        #expect(race.finalTurn == nil)
+    }
+}

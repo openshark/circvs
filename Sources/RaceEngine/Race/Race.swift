@@ -3,6 +3,8 @@ public struct RaceChariot: Codable, Sendable, Hashable {
         case racing
         /// Basic Game: removed from the board (7.3.3 FP).
         case flipped
+        /// 10.3: crossed the finish line and left the track.
+        case finished
     }
 
     public var faction: Faction
@@ -22,6 +24,10 @@ public struct RaceChariot: Codable, Sendable, Hashable {
     public var next = NextPhase()
     /// 9.5.2: no attacking, braking or evading in a turn spent cutting a horse free.
     public var cutFreeTurn: Int?
+    /// Corners entered from the straight before them, in race order: half laps (10.1).
+    public var cornersEntered = 0
+    /// 10.3, 10.4: MFs left on crossing the finish line.
+    public var finishRemaining: Int?
 }
 
 /// Combat effects on the chariot's coming movement phase (9.3.1.1, 9.4.1, 9.4.3 M, 9.6.3).
@@ -149,6 +155,10 @@ public enum RaceEvent: Codable, Sendable, Hashable {
     case carRam(Faction, total: Int, result: CarDamage)
     case wheelDamaged(Faction, left: Bool, roll: Int, points: Int)
     case cutFree(Faction, roll: Int, success: Bool)
+    case markerRemoved(Faction, egg: Bool, eggs: Int, dolphins: Int)
+    case finalTurn(Faction, turn: Int)
+    case finished(Faction, remaining: Int)
+    case raceOver(standings: [Faction])
     case exhausted(Faction)
     case flipped(Faction, FlipCause)
     case phaseEnded(Faction)
@@ -161,6 +171,8 @@ public struct Race: Codable, Sendable {
         /// 6.5.2.2: the mover may announce voluntary straining before moving.
         case awaitingStart(Faction)
         case moving(MovementPhase)
+        /// 10.2: the final turn has been played out.
+        case over
     }
 
     public enum Failure: Error, Equatable {
@@ -204,6 +216,8 @@ public struct Race: Codable, Sendable {
     /// The faces behind each event, parallel to `events`: one group per roll, in roll order.
     public private(set) var eventDice: [[[Int]]] = []
     private var pendingDice: [[Int]] = []
+    /// 10.2: set by the first chariot to complete the last stretch.
+    public private(set) var finalTurn: Int?
     private var orders: [Faction: Int] = [:]
 
     public init(setup: RaceSetup, track: Track) {
@@ -216,11 +230,11 @@ public struct Race: Codable, Sendable {
     }
 
     /// Mid-race positions, for tests and scenarios.
-    init(track: Track, chariots: [RaceChariot], turn: Int) {
+    init(track: Track, chariots: [RaceChariot], turn: Int, markers: LapMarkers = LapMarkers()) {
         self.track = track
         self.chariots = chariots.sorted { $0.faction < $1.faction }
         self.turn = turn
-        markers = LapMarkers()
+        self.markers = markers
     }
 
     public func chariot(_ faction: Faction) -> RaceChariot {
@@ -421,7 +435,9 @@ public struct Race: Codable, Sendable {
         case .failure(let failure):
             return failure
         case .success(let (team, car)):
-            if isStrainBanned(c.faction), strainTrigger(team: team, car: car, phase: phase) != nil { return .strainBanned }
+            if isStrainBanned(c.faction), !finishes(c, team: team), strainTrigger(team: team, car: car, phase: phase) != nil {
+                return .strainBanned
+            }
         }
         return nil
     }
@@ -508,6 +524,10 @@ public struct Race: Codable, Sendable {
         phase.remaining -= action.cost
         phase.used += action.cost
         if team != phase.path.last { phase.path.append(team) }
+        stage = .moving(phase)
+        events.append(.moved(phase.faction, action, team: team, car: car))
+        if case .brake(let n) = action { loseEndurance(i, n) }
+        if passedMarker(i) { return }
         let trigger = strainTrigger(team: team, car: car, phase: phase)
         let wasExhausted = chariots[i].stats.team.endurance <= 0
         var strainLoss = 0
@@ -520,8 +540,6 @@ public struct Race: Codable, Sendable {
             phase.pendingCheck = StrainCheck(square: trigger.square.id, points: points, enduranceLost: strainLoss)
         }
         stage = .moving(phase)
-        events.append(.moved(phase.faction, action, team: team, car: car))
-        if case .brake(let n) = action { loseEndurance(i, n) }
         if trigger != nil {
             if wasExhausted {
                 // 8.4.1: with no endurance, corners are taken at the safe speed or the chariot flips.
@@ -636,6 +654,7 @@ public struct Race: Codable, Sendable {
                 stage = .moving(phase)
             }
             events.append(swerve ? .swerved(faction, team: target.id, car: car) : .forcedSideslip(faction, team: target.id, car: car))
+            if passedMarker(i) { return true }
             if side == .inside { forcedInsideStrain(i, dice: &dice) }
         }
         return true
@@ -735,6 +754,53 @@ public struct Race: Codable, Sendable {
         endPhase(phase.faction)
     }
 
+    /// 10.1–10.3: counts a corner entered in race order, removes a marker for the first chariot
+    /// there, and finishes a chariot leaving the last stretch. Returns true if it finished.
+    @discardableResult
+    mutating func passedMarker(_ i: Int) -> Bool {
+        let c = chariots[i]
+        guard enteringCorner(c, team: c.team) else { return false }
+        chariots[i].cornersEntered += 1
+        let n = chariots[i].cornersEntered
+        let removed = LapMarkers.total - markers.eggs - markers.dolphins
+        if n > removed {
+            let egg = n % 2 == 0
+            if egg { markers.eggs -= 1 } else { markers.dolphins -= 1 }
+            events.append(.markerRemoved(c.faction, egg: egg, eggs: markers.eggs, dolphins: markers.dolphins))
+            if n == LapMarkers.total {
+                finalTurn = turn
+                events.append(.finalTurn(c.faction, turn: turn))
+            }
+        }
+        guard n == LapMarkers.total else { return false }
+        let remaining = currentPhase.flatMap { $0.faction == c.faction ? $0.remaining : nil } ?? 0
+        chariots[i].status = .finished
+        chariots[i].finishRemaining = remaining
+        events.append(.finished(c.faction, remaining: remaining))
+        if currentPhase?.faction == c.faction { endPhase(c.faction) }
+        return true
+    }
+
+    /// Corners alternate along the course, starting with the one after the home straight.
+    func enteringCorner(_ c: RaceChariot, team: SquareID) -> Bool {
+        let corners = track.segments.filter { $0.kind == .corner }.map(\.id)
+        guard !corners.isEmpty else { return false }
+        return track.square(team).segment == corners[c.cornersEntered % corners.count]
+    }
+
+    /// 10.3: leaving the last stretch ends the race for that chariot, so no corner strain.
+    func finishes(_ c: RaceChariot, team: SquareID) -> Bool {
+        c.cornersEntered == LapMarkers.total - 1 && enteringCorner(c, team: team)
+    }
+
+    /// 10.4, 10.5: finishers by MFs left, then by draw order in the final turn.
+    public var standings: [Faction] {
+        chariots.filter { $0.status == .finished }.sorted { a, b in
+            if a.finishRemaining != b.finishRemaining { return (a.finishRemaining ?? 0) > (b.finishRemaining ?? 0) }
+            return (order.firstIndex(of: a.faction) ?? .max) < (order.firstIndex(of: b.faction) ?? .max)
+        }.map(\.faction)
+    }
+
     mutating func endPhase(_ faction: Faction) {
         if let phase = currentPhase, phase.faction == faction { chariots[index(of: faction)].lastSpeed = phase.used }
         events.append(.phaseEnded(faction))
@@ -748,6 +814,11 @@ public struct Race: Codable, Sendable {
 
     /// 7.3.5.4: CDM recovers by one a turn. 8.4.3: an exhausted team loses one speed a turn.
     private mutating func startNextTurn() {
+        if finalTurn != nil || racing.isEmpty {
+            stage = .over
+            events.append(.raceOver(standings: standings))
+            return
+        }
         turn += 1
         orders = [:]
         order = []

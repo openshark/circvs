@@ -120,6 +120,6 @@ SwiftPM writes `.build/` inside the package (external drive), but its global cac
 3. **Movement.** Turn Speed orders, draw order, forward, lane changes (straight and corner), braking, sideslip, voluntary strain, first-turn standing start. Plot-and-commit move input (see Move input).
 4. **Corners and endurance.** Corner strain and the chart, jostle and CDM recovery, wheel-damage flip checks, zero endurance. Race-log panel and inline strain risk (see Tables and charts).
 5. **Combat.** Attack geometry, defender reactions, lash team and driver, ram horses and car, involuntary rams, dead horses and cutting free. Attack buttons sit in the move panel: an attack commits the plotted path first. The defender then gets a panel of its own with Hold, Brake and Evade.
-6. **Race end.** Egg and dolphin markers, last stretch, finish and both tiebreaks.
+6. **Race end.** Egg and dolphin markers, last stretch, finish and both tiebreaks. Progress shows in the header (half laps led, last stretch, final turn); a results panel and places in the chariot table end the race.
 7. **Online play.** Guest players in Postgres (see Players and accounts). Create and join a race by link, one seat per player (a player may hold several factions per 3.4), reconnect to a running race, per-player hidden information. Deployed to Fly.io (see Deploy).
 8. **Play-test pass** with networked players; fix rulings.
