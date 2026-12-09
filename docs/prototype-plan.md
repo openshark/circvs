@@ -1,6 +1,6 @@
 # Prototype plan
 
-Goal: an original browser game that implements the rulebook's mechanics ([rules-summary.md](rules-summary.md)) exactly. Own name, track design, art and UI text; nothing copied from the published game's board, look or prose.
+Goal: a browser game that implements the rulebook's mechanics ([rules-summary.md](rules-summary.md)) exactly, on a board with the published board's geometry. Own name, art and UI text.
 
 ## Releases
 
@@ -35,7 +35,7 @@ Server-authoritative, so hidden information (secret Turn Speeds, preparation all
 
 ## Gaps the rulebook leaves
 
-1. **Track.** The published board is not reproduced. We design an original 8-lane track that uses the rulebook's corner safe speeds; see [rulings.md](rulings.md#track-original-layout-rulebook-corner-speeds).
+1. **Track.** Not in the PDF. The oval's square counts and connections match the published board (from the owner's count); presentation is ours. See [rulings.md](rulings.md).
 2. **Preparation Point Performance Chart** (rule 3.6). Not in the PDF; settled from the printed race log, see [rulings.md](rulings.md).
 
 ## Extensibility

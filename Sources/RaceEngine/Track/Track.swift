@@ -1,0 +1,157 @@
+public typealias SquareID = Int
+
+public enum SegmentKind: String, Codable, Sendable {
+    case straight
+    case corner
+    /// Gray start boxes behind the start line; left behind once the race is under way (3.8).
+    case start
+}
+
+public struct Segment: Codable, Sendable, Hashable {
+    public var id: String
+    public var kind: SegmentKind
+    public var next: String
+
+    public init(id: String, kind: SegmentKind, next: String) {
+        self.id = id
+        self.kind = kind
+        self.next = next
+    }
+}
+
+/// Position along a segment, shared by all lanes of that segment: square units on a
+/// straight, fraction of the turn in a corner. Squares in neighbouring lanes are compared
+/// by span to decide "beside", "partially behind" and "parallel".
+public struct Span: Codable, Sendable, Hashable {
+    public var lower: Double
+    public var upper: Double
+
+    public init(_ lower: Double, _ upper: Double) {
+        self.lower = lower
+        self.upper = upper
+    }
+
+    public var mid: Double { (lower + upper) / 2 }
+
+    public func contains(_ x: Double) -> Bool { x >= lower - Span.epsilon && x < upper - Span.epsilon }
+
+    public func overlaps(_ other: Span) -> Bool {
+        lower < other.upper - Span.epsilon && other.lower < upper - Span.epsilon
+    }
+
+    /// Squares sharing a rear or front edge across the lane line, e.g. on a corner's
+    /// wedge boundaries (6.4.2.3).
+    public func isParallel(to other: Span) -> Bool {
+        abs(lower - other.lower) < Span.epsilon || abs(upper - other.upper) < Span.epsilon
+    }
+
+    static let epsilon = 1e-9
+}
+
+public struct Point: Codable, Sendable, Hashable {
+    public var x: Double
+    public var y: Double
+
+    public init(_ x: Double, _ y: Double) {
+        self.x = x
+        self.y = y
+    }
+}
+
+/// Drawing geometry only; rules never read it.
+public enum Shape: Codable, Sendable, Hashable {
+    case rect(origin: Point, width: Double, height: Double)
+    /// Annular sector, angles in radians, SVG orientation (y down).
+    case sector(center: Point, innerRadius: Double, outerRadius: Double, startAngle: Double, endAngle: Double)
+}
+
+public struct Square: Codable, Sendable, Identifiable, Hashable {
+    public var id: SquareID
+    /// 1 is the innermost lane, next to the spina.
+    public var lane: Int
+    public var segment: String
+    public var index: Int
+    public var span: Span
+    public var next: SquareID
+    /// Nil for the rearmost start box of each lane.
+    public var previous: SquareID?
+    /// Printed maximum safe speed; corner squares only (6.3.1.1).
+    public var safeSpeed: Int?
+    /// Gray start square (3.8).
+    public var isStart: Bool
+    public var shape: Shape
+}
+
+public struct StartPosition: Codable, Sendable, Hashable {
+    public var lane: Int
+    public var car: SquareID
+    public var team: SquareID
+}
+
+public struct Track: Codable, Sendable {
+    public var id: String
+    public var name: String
+    public var laneCount: Int
+    public var segments: [Segment]
+    public var squares: [Square]
+    public var startPositions: [StartPosition]
+    /// The race ends when the last stretch of this segment is completed (3.8, 10.2).
+    public var finishSegment: String
+    public var spina: [Shape]
+
+    public func square(_ id: SquareID) -> Square { squares[id] }
+
+    /// Start boxes matter only while some chariot still occupies one (3.8).
+    public func isStartPhase(occupied: some Sequence<SquareID>) -> Bool {
+        occupied.contains { square($0).isStart }
+    }
+
+    public func segment(_ id: String) -> Segment? { segments.first { $0.id == id } }
+
+    public func squares(lane: Int, segment: String) -> [Square] {
+        squares.filter { $0.lane == lane && $0.segment == segment }.sorted { $0.index < $1.index }
+    }
+
+    public enum Side: Sendable {
+        case inside
+        case outside
+
+        var laneDelta: Int { self == .inside ? -1 : 1 }
+    }
+
+    /// Squares in the neighbouring lane whose span overlaps this square's.
+    public func beside(_ id: SquareID, side: Side) -> [Square] {
+        let s = square(id)
+        return squares(lane: s.lane + side.laneDelta, segment: s.segment).filter { $0.span.overlaps(s.span) }
+    }
+
+    /// Where a lane change starting from `id` lands: one square forward, then sideways
+    /// (6.4.1). In a corner the inside move goes sideways and back, the outside move
+    /// sideways and forward (6.4.2.1–6.4.2.2); on parallel squares straight sideways (6.4.2.3).
+    public func laneChangeTarget(from id: SquareID, side: Side) -> Square? {
+        let forward = square(square(id).next)
+        let candidates = beside(forward.id, side: side)
+        if let parallel = candidates.first(where: { $0.span.isParallel(to: forward.span) }) { return parallel }
+        switch side {
+        case .inside: return candidates.first { $0.span.contains(forward.span.lower) }
+        case .outside: return candidates.last { $0.span.overlaps(forward.span) }
+        }
+    }
+
+    public enum Relation: Sendable, Equatable {
+        case parallel
+        case partiallyBehind
+        case partiallyAhead
+        case notBeside
+    }
+
+    /// Relation of `a` to `b`, for squares in neighbouring lanes of the same segment.
+    public func relation(of a: SquareID, to b: SquareID) -> Relation {
+        let sa = square(a), sb = square(b)
+        guard sa.segment == sb.segment, abs(sa.lane - sb.lane) == 1, sa.span.overlaps(sb.span) else {
+            return .notBeside
+        }
+        if sa.span.isParallel(to: sb.span) { return .parallel }
+        return sa.span.mid < sb.span.mid ? .partiallyBehind : .partiallyAhead
+    }
+}

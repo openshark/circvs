@@ -28,12 +28,21 @@ Car effects, per the log: Light −3 to the opponent's damage roll, Heavy +3 (ma
 
 Every table printed on the mapboard (3.6.1, 3.6.3, 3.6.4, 7.3.2, 9.4.2, 9.5, 9.5.4, 9.5.5, 12.2, 13.1, 14.3) matches the rulebook's collected tables. The rulebook is the data source.
 
-## Track: original layout, rulebook corner speeds
+## Track: board-matched geometry, own presentation
 
-Decision (2026-12-09): the track is our own design, not a copy of the published mapboard's layout or look.
+Decision (2026-12-09, ttt): the oval's square counts and connections match the published mapboard, from ttt's count of the physical board. Colours, labels and artwork are our own.
 
-- Kept, because the rules depend on them: 8 lanes, two straights joined by curved corners, staggered start squares, finish at the end of the backstretch, and safe corner speeds per lane of 8, 9, 12, 15, 17, 20, 24, 28 (inner to outer; the 6.5.2 example uses 8 for the innermost lane).
-- Ours: straight length, number and arrangement of corner squares (including which squares are parallel, 6.4.2.3), spina and all art.
-- Corner squares per lane are sized so those safe speeds are sensible for our layout; play-testing checks the balance.
+- 8 lanes; corner safe speeds 8, 9, 12, 15, 17, 20, 24, 28 (inner to outer).
+- Corner squares per lane: 6, 9, 12, 15, 18, 21, 24, 27. Each turn is three 60-degree wedges; every lane is divided evenly within a wedge, so the two wedge boundaries are radial lines across all lanes. Squares meeting at those lines, and at the turn's ends, are the parallel corner squares of 6.4.2.3.
+- Start grid per lane: 16, 15, 14, 13, 12, 11, 10, 9 gray boxes behind the start line, overlapping the end of turn 2 on the drawing. Car on the rearmost ("Lane N") box, team on the box ahead (3.2). Boxes lead only onto the home straight. The board shows them on top while any chariot is in one, then fades them (3.8).
+- Straights: 34 squares.
+- Finish (3.8): end of the back straight.
 
-The engine treats any track as data, so this is a content choice, not a code one.
+## 6.4.2 Corner lane change landing square
+
+Move one square forward to F, then:
+- parallel: a neighbouring square sharing F's rear or front edge (straight sideways, 6.4.2.3);
+- inside, otherwise: the inner-lane square containing F's rear edge (sideways and back, 6.4.2.1);
+- outside, otherwise: the furthest-forward outer-lane square overlapping F (sideways and forward, 6.4.2.2).
+
+Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind" (6.7.3, 9.2) compares square midpoints along the turn.
