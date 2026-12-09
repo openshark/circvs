@@ -44,6 +44,16 @@ Server-authoritative, so hidden information (secret Turn Speeds, preparation all
 - **Rule set as configuration**: `RuleSet { advanced, optional: Set<OptionalRule>, campaign }`. Advanced and optional behaviour plugs into named hook points that Release 1 already has: chariot flip, end of turn, move start, attack resolution.
 - **State shaped for later layers**: drivers, teams and cars are separate entities from day one (they split apart in the Advanced Game), and a race result is a value the Campaign can consume.
 
+## Players and accounts
+
+Decision (2026-12-09, ttt): guest-first accounts that can be claimed later. Getting into a race fast matters now; persistent player data matters later (campaigns, stats, leagues, rewards).
+
+- First visit creates an anonymous `Player` with a random ID in a long-lived cookie. Pick a display name, join from a link, no signup.
+- The guest is a real Postgres row (Fly Postgres, as in guts2). Race results are recorded against the player ID from day one.
+- Later a guest attaches Sign in with Apple, a passkey or email to the same `Player`, losing nothing; signing in on another device merges into it.
+- Identity is separate from the player: a `Player` has many `Identities` (guest token, Apple, email). Campaign, faction and stats data belong to `Player` only, so adding a login method never touches game data.
+- Accepted risk: a guest who clears cookies loses their history until they claim an account.
+
 ## Deploy (Fly.io)
 
 Modeled on guts2's working setup (`openshark/guts2`: `fly.toml`, `Dockerfile`, `scripts/deploy-demo.sh`, `docs/DEMO_DEPLOY.md`).
@@ -68,5 +78,5 @@ SwiftPM writes `.build/` inside the package (external drive), but its global cac
 4. **Corners and endurance.** Corner strain and the chart, jostle and CDM recovery, wheel-damage flip checks, zero endurance.
 5. **Combat.** Attack geometry, defender reactions, lash team and driver, ram horses and car, involuntary rams, dead horses and cutting free.
 6. **Race end.** Egg and dolphin markers, last stretch, finish and both tiebreaks.
-7. **Online play.** Create and join a race by link, one seat per player (a player may hold several factions per 3.4), reconnect to a running race, per-player hidden information. Deployed to Fly.io (see Deploy).
+7. **Online play.** Guest players in Postgres (see Players and accounts). Create and join a race by link, one seat per player (a player may hold several factions per 3.4), reconnect to a running race, per-player hidden information. Deployed to Fly.io (see Deploy).
 8. **Play-test pass** with networked players; fix rulings.

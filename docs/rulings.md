@@ -46,3 +46,10 @@ Move one square forward to F, then:
 - outside, otherwise: the furthest-forward outer-lane square overlapping F (sideways and forward, 6.4.2.2).
 
 Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind" (6.7.3, 9.2) compares square midpoints along the turn.
+
+## Setup (3.2–3.6)
+
+- Faction draw: every player draws one colour in turn order; with 2, 4 or 8 players the turns repeat until all 8 are taken. Otherwise each player rolls 3 dice (ties re-roll among themselves) and the leftover colours go out in roll order, cycling.
+- Start lanes: factions are placed in the start lanes at random (3.2).
+- Preparation Points are secret until every faction has submitted; then all are revealed and rolled in faction order (yellow, red, blue, green, purple, black, brown, white): driver hits, team speed, endurance.
+- Lap markers start at 3 eggs and 3 dolphins (3.7).

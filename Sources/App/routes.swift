@@ -6,6 +6,8 @@ extension Track: Content {}
 func routes(_ app: Application) throws {
     app.get("health") { _ in "ok" }
 
+    demoRoutes(app)
+
     let tracks = app.grouped("api", "tracks")
     tracks.get { _ in Tracks.all.map { TrackSummary(id: $0.id, name: $0.name) } }
     tracks.get(":id") { req -> Track in

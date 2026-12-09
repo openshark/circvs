@@ -1,0 +1,84 @@
+/// 3.7: eggs sit at the start/finish end of the spina, dolphins at the other end. One is
+/// removed each time the leader enters a corner (10.1).
+public struct LapMarkers: Codable, Sendable, Hashable {
+    public var eggs = 3
+    public var dolphins = 3
+
+    public init() {}
+}
+
+public struct StartingChariot: Codable, Sendable, Hashable {
+    public var faction: Faction
+    public var owner: PlayerID
+    public var lane: Int
+    public var car: SquareID
+    public var team: SquareID
+    public var chariot: Chariot?
+}
+
+/// Everything from the faction draw (3.3) to rolled chariots in their start boxes (3.6).
+public struct RaceSetup: Codable, Sendable {
+    public enum Phase: String, Codable, Sendable {
+        case preparing
+        case ready
+    }
+
+    public enum Failure: Error, Equatable {
+        case notYourFaction(Faction)
+        case invalidPreparation
+        case alreadySubmitted(Faction)
+        case notPreparing
+    }
+
+    public var trackID: String
+    public var players: [PlayerID]
+    public var entrants: [StartingChariot]
+    public var markers = LapMarkers()
+    public private(set) var phase = Phase.preparing
+    /// Secret until every faction has submitted (3.6).
+    public private(set) var preparations: [Faction: Preparation] = [:]
+
+    /// 3.2–3.3: draw factions, then place them randomly in the start lanes.
+    public init(track: Track, players: [PlayerID], dice: inout some Dice) throws {
+        let owners = try FactionDraw.assign(players: players, dice: &dice)
+        let starts = dice.shuffled(track.startPositions)
+        trackID = track.id
+        self.players = players
+        entrants = zip(Faction.allCases, starts).map { faction, start in
+            StartingChariot(faction: faction, owner: owners[faction]!, lane: start.lane, car: start.car, team: start.team)
+        }
+    }
+
+    public func factions(of player: PlayerID) -> [Faction] {
+        entrants.filter { $0.owner == player }.map(\.faction)
+    }
+
+    public var waitingFor: [Faction] {
+        entrants.map(\.faction).filter { preparations[$0] == nil }
+    }
+
+    public mutating func submit(_ preparation: Preparation, for faction: Faction, by player: PlayerID) throws {
+        guard phase == .preparing else { throw Failure.notPreparing }
+        guard factions(of: player).contains(faction) else { throw Failure.notYourFaction(faction) }
+        guard preparation.isValid else { throw Failure.invalidPreparation }
+        guard preparations[faction] == nil else { throw Failure.alreadySubmitted(faction) }
+        preparations[faction] = preparation
+    }
+
+    /// 3.6: once all are in, reveal in faction order and roll each chariot.
+    public mutating func revealIfComplete(dice: inout some Dice) {
+        guard phase == .preparing, waitingFor.isEmpty else { return }
+        for i in entrants.indices.sorted(by: { entrants[$0].faction < entrants[$1].faction }) {
+            let faction = entrants[i].faction
+            entrants[i].chariot = preparations[faction]!.roll(for: faction, dice: &dice)
+        }
+        phase = .ready
+    }
+
+    /// What `player` may see: other factions' preparations stay hidden until the reveal.
+    public func preparations(visibleTo player: PlayerID) -> [Faction: Preparation] {
+        guard phase == .preparing else { return preparations }
+        let own = Set(factions(of: player))
+        return preparations.filter { own.contains($0.key) }
+    }
+}
