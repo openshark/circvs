@@ -44,6 +44,18 @@ Server-authoritative, so hidden information (secret Turn Speeds, preparation all
 - **Rule set as configuration**: `RuleSet { advanced, optional: Set<OptionalRule>, campaign }`. Advanced and optional behaviour plugs into named hook points that Release 1 already has: chariot flip, end of turn, move start, attack resolution.
 - **State shaped for later layers**: drivers, teams and cars are separate entities from day one (they split apart in the Advanced Game), and a race result is a value the Campaign can consume.
 
+## Deploy (Fly.io)
+
+Modeled on guts2's working setup (`openshark/guts2`: `fly.toml`, `Dockerfile`, `scripts/deploy-demo.sh`, `docs/DEMO_DEPLOY.md`).
+
+- **Image**: Vapor's two-stage Dockerfile. Build on `swift:6.3-noble`, release build with `--static-swift-stdlib` and jemalloc, run on `ubuntu:noble` as a non-root user, port 8080, `Public/` copied read-only.
+- **fly.toml**: one always-on machine (`auto_stop_machines = 'off'`, `min_machines_running = 1`), because live races and WebSockets are held in one process. `/health` check. At least 512 MB: guts2 was OOM-killed at 256 MB.
+- **Deploy**: `scripts/deploy.sh` wrapping `fly deploy --remote-only` with the same sanity checks and a live probe. Builds run on Fly's builders, so no local Docker images fill the main drive.
+- **State**: Release 1 keeps races in memory. A deploy or restart ends races in progress; persisting the action log (each race is a replayable sequence of actions) is the follow-up if that matters.
+- **CI**: GitHub Actions `swift test` on push to `main` plus a manual button, like guts2, to keep Actions minutes down.
+- **Account**: flyctl is installed on this Mac but not logged in. The Fly account needs a card on file, or trial mode stops machines after 5 minutes (guts2 hit this).
+- First deploy happens at milestone 7 (online play).
+
 ## Disk
 
 SwiftPM writes `.build/` inside the package (external drive), but its global cache defaults to `~/Library/Caches` on the full main drive. Build with `--cache-path "/Volumes/mini ext/dev/.swiftpm-cache"` via a Makefile.
@@ -56,9 +68,9 @@ SwiftPM writes `.build/` inside the package (external drive), but its global cac
 4. **Corners and endurance.** Corner strain and the chart, jostle and CDM recovery, wheel-damage flip checks, zero endurance.
 5. **Combat.** Attack geometry, defender reactions, lash team and driver, ram horses and car, involuntary rams, dead horses and cutting free.
 6. **Race end.** Egg and dolphin markers, last stretch, finish and both tiebreaks.
-7. **Online play.** Create and join a race by link, one seat per player (a player may hold several factions per 3.4), reconnect to a running race, per-player hidden information. Deployment target for outside players still to be chosen.
+7. **Online play.** Create and join a race by link, one seat per player (a player may hold several factions per 3.4), reconnect to a running race, per-player hidden information. Deployed to Fly.io (see Deploy).
 8. **Play-test pass** with networked players; fix rulings.
 
 ## Open questions
 
-- Where the server runs so players outside the local network can join (needed by milestone 7).
+- Fly app name and region (e.g. `circvs`, `sjc` like guts2).
