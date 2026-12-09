@@ -112,7 +112,7 @@ public struct Track: Codable, Sendable {
         squares.filter { $0.lane == lane && $0.segment == segment }.sorted { $0.index < $1.index }
     }
 
-    public enum Side: Sendable {
+    public enum Side: String, Codable, Sendable, Hashable {
         case inside
         case outside
 

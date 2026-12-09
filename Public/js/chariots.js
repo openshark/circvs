@@ -16,7 +16,7 @@ export function drawChariots(svg, track, entrants) {
     const [cx, cy] = shapeCenter(track.squares[e.car].shape);
     const [tx, ty] = shapeCenter(track.squares[e.team].shape);
     const g = el("g", { class: `chariot faction-${e.faction}` });
-    g.append(el("title", {}, `${e.faction} · ${e.owner} · lane ${e.lane}`));
+    g.append(el("title", {}, `${e.faction} · ${e.owner}`));
     g.append(el("line", { x1: cx, y1: cy, x2: tx, y2: ty, class: "harness" }));
     g.append(el("rect", { x: tx - 0.35, y: ty - 0.3, width: 0.7, height: 0.6, rx: 0.12, class: "team" }));
     g.append(el("circle", { cx, cy, r: 0.32, class: "car" }));
@@ -51,7 +51,7 @@ export function renderRoster(table, entrants) {
       c ? c.car.type : "–",
       c ? c.team.horses.map((h) => h.speed).join(" ") : "–",
       c ? c.team.horses.reduce((t, h) => t + h.speed, 0) : "–",
-      c ? c.team.endurance : "–",
+      c ? `${c.team.endurance} / ${c.team.startingEndurance}` : "–",
     ];
     return `<tr class="faction-${e.faction}">${cells.map((v, i) =>
       i === 1 ? `<td><span class="swatch"></span>${v}</td>` : `<td>${v}</td>`).join("")}</tr>`;

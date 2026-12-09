@@ -10,11 +10,11 @@
   <header>
     <h1>circvs</h1>
     <p id="status">Loading track…</p>
-    <button id="reroll" type="button">New demo setup</button>
-    <label class="phase-toggle"><input type="checkbox" id="start-phase" checked> Chariots in start boxes</label>
+    <button id="new-race" type="button">New demo race</button>
   </header>
   <main>
     <svg id="board" role="img" aria-label="Race track"></svg>
+    <section id="panel" aria-live="polite"></section>
     <table id="roster" aria-label="Chariots"></table>
   </main>
   <script type="module" src="/js/main.js"></script>

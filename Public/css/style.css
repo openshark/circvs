@@ -70,7 +70,6 @@ main { padding: 0 1.25rem 1.25rem; }
 .start-phase .start-labels { display: inline; }
 .start-phase .seg-turn2 { opacity: 0.35; }
 
-.phase-toggle { margin-left: auto; color: var(--muted); font-size: 0.875rem; }
 
 .faction-yellow { --faction: #e9c23a; }
 .faction-red { --faction: #c8423b; }
@@ -88,7 +87,7 @@ main { padding: 0 1.25rem 1.25rem; }
 .lap-markers .egg { fill: #f4f1ea; stroke: var(--line); stroke-width: 0.05; }
 .lap-markers .dolphin { fill: #3f8fb0; stroke: var(--line); stroke-width: 0.05; }
 
-#reroll {
+#new-race, #panel button {
   margin-left: 1rem;
   background: var(--lane-a);
   color: var(--text);
@@ -104,6 +103,31 @@ main { padding: 0 1.25rem 1.25rem; }
 #roster th, #roster td { padding: 0.25rem 0.75rem; text-align: left; border-bottom: 1px solid var(--line); }
 #roster th { color: var(--muted); font-weight: 500; }
 #roster .swatch {
+  display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.4em;
+  background: var(--faction); border: 1px solid var(--muted); border-radius: 2px; vertical-align: -0.1em;
+}
+
+.chariots { pointer-events: none; }
+#board .square.option { fill: #2f6f4f; cursor: pointer; }
+#board .square.option:hover { fill: #3f9a6a; }
+#board .square.path-step { fill: #5b5440; }
+#board .square.path-head { stroke: var(--label); stroke-width: 0.08; cursor: pointer; }
+
+main { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; gap: 0 1rem; align-items: start; }
+#board { grid-column: 1; }
+#panel { grid-column: 2; grid-row: 1 / span 2; padding: 0.5rem 1rem; border-left: 1px solid var(--line); }
+#roster { grid-column: 1; }
+#panel h2 { font-size: 1rem; margin: 0.5rem 0; text-transform: capitalize; }
+#panel .hint { color: var(--muted); font-size: 0.8rem; }
+#panel .mf strong { font-size: 1.6rem; color: var(--label); }
+#panel .steps { padding-left: 1.2rem; font-size: 0.85rem; }
+#panel .steps .cost { color: var(--muted); float: right; }
+#panel .actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+#panel button:disabled { opacity: 0.4; cursor: default; }
+#panel form { display: grid; gap: 0.35rem; }
+#panel form label { display: flex; align-items: center; gap: 0.4rem; text-transform: capitalize; font-size: 0.85rem; }
+#panel form input { width: 3.5rem; margin-left: auto; background: var(--bg); color: var(--text); border: 1px solid var(--muted); border-radius: 3px; }
+.swatch {
   display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.4em;
   background: var(--faction); border: 1px solid var(--muted); border-radius: 2px; vertical-align: -0.1em;
 }

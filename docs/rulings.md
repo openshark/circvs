@@ -53,3 +53,13 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Start lanes: factions are placed in the start lanes at random (3.2).
 - Preparation Points are secret until every faction has submitted; then all are revealed and rolled in faction order (yellow, red, blue, green, purple, black, brown, white): driver hits, team speed, endurance.
 - Lap markers start at 3 eggs and 3 dolphins (3.7).
+
+## Movement (5–6)
+
+- Standing start (first turn, special rule after 6.9): the die comes off the written Turn Speed for that phase, not below zero. Straining is announced first, then the standing-start die, then the whip die.
+- The car always ends directly behind the team: after a forward step in the square the team left; after a lane change or sideslip in the new lane's square behind the team (6.4.5). A lane change whose new car square does not exist (rearmost start box) is not possible.
+- Blocked (6.7.1): the square ahead of the team holds a team or car. That also rules out both lane changes, which begin with that step forward.
+- Sideslip (6.7.3) is allowed only while blocked. The rule's other case, showing that you would otherwise be forced into a blocked position later in the turn, is not enforced yet; play-testing decides whether it is needed.
+- Sideslip target in a corner: the parallel square beside the team if there is one, else the furthest-forward square partially behind it.
+- A chariot that cannot spend its remaining MFs (6.7.4) loses all remaining endurance and its phase ends; the involuntary ram on it comes with combat (milestone 5).
+- Lane changes into the spina or outer wall (6.4.4) flip the chariot. Until flips exist (milestone 4) they are refused.
