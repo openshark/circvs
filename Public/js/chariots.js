@@ -32,6 +32,16 @@ function counter(markup, x, y, rotate, cls, square) {
   return g;
 }
 
+/// 9.3.1.1, 9.4.1, 9.4.3, 9.6.3: combat effects waiting on the chariot's next move.
+export function nextTags(next) {
+  if (!next) return [];
+  return [
+    next.forcedBoost && { cls: "forced", text: `+${next.forcedBoost} MF`, title: `Must take +${next.forcedBoost} MF next move (lashed)` },
+    next.optionalBoost && { cls: "optional", text: `+${next.optionalBoost} MF?`, title: `May take +${next.optionalBoost} MF next move (lashed)` },
+    next.speedLoss && { cls: "loss", text: `−${next.speedLoss} spd`, title: `${next.speedLoss} less speed next move` },
+  ].filter(Boolean);
+}
+
 export function drawChariots(svg, track, entrants) {
   svg.querySelector(".chariots")?.remove();
   const layer = el("g", { class: "chariots" });
@@ -39,7 +49,7 @@ export function drawChariots(svg, track, entrants) {
     if (e.status !== "racing") continue;
     const [cx, cy] = shapeCenter(track.squares[e.car].shape);
     const [tx, ty] = shapeCenter(track.squares[e.team].shape);
-    const g = el("g", { class: `chariot faction-${e.faction}` });
+    const g = el("g", { class: `chariot faction-${e.faction}${e.active ? " active" : ""}` });
     g.append(el("title", {}, details(e)));
     const heading = (Math.atan2(ty - cy, tx - cx) * 180) / Math.PI;
     const { team, car, driver } = e.stats;
@@ -47,8 +57,39 @@ export function drawChariots(svg, track, entrants) {
     const wheels = [car.leftWheelDamage, car.rightWheelDamage].map((d) => health(WHEEL_LIMIT - d, WHEEL_LIMIT));
     const hurt = health(driver.hits - driver.hitsTaken, driver.hits);
     g.append(counter(art.car(e.faction, wheels, hurt), cx, cy, heading, "car", e.car), counter(art.team(horses), tx, ty, heading, "team", e.team));
+    const tags = nextTags(e.next);
+    if (tags.length) {
+      const text = tags.map((t) => t.text).join(" ");
+      const w = 0.2 * text.length + 0.25;
+      const [bx, by] = [(cx + tx) / 2, (cy + ty) / 2 - 0.62];
+      const tag = el("g", { class: `next-tag ${tags[0].cls}` });
+      tag.append(el("rect", { x: bx - w / 2, y: by - 0.19, width: w, height: 0.38, rx: 0.1 }), el("text", { x: bx, y: by + 0.1 }, text));
+      g.append(tag);
+    }
     layer.append(g);
   }
+  svg.append(layer);
+}
+
+/// A declared attack waiting on the defence: attacker's car to the struck counter, labelled ram or lash.
+export function drawCombat(svg, track, attack, chariots) {
+  svg.querySelector(".combat")?.remove();
+  if (!attack) return;
+  const by = chariots.find((c) => c.faction === attack.attacker);
+  const at = chariots.find((c) => c.faction === attack.defender);
+  if (!by || !at) return;
+  const [x1, y1] = shapeCenter(track.squares[by.car].shape);
+  const [x2, y2] = shapeCenter(track.squares[at[attack.target]].shape);
+  const word = attack.involuntary ? "FORCED RAM" : attack.kind.toUpperCase();
+  const [mx, my] = [(x1 + x2) / 2, (y1 + y2) / 2];
+  const w = 0.22 * word.length + 0.3;
+  const layer = el("g", { class: `combat ${attack.kind}` });
+  layer.append(
+    el("circle", { class: "struck", cx: x2, cy: y2, r: 0.62 }),
+    el("line", { class: "strike", x1, y1, x2, y2 }),
+    el("rect", { class: "badge", x: mx - w / 2, y: my - 0.22, width: w, height: 0.44, rx: 0.12 }),
+    el("text", { class: "badge-text", x: mx, y: my + 0.11 }, word),
+  );
   svg.append(layer);
 }
 
@@ -108,7 +149,7 @@ export const ordinal = (n) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n 
 export const CAR_LETTER = { light: "L", normal: "N", heavy: "H" };
 
 // Ln, CDM, Spd, End, Whl.
-const NUMERIC = new Set([0, 3, 6, 7, 8]);
+const NUMERIC = new Set([0, 3, 6, 7, 8, 9]);
 
 export function renderRoster(table, entrants) {
   const rows = [...entrants].sort((a, b) => a.lane - b.lane).map((e) => {
@@ -123,15 +164,17 @@ export function renderRoster(table, entrants) {
       c ? `<span class="car-type car-${c.car.type}" title="${c.car.type}">${CAR_LETTER[c.car.type]}</span>` : "–",
       c ? horsesCell(c.team) : "–",
       c ? Math.max(c.team.horses.reduce((t, h) => t + Math.max(h.speed - h.damage, 0), 0) - (c.team.fatigue ?? 0), 0) : "–",
+      e.written ?? "",
       c ? enduranceCell(c.team) : "–",
       c ? wheelsCell(c.car) : "–",
-      e.status === "finished" ? (e.place ? ordinal(e.place) : "home") : out ? "out" : "",
+      e.status === "finished" ? (e.place ? ordinal(e.place) : "home") : out ? "out"
+        : nextTags(e.next).map((t) => `<span class="next-tag ${t.cls}" title="${t.title}">${t.text}</span>`).join(" "),
     ];
-    return `<tr class="faction-${e.faction} ${e.status === "finished" ? "home" : out ? "out" : ""}">${cells.map((v, i) =>
+    return `<tr class="faction-${e.faction} ${e.status === "finished" ? "home" : out ? "out" : ""}${e.active ? " active" : ""}">${cells.map((v, i) =>
       `<td${NUMERIC.has(i) ? ' class="num"' : ""}>${v}</td>`).join("")}</tr>`;
   });
   table.innerHTML = `<thead><tr><th class="num" title="Current lane">Ln</th><th>Player</th><th title="Driver modifier, then hit boxes">Driver</th>
     <th class="num" title="Current driver modifier">CDM</th><th title="Car: light, normal, heavy">Car</th>
-    <th>Horses</th><th class="num" title="Team speed">Spd</th><th class="num" title="Endurance left">End</th>
+    <th>Horses</th><th class="num" title="Team speed">Spd</th><th class="num" title="Turn Speed written, shown once the counter is drawn">TS</th><th class="num" title="Endurance left">End</th>
     <th class="num" title="Wheel damage left / right">Whl</th><th></th></tr></thead><tbody>${rows.join("")}</tbody>`;
 }

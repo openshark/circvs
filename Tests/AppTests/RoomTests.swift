@@ -119,7 +119,10 @@ struct Empty: Encodable {}
                                as: RaceView.self)
             let b = try #require(try await bo.call(.GET, "api/demo/race", as: RaceView.self))
             #expect(b.stage.kind == "orders" && b.awaitingOrders.count == 8)
-            #expect(try await ann.call(.GET, "api/demo/race", as: RaceView.self)?.stage.kind != "orders")
+            let started = try #require(try await ann.call(.GET, "api/demo/race", as: RaceView.self))
+            #expect(started.stage.kind != "orders")
+            // Only drawn counters reveal their written speed.
+            #expect(started.written == [started.stage.faction!.rawValue: 0])
         } catch {
             try await app.asyncShutdown()
             throw error

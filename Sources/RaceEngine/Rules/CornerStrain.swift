@@ -36,16 +36,18 @@ public enum CornerStrainChart {
 
 /// 9.5: two dice, plus 3 for a heavy attacker or minus 3 for a light one.
 public enum HorseInjuryTable {
+    public static let bands: [Band<Int>] = [
+        Band(low: nil, high: 5, result: 0),
+        Band(low: 6, high: 8, result: 1),
+        Band(low: 9, high: 10, result: 2),
+        Band(low: 11, high: 11, result: 3),
+        Band(low: 12, high: 12, result: 4),
+        Band(low: 13, high: 13, result: 5),
+        Band(low: 14, high: 14, result: 6),
+        Band(low: 15, high: nil, result: 8),
+    ]
+
     public static func points(roll: Int) -> Int {
-        switch roll {
-        case ..<6: 0
-        case 6...8: 1
-        case 9...10: 2
-        case 11: 3
-        case 12: 4
-        case 13: 5
-        case 14: 6
-        default: 8
-        }
+        bands.first { $0.contains(roll) }!.result
     }
 }

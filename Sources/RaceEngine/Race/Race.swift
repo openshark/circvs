@@ -136,8 +136,9 @@ public enum RaceEvent: Codable, Sendable, Hashable {
     case strained(Faction, roll: Int, added: Int)
     case moved(Faction, MoveAction, team: SquareID, car: SquareID)
     case stuck(Faction, enduranceLost: Int)
-    /// `roll` and `result` are nil in a preview.
-    case cornerStrain(Faction, square: SquareID, points: Int, enduranceLost: Int, roll: Int?, result: CornerStrainResult?)
+    /// `roll`, `result` and `column` are nil in a preview.
+    case cornerStrain(Faction, square: SquareID, points: Int, enduranceLost: Int, roll: Int?, result: CornerStrainResult?,
+                      column: Int? = nil)
     case forcedSideslip(Faction, team: SquareID, car: SquareID)
     case jostled(Faction, modifier: Int)
     case horseInjured(Faction, horse: Int, roll: Int, points: Int, dead: Bool, enduranceLost: Int)
@@ -389,6 +390,18 @@ public struct Race: Codable, Sendable {
         phase.turnSpeed = chariots[i].stats.team.hasDeadHorse ? 0 : left
     }
 
+    /// The Turn Speed written this turn, once the faction's counter is drawn (5.2–5.5).
+    public func writtenSpeed(_ faction: Faction) -> Int? {
+        let mover: Faction
+        switch stage {
+        case .awaitingStart(let f): mover = f
+        case .moving(let p): mover = p.faction
+        default: return nil
+        }
+        guard let i = order.firstIndex(of: faction), let j = order.firstIndex(of: mover), i <= j else { return nil }
+        return orders[faction]
+    }
+
     public var currentPhase: MovementPhase? {
         if case .moving(let phase) = stage { return phase }
         return nil
@@ -623,9 +636,10 @@ public struct Race: Codable, Sendable {
 
         let roll = roll(3, &dice)
         let modifier = chariots[i].stats.driver.currentModifier
-        let result = CornerStrainChart.result(points: check.points, column: CornerStrainChart.column(roll: roll, modifier: modifier))
+        let column = CornerStrainChart.column(roll: roll, modifier: modifier)
+        let result = CornerStrainChart.result(points: check.points, column: column)
         events.append(.cornerStrain(faction, square: check.square, points: check.points,
-                                    enduranceLost: check.enduranceLost, roll: roll, result: result))
+                                    enduranceLost: check.enduranceLost, roll: roll, result: result, column: column))
         switch result {
         case .none:
             break

@@ -1,8 +1,8 @@
 import { api } from "./api.js";
 import { drawTrack, setStartPhase } from "./track.js";
-import { drawChariots, drawLapMarkers, renderRoster, ordinal } from "./chariots.js";
+import { drawChariots, drawCombat, drawLapMarkers, renderRoster, ordinal, nextTags } from "./chariots.js";
 import { MovePlotter } from "./plotter.js";
-import { resultCard, attackLine } from "./events.js";
+import { resultCard, attackLine, loadTables } from "./events.js";
 import { raceLog } from "./racelog.js";
 import { playDice } from "./dice.js";
 import { renderHome, renderLobby, renderSetup } from "./lobby.js";
@@ -35,7 +35,7 @@ function waiting(view, f, doing) {
 /// Result card for events since the last view, then the mover's race log.
 function top(view, f = view.stage.faction) {
   const c = f && view.chariots.find((x) => x.faction === f);
-  return `<div class="live-info">${card}${c ? raceLog(c, view.phase, view.turn) : ""}</div>`;
+  return `<div class="live-info">${card}${c ? raceLog(c, view.phase, view.turn, view.written?.[f]) : ""}</div>`;
 }
 
 function takeNewEvents(view) {
@@ -48,11 +48,17 @@ function takeNewEvents(view) {
 }
 
 function show(view) {
-  for (const c of view.chariots) c.ownerName = names[c.owner] ?? c.owner;
+  const active = view.phase?.pendingAttack?.defender ?? view.stage.faction;
+  for (const c of view.chariots) {
+    c.ownerName = names[c.owner] ?? c.owner;
+    c.active = c.faction === active;
+    c.written = view.written?.[c.faction];
+  }
   const inStart = view.chariots.some((c) => track.squares[c.team].isStart || track.squares[c.car].isStart);
   setStartPhase(board, inStart);
   drawLapMarkers(board, track, view.markers);
   drawChariots(board, track, view.chariots);
+  drawCombat(board, track, view.phase?.pendingAttack, view.chariots);
   renderRoster(roster, view.chariots.map((c) => ({
     ...c, lane: track.squares[c.team].lane, chariot: c.stats, place: view.standings.indexOf(c.faction) + 1 || null,
   })));
@@ -93,8 +99,9 @@ function renderOrders(view) {
     <form id="orders">${due.map((c) => {
       const team = Math.max(c.stats.team.horses.reduce((t, h) => t + Math.max(h.speed - h.damage, 0), 0) - c.stats.team.fatigue, 0);
       const max = Math.max(team + c.stats.driver.currentModifier, 0);
+      const tags = nextTags(c.next).map((t) => `<span class="next-tag ${t.cls}" title="${t.title}">${t.text}</span>`).join(" ");
       return `<label class="faction-${c.faction}"><span class="swatch"></span>${c.faction}
-        <input type="number" name="${c.faction}" min="0" max="${max}" value="${max}"> / ${max}</label>`;
+        <input type="number" name="${c.faction}" min="0" max="${max}" value="${max}"> / ${max} ${tags}</label>`;
     }).join("")}<button type="submit">Set Turn Speeds</button></form></div>`;
   panel.querySelector("form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -118,7 +125,8 @@ function renderAwaitingStart(view) {
   panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${f} to move</h2>
     <p class="hint">Turn ${view.turn} · drawn so far: ${view.order.join(", ")}</p>
     ${notes.map((x) => `<p class="hint">${x}</p>`).join("")}
-    ${n.optionalBoost ? `<label class="hint"><input type="checkbox" id="boost"> Take +${n.optionalBoost} MF from a held-off lash</label>` : ""}
+    <p class="written">Turn Speed written: <strong>${view.written[f] ?? "?"}</strong>${n.forcedBoost ? ` + ${n.forcedBoost} forced` : ""}${n.speedLoss ? `, −${n.speedLoss} from combat` : ""}</p>
+    ${n.optionalBoost ? `<label class="hint"><input type="checkbox" id="boost"> Optional: take +${n.optionalBoost} MF (held-off lash, 9.4.1)</label>` : ""}
     <button id="go" type="button">Move</button>
     <button id="whip" type="button" ${view.canStrain && !dead ? "" : "disabled"}>Whip and move</button></div>`;
   const begin = (strain) => api.begin(strain, panel.querySelector("#boost")?.checked ?? false).then(refresh).catch(fail);
@@ -227,7 +235,7 @@ function listen(code) {
 }
 
 try {
-  track = await api.track("oval");
+  [track] = await Promise.all([api.track("oval"), loadTables()]);
   drawTrack(board, track);
   const newRace = document.getElementById("new-race");
   const path = location.pathname;

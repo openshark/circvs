@@ -1,7 +1,7 @@
 import { driverCell, CAR_LETTER, health, enduranceCell, wheelsCell, modifierTag } from "./chariots.js";
 
 /// Tier 1 of the tables plan: the moving chariot's race log, always in view.
-export function raceLog(c, phase, turn) {
+export function raceLog(c, phase, turn, written) {
   const s = c.stats;
   const horses = s.team.horses.map((h, i) => {
     const left = Math.max(h.speed - h.damage, 0);
@@ -11,7 +11,7 @@ export function raceLog(c, phase, turn) {
   if ((c.noStrainThroughTurn ?? 0) >= turn || s.driver.currentModifier < 0) bans.push("no straining");
   if ((c.noInsideThroughTurn ?? 0) >= turn) bans.push("no moving in");
   const rows = [
-    ["Turn speed", phase ? `${phase.turnSpeed}${phase.strainAdded ? ` + ${phase.strainAdded} whip` : ""}` : "–"],
+    ["Turn speed", phase ? `${phase.turnSpeed}${phase.strainAdded ? ` + ${phase.strainAdded} whip` : ""}` : written != null ? `${written} written` : "–"],
     ["Endurance", `${enduranceCell(s.team)}${c.exhausted ? " (spent)" : ""}`],
     ["Driver", `${driverCell(s.driver)} · CDM ${modifierTag(s.driver.currentModifier)}`],
     ["Horses", horses + (s.team.fatigue ? ` <small>−${s.team.fatigue} tired</small>` : "")],
