@@ -213,3 +213,8 @@ func demoRaceRoutes(_ app: Application, demo: DemoRace) {
     }
     r.post("commit") { req in try await demo.commit(try req.content.decode(PathRequest.self).path) }
 }
+
+extension RaceSetup.Failure: AbortError {
+    public var status: HTTPResponseStatus { .unprocessableEntity }
+    public var reason: String { "\(self)" }
+}

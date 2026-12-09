@@ -226,3 +226,14 @@ button.attack { border-color: #ff6b5b; }
 .standings li.finished:first-child { font-size: 1.1em; }
 #roster tr.home td { color: var(--muted); }
 #roster tr.home td:last-child { color: #6fcf8a; font-weight: 600; }
+
+/* Online: home, lobby and setup forms */
+#panel .home form, #panel form.prep, #panel form#name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0 0 0.75rem; }
+#panel form.prep { padding: 0.5rem 0; border-top: 1px solid var(--line, #333); }
+#panel form.prep h3 { flex: 1 0 100%; margin: 0; font-size: 0.9375rem; }
+#panel form.prep label, #panel .home label { display: flex; gap: 0.375rem; align-items: center; white-space: nowrap; }
+#panel form.prep .points { color: var(--muted); font-size: 0.8125rem; }
+#panel form.prep button, #panel .home button, #panel form#name button { width: auto; margin: 0; }
+#panel ol.members { padding-left: 1.25rem; }
+#panel .controls.wide { grid-column: 1 / -1; max-width: 40rem; }
+#panel .setup-forms { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }

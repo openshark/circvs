@@ -1,3 +1,6 @@
+import Fluent
+import FluentPostgresDriver
+import FluentSQLiteDriver
 import RaceEngine
 import Vapor
 
@@ -8,6 +11,17 @@ public func configure(_ app: Application) async throws {
             throw Abort(.internalServerError, reason: "Track \(track.id) is invalid: \(problems.joined(separator: "; "))")
         }
     }
+
+    if let url = Environment.get("DATABASE_URL") {
+        try app.databases.use(.postgres(url: url), as: .psql)
+    } else if app.environment == .testing {
+        app.databases.use(.sqlite(.memory), as: .sqlite)
+    } else {
+        let path = Environment.get("SQLITE_PATH") ?? app.directory.workingDirectory + "circvs.sqlite"
+        app.databases.use(.sqlite(.file(path)), as: .sqlite)
+    }
+    app.migrations.add(CreatePlayers())
+    try await app.autoMigrate()
 
     app.middleware.use(FileMiddleware(publicDirectory: app.directory.publicDirectory, defaultFile: "index.html"))
     try routes(app)

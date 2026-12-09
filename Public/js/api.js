@@ -9,15 +9,26 @@ async function call(method, url, body) {
   return data;
 }
 
+/// Race actions go to the hot-seat demo or to an online room; both take the same requests.
+let base = "/api/demo/race";
+
 export const api = {
+  useRoom: (code) => { base = `/api/rooms/${code}`; },
   track: (id) => call("GET", `/api/tracks/${id}`),
-  race: () => call("GET", "/api/demo/race"),
-  newRace: () => call("POST", "/api/demo/race"),
-  orders: (speeds) => call("POST", "/api/demo/race/orders", { speeds }),
-  begin: (strain, boost = false) => call("POST", "/api/demo/race/begin", { strain, boost }),
-  attack: (defender, kind, target) => call("POST", "/api/demo/race/attack", { defender, kind, target }),
-  defend: (defence, horse) => call("POST", "/api/demo/race/defend", { defence, horse }),
-  preview: (path) => call("POST", "/api/demo/race/preview", { path }),
-  route: (path, to) => call("POST", "/api/demo/race/route", { path, to }),
-  commit: (path) => call("POST", "/api/demo/race/commit", { path }),
+  me: () => call("GET", "/api/me"),
+  rename: (name) => call("PATCH", "/api/me", { name }),
+  createRoom: (seats) => call("POST", "/api/rooms", { seats }),
+  room: (since) => call("GET", since == null ? base : `${base}?since=${since}`),
+  join: () => call("POST", `${base}/join`, {}),
+  start: () => call("POST", `${base}/start`, {}),
+  prepare: (faction, preparation) => call("POST", `${base}/prepare`, { faction, preparation }),
+  race: () => call("GET", base),
+  newRace: () => call("POST", base),
+  orders: (speeds) => call("POST", `${base}/orders`, { speeds }),
+  begin: (strain, boost = false) => call("POST", `${base}/begin`, { strain, boost }),
+  attack: (defender, kind, target) => call("POST", `${base}/attack`, { defender, kind, target }),
+  defend: (defence, horse) => call("POST", `${base}/defend`, { defence, horse }),
+  preview: (path) => call("POST", `${base}/preview`, { path }),
+  route: (path, to) => call("POST", `${base}/route`, { path, to }),
+  commit: (path) => call("POST", `${base}/commit`, { path }),
 };

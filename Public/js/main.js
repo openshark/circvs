@@ -5,6 +5,7 @@ import { MovePlotter } from "./plotter.js";
 import { resultCard, attackLine } from "./events.js";
 import { raceLog } from "./racelog.js";
 import { playDice } from "./dice.js";
+import { renderHome, renderLobby, renderSetup } from "./lobby.js";
 
 const status = document.getElementById("status");
 const board = document.getElementById("board");
@@ -17,6 +18,19 @@ let plotter;
 let seen = null;
 let card = "";
 let cards = 0;
+let me = null;
+let room = null;
+let names = {};
+
+const online = () => room != null;
+const ownerOf = (view, f) => view.chariots.find((c) => c.faction === f)?.owner;
+const mine = (view, f) => !online() || ownerOf(view, f) === me.id;
+const nameOf = (view, f) => names[ownerOf(view, f)] ?? ownerOf(view, f);
+
+function waiting(view, f, doing) {
+  panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${f} ${doing}</h2>
+    <p class="hint">Waiting for ${nameOf(view, f)}.</p></div>`;
+}
 
 /// Result card for events since the last view, then the mover's race log.
 function top(view, f = view.stage.faction) {
@@ -27,11 +41,14 @@ function top(view, f = view.stage.faction) {
 function takeNewEvents(view) {
   const start = view.eventCount - view.events.length;
   const from = seen == null ? view.events.length : Math.max(seen - start, 0);
+  const fresh = view.events.slice(from);
   seen = view.eventCount;
-  card = resultCard(view.events.slice(from), ++cards, view.dice.slice(from));
+  // A refetch with nothing new keeps the last card; online, every action is seen twice.
+  if (fresh.length || !online()) card = resultCard(fresh, ++cards, view.dice.slice(from));
 }
 
 function show(view) {
+  for (const c of view.chariots) c.ownerName = names[c.owner] ?? c.owner;
   const inStart = view.chariots.some((c) => track.squares[c.team].isStart || track.squares[c.car].isStart);
   setStartPhase(board, inStart);
   drawLapMarkers(board, track, view.markers);
@@ -46,9 +63,16 @@ function fail(err) {
 }
 
 function renderOrders(view) {
+  const due = view.chariots.filter((c) => c.status === "racing" && mine(view, c.faction) && view.awaitingOrders.includes(c.faction));
+  if (!due.length) {
+    const others = [...new Set(view.awaitingOrders.map((f) => nameOf(view, f)))];
+    panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Turn ${view.turn}: Turn Speeds</h2>
+      <p class="hint">Yours are in. Waiting for ${others.join(", ")}.</p></div>`;
+    return;
+  }
   panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Turn ${view.turn}: write Turn Speeds</h2>
-    <p class="hint">Hot seat: each faction's speed, 0 up to team speed plus driver modifier (6.1.2).</p>
-    <form id="orders">${view.chariots.filter((c) => c.status === "racing").map((c) => {
+    <p class="hint">${online() ? "Secret until everyone has written theirs" : "Hot seat: each faction's speed"}: 0 up to team speed plus driver modifier (6.1.2).</p>
+    <form id="orders">${due.map((c) => {
       const team = Math.max(c.stats.team.horses.reduce((t, h) => t + Math.max(h.speed - h.damage, 0), 0) - c.stats.team.fatigue, 0);
       const max = Math.max(team + c.stats.driver.currentModifier, 0);
       return `<label class="faction-${c.faction}"><span class="swatch"></span>${c.faction}
@@ -63,6 +87,7 @@ function renderOrders(view) {
 
 function renderAwaitingStart(view) {
   const f = view.stage.faction;
+  if (!mine(view, f)) return waiting(view, f, "to move");
   const c = view.chariots.find((x) => x.faction === f);
   const n = c.next;
   const dead = c.stats.team.horses.some((h) => h.damage >= h.speed);
@@ -85,6 +110,7 @@ function renderAwaitingStart(view) {
 
 function renderDefence(view) {
   const a = view.phase.pendingAttack;
+  if (!mine(view, a.defender)) return waiting(view, a.defender, "defends");
   const d = view.chariots.find((x) => x.faction === a.defender);
   const pick = a.fromAhead
     ? `<label class="hint">Horse to take it <select id="horse">${d.stats.team.horses.map((h, i) =>
@@ -129,7 +155,7 @@ function renderOver(view) {
   const rows = finishingOrder(view).map((c, i) => {
     const note = c.status === "finished" ? `${c.finishRemaining} MF left` : c.status === "flipped" ? "flipped" : "did not finish";
     return `<li class="faction-${c.faction} ${c.status}"><span class="place">${ordinal(i + 1)}</span>
-      <span class="swatch" title="${c.faction}"></span>${c.owner}<span class="note">${note}</span></li>`;
+      <span class="swatch" title="${c.faction}"></span>${c.ownerName}<span class="note">${note}</span></li>`;
   }).join("");
   panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Race over</h2>
     <ol class="standings">${rows}</ol>
@@ -149,22 +175,66 @@ async function refresh(view) {
   plotter = null;
   takeNewEvents(view);
   show(view);
-  status.textContent = `${track.name} · turn ${view.turn} · ${raceState(view)}`;
+  status.textContent = `${room ? `Race ${room.code} · ` : ""}${track.name} · turn ${view.turn} · ${raceState(view)}`;
   if (view.stage.kind === "over") renderOver(view);
   else if (view.stage.kind === "orders") renderOrders(view);
   else if (view.stage.kind === "awaitingStart") renderAwaitingStart(view);
   else if (view.phase.pendingAttack) renderDefence(view);
+  else if (!mine(view, view.stage.faction)) waiting(view, view.stage.faction, "moving");
   else plotter = new MovePlotter({ board, panel, track, view, show, top, onCommitted: refresh, onError: fail });
+}
+
+const handlers = { onError: fail, onChange: () => loadRoom() };
+
+async function loadRoom() {
+  const fresh = await api.room(seen ?? undefined);
+  room = fresh;
+  names = Object.fromEntries(fresh.members.map((m) => [m.id, m.name]));
+  if (fresh.phase !== "racing") status.textContent = `Race ${fresh.code} · ${fresh.phase}`;
+  if (fresh.phase === "lobby") return renderLobby(panel, fresh, me, handlers);
+  if (fresh.phase === "setup") return renderSetup(panel, fresh, me, names, handlers);
+  if (plotter && !plotter.done && mine(fresh.race, plotter.faction) && fresh.race.stage.faction === plotter.faction
+      && !fresh.race.phase?.pendingAttack) return;
+  await refresh(fresh.race);
+}
+
+function listen(code) {
+  const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/rooms/${code}/live`);
+  let last = -1;
+  ws.onmessage = (e) => {
+    const version = Number(e.data);
+    if (version > last) { last = version; loadRoom().catch(fail); }
+  };
+  ws.onclose = () => setTimeout(() => listen(code), 2000);
 }
 
 try {
   track = await api.track("oval");
   drawTrack(board, track);
-  document.getElementById("new-race").addEventListener("click", () => {
-    seen = null;
-    api.newRace().then(refresh).catch(fail);
-  });
-  await refresh();
+  const newRace = document.getElementById("new-race");
+  const path = location.pathname;
+  const code = path.match(/^\/r\/([A-Za-z0-9]+)/)?.[1]?.toUpperCase();
+  if (path === "/demo") {
+    newRace.addEventListener("click", () => {
+      seen = null;
+      api.newRace().then(refresh).catch(fail);
+    });
+    await refresh();
+  } else {
+    newRace.textContent = code ? "Home" : "Hot-seat demo";
+    newRace.addEventListener("click", () => { location.href = code ? "/" : "/demo"; });
+    me = await api.me();
+    if (code) {
+      api.useRoom(code);
+      room = await api.room();
+      if (room.phase === "lobby" && !room.members.some((m) => m.id === me.id)) await api.join().catch(() => {});
+      listen(code);
+      await loadRoom();
+    } else {
+      status.textContent = "Chariot racing, online";
+      renderHome(panel, me, handlers);
+    }
+  }
 } catch (err) {
   fail(err);
 }

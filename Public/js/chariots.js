@@ -15,7 +15,7 @@ function details(e) {
   const { team, car, driver } = e.stats;
   const left = (h) => Math.max(h.speed - h.damage, 0);
   return [
-    `${e.faction} · ${e.owner}`,
+    `${e.faction} · ${e.ownerName ?? e.owner}`,
     `Endurance ${team.endurance} of ${team.startingEndurance}${team.fatigue ? `, ${team.fatigue} tired` : ""}`,
     `Driver ${driver.hits - driver.hitsTaken} of ${driver.hits} hits left, modifier ${driver.modifier}, CDM ${driver.currentModifier}`,
     `Horses ${team.horses.map((h) => `${left(h)}/${h.speed}`).join(" ")}`,
@@ -117,7 +117,7 @@ export function renderRoster(table, entrants) {
     const cdm = c ? modifierTag(c.driver.currentModifier) : "–";
     const cells = [
       `<span title="Currently in lane ${e.lane}">${e.lane}</span>`,
-      `<span class="swatch" title="${e.faction}"></span>${e.owner}`,
+      `<span class="swatch" title="${e.faction}"></span>${e.ownerName ?? e.owner}`,
       c ? driverCell(c.driver) : "–",
       cdm,
       c ? `<span class="car-type car-${c.car.type}" title="${c.car.type}">${CAR_LETTER[c.car.type]}</span>` : "–",
