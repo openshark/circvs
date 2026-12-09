@@ -196,6 +196,7 @@ button.attack { border-color: #ff6b5b; }
 .result-card li.rolled { list-style: none; margin-left: -1.1rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; padding: 0.2rem 0; }
 .result-card li.rolled > span:last-child { flex: 1 1 7rem; }
 .tray { display: inline-flex; align-items: center; gap: 0.25rem; flex: none; }
+.tray .mod { color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .tray .total { min-width: 1.4em; font-size: 1.1rem; color: var(--label); font-variant-numeric: tabular-nums; }
 .result-card.rolling .total { visibility: hidden; }
 .result-card.settled .total { animation: dice-pop 180ms ease-out; }

@@ -40,6 +40,7 @@ struct RaceView: Content {
     var defenceOptions: [Defence]
     var markers: LapMarkers
     var events: [RaceEvent]
+    var dice: [[[Int]]]
     var eventCount: Int
     var forecasts: [StrainForecast]
     var outcome: CommitOutcome?
@@ -63,6 +64,7 @@ struct RaceView: Content {
         markers = race.markers
         let from = since ?? max(race.events.count - 12, 0)
         events = Array(race.events[from...])
+        dice = Array(race.eventDice[from...])
         eventCount = race.events.count
         self.outcome = outcome
         forecasts = events.compactMap { event in

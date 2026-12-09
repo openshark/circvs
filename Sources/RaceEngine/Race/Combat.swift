@@ -148,8 +148,8 @@ extension Race {
             events.append(.defended(attack.defender, .hold, attackerTotal: nil, defenderTotal: nil, succeeded: false))
         } else {
             // 9.3.2: the defender's total must at least equal the attacker's.
-            let at = dice.roll(2) + attackModifier(ai, attack)
-            let dt = dice.roll(2) + defenceModifier(di)
+            let at = roll(2, &dice) + attackModifier(ai, attack)
+            let dt = roll(2, &dice) + defenceModifier(di)
             avoided = dt >= at
             events.append(.defended(attack.defender, defence, attackerTotal: at, defenderTotal: dt, succeeded: avoided))
             if avoided {
@@ -205,8 +205,8 @@ extension Race {
 
     /// 9.4.1, 8.5.
     mutating func lashTeam(_ ai: Int, _ di: Int, _ attack: Attack, dice: inout some Dice) {
-        let at = dice.roll(2) + attackModifier(ai, attack)
-        let dt = dice.roll(2) + defenceModifier(di)
+        let at = roll(2, &dice) + attackModifier(ai, attack)
+        let dt = roll(2, &dice) + defenceModifier(di)
         let faction = chariots[di].faction
         guard chariots[di].stats.team.endurance > 0 else {
             events.append(.lashedTeam(faction, attackerTotal: at, defenderTotal: dt, enduranceLost: 0, boost: 0, forced: false))
@@ -221,10 +221,10 @@ extension Race {
 
     /// 9.4.2, 9.4.3.
     mutating func lashDriver(_ ai: Int, _ di: Int, _ attack: Attack, dice: inout some Dice) {
-        let at = dice.roll(2) + attackModifier(ai, attack)
-        let dt = dice.roll(2) + defenceModifier(di)
+        let at = roll(2, &dice) + attackModifier(ai, attack)
+        let dt = roll(2, &dice) + defenceModifier(di)
         let factor = LashFactorChart.factor(attacker: at, defender: dt)
-        let roll = dice.roll(2)
+        let roll = roll(2, &dice)
         var result = LashFactorChart.result(roll: roll, factor: factor)
         let faction = chariots[di].faction
         events.append(.lashedDriver(faction, factor: factor, roll: roll, result: result))
@@ -255,7 +255,7 @@ extension Race {
     }
 
     mutating func movementLoss(_ i: Int, dice: inout some Dice) {
-        let roll = dice.d6()
+        let roll = roll(1, &dice)
         chariots[i].next.speedLoss += roll
         events.append(.movementLoss(chariots[i].faction, roll: roll))
     }
@@ -282,7 +282,7 @@ extension Race {
 
     /// 9.5.4, 9.5.5, 9.5.6: each damaged car loses boxes on the wheel nearest the other.
     mutating func ramCar(_ ai: Int, _ di: Int, _ attack: Attack, dice: inout some Dice) {
-        let total = dice.roll(3) + attackModifier(ai, attack) - defenceModifier(di)
+        let total = roll(3, &dice) + attackModifier(ai, attack) - defenceModifier(di)
         let result = CarDamageTable.result(total: total)
         events.append(.carRam(chariots[ai].faction, total: total, result: result))
         if result == .defender || result == .both {
@@ -295,7 +295,7 @@ extension Race {
 
     mutating func damageWheel(_ i: Int, left: Bool, opponent: Int, dice: inout some Dice) {
         guard chariots[i].status == .racing else { return }
-        let roll = dice.roll(2) + chariots[opponent].stats.car.type.opponentDamageModifier
+        let roll = roll(2, &dice) + chariots[opponent].stats.car.type.opponentDamageModifier
         let points = WheelDamageChart.points(roll: roll)
         if left { chariots[i].stats.car.leftWheelDamage += points } else { chariots[i].stats.car.rightWheelDamage += points }
         events.append(.wheelDamaged(chariots[i].faction, left: left, roll: roll, points: points))

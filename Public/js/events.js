@@ -82,16 +82,16 @@ export function describe(event) {
   }
 }
 
-const DICE = { standingStart: 1, strained: 1, cornerStrain: 3, horseInjured: 2, wheelCheck: 2 };
-
-function dice(event) {
-  const [kind, p] = Object.entries(event)[0];
-  return DICE[kind] && p.roll != null ? trayHTML(p.roll, DICE[kind], p.dice) : "";
+/// The event's own roll is its last group of dice; opposed rolls before it only set modifiers.
+function tray(event, groups) {
+  const p = Object.values(event)[0];
+  const faces = groups?.at(-1);
+  const total = p.roll ?? p.total;
+  return faces && total != null ? trayHTML(faces, total) : "";
 }
 
-/// `id` keys the roll animation, so a card re-rendered with the same id does not roll again.
-export function resultCard(events, id) {
-  const lines = events.map((e) => [describe(e), dice(e)]).filter(([text]) => text);
+export function resultCard(events, id, dice = []) {
+  const lines = events.map((e, i) => [describe(e), tray(e, dice[i])]).filter(([text]) => text);
   if (!lines.length) return "";
   return `<div class="result-card" data-card="${id}"><h3>Results</h3><ul>${lines.map(([text, tray]) =>
     `<li${tray ? ' class="rolled"' : ""}>${tray}<span>${text}</span></li>`).join("")}</ul></div>`;

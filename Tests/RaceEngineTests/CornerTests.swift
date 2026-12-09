@@ -180,6 +180,18 @@ private let oval = Tracks.oval
         #expect(race.currentPhase?.remaining == 13)
     }
 
+    @Test func eachEventKeepsTheFacesItRolled() throws {
+        let (race, _) = try strained(roll: [1, 1, 5, 6, 6])
+        #expect(race.eventDice.count == race.events.count)
+        let faces = zip(race.events, race.eventDice).compactMap { event, dice -> [[Int]]? in
+            switch event {
+            case .cornerStrain, .horseInjured: dice
+            default: nil
+            }
+        }
+        #expect(faces == [[[1, 1, 5]], [[6, 6]]])
+    }
+
     @Test func rightHorseCanDie() throws {
         // Horse four has speed 4; CDM 1 moves roll 9 to column 8.
         let red = chariot(.red, on: oval, lane: 1, speeds: [5, 4, 4, 4], modifier: 1)

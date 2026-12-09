@@ -26,9 +26,9 @@ function top(view, f = view.stage.faction) {
 
 function takeNewEvents(view) {
   const start = view.eventCount - view.events.length;
-  const fresh = seen == null ? [] : view.events.slice(Math.max(seen - start, 0));
+  const from = seen == null ? view.events.length : Math.max(seen - start, 0);
   seen = view.eventCount;
-  card = resultCard(fresh, ++cards);
+  card = resultCard(view.events.slice(from), ++cards, view.dice.slice(from));
 }
 
 function show(view) {

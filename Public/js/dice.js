@@ -25,16 +25,11 @@ export function dieHTML(v) {
   return `<span class="die" data-v="${v}" role="img" aria-label="${v}"><span class="cube" style="transform:${rest(v)}">${ALL_FACES}</span></span>`;
 }
 
-/// Dice for a roll with its total. Events that carry only a total get an even split,
-/// so the faces shown are exact only for single-die rolls or events with `dice`.
-export function trayHTML(total, count, faces) {
-  faces ??= count === 1 ? [total] : evenSplit(total, count);
-  return `<span class="tray">${faces.map(dieHTML).join("")}<b class="total">${total}</b></span>`;
-}
-
-function evenSplit(total, count) {
-  const base = Math.floor(total / count);
-  return Array.from({ length: count }, (_, i) => base + (i < total - base * count ? 1 : 0));
+/// The total can differ from the faces' sum: some tables add a modifier to the roll.
+export function trayHTML(faces, total) {
+  const mod = total - faces.reduce((a, b) => a + b, 0);
+  const modTag = mod ? `<span class="mod">${mod > 0 ? "+" : "−"}${Math.abs(mod)}</span>` : "";
+  return `<span class="tray">${faces.map(dieHTML).join("")}${modTag}<b class="total">${total}</b></span>`;
 }
 
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
