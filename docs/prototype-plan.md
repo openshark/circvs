@@ -4,7 +4,7 @@ Goal: an original browser game that implements the rulebook's mechanics ([rules-
 
 ## Releases
 
-- **Release 1: Basic Game, fully rules-conformant.** Rules 1–10 of the second edition, with the rulebook's tables as data.
+- **Release 1: Basic Game, fully rules-conformant.** Rules 1–10 of the second edition, with the rulebook's tables as data.  Online play between machines.
 - **Later:** Advanced Game (11–18), optional rules (27), Campaign (19–26), the figure-8 variant (28) and further tracks.
 
 Release 1 is built so these are additions, not rewrites (see Extensibility).
@@ -56,9 +56,9 @@ SwiftPM writes `.build/` inside the package (external drive), but its global cac
 4. **Corners and endurance.** Corner strain and the chart, jostle and CDM recovery, wheel-damage flip checks, zero endurance.
 5. **Combat.** Attack geometry, defender reactions, lash team and driver, ram horses and car, involuntary rams, dead horses and cutting free.
 6. **Race end.** Egg and dolphin markers, last stretch, finish and both tiebreaks.
-7. **Play-test pass** with hot-seat or networked players; fix rulings.
+7. **Online play.** Create and join a race by link, one seat per player (a player may hold several factions per 3.4), reconnect to a running race, per-player hidden information. Deployment target for outside players still to be chosen.
+8. **Play-test pass** with networked players; fix rulings.
 
 ## Open questions
 
-- Shared-screen only, or online play between machines in Release 1?
 - Do you have the race log sheet with the Preparation Point Performance Chart?
