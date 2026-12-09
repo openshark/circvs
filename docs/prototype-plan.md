@@ -2,33 +2,42 @@
 
 Goal: an original browser game built on the mechanics in [rules-summary.md](rules-summary.md): secret speed orders, random move order, corner strain, endurance and side-by-side combat. Original name, track, art and tuned tables; nothing copied from the published game's look or text.
 
-## Stack options
+## Stack
 
-| Option | Fits | Trade-off |
-|---|---|---|
-| **TypeScript + Vite, rules engine as pure TS, board in SVG or Canvas (PixiJS if it grows)** — recommended | Turn-based grid game; one language for engine, UI, tests and later a server | You build UI yourself |
-| Phaser 3 (TypeScript) | Animation, sprites, camera built in | Game-engine scaffolding is heavier than a turn-based board needs |
-| Godot 4 exported to web | Strong editor for visuals | Large web build, two languages if a server is added, harder to unit-test rules |
+- **Swift 6.3**, Swift Package Manager, macOS host.
+- **Vapor 4** (4.122.x) as the server. Vapor 5 is in beta; Vapor 4 is the stable target.
+- **Browser client**: static HTML, an SVG board and plain JavaScript modules, served by Vapor from `Public/`. No front-end build step.
+- **Tests**: Swift Testing.
 
-Architecture for the recommended option:
+## Architecture
 
-- `engine/`: pure, deterministic state machine. `applyAction(state, action) → state`, seeded dice, no DOM. All rules live here and are unit tested (Vitest).
-- `ui/`: renders state and turns clicks into actions. SVG to start: the track is a few hundred squares.
-- Track defined as data (lanes × squares, corner safe speeds, adjacency), so new tracks need no code.
-- Hot-seat multiplayer first. Because the engine is deterministic and action-based, online play later is just relaying actions (e.g. a small WebSocket server or a hosted service), with no rewrite.
+One Swift package, three targets:
+
+- `RaceEngine` (library): the whole rule set as pure Swift value types. `apply(_ action:, to state:) -> (State, [Event])`, seeded RNG, no Vapor import. Unit tested, so rules are checked without a browser.
+- `App` (Vapor executable): holds race state per game, validates and applies player actions, pushes updates to browsers over **WebSockets**. JSON via `Codable` types shared with the engine.
+- `Public/`: the client. Renders state, sends actions, never decides rule outcomes.
+
+Server-authoritative, so hidden information (secret speed orders, later bets and sabotage) stays on the server, and online multiplayer is the same code path as shared-screen play.
+
+Track defined as data (lanes × squares, corner safe speeds, adjacency) in a JSON resource, so new tracks need no code.
+
+## Disk
+
+SwiftPM writes `.build/` inside the package (external drive), but its global cache defaults to `~/Library/Caches` on the full main drive. Build with `--cache-path "/Volumes/mini ext/dev/.swiftpm-cache"` (wrapped in a Makefile/script) to keep it off the main drive.
 
 ## Milestones
 
-1. **Track and movement.** Data-driven oval, one chariot, secret speed, forward and lane-change moves, MF accounting, laps and finish.
-2. **Race loop.** 2–8 chariots, random draw order, blocking, braking, sideslip, corner strain with endurance and a strain table, flip. Hot-seat play.
-3. **Combat.** Lash and ram, defender reactions, horse, wheel and driver damage.
-4. **Bots.** Simple AI so one person can race a full field (the rules' solitaire idea).
-5. **Advanced layer.** Wrecks, runaway teams, dragged drivers.
-6. **Later.** Campaign season, betting, weather, online multiplayer.
+1. **Skeleton.** Package, Vapor app serving the client, empty track rendered in SVG, `swift test` passing locally.
+2. **Track and movement.** One chariot, secret speed, forward and lane-change moves, MF accounting, laps and finish.
+3. **Race loop.** 2–8 chariots, random draw order, blocking, braking, sideslip, corner strain with endurance, flip. Multiple browsers (or one shared screen) via WebSocket.
+4. **Combat.** Lash and ram, defender reactions, horse, wheel and driver damage.
+5. **Bots.** Server-side AI so one person can race a full field.
+6. **Advanced layer.** Wrecks, runaway teams, dragged drivers.
+7. **Later.** Campaign season, betting, weather.
 
-Milestones 1–2 are the playable prototype answering "is this fun on a screen?".
+Milestones 1–3 are the playable prototype.
 
 ## Open questions
 
-- Hot-seat only for the prototype, or online multiplayer early?
+- Shared-screen only, or online play between machines from the start? (The architecture supports both; this decides what milestone 3 tests.)
 - Exact tables from the rulebook, or our own tuned values (recommended for an original game)?
