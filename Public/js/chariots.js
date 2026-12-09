@@ -46,7 +46,7 @@ export function drawChariots(svg, track, entrants) {
     const horses = team.horses.map((h) => health(h.speed - h.damage, h.speed));
     const wheels = [car.leftWheelDamage, car.rightWheelDamage].map((d) => health(WHEEL_LIMIT - d, WHEEL_LIMIT));
     const hurt = health(driver.hits - driver.hitsTaken, driver.hits);
-    g.append(counter(art.car(wheels, hurt), cx, cy, heading, "car", e.car), counter(art.team(horses), tx, ty, heading, "team", e.team));
+    g.append(counter(art.car(e.faction, wheels, hurt), cx, cy, heading, "car", e.car), counter(art.team(horses), tx, ty, heading, "team", e.team));
     layer.append(g);
   }
   svg.append(layer);

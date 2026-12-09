@@ -33,7 +33,20 @@ h1 { margin: 0; font-size: 1.25rem; letter-spacing: 0.08em; }
 
 main { padding: 0 0.75rem 0.75rem; }
 
-#board { width: 100%; height: auto; display: block; }
+#board {
+  width: 100%; height: auto; display: block; border-radius: 6px;
+  --lane-a: #dcc79c; --lane-b: #d2bb8c; --line: #b89d68; --start: #c4ab7a; --spina: #efe8da; --finish: #fff;
+}
+#board .stands { fill: url(#seating); }
+#board .tier { fill: #8f7f63; }
+#board .tier-edge { fill: #786a52; }
+#board .spina { stroke: #b9ad94; stroke-width: 0.06; }
+#board .monument { fill: #efe8da; stroke: #b9ad94; stroke-width: 0.05; }
+#board .monument-base { fill: #b9ad94; }
+#board .speed { fill: #6e5838; }
+#board .lane-label { fill: #fff; stroke: #3d2614; stroke-width: 0.08; paint-order: stroke; }
+#board .badge { fill: var(--faction); stroke: #0e0f12; stroke-width: 0.05; }
+#board .emblem { color: var(--on); }
 
 .square { stroke: var(--line); stroke-width: 0.04; }
 .square.lane-odd { fill: var(--lane-a); }
@@ -71,14 +84,14 @@ main { padding: 0 0.75rem 0.75rem; }
 .start-phase .seg-turn2 { opacity: 0.35; }
 
 
-.faction-yellow { --faction: #e9c23a; }
-.faction-red { --faction: #c8423b; }
-.faction-blue { --faction: #3f6fc4; }
-.faction-green { --faction: #3f9a5a; }
-.faction-purple { --faction: #a463f2; }
-.faction-black { --faction: #15161a; }
-.faction-brown { --faction: #6e4423; }
-.faction-white { --faction: #f4f1ea; }
+.faction-yellow { --faction: #e9c23a; --on: #2a2108; }
+.faction-red { --faction: #c8423b; --on: #fff4ec; }
+.faction-blue { --faction: #3f6fc4; --on: #f0f5ff; }
+.faction-green { --faction: #3f9a5a; --on: #f2fff4; }
+.faction-purple { --faction: #a463f2; --on: #fbf6ff; }
+.faction-black { --faction: #15161a; --on: #f2c14e; }
+.faction-brown { --faction: #6e4423; --on: #f7e6cf; }
+.faction-white { --faction: #f4f1ea; --on: #1d1f24; }
 
 .chariot .pole { stroke: #6e4a2c; stroke-width: 0.05; }
 .chariot .axle { fill: #6e4a2c; }
@@ -121,10 +134,6 @@ main { padding: 0 0.75rem 0.75rem; }
 #roster { border-collapse: collapse; font-size: 0.72rem; white-space: nowrap; align-self: start; }
 #roster th, #roster td { padding: 0.12rem 0.45rem; text-align: left; border-bottom: 1px solid var(--line); }
 #roster th { color: var(--muted); font-weight: 500; }
-#roster .swatch {
-  display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.4em;
-  background: var(--faction); border: 1px solid var(--muted); border-radius: 2px; vertical-align: -0.1em;
-}
 
 .chariot:hover { filter: brightness(1.2); }
 #board .square.option { fill: #2f6f4f; cursor: pointer; }
@@ -151,9 +160,10 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 #panel form label { display: flex; align-items: center; gap: 0.4rem; text-transform: capitalize; font-size: 0.85rem; }
 #panel form input { width: 3rem; margin-left: auto; background: var(--bg); color: var(--text); border: 1px solid var(--muted); border-radius: 3px; }
 .swatch {
-  display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.4em;
-  background: var(--faction); border: 1px solid var(--muted); border-radius: 2px; vertical-align: -0.1em;
+  position: relative; display: inline-block; width: 1.05em; height: 1.05em; margin-right: 0.4em;
+  background: var(--faction); border: 1px solid #0e0f12; border-radius: 50%; vertical-align: -0.2em;
 }
+.swatch::after { content: ""; position: absolute; inset: 0; background: var(--on); mask: var(--emblem) center / 100% no-repeat; }
 
 #board .square.strain-risk { fill: #8a3b2a; }
 #roster tr.out { opacity: 0.4; text-decoration: line-through; }

@@ -54,6 +54,34 @@ function bounds(shapes) {
   return { minX, minY, maxX, maxY };
 }
 
+function seatingPattern() {
+  const defs = el("defs");
+  const p = el("pattern", { id: "seating", width: 1, height: 0.8, patternUnits: "userSpaceOnUse" });
+  p.append(el("rect", { width: 1, height: 0.8, class: "tier" }), el("rect", { y: 0.68, width: 1, height: 0.12, class: "tier-edge" }));
+  defs.append(p);
+  return defs;
+}
+
+/// Turning posts in the rounded ends, an obelisk mid-wall and statues on columns between the lap markers.
+function monuments(r) {
+  const cy = r.origin.y + r.height / 2, top = r.origin.y + 0.35, bottom = r.origin.y + r.height - 0.35;
+  const parts = [];
+  for (const x of [r.origin.x - 0.9, r.origin.x + r.width + 0.9]) {
+    for (const [dx, dy] of [[-0.35, 0.5], [0.35, 0.5], [0, -0.1]]) {
+      parts.push(el("path", { d: `M${x + dx - 0.2} ${cy + dy + 0.6} L${x + dx} ${cy + dy - 0.9} L${x + dx + 0.2} ${cy + dy + 0.6}Z`, class: "monument" }));
+    }
+  }
+  const mid = r.origin.x + r.width / 2;
+  parts.push(el("path", { d: `M${mid - 0.25} ${bottom} L${mid - 0.25} ${top + 0.5} L${mid} ${top} L${mid + 0.25} ${top + 0.5} L${mid + 0.25} ${bottom}Z`, class: "monument" }),
+    el("rect", { x: mid - 0.5, y: bottom - 0.3, width: 1, height: 0.3, class: "monument-base" }));
+  for (const f of [0.27, 0.38, 0.62, 0.73]) {
+    const x = r.origin.x + r.width * f;
+    parts.push(el("rect", { x: x - 0.1, y: cy - 0.6, width: 0.2, height: 1.6, class: "monument-base" }),
+      el("circle", { cx: x, cy: cy - 0.8, r: 0.3, class: "monument" }));
+  }
+  return parts;
+}
+
 export function drawTrack(svg, track) {
   svg.replaceChildren();
   const b = bounds(track.squares.map((s) => s.shape));
@@ -61,8 +89,13 @@ export function drawTrack(svg, track) {
   const pad = 0.3, labelRoom = 2.3;
   svg.setAttribute("viewBox", `${b.minX - pad - labelRoom} ${b.minY - pad} ${b.maxX - b.minX + 2 * pad + labelRoom} ${b.maxY - b.minY + 2 * pad}`);
 
+  const [vx, vy, vw, vh] = svg.getAttribute("viewBox").split(" ").map(Number);
+  svg.append(seatingPattern(), el("rect", { x: vx, y: vy, width: vw, height: vh, class: "stands" }));
+
   const spina = el("g");
   for (const shape of track.spina) spina.append(el("path", { d: shapePath(shape), class: "spina" }));
+  const wall = track.spina.find((s) => s.rect)?.rect;
+  if (wall) spina.append(...monuments(wall));
   svg.append(spina);
 
   const squares = el("g", { class: "track-squares" });
