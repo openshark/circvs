@@ -54,7 +54,7 @@ Modeled on guts2's working setup (`openshark/guts2`: `fly.toml`, `Dockerfile`, `
 - **State**: Release 1 keeps races in memory. A deploy or restart ends races in progress; persisting the action log (each race is a replayable sequence of actions) is the follow-up if that matters.
 - **CI**: GitHub Actions `swift test` on push to `main` plus a manual button, like guts2, to keep Actions minutes down.
 - **Account**: flyctl is installed on this Mac but not logged in. The Fly account needs a card on file, or trial mode stops machines after 5 minutes (guts2 hit this).
-- First deploy happens at milestone 7 (online play).
+- App `circvs` in region `sjc`. First deploy happens at milestone 7 (online play).
 
 ## Disk
 
@@ -70,7 +70,3 @@ SwiftPM writes `.build/` inside the package (external drive), but its global cac
 6. **Race end.** Egg and dolphin markers, last stretch, finish and both tiebreaks.
 7. **Online play.** Create and join a race by link, one seat per player (a player may hold several factions per 3.4), reconnect to a running race, per-player hidden information. Deployed to Fly.io (see Deploy).
 8. **Play-test pass** with networked players; fix rulings.
-
-## Open questions
-
-- Fly app name and region (e.g. `circvs`, `sjc` like guts2).
