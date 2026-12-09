@@ -63,6 +63,12 @@ let resyncing = false;
 /// A rejected action means this screen is stale (another tab, a lost response): reload the real state.
 async function fail(err) {
   status.textContent = err.message;
+  if (err.message.startsWith("No race with code")) {
+    panel.innerHTML = `<div class="controls wide"><h2>This race no longer exists</h2>
+      <p class="hint">The link may be mistyped, or the race was lost when the server restarted.</p>
+      <p><a href="/">Create or join another race</a></p></div>`;
+    return;
+  }
   if (resyncing || !track) return;
   resyncing = true;
   try {

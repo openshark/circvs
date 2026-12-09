@@ -125,3 +125,39 @@ struct Empty: Encodable {}
         try await app.asyncShutdown()
     }
 }
+
+@Suite struct RestoreTests {
+    @Test func roomsAndDemosSurviveARestart() async throws {
+        let app = try await Application.make(.testing)
+        do {
+            try await configure(app)
+            let store = RaceStore(db: app.db)
+            let registry = RoomRegistry(store: store)
+            let room = await registry.create(track: Tracks.oval, host: Member(id: "ann", name: "Ann"), seats: 2)
+            try await room.join(Member(id: "bo", name: "Bo"))
+            try await room.start(by: "ann")
+            let before = await room.view(for: "ann", since: nil)
+
+            let demos = DemoRaces(store: store)
+            let demo = try await demos.race(for: "ann")
+            let speeds = Dictionary(uniqueKeysWithValues: Faction.allCases.map { ($0.rawValue, 0) })
+            let demoBefore = try await demo.orders(speeds)
+            await store.flush()
+
+            let restored = RoomRegistry(store: store)
+            #expect(try await restored.restore() == 1)
+            let after = try await restored.room(before.code).view(for: "ann", since: nil)
+            #expect(after.phase == .setup && after.version == before.version && after.members == before.members)
+            #expect(after.setup?.entrants.map(\.faction) == before.setup?.entrants.map(\.faction))
+
+            let restoredDemos = DemoRaces(store: store)
+            #expect(try await restoredDemos.restore() == 1)
+            let demoAfter = try await restoredDemos.race(for: "ann").view
+            #expect(demoAfter.stage.kind == demoBefore.stage.kind && demoAfter.eventCount == demoBefore.eventCount)
+        } catch {
+            try await app.asyncShutdown()
+            throw error
+        }
+        try await app.asyncShutdown()
+    }
+}

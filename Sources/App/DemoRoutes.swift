@@ -122,19 +122,42 @@ struct DefendRequest: Content {
     var horse: Int?
 }
 
-/// One hot-seat race for trying the rules before online play exists.
 actor DemoRace {
-    private var race: Race
+    struct Snapshot: Codable, Sendable {
+        var race: Race
+        var dice: SeededDice
+    }
+
+    private let id: String
+    private let store: RaceStore?
+    private var version = 0
+    // Dice always change before or with the race, so saving on race changes captures both.
+    private var race: Race { didSet { save() } }
     private var dice: SeededDice
 
-    init(seed: UInt64) throws {
+    init(seed: UInt64, id: String = "", store: RaceStore? = nil) throws {
+        self.id = id
+        self.store = store
         race = Race(setup: try demoSetup(seed: seed), track: Tracks.oval)
         dice = SeededDice(seed: seed &* 31)
+        store?.save(id, kind: .demo, version: version, state: Snapshot(race: race, dice: dice))
+    }
+
+    init(_ saved: Snapshot, id: String, store: RaceStore?) {
+        self.id = id
+        self.store = store
+        race = saved.race
+        dice = saved.dice
+    }
+
+    private func save() {
+        version += 1
+        store?.save(id, kind: .demo, version: version, state: Snapshot(race: race, dice: dice))
     }
 
     func reset(seed: UInt64) throws {
-        race = Race(setup: try demoSetup(seed: seed), track: Tracks.oval)
         dice = SeededDice(seed: seed &* 31)
+        race = Race(setup: try demoSetup(seed: seed), track: Tracks.oval)
     }
 
     var view: RaceView { RaceView(race) }
@@ -194,10 +217,24 @@ extension Race.Failure: AbortError {
 /// One hot-seat race per guest, so visitors and tabs of other players never move each other's race.
 actor DemoRaces {
     private var races: [PlayerID: DemoRace] = [:]
+    private let store: RaceStore?
+
+    init(store: RaceStore? = nil) {
+        self.store = store
+    }
+
+    func restore() async throws -> Int {
+        guard let store else { return 0 }
+        for (player, data) in try await store.load(.demo) {
+            guard let saved = try? JSONDecoder().decode(DemoRace.Snapshot.self, from: data) else { continue }
+            races[player] = DemoRace(saved, id: player, store: store)
+        }
+        return races.count
+    }
 
     func race(for player: PlayerID) throws -> DemoRace {
         if let race = races[player] { return race }
-        let race = try DemoRace(seed: .random(in: 1...UInt64(UInt32.max)))
+        let race = try DemoRace(seed: .random(in: 1...UInt64(UInt32.max)), id: player, store: store)
         races[player] = race
         return race
     }

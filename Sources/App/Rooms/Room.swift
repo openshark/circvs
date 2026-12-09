@@ -43,10 +43,21 @@ struct RoomView: Content {
 /// One online race from lobby to finish. All rules decisions stay in the engine; the room
 /// only checks that the caller owns the faction the action is for.
 actor Room {
-    enum Phase {
+    enum Phase: Codable {
         case lobby
         case setup(RaceSetup)
         case racing(Race)
+    }
+
+    struct Snapshot: Codable, Sendable {
+        var code: String
+        var trackID: String
+        var host: PlayerID
+        var seats: Int
+        var members: [Member]
+        var phase: Phase
+        var dice: SeededDice
+        var version: Int
     }
 
     let code: String
@@ -58,14 +69,37 @@ actor Room {
     private var dice: SeededDice
     private(set) var version = 0
     private var listeners: [UUID: @Sendable (Int) -> Void] = [:]
+    private let store: RaceStore?
 
-    init(code: String, track: Track, host: Member, seats: Int, seed: UInt64) {
+    init(code: String, track: Track, host: Member, seats: Int, seed: UInt64, store: RaceStore?) {
         self.code = code
         self.track = track
         self.host = host.id
         self.seats = seats
         members = [host]
         dice = SeededDice(seed: seed)
+        self.store = store
+        store?.save(code, kind: .room, version: 0, state: Snapshot(
+            code: code, trackID: track.id, host: host.id, seats: seats, members: [host], phase: .lobby,
+            dice: SeededDice(seed: seed), version: 0))
+    }
+
+    init(_ saved: Snapshot, store: RaceStore?) throws {
+        guard let track = Tracks.track(id: saved.trackID) else { throw Abort(.internalServerError, reason: "Unknown track") }
+        code = saved.code
+        self.track = track
+        host = saved.host
+        seats = saved.seats
+        members = saved.members
+        phase = saved.phase
+        dice = saved.dice
+        version = saved.version
+        self.store = store
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(code: code, trackID: track.id, host: host, seats: seats, members: members, phase: phase, dice: dice,
+                 version: version)
     }
 
     // MARK: Live updates
@@ -81,6 +115,7 @@ actor Room {
 
     private func changed() {
         version += 1
+        store?.save(code, kind: .room, version: version, state: snapshot)
         for send in listeners.values { send(version) }
     }
 
@@ -243,13 +278,27 @@ actor Room {
 actor RoomRegistry {
     private var rooms: [String: Room] = [:]
     private static let alphabet = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
+    private let store: RaceStore?
+
+    init(store: RaceStore? = nil) {
+        self.store = store
+    }
+
+    func restore() async throws -> Int {
+        guard let store else { return 0 }
+        for (code, data) in try await store.load(.room) {
+            guard let saved = try? JSONDecoder().decode(Room.Snapshot.self, from: data) else { continue }
+            rooms[code] = try Room(saved, store: store)
+        }
+        return rooms.count
+    }
 
     func create(track: Track, host: Member, seats: Int) -> Room {
         var code: String
         repeat {
             code = String((0..<6).map { _ in Self.alphabet.randomElement()! })
         } while rooms[code] != nil
-        let room = Room(code: code, track: track, host: host, seats: seats, seed: .random(in: 1 ... .max))
+        let room = Room(code: code, track: track, host: host, seats: seats, seed: .random(in: 1 ... .max), store: store)
         rooms[code] = room
         return room
     }

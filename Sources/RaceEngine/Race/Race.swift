@@ -229,6 +229,45 @@ public struct Race: Codable, Sendable {
         }
     }
 
+    // Saved races name their track instead of embedding it.
+    private enum CodingKeys: String, CodingKey {
+        case trackID, chariots, turn, stage, order, markers, events, eventDice, pendingDice, finalTurn, orders
+    }
+
+    public enum DecodingFailure: Error { case unknownTrack(String) }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let id = try c.decode(String.self, forKey: .trackID)
+        guard let track = Tracks.track(id: id) else { throw DecodingFailure.unknownTrack(id) }
+        self.track = track
+        chariots = try c.decode([RaceChariot].self, forKey: .chariots)
+        turn = try c.decode(Int.self, forKey: .turn)
+        stage = try c.decode(Stage.self, forKey: .stage)
+        order = try c.decode([Faction].self, forKey: .order)
+        markers = try c.decode(LapMarkers.self, forKey: .markers)
+        events = try c.decode([RaceEvent].self, forKey: .events)
+        eventDice = try c.decode([[[Int]]].self, forKey: .eventDice)
+        pendingDice = try c.decode([[Int]].self, forKey: .pendingDice)
+        finalTurn = try c.decodeIfPresent(Int.self, forKey: .finalTurn)
+        orders = try c.decode([Faction: Int].self, forKey: .orders)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(track.id, forKey: .trackID)
+        try c.encode(chariots, forKey: .chariots)
+        try c.encode(turn, forKey: .turn)
+        try c.encode(stage, forKey: .stage)
+        try c.encode(order, forKey: .order)
+        try c.encode(markers, forKey: .markers)
+        try c.encode(events, forKey: .events)
+        try c.encode(eventDice, forKey: .eventDice)
+        try c.encode(pendingDice, forKey: .pendingDice)
+        try c.encodeIfPresent(finalTurn, forKey: .finalTurn)
+        try c.encode(orders, forKey: .orders)
+    }
+
     /// Mid-race positions, for tests and scenarios.
     init(track: Track, chariots: [RaceChariot], turn: Int, markers: LapMarkers = LapMarkers()) {
         self.track = track
