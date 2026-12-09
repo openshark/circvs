@@ -92,6 +92,8 @@ struct Empty: Encodable {}
             let boSpeeds = Dictionary(uniqueKeysWithValues: boFactions.map { ($0.rawValue, 0) })
             let view = try #require(try await bo.call(.POST, "\(base)/orders", OrdersRequest(speeds: boSpeeds), as: RaceView.self))
             let mover = try #require(view.stage.faction)
+            #expect(view.order == [mover])
+            #expect(view.events.allSatisfy { if case .turnStarted(_, let order) = $0 { order.isEmpty } else { true } })
             let (owner, other) = annFactions.contains(mover) ? (ann, bo) : (bo, ann)
             try await other.call(.POST, "\(base)/begin", BeginRequest(strain: false), as: RaceView.self, status: .forbidden)
             try await owner.call(.POST, "\(base)/begin", BeginRequest(strain: false), as: RaceView.self)
@@ -133,7 +135,7 @@ struct Empty: Encodable {}
             try await configure(app)
             let store = RaceStore(db: app.db)
             let registry = RoomRegistry(store: store)
-            let room = await registry.create(track: Tracks.oval, host: Member(id: "ann", name: "Ann"), seats: 2)
+            let room = try await registry.create(track: Tracks.oval, host: Member(id: "ann", name: "Ann"), seats: 2)
             try await room.join(Member(id: "bo", name: "Bo"))
             try await room.start(by: "ann")
             let before = await room.view(for: "ann", since: nil)
@@ -159,5 +161,50 @@ struct Empty: Encodable {}
             throw error
         }
         try await app.asyncShutdown()
+    }
+}
+
+@Suite struct LobbyTests {
+    private func withApp(_ test: (Application) async throws -> Void) async throws {
+        let app = try await Application.make(.testing)
+        do {
+            try await configure(app)
+            try await test(app)
+        } catch {
+            try await app.asyncShutdown()
+            throw error
+        }
+        try await app.asyncShutdown()
+    }
+
+    @Test func lobbyListsRacesAndKeepsOneRacePerPlayer() async throws {
+        try await withApp { app in
+            let ann = Client(app), bo = Client(app), cy = Client(app)
+            let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 3)))
+            let base = "api/rooms/\(room.code)"
+
+            let lobby = try #require(try await bo.call(.GET, "api/lobby", as: LobbyView.self))
+            #expect(lobby.open.map(\.code) == [room.code] && lobby.running.isEmpty && lobby.yours == nil)
+
+            try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 2), status: .conflict)
+            try await bo.call(.POST, "\(base)/join", Empty())
+            #expect(try await bo.call(.GET, "api/me", as: MeResponse.self)?.race == room.code)
+            #expect(try await bo.call(.GET, "api/lobby", as: LobbyView.self)?.yours == room.code)
+
+            let other = try #require(try await cy.call(.POST, "api/rooms", CreateRoomRequest(seats: 2)))
+            try await bo.call(.POST, "api/rooms/\(other.code)/join", Empty(), status: .conflict)
+            try await bo.call(.POST, "\(base)/leave", Empty(), as: String.self, status: .noContent)
+            #expect(try await bo.call(.GET, "api/me", as: MeResponse.self)?.race == nil)
+            try await bo.call(.POST, "api/rooms/\(other.code)/join", Empty())
+
+            try await ann.call(.POST, "\(base)/cancel", Empty(), as: String.self, status: .noContent)
+            #expect(try await ann.call(.GET, "api/me", as: MeResponse.self)?.race == nil)
+            try await ann.call(.GET, base, status: .notFound)
+
+            try await cy.call(.POST, "api/rooms/\(other.code)/start", Empty())
+            let after = try #require(try await ann.call(.GET, "api/lobby", as: LobbyView.self))
+            #expect(after.open.isEmpty && after.running.map(\.code) == [other.code])
+            #expect(after.running.first?.players.count == 2 && after.running.first?.status == .setup)
+        }
     }
 }

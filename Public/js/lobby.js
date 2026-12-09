@@ -2,13 +2,21 @@ import { api } from "./api.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+const ago = (iso) => {
+  const min = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  return min < 1 ? "just now" : min < 60 ? `${min} min ago` : `${Math.round(min / 60)} h ago`;
+};
+
 export function renderHome(panel, me, { onError }) {
-  panel.innerHTML = `<div class="controls wide home"><h2>Race online</h2>
+  panel.innerHTML = `<div class="controls wide home"><h2>Races</h2>
+    <div id="yours"></div>
     <form id="create"><label>Players <select name="seats">${[2, 3, 4, 5, 6, 7, 8].map((n) =>
       `<option ${n === 2 ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-      <button type="submit">Create a race</button></form>
+      <button type="submit">Host a race</button></form>
+    <h3>Open races</h3><ul id="open" class="races"></ul>
+    <h3>Running races</h3><ul id="running" class="races"></ul>
     <form id="join"><label>Race code <input name="code" maxlength="6" autocomplete="off" placeholder="ABC123"></label>
-      <button type="submit">Join</button></form>
+      <button type="submit">Go</button></form>
     ${nameForm(me)}
     <p class="hint">Or <a href="/demo">try the hot-seat demo</a>, every faction on one screen.</p></div>`;
   panel.querySelector("#create").addEventListener("submit", async (e) => {
@@ -24,6 +32,30 @@ export function renderHome(panel, me, { onError }) {
     if (code) location.href = `/r/${code}`;
   });
   wireName(panel, onError);
+
+  const draw = async () => {
+    const lobby = await api.lobby();
+    const yours = lobby.yours;
+    panel.querySelector("#yours").innerHTML = yours
+      ? `<p>You're in race ${yours}. <a href="/r/${yours}">Return to it</a></p>` : "";
+    panel.querySelector("#create").hidden = Boolean(yours);
+    panel.querySelector("#open").innerHTML = lobby.open.map((r) => `<li>
+      <span><strong>${esc(r.host)}</strong> · ${r.players.length} of ${r.seats} players · ${esc(r.track)} · ${ago(r.created)}</span>
+      ${r.code === yours ? `<a href="/r/${r.code}">Return</a>`
+        : yours || r.players.length >= r.seats ? "" : `<a class="button" href="/r/${r.code}">Join</a>`}</li>`).join("")
+      || `<li class="hint">None yet.</li>`;
+    panel.querySelector("#running").innerHTML = lobby.running.map((r) => `<li>
+      <span>${r.players.map(esc).join(", ")} · ${r.turn ? `turn ${r.turn}` : "preparing chariots"}</span>
+      ${r.code === yours ? `<a href="/r/${r.code}">Return</a>` : ""}</li>`).join("")
+      || `<li class="hint">None right now.</li>`;
+  };
+  const listen = () => {
+    const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/lobby/live`);
+    ws.onmessage = () => draw().catch(onError);
+    ws.onclose = () => setTimeout(listen, 2000);
+  };
+  draw().catch(onError);
+  listen();
 }
 
 function nameForm(me) {
@@ -51,11 +83,17 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
       `<li>${esc(m.name)}${m.id === room.host ? " (host)" : ""}${m.id === me.id ? " · you" : ""}</li>`).join("")}</ol>
     <p class="hint">${room.members.length} of ${room.seats} players. The eight factions are shared out when the race starts (3.3, 3.4).</p>
     ${joined ? nameForm(me) : `<button type="button" id="join">Join this race</button>`}
-    ${isHost ? `<button type="button" id="start" ${room.members.length >= 2 ? "" : "disabled"}>Start the race</button>`
-      : joined ? `<p class="hint">Waiting for the host to start.</p>` : ""}</div>`;
+    ${isHost ? `<button type="button" id="start" ${room.members.length >= 2 ? "" : "disabled"}>Start the race</button>
+      <button type="button" id="cancel">Cancel the race</button>`
+      : joined ? `<p class="hint">Waiting for the host to start.</p><button type="button" id="leave">Leave</button>` : ""}</div>`;
   panel.querySelector("#copy").addEventListener("click", () => navigator.clipboard?.writeText(link));
   panel.querySelector("#join")?.addEventListener("click", () => api.join().then(onChange).catch(onError));
   panel.querySelector("#start")?.addEventListener("click", () => api.start().then(onChange).catch(onError));
+  const toLobby = () => { location.href = "/lobby"; };
+  panel.querySelector("#leave")?.addEventListener("click", () => api.leave().then(toLobby).catch(onError));
+  panel.querySelector("#cancel")?.addEventListener("click", () => {
+    if (confirm("Cancel this race for everyone in it?")) api.cancel().then(toLobby).catch(onError);
+  });
   wireName(panel, onError, async () => { await api.join(); await onChange(); });
 }
 

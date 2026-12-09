@@ -1,5 +1,6 @@
 import Fluent
 import Foundation
+import NIOConcurrencyHelpers
 
 final class SavedRace: Model, @unchecked Sendable {
     static let schema = "saved_races"
@@ -44,10 +45,13 @@ struct CreateSavedRaces: AsyncMigration {
 /// resumes them. Writes are queued and drained one at a time: only the latest state per race lands.
 actor RaceStore {
     private let db: Database
-    private var pending: [String: (SavedRace.Kind, Data)] = [:]
+    /// nil data deletes the row.
+    private var pending: [String: (SavedRace.Kind, Data?)] = [:]
     /// Save tasks can start out of order; an older version never replaces a newer one.
     private var latest: [String: Int] = [:]
     private var draining = false
+    /// Saves are handed over in unstructured tasks; flush waits for those not yet enqueued too.
+    private nonisolated let handing = NIOLockedValueBox(0)
 
     init(db: Database) {
         self.db = db
@@ -55,10 +59,22 @@ actor RaceStore {
 
     nonisolated func save(_ id: String, kind: SavedRace.Kind, version: Int, state: some Encodable & Sendable) {
         guard let data = try? JSONEncoder().encode(state) else { return }
-        Task { await self.enqueue(id, kind: kind, version: version, data: data) }
+        hand { await self.enqueue(id, kind: kind, version: version, data: data) }
     }
 
-    private func enqueue(_ id: String, kind: SavedRace.Kind, version: Int, data: Data) async {
+    nonisolated func delete(_ id: String) {
+        hand { await self.enqueue(id, kind: .room, version: .max, data: nil) }
+    }
+
+    private nonisolated func hand(_ body: @escaping @Sendable () async -> Void) {
+        handing.withLockedValue { $0 += 1 }
+        Task {
+            await body()
+            handing.withLockedValue { $0 -= 1 }
+        }
+    }
+
+    private func enqueue(_ id: String, kind: SavedRace.Kind, version: Int, data: Data?) async {
         guard version > latest[id, default: -1] else { return }
         latest[id] = version
         pending[id] = (kind, data)
@@ -67,6 +83,10 @@ actor RaceStore {
         while let (id, (kind, data)) = pending.first {
             pending[id] = nil
             do {
+                guard let data else {
+                    try await SavedRace.query(on: db).filter(\.$id == id).delete()
+                    continue
+                }
                 if let row = try await SavedRace.find(id, on: db) {
                     row.state = data
                     try await row.update(on: db)
@@ -82,7 +102,7 @@ actor RaceStore {
 
     /// Ensures every queued write has landed (tests, shutdown).
     func flush() async {
-        while draining || !pending.isEmpty { await Task.yield() }
+        while draining || !pending.isEmpty || handing.withLockedValue({ $0 }) > 0 { await Task.yield() }
     }
 
     func load(_ kind: SavedRace.Kind) async throws -> [(String, Data)] {

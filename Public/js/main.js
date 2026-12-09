@@ -66,7 +66,7 @@ async function fail(err) {
   if (err.message.startsWith("No race with code")) {
     panel.innerHTML = `<div class="controls wide"><h2>This race no longer exists</h2>
       <p class="hint">The link may be mistyped, or the race was lost when the server restarted.</p>
-      <p><a href="/">Create or join another race</a></p></div>`;
+      <p><a href="/lobby">Back to the lobby</a></p></div>`;
     return;
   }
   if (resyncing || !track) return;
@@ -95,7 +95,7 @@ function renderOrders(view) {
       const max = Math.max(team + c.stats.driver.currentModifier, 0);
       return `<label class="faction-${c.faction}"><span class="swatch"></span>${c.faction}
         <input type="number" name="${c.faction}" min="0" max="${max}" value="${max}"> / ${max}</label>`;
-    }).join("")}<button type="submit">Start turn</button></form></div>`;
+    }).join("")}<button type="submit">Set Turn Speeds</button></form></div>`;
   panel.querySelector("form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const speeds = Object.fromEntries([...new FormData(e.target)].map(([k, v]) => [k, Number(v)]));
@@ -116,7 +116,7 @@ function renderAwaitingStart(view) {
     n.forcedBoost && `+${n.forcedBoost} MF forced by a lash`,
   ].filter(Boolean);
   panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${f} to move</h2>
-    <p class="hint">Turn ${view.turn} · order ${view.order.join(", ")}</p>
+    <p class="hint">Turn ${view.turn} · drawn so far: ${view.order.join(", ")}</p>
     ${notes.map((x) => `<p class="hint">${x}</p>`).join("")}
     ${n.optionalBoost ? `<label class="hint"><input type="checkbox" id="boost"> Take +${n.optionalBoost} MF from a held-off lash</label>` : ""}
     <button id="go" type="button">Move</button>
@@ -239,10 +239,13 @@ try {
     });
     await refresh();
   } else {
-    newRace.textContent = code ? "Home" : "Hot-seat demo";
-    newRace.addEventListener("click", () => { location.href = code ? "/" : "/demo"; });
+    newRace.textContent = code ? "Lobby" : "Hot-seat demo";
+    newRace.addEventListener("click", () => { location.href = code ? "/lobby" : "/demo"; });
     me = await api.me();
-    if (code) {
+    // Coming back to the site returns a player to their race; /lobby shows the lobby regardless.
+    if (path === "/" && me.race) {
+      location.replace(`/r/${me.race}`);
+    } else if (code) {
       api.useRoom(code);
       room = await api.room();
       if (room.phase === "lobby" && !room.members.some((m) => m.id === me.id)) await api.join().catch(() => {});
