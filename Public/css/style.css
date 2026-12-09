@@ -170,3 +170,6 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 .car-normal { color: #b8b4aa; }
 .car-heavy { color: #e0b07a; }
 #roster .num { text-align: right; font-variant-numeric: tabular-nums; }
+#board .square.attack-target { fill: #ff6b5b; fill-opacity: 0.45; stroke: #ff6b5b; stroke-width: 0.12; }
+.attacks { flex-wrap: wrap; align-items: center; }
+button.attack { border-color: #ff6b5b; }

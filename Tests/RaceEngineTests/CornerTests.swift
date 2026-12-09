@@ -140,13 +140,16 @@ private let oval = Tracks.oval
         let blue = chariot(.blue, on: oval, lane: 2, segment: "turn1", at: 0)
         let (race, _) = try strained(roll: [1, 1, 2], others: [blue])
         #expect(oval.square(race.chariot(.red).team).lane == 1)
-        #expect(race.events.contains(.involuntaryRam(.red, against: .blue, modifierPenalty: -3)))
+        let ram = try #require(race.currentPhase?.pendingAttack)
+        #expect(ram.involuntary && ram.kind == .ram)
+        #expect(ram.attacker == .red && ram.defender == .blue && ram.modifierPenalty == -3)
+        #expect(race.chariot(.red).next.speedLoss == 1)
     }
 
     @Test func doubleSideslipBlockedAtOnceDoublesThePenalty() throws {
         let blue = chariot(.blue, on: oval, lane: 2, segment: "turn1", at: 0)
         let (race, _) = try strained(roll: [1, 1, 3], others: [blue])
-        #expect(race.events.contains(.involuntaryRam(.red, against: .blue, modifierPenalty: -6)))
+        #expect(race.currentPhase?.pendingAttack?.modifierPenalty == -6)
     }
 
     @Test func jostleCutsModifierAndSpeed() throws {
