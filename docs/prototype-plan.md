@@ -87,6 +87,14 @@ Decision (2026-12-09, ttt): top-down figures in faction colour (style A). Art in
 - Drawn in the demo, not yet on the board: wreck, runaway team, driver on foot (combat and race-end milestones).
 - Later: player-chosen counter style (openshark/circvs#6).
 
+## Track art and emblems
+
+Decision (2026-12-09, ttt): **Sunlit sand** board and faction emblems. Demo: `Public/arena-demo.html`.
+
+- Raked sand lanes, marble spina with turning posts in the rounded ends, a mid-wall obelisk and statues on columns, terracotta stands with crowd outside the track. Original art.
+- Each faction has an emblem (yellow sun, red flame, blue wave, green laurel, purple grapes, black crescent, brown horns, white star), so factions stay distinct without colour. It appears on the car counter and on every faction swatch (`Public/js/emblems.js`).
+- Later: alternate track themes (openshark/circvs#13). New track layouts are a separate item (Release plan, Later).
+
 ## Players and accounts
 
 Decision (2026-12-09, ttt): guest-first accounts that can be claimed later. Getting into a race fast matters now; persistent player data matters later (campaigns, stats, leagues, rewards).
