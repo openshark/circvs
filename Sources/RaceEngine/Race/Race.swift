@@ -191,7 +191,19 @@ public struct Race: Codable, Sendable {
     public internal(set) var stage = Stage.orders
     public private(set) var order: [Faction] = []
     public private(set) var markers: LapMarkers
-    public internal(set) var events: [RaceEvent] = []
+    public internal(set) var events: [RaceEvent] = [] {
+        didSet {
+            // Dice rolled since the last event belong to the next one.
+            if eventDice.count > events.count { eventDice.removeLast(eventDice.count - events.count) }
+            while eventDice.count < events.count {
+                eventDice.append(pendingDice)
+                pendingDice = []
+            }
+        }
+    }
+    /// The faces behind each event, parallel to `events`: one group per roll, in roll order.
+    public private(set) var eventDice: [[[Int]]] = []
+    private var pendingDice: [[Int]] = []
     private var orders: [Faction: Int] = [:]
 
     public init(setup: RaceSetup, track: Track) {
@@ -284,14 +296,14 @@ public struct Race: Codable, Sendable {
 
         // Ruling: the standing-start die comes off the written Turn Speed, not below zero.
         if turn == 1 {
-            let roll = dice.d6()
+            let roll = roll(1, &dice)
             phase.standingStartRoll = roll
             phase.turnSpeed = max(phase.turnSpeed - roll, 0)
             events.append(.standingStart(faction, roll: roll))
         }
         if cutting { cutFree(i, phase: &phase, dice: &dice) }
         if strain {
-            let roll = dice.d6()
+            let roll = roll(1, &dice)
             let added = min(roll, chariots[i].stats.team.endurance)
             phase.strainRoll = roll
             phase.strainAdded = added
@@ -313,7 +325,7 @@ public struct Race: Codable, Sendable {
         phase.cuttingFree = true
         chariots[i].cutFreeTurn = turn
         let live = chariots[i].stats.team.horses.filter { !$0.isDead }.count
-        let roll = dice.roll(live)
+        let roll = roll(live, &dice)
         let left = phase.turnSpeed - (roll - chariots[i].stats.driver.currentModifier)
         events.append(.cutFree(chariots[i].faction, roll: roll, success: left >= 0))
         guard left >= 0, let dead = chariots[i].stats.team.horses.firstIndex(where: \.isDead) else {
@@ -552,7 +564,7 @@ public struct Race: Codable, Sendable {
         // 7.4.1: a damaged wheel is also checked whenever the chariot strains in a corner.
         guard wheelChecks(i, dice: &dice) else { return .flip }
 
-        let roll = dice.roll(3)
+        let roll = roll(3, &dice)
         let modifier = chariots[i].stats.driver.currentModifier
         let result = CornerStrainChart.result(points: check.points, column: CornerStrainChart.column(roll: roll, modifier: modifier))
         events.append(.cornerStrain(faction, square: check.square, points: check.points,
@@ -632,7 +644,7 @@ public struct Race: Codable, Sendable {
     /// 9.5 table, 9.5.1, 9.5.2: injury to one horse; a dead horse costs endurance and stops
     /// the chariot until cut free.
     mutating func injureHorse(_ i: Int, horse: Int, modifier: Int = 0, dice: inout some Dice) {
-        let roll = dice.roll(2) + modifier
+        let roll = roll(2, &dice) + modifier
         var team = chariots[i].stats.team
         let wasDead = team.horses[horse].isDead
         let points = min(HorseInjuryTable.points(roll: roll), team.horses[horse].speed - team.horses[horse].damage)
@@ -672,7 +684,7 @@ public struct Race: Codable, Sendable {
     /// 7.4.3: two dice; over the damage is fine, equal adds one, under loses the wheel.
     mutating func wheelCheck(_ i: Int, left: Bool, dice: inout some Dice) -> Bool {
         let damage = left ? chariots[i].stats.car.leftWheelDamage : chariots[i].stats.car.rightWheelDamage
-        let roll = dice.roll(2)
+        let roll = roll(2, &dice)
         events.append(.wheelCheck(chariots[i].faction, left: left, roll: roll, damage: damage))
         if roll == damage {
             if left { chariots[i].stats.car.leftWheelDamage += 1 } else { chariots[i].stats.car.rightWheelDamage += 1 }
@@ -745,5 +757,14 @@ public struct Race: Codable, Sendable {
             if driver.currentModifier < driver.modifier { chariots[i].stats.driver.currentModifier += 1 }
             if chariots[i].exhausted { chariots[i].stats.team.fatigue += 1 }
         }
+    }
+}
+
+extension Race {
+    /// Every race roll goes through here, so its faces reach `eventDice`.
+    mutating func roll(_ count: Int, _ dice: inout some Dice) -> Int {
+        let faces = (0..<count).map { _ in dice.d6() }
+        pendingDice.append(faces)
+        return faces.reduce(0, +)
     }
 }

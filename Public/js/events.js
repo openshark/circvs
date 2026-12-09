@@ -1,3 +1,5 @@
+import { trayHTML } from "./dice.js";
+
 const RESULT = {
   none: "no effect",
   sideslip: "sideslip one lane out",
@@ -80,8 +82,17 @@ export function describe(event) {
   }
 }
 
-export function resultCard(events) {
-  const lines = events.map(describe).filter(Boolean);
+/// The event's own roll is its last group of dice; opposed rolls before it only set modifiers.
+function tray(event, groups) {
+  const p = Object.values(event)[0];
+  const faces = groups?.at(-1);
+  const total = p.roll ?? p.total;
+  return faces && total != null ? trayHTML(faces, total) : "";
+}
+
+export function resultCard(events, id, dice = []) {
+  const lines = events.map((e, i) => [describe(e), tray(e, dice[i])]).filter(([text]) => text);
   if (!lines.length) return "";
-  return `<div class="result-card"><h3>Results</h3><ul>${lines.map((l) => `<li>${l}</li>`).join("")}</ul></div>`;
+  return `<div class="result-card" data-card="${id}"><h3>Results</h3><ul>${lines.map(([text, tray]) =>
+    `<li${tray ? ' class="rolled"' : ""}>${tray}<span>${text}</span></li>`).join("")}</ul></div>`;
 }

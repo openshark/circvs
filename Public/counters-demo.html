@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>circvs · counters</title>
+<meta name="claude:search" content="Design sheet of board counters for a browser chariot-racing game: chariot car, horse team, egg and dolphin lap markers, wreck, runaway team and driver on foot. Two styles, top-down figures and round chits, shown large and at board scale on a stretch of track.">
+<style>
+:root {
+  --bg: #1d1f24; --surface: #25282e; --text: #e8e4da; --muted: #9a958a; --line: #2a2d33;
+  --lane-a: #4a4f5a; --lane-b: #424650; --spina: #d8d2c4; --label: #f2c14e;
+  --horse: #8a5a35; --horse-dark: #5b3a22; --wood: #6e4a2c; --iron: #2b2b2e; --skin: #d9b38c;
+}
+.faction-yellow { --faction: #e9c23a; --on: #1d1f24; }
+.faction-red    { --faction: #c8423b; --on: #f4f1ea; }
+.faction-blue   { --faction: #3f6fc4; --on: #f4f1ea; }
+.faction-green  { --faction: #3f9a5a; --on: #f4f1ea; }
+.faction-purple { --faction: #a463f2; --on: #f4f1ea; }
+.faction-black  { --faction: #15161a; --on: #e8e4da; }
+.faction-brown  { --faction: #6e4423; --on: #f4f1ea; }
+.faction-white  { --faction: #f4f1ea; --on: #1d1f24; }
+
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; padding: 0.75rem 1.25rem; border-bottom: 1px solid var(--line); }
+h1 { margin: 0; font-size: 1.1rem; letter-spacing: 0.08em; }
+h2 { font-size: 0.8rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin: 1.5rem 0 0.6rem; }
+.seg { display: inline-flex; border: 1px solid #3a3e47; border-radius: 6px; overflow: hidden; }
+.seg button { background: none; border: 0; color: var(--muted); padding: 0.4rem 0.75rem; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: #2d3038; color: var(--text); }
+.note { color: var(--muted); font-size: 0.85rem; margin: 0; }
+main { padding: 0 1.25rem 2rem; max-width: 1100px; }
+
+.sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.75rem; }
+.tile { background: var(--surface); border: 1px solid #3a3e47; border-radius: 8px; padding: 0.6rem; text-align: center; }
+.tile svg { width: 110px; height: 110px; display: block; margin: 0 auto 0.3rem; }
+.tile b { display: block; font-size: 0.85rem; }
+.tile span { color: var(--muted); font-size: 0.75rem; }
+
+.board { width: 100%; height: auto; display: block; background: #1a1c20; border-radius: 8px; }
+.sq { stroke: var(--line); stroke-width: 0.04; }
+.sq.a { fill: var(--lane-a); } .sq.b { fill: var(--lane-b); }
+.spina { fill: var(--spina); }
+.board text { fill: var(--muted); font-size: 0.35px; }
+
+/* ---- shared parts ---- */
+.f-fill { fill: var(--faction); }
+.f-stroke { stroke: var(--faction); }
+.horse { fill: var(--horse); stroke: var(--horse-dark); stroke-width: 0.02; }
+.horse.hurt { fill: #b0744a; stroke: #f0a35a; stroke-width: 0.035; }
+.horse.dead { fill: #5d5f66; stroke: #3a3c42; }
+.wood { fill: var(--wood); }
+.iron { fill: var(--iron); }
+.reins { stroke: #c9b48a; stroke-width: 0.02; fill: none; }
+.egg { fill: #f4efe2; stroke: #8d7a55; stroke-width: 0.03; }
+.dolphin { fill: #3f8fb0; stroke: #1f5068; stroke-width: 0.03; }
+.dolphin-eye { fill: #0e2a38; }
+.post { fill: #8d7a55; }
+.used { opacity: 0.22; }
+.ghost { opacity: 0.55; }
+.motion { stroke: var(--text); stroke-width: 0.03; stroke-linecap: round; opacity: 0.5; }
+
+/* chit style */
+.chit { fill: var(--faction); stroke: #0e0f12; stroke-width: 0.04; }
+.chit-rim { fill: none; stroke: var(--on); stroke-opacity: 0.55; stroke-width: 0.03; }
+.chit-ink { fill: var(--on); }
+.chit-ink-s { stroke: var(--on); fill: none; stroke-width: 0.05; stroke-linecap: round; }
+.chit-neutral { fill: #e9dfc6; stroke: #0e0f12; stroke-width: 0.04; }
+.chit-neutral-ink { fill: #3b2a1d; }
+.chit-neutral-s { stroke: #3b2a1d; fill: none; stroke-width: 0.05; stroke-linecap: round; }
+</style>
+</head>
+<body class="style-a">
+<header>
+  <h1>CIRCVS · counters</h1>
+  <span class="seg" id="styles">
+    <button data-s="a" aria-pressed="true">A · Figures</button>
+    <button data-s="b" aria-pressed="false">B · Chits</button>
+  </span>
+  <span class="seg" id="factions"></span>
+</header>
+<main>
+  <h2>Counter sheet</h2>
+  <p class="note">Every counter is one board square, drawn facing right; the board turns it to the direction of travel. Original art.</p>
+  <div class="sheet" id="sheet"></div>
+  <h2>At board scale</h2>
+  <p class="note">A stretch of the home straight with the spina: one egg and one dolphin already taken down, a chariot taking the corner entry at an angle, a wreck, a runaway team and a driver on foot.</p>
+  <svg class="board" id="board" viewBox="0 0 16 6.75"></svg>
+</main>
+
+<script>
+{
+const FACTIONS = ["red", "blue", "yellow", "green", "purple", "black", "brown", "white"];
+let style = "a";
+let faction = "red";
+
+// ---------- A · top-down figures (unit square, centred, facing +x) ----------
+const horseA = (y, cls = "") => `
+  <g class="horse ${cls}" transform="translate(0 ${y})">
+    <path d="M-0.42 0 L-0.3 0" stroke="var(--horse-dark)" stroke-width="0.03" stroke-linecap="round"/>
+    <path d="M-0.31 0 C-0.31 -0.07 -0.15 -0.08 0 -0.072 C0.1 -0.066 0.15 -0.04 0.22 -0.034 L0.35 -0.03
+             C0.4 -0.03 0.4 0.03 0.35 0.03 L0.22 0.034 C0.15 0.04 0.1 0.066 0 0.072 C-0.15 0.08 -0.31 0.07 -0.31 0 Z"/>
+    <path d="M0.03 0 L0.26 0" stroke="var(--horse-dark)" stroke-width="0.022" stroke-linecap="round"/>
+    <path d="M0.25 -0.032 l0.03 -0.03 l0.01 0.03 M0.25 0.032 l0.03 0.03 l0.01 -0.03"/>
+  </g>`;
+
+const A = {
+  car: () => `
+    <line x1="0.2" y1="0" x2="0.5" y2="0" stroke="var(--wood)" stroke-width="0.05"/>
+    <rect x="-0.2" y="-0.42" width="0.3" height="0.08" rx="0.03" class="iron"/>
+    <rect x="-0.2" y="0.34" width="0.3" height="0.08" rx="0.03" class="iron"/>
+    <rect x="-0.07" y="-0.35" width="0.04" height="0.7" class="wood"/>
+    <path d="M-0.28 -0.28 H0.02 A0.28 0.28 0 0 1 0.02 0.28 H-0.28 Z" class="f-fill" stroke="#0e0f12" stroke-width="0.03"/>
+    <path d="M-0.2 -0.2 H0.02 A0.2 0.2 0 0 1 0.02 0.2 H-0.2 Z" fill="#000" opacity="0.18"/>
+    <circle cx="-0.02" cy="0" r="0.11" fill="var(--skin)"/>
+    <path d="M-0.13 0 A0.11 0.11 0 0 1 0.09 0 Z" class="f-fill" transform="rotate(90 -0.02 0)"/>`,
+  team: (hurt = -1, dead = -1) => `
+    <line x1="-0.5" y1="0" x2="-0.12" y2="0" stroke="var(--wood)" stroke-width="0.05"/>
+    <rect x="-0.14" y="-0.4" width="0.05" height="0.8" class="wood"/>
+    ${[-0.3, -0.1, 0.1, 0.3].map((y, i) => horseA(y, i === dead ? "dead" : i === hurt ? "hurt" : "")).join("")}
+    <rect x="0.02" y="-0.42" width="0.07" height="0.84" rx="0.02" class="f-fill" stroke="#0e0f12" stroke-width="0.015"/>`,
+  egg: () => `
+    <rect x="-0.16" y="0.26" width="0.32" height="0.08" rx="0.02" class="post"/>
+    <path d="M0 -0.36 C0.2 -0.36 0.24 -0.02 0.22 0.08 C0.2 0.22 0.1 0.27 0 0.27 C-0.1 0.27 -0.2 0.22 -0.22 0.08 C-0.24 -0.02 -0.2 -0.36 0 -0.36Z" class="egg"/>
+    <path d="M-0.1 -0.18 Q-0.04 -0.28 0.04 -0.27" stroke="#fff" stroke-width="0.03" fill="none" opacity="0.7"/>`,
+  dolphin: () => `
+    <rect x="-0.16" y="0.28" width="0.32" height="0.08" rx="0.02" class="post"/>
+    <path d="M-0.36 0.2 C-0.3 -0.12 -0.08 -0.3 0.2 -0.22 C0.3 -0.19 0.36 -0.12 0.42 -0.08 C0.34 -0.05 0.3 -0.04 0.24 -0.05
+             C0.16 0 0.04 0.02 -0.06 0.06 C-0.14 0.1 -0.2 0.16 -0.24 0.2 L-0.16 0.3 L-0.38 0.28 L-0.44 0.1 Z" class="dolphin"/>
+    <path d="M0.0 -0.26 L-0.08 -0.38 L0.1 -0.25Z" class="dolphin"/>
+    <circle cx="0.24" cy="-0.15" r="0.022" class="dolphin-eye"/>`,
+  wreck: () => `
+    <g transform="rotate(-28)" opacity="0.85">
+      <path d="M-0.26 -0.24 H0.0 A0.24 0.24 0 0 1 0.0 0.24 H-0.26 Z" class="f-fill" stroke="#0e0f12" stroke-width="0.03" filter="url(#scorch)"/>
+      <rect x="-0.06" y="-0.3" width="0.04" height="0.55" class="wood"/>
+    </g>
+    <ellipse cx="0.26" cy="0.28" rx="0.15" ry="0.05" class="iron" transform="rotate(35 0.26 0.28)"/>
+    <ellipse cx="-0.3" cy="-0.32" rx="0.13" ry="0.045" class="iron" transform="rotate(-60 -0.3 -0.32)"/>
+    <path d="M0.1 -0.1 l0.18 -0.14 M0.05 0.05 l0.2 0.02 M-0.35 0.2 l0.12 -0.12" stroke="var(--wood)" stroke-width="0.04" stroke-linecap="round"/>`,
+  runaway: () => `
+    ${A.team()}
+    <path d="M-0.22 -0.44 h-0.18 M-0.26 0.44 h-0.2 M-0.3 0.2 h-0.16" class="motion"/>
+    <path d="M-0.12 -0.05 C-0.3 -0.1 -0.36 0.12 -0.46 0.05" class="reins"/>`,
+  foot: () => `
+    <ellipse cx="0" cy="0" rx="0.1" ry="0.2" class="f-fill" stroke="#0e0f12" stroke-width="0.025"/>
+    <circle cx="0.02" cy="0" r="0.085" fill="var(--skin)"/>
+    <path d="M-0.06 -0.12 l-0.14 -0.06 M-0.06 0.12 l0.14 0.08" stroke="var(--skin)" stroke-width="0.05" stroke-linecap="round"/>
+    <path d="M-0.2 -0.3 h-0.14 M-0.22 0.28 h-0.12" class="motion"/>`,
+};
+
+// ---------- B · round chits with a simple glyph ----------
+const chit = (body, neutral = false) => `
+  <circle r="0.44" class="${neutral ? "chit-neutral" : "chit"}"/>
+  <circle r="0.37" class="chit-rim" ${neutral ? 'style="stroke:#8d7a55"' : ""}/>
+  ${body}`;
+const B = {
+  car: () => chit(`
+    <path d="M-0.2 -0.17 H0.0 A0.17 0.17 0 0 1 0.0 0.17 H-0.2 Z" class="chit-ink"/>
+    <path d="M-0.12 -0.25 V0.25" class="chit-ink-s"/>
+    <path d="M0.17 0 H0.3" class="chit-ink-s"/>
+    <path d="M0.44 0 l-0.08 -0.07 v0.14z" class="chit-ink"/>`),
+  team: (hurt = -1, dead = -1) => chit(`
+    ${[-0.18, -0.06, 0.06, 0.18].map((y, i) => `<path d="M-0.18 ${y} H0.2" class="chit-ink-s" style="${i === dead ? "opacity:.25" : i === hurt ? "stroke-dasharray:.06 .04" : ""}"/>`).join("")}
+    <path d="M0.44 0 l-0.08 -0.07 v0.14z" class="chit-ink"/>`),
+  egg: () => chit(`<ellipse cy="0.01" rx="0.15" ry="0.21" class="chit-neutral-ink"/>`, true),
+  dolphin: () => chit(`<path d="M-0.22 0.12 C-0.16 -0.12 0.08 -0.2 0.24 -0.06 C0.1 -0.06 0.0 0.0 -0.1 0.08 L-0.04 0.16 L-0.24 0.18Z" class="chit-neutral-ink"/>`, true),
+  wreck: () => chit(`<path d="M-0.18 -0.18 L0.18 0.18 M0.18 -0.18 L-0.18 0.18" class="chit-ink-s" style="stroke-width:.08"/>`),
+  runaway: () => chit(`
+    ${[-0.12, 0, 0.12].map(y => `<path d="M-0.06 ${y} H0.22" class="chit-ink-s"/>`).join("")}
+    <path d="M-0.26 -0.1 h0.1 M-0.28 0.1 h0.1" class="chit-ink-s" style="opacity:.6"/>
+    <path d="M0.44 0 l-0.08 -0.07 v0.14z" class="chit-ink"/>`),
+  foot: () => chit(`<circle cx="0" cy="-0.1" r="0.08" class="chit-ink"/><path d="M0 0 V0.12 M0 0.12 l-0.08 0.1 M0 0.12 l0.08 0.1 M-0.1 0.04 h0.2" class="chit-ink-s"/>`),
+};
+
+const art = () => (style === "a" ? A : B);
+
+const TILES = [
+  ["car", "Car", "driver in the car"],
+  ["team", "Team", "four horses abreast"],
+  ["teamHurt", "Team, hurt", "one horse injured, one dead"],
+  ["egg", "Egg", "lap marker"],
+  ["dolphin", "Dolphin", "lap marker"],
+  ["wreck", "Wreck", "after a flip"],
+  ["runaway", "Runaway team", "no driver aboard"],
+  ["foot", "Driver on foot", "cut free, running"],
+];
+const draw = (key) => key === "teamHurt" ? art().team(1, 2) : art()[key]();
+const NEUTRAL = new Set(["egg", "dolphin"]);
+
+const DEFS = `<defs><filter id="scorch"><feColorMatrix type="saturate" values="0.35"/></filter></defs>`;
+
+function renderSheet() {
+  document.getElementById("sheet").innerHTML = TILES.map(([key, name, sub]) => `
+    <div class="tile">
+      <svg viewBox="-0.6 -0.6 1.2 1.2" class="${NEUTRAL.has(key) ? "" : "faction-" + faction}">
+        ${DEFS}<rect x="-0.5" y="-0.5" width="1" height="1" fill="var(--lane-a)" stroke="var(--line)" stroke-width="0.02"/>
+        ${draw(key)}
+      </svg><b>${name}</b><span>${sub}</span></div>`).join("");
+}
+
+// ---------- board strip ----------
+const COLS = 16, LANES = 4, TOP = 0.2;
+function renderBoard() {
+  let s = DEFS;
+  for (let l = 0; l < LANES; l++) for (let c = 0; c < COLS; c++) {
+    s += `<rect class="sq ${(l + c) % 2 ? "a" : "b"}" x="${c}" y="${TOP + 2.4 + l}" width="1" height="1"/>`;
+  }
+  s += `<rect class="spina" x="1" y="${TOP}" width="14" height="2" rx="1"/>`;
+  const put = (key, x, y, rot = 0, f = null, extra = "") =>
+    `<g transform="translate(${x} ${y}) rotate(${rot})" class="${f ? "faction-" + f : ""} ${extra}">${draw(key)}</g>`;
+  // markers along the spina: eggs at one end, dolphins at the other; the first of each taken down
+  for (let i = 0; i < 4; i++) {
+    s += put("egg", 2 + i * 0.9, TOP + 1, 0, null, i === 0 ? "used" : "");
+    s += put("dolphin", 14 - i * 0.9, TOP + 1, 0, null, i === 0 ? "used" : "");
+  }
+  const y = (lane) => TOP + 2.9 + lane;
+  // a chariot is a team square ahead of its car square; heading +x on the straight
+  const chariot = (col, lane, f, rot = 0) => {
+    const r = (rot * Math.PI) / 180;
+    const cx = col + 0.5, cy = y(lane);
+    return put("car", cx, cy, rot, f) + put("team", cx + Math.cos(r), cy + Math.sin(r), rot, f);
+  };
+  s += chariot(1, 0, "red");
+  s += chariot(4, 1, "blue");
+  s += chariot(3, 3, "white");
+  s += chariot(8, 2, "yellow");
+  s += chariot(12, 0, "purple", -24);
+  s += put("wreck", 7.5, y(0), 0, "green");
+  s += put("runaway", 11.5, y(3), 0, "black");
+  s += put("foot", 6.5, y(3) , -90, "green");
+  document.getElementById("board").innerHTML = s;
+}
+
+function render() { renderSheet(); renderBoard(); }
+
+document.getElementById("factions").innerHTML = FACTIONS.map(f =>
+  `<button data-f="${f}" aria-pressed="${f === faction}" class="faction-${f}" title="${f}"><span style="display:inline-block;width:.9em;height:.9em;border-radius:2px;background:var(--faction);border:1px solid var(--muted);vertical-align:-.1em"></span></button>`).join("");
+
+const seg = (id, apply) => document.getElementById(id).addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  for (const x of e.currentTarget.children) x.setAttribute("aria-pressed", x === b);
+  apply(b); render();
+});
+seg("styles", (b) => { style = b.dataset.s; });
+seg("factions", (b) => { faction = b.dataset.f; });
+render();
+}
+</script>
+</body>
+</html>
