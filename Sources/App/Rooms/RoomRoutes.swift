@@ -1,0 +1,132 @@
+import RaceEngine
+import Vapor
+
+struct CreateRoomRequest: Content {
+    var seats: Int?
+    var track: String?
+}
+
+struct PrepareRequest: Content {
+    var faction: Faction
+    var preparation: Preparation
+}
+
+struct MeResponse: Content {
+    var id: PlayerID
+    var name: String
+}
+
+struct RenameRequest: Content {
+    var name: String
+}
+
+extension Player {
+    var member: Member { Member(id: id!.uuidString, name: name) }
+}
+
+func roomRoutes(_ app: Application, registry: RoomRegistry) {
+    let api = app.grouped("api").grouped(GuestMiddleware())
+
+    api.get("me") { req in
+        let p = try req.player
+        return MeResponse(id: p.member.id, name: p.name)
+    }
+    api.patch("me") { req -> MeResponse in
+        let p = try req.player
+        let name = try req.content.decode(RenameRequest.self).name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (1...24).contains(name.count) else { throw Abort(.badRequest, reason: "Names are 1 to 24 characters") }
+        p.name = name
+        try await p.save(on: req.db)
+        return MeResponse(id: p.member.id, name: p.name)
+    }
+
+    let rooms = api.grouped("rooms")
+    rooms.post { req -> RoomView in
+        let body = try req.content.decode(CreateRoomRequest.self)
+        let seats = body.seats ?? 8
+        guard (2...8).contains(seats) else { throw Abort(.badRequest, reason: "2 to 8 players") }
+        guard let track = Tracks.track(id: body.track ?? "oval") else { throw Abort(.badRequest, reason: "Unknown track") }
+        let me = try req.player.member
+        let room = await registry.create(track: track, host: me, seats: seats)
+        return await room.view(for: me.id, since: nil)
+    }
+
+    let room = rooms.grouped(":code")
+    @Sendable func handle<T: Sendable>(_ req: Request, _ body: (Room, PlayerID) async throws -> T) async throws -> T {
+        let room = try await registry.room(req.parameters.get("code") ?? "")
+        return try await body(room, try req.player.member.id)
+    }
+
+    room.get { req in
+        try await handle(req) { room, me in await room.view(for: me, since: req.query[Int.self, at: "since"]) }
+    }
+    room.post("join") { req in
+        try await handle(req) { room, me in
+            try await room.join(try req.player.member)
+            return await room.view(for: me, since: nil)
+        }
+    }
+    room.post("leave") { req in
+        try await handle(req) { room, me in
+            try await room.leave(me)
+            return HTTPStatus.noContent
+        }
+    }
+    room.post("start") { req in
+        try await handle(req) { room, me in
+            try await room.start(by: me)
+            return await room.view(for: me, since: nil)
+        }
+    }
+    room.post("prepare") { req in
+        try await handle(req) { room, me in
+            let body = try req.content.decode(PrepareRequest.self)
+            try await room.prepare(body.preparation, for: body.faction, by: me)
+            return await room.view(for: me, since: nil)
+        }
+    }
+    room.post("orders") { req in
+        try await handle(req) { room, me in try await room.orders(try req.content.decode(OrdersRequest.self).speeds, by: me) }
+    }
+    room.post("begin") { req in
+        try await handle(req) { room, me in
+            let body = try req.content.decode(BeginRequest.self)
+            return try await room.begin(strain: body.strain, boost: body.boost ?? false, by: me)
+        }
+    }
+    room.post("preview") { req in
+        try await handle(req) { room, me in try await room.preview(try req.content.decode(PathRequest.self).path, by: me) }
+    }
+    room.post("route") { req in
+        try await handle(req) { room, me in
+            let body = try req.content.decode(RouteRequest.self)
+            return try await room.route(from: body.path, to: body.to, by: me)
+        }
+    }
+    room.post("commit") { req in
+        try await handle(req) { room, me in try await room.commit(try req.content.decode(PathRequest.self).path, by: me) }
+    }
+    room.post("attack") { req in
+        try await handle(req) { room, me in try await room.attack(try req.content.decode(AttackRequest.self), by: me) }
+    }
+    room.post("defend") { req in
+        try await handle(req) { room, me in try await room.defend(try req.content.decode(DefendRequest.self), by: me) }
+    }
+
+    // Pushes the room's version; clients refetch their own view, so hidden information
+    // never goes over the socket.
+    room.webSocket("live") { req, ws in
+        guard let room = try? await registry.room(req.parameters.get("code") ?? "") else {
+            try? await ws.close(code: .policyViolation)
+            return
+        }
+        let id = UUID()
+        await room.listen(id) { version in ws.send("\(version)") }
+        ws.onClose.whenComplete { _ in Task { await room.stopListening(id) } }
+    }
+
+    // The client is one page; room links load it and read the code from the path.
+    let index = app.directory.publicDirectory + "index.html"
+    app.get("r", ":code") { req in try await req.fileio.asyncStreamFile(at: index) }
+    app.get("demo") { req in try await req.fileio.asyncStreamFile(at: index) }
+}

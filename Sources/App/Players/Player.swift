@@ -1,0 +1,67 @@
+import Fluent
+import Vapor
+
+/// Game data hangs off `Player`; login methods are `Identity` rows, so adding one never
+/// touches game data (plan: Players and accounts).
+final class Player: Model, Content, @unchecked Sendable {
+    static let schema = "players"
+
+    @ID(key: .id) var id: UUID?
+    @Field(key: "name") var name: String
+    @Timestamp(key: "created_at", on: .create) var createdAt: Date?
+    @Children(for: \.$player) var identities: [Identity]
+
+    init() {}
+
+    init(name: String) {
+        self.name = name
+    }
+}
+
+final class Identity: Model, @unchecked Sendable {
+    static let schema = "identities"
+
+    enum Kind: String, Codable {
+        case guest
+    }
+
+    @ID(key: .id) var id: UUID?
+    @Parent(key: "player_id") var player: Player
+    @Enum(key: "kind") var kind: Kind
+    /// SHA-256 of the guest token; the token itself lives only in the cookie.
+    @Field(key: "secret_hash") var secretHash: String
+    @Timestamp(key: "created_at", on: .create) var createdAt: Date?
+
+    init() {}
+
+    init(playerID: UUID, kind: Kind, secretHash: String) {
+        $player.id = playerID
+        self.kind = kind
+        self.secretHash = secretHash
+    }
+}
+
+struct CreatePlayers: AsyncMigration {
+    func prepare(on db: Database) async throws {
+        try await db.schema(Player.schema)
+            .id()
+            .field("name", .string, .required)
+            .field("created_at", .datetime)
+            .create()
+        let kind = try await db.enum("identity_kind").case("guest").create()
+        try await db.schema(Identity.schema)
+            .id()
+            .field("player_id", .uuid, .required, .references(Player.schema, "id", onDelete: .cascade))
+            .field("kind", kind, .required)
+            .field("secret_hash", .string, .required)
+            .field("created_at", .datetime)
+            .unique(on: "secret_hash")
+            .create()
+    }
+
+    func revert(on db: Database) async throws {
+        try await db.schema(Identity.schema).delete()
+        try await db.enum("identity_kind").delete()
+        try await db.schema(Player.schema).delete()
+    }
+}

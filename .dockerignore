@@ -1,0 +1,14 @@
+# Patterns are root-anchored unless they start with `**/`.
+.claude/
+**/.build/
+**/.swiftpm/
+.git/
+.github/
+docs/
+scripts/
+*.md
+*.pdf
+*.sqlite*
+.env
+.env.*
+**/.DS_Store

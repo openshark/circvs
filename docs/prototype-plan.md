@@ -108,6 +108,14 @@ Modeled on guts2's working setup (`openshark/guts2`: `fly.toml`, `Dockerfile`, `
 - **CI**: GitHub Actions `swift test` on push to `main` plus a manual button, like guts2, to keep Actions minutes down.
 - **Account**: flyctl is installed on this Mac but not logged in. The Fly account needs a card on file, or trial mode stops machines after 5 minutes (guts2 hit this).
 - App `circvs` in region `sjc`. First deploy happens at milestone 7 (online play).
+- **Database**: Fly Postgres (ttt, 2026-12-09), attached as the `DATABASE_URL` secret. Without it the app uses SQLite at `SQLITE_PATH`, or `circvs.sqlite` in the working directory locally. Tests use in-memory SQLite.
+
+## Online play (milestone 7)
+
+- **Rooms**: `RoomRegistry` holds live races in memory, keyed by a six-letter code. `/r/<code>` loads the client; the first visit in the lobby joins. The host picks 2 to 8 seats and starts once two have joined; `FactionDraw` then shares out the eight factions (3.3, 3.4).
+- **Authority**: the engine decides rules; `Room` only checks that the caller owns the faction being moved, defended or prepared.
+- **Hidden information**: preparations stay secret until all are in (3.6) and Turn Speeds until the turn starts. The WebSocket at `/api/rooms/<code>/live` sends only a version number; each client refetches its own view, so nothing hidden goes over the socket.
+- **Reconnect**: the guest cookie identifies the player, so reopening the link resumes the race.
 
 ## Disk
 

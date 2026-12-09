@@ -1,0 +1,106 @@
+@testable import App
+import RaceEngine
+import Testing
+import VaporTesting
+
+/// A browser: keeps the guest cookie the server issues.
+private final class Client: @unchecked Sendable {
+    let app: Application
+    var cookie: String?
+
+    init(_ app: Application) { self.app = app }
+
+    @discardableResult
+    func call<T: Decodable>(_ method: HTTPMethod, _ path: String, _ body: (some Encodable)? = Optional<String>.none,
+                            as: T.Type = RoomView.self, status: HTTPStatus = .ok) async throws -> T? {
+        var result: T?
+        try await app.testing().test(method, path, beforeRequest: { req in
+            if let cookie { req.headers.replaceOrAdd(name: .cookie, value: cookie) }
+            if let body { try req.content.encode(body, as: .json) }
+        }, afterResponse: { res async throws in
+            if let set = res.headers.setCookie?[GuestMiddleware.cookie] { self.cookie = "\(GuestMiddleware.cookie)=\(set.string)" }
+            #expect(res.status == status, "\(method) \(path): \(res.body.string)")
+            if res.status == .ok, T.self != String.self { result = try res.content.decode(T.self) }
+        })
+        return result
+    }
+}
+
+private struct Empty: Encodable {}
+
+@Suite struct RoomTests {
+    private func withApp(_ test: (Application) async throws -> Void) async throws {
+        let app = try await Application.make(.testing)
+        do {
+            try await configure(app)
+            try await test(app)
+        } catch {
+            try await app.asyncShutdown()
+            throw error
+        }
+        try await app.asyncShutdown()
+    }
+
+    @Test func guestCookieKeepsThePlayer() async throws {
+        try await withApp { app in
+            let ann = Client(app)
+            let first = try await ann.call(.GET, "api/me", as: MeResponse.self)
+            let again = try await ann.call(.GET, "api/me", as: MeResponse.self)
+            #expect(first?.id == again?.id)
+            let renamed = try await ann.call(.PATCH, "api/me", RenameRequest(name: "Ann"), as: MeResponse.self)
+            #expect(renamed?.name == "Ann" && renamed?.id == first?.id)
+            #expect(try await Client(app).call(.GET, "api/me", as: MeResponse.self)?.id != first?.id)
+        }
+    }
+
+    @Test func twoPlayersRaceOnline() async throws {
+        try await withApp { app in
+            let ann = Client(app), bo = Client(app)
+            let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 2)))
+            let base = "api/rooms/\(room.code)"
+            #expect(room.phase == .lobby && room.members.count == 1)
+
+            try await bo.call(.POST, "\(base)/start", Empty(), status: .forbidden)
+            try await ann.call(.POST, "\(base)/start", Empty(), status: .conflict)
+            let joined = try #require(try await bo.call(.POST, "\(base)/join", Empty()))
+            #expect(joined.members.count == 2)
+            try await Client(app).call(.POST, "\(base)/join", Empty(), status: .conflict)
+
+            let setup = try #require(try await ann.call(.POST, "\(base)/start", Empty())?.setup)
+            #expect(setup.entrants.count == 8)
+            let annID = room.host, boID = joined.you
+            let annFactions = setup.entrants.filter { $0.owner == annID }.map(\.faction)
+            let boFactions = setup.entrants.filter { $0.owner == boID }.map(\.faction)
+            #expect(annFactions.count == 4 && boFactions.count == 4)
+
+            let prep = Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1)
+            try await ann.call(.POST, "\(base)/prepare", PrepareRequest(faction: boFactions[0], preparation: prep), status: .unprocessableEntity)
+            for f in annFactions { try await ann.call(.POST, "\(base)/prepare", PrepareRequest(faction: f, preparation: prep)) }
+            let own = try #require(try await ann.call(.GET, base)?.setup)
+            #expect(Set(own.yours.keys) == Set(annFactions.map(\.rawValue)))
+            let hidden = try #require(try await bo.call(.GET, base)?.setup)
+            #expect(hidden.yours.isEmpty)
+            #expect(Set(hidden.waitingFor) == Set(boFactions))
+            for f in boFactions { try await bo.call(.POST, "\(base)/prepare", PrepareRequest(faction: f, preparation: prep)) }
+
+            let racing = try #require(try await ann.call(.GET, base))
+            #expect(racing.phase == .racing)
+            let annSpeeds = Dictionary(uniqueKeysWithValues: annFactions.map { ($0.rawValue, 0) })
+            try await ann.call(.POST, "\(base)/orders", OrdersRequest(speeds: [boFactions[0].rawValue: 0]), as: RaceView.self,
+                               status: .unprocessableEntity)
+            try await ann.call(.POST, "\(base)/orders", OrdersRequest(speeds: annSpeeds), as: RaceView.self)
+            let boSpeeds = Dictionary(uniqueKeysWithValues: boFactions.map { ($0.rawValue, 0) })
+            let view = try #require(try await bo.call(.POST, "\(base)/orders", OrdersRequest(speeds: boSpeeds), as: RaceView.self))
+            let mover = try #require(view.stage.faction)
+            let (owner, other) = annFactions.contains(mover) ? (ann, bo) : (bo, ann)
+            try await other.call(.POST, "\(base)/begin", BeginRequest(strain: false), as: RaceView.self, status: .forbidden)
+            try await owner.call(.POST, "\(base)/begin", BeginRequest(strain: false), as: RaceView.self)
+        }
+    }
+
+    @Test func unknownRoomIsNotFound() async throws {
+        try await withApp { app in
+            try await Client(app).call(.GET, "api/rooms/NOPE00", status: .notFound)
+        }
+    }
+}
