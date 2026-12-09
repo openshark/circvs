@@ -65,6 +65,16 @@ Decision (2026-12-09, ttt): the engine does every lookup, so players see what a 
 
 Not doing for now: fixed chart positions on the board, or free-floating windows; add later if players ask.
 
+## Dice
+
+Decision (2026-12-09, ttt): bone dice with a 3D cube roll. Demo: `Public/dice-demo.html`.
+
+- Look: ivory dice with drilled pips. Original art, drawn as inline SVG.
+- Motion: a CSS 3D cube turns to the server's value in about 560 ms, plus a short stagger per extra die. Then the total pops and the chart row it hit flashes. Clicking the card skips to the result.
+- Reduced motion (`prefers-reduced-motion`): no spin, a 120 ms fade.
+- The client only plays back server rolls; the animation never picks a value.
+- Later: player-chosen dice style and motion (story: dice options).
+
 ## Players and accounts
 
 Decision (2026-12-09, ttt): guest-first accounts that can be claimed later. Getting into a race fast matters now; persistent player data matters later (campaigns, stats, leagues, rewards).
