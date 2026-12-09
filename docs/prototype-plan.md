@@ -35,7 +35,7 @@ Server-authoritative, so hidden information (secret Turn Speeds, preparation all
 
 ## Gaps the rulebook leaves
 
-1. **Track.** The rules depend on the mapboard (lane count, square layout, which corner squares are parallel, safe corner speeds, start lanes, finish line), which is not in the PDF. We design an original 8-lane track that satisfies every rule that refers to the board. The figures are ours, so they're tuned, not copied.
+1. **Track.** The published board is not reproduced. We design an original 8-lane track that uses the rulebook's corner safe speeds; see [rulings.md](rulings.md#track-original-layout-rulebook-corner-speeds).
 2. **Preparation Point Performance Chart** (rule 3.6). Not in the PDF; settled from the printed race log, see [rulings.md](rulings.md).
 
 ## Extensibility
