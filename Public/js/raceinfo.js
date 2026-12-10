@@ -17,6 +17,7 @@ export function raceInfo(track, room, names, me) {
     ${(rules.optionals ?? []).length ? row("Optional rules", rules.optionals.map((k) => OPTIONALS[k]?.[0] ?? k).join(", "),
       rules.optionals.map((k) => OPTIONALS[k]?.[1]).filter(Boolean).join("; ")) : ""}
     ${row("Teams", teams, teamsWhat)}
+    ${room && rules.fillLanes ? row("Empty lanes", "Filled with bots", "a random preset in each lane the teams left empty") : ""}
     ${room ? row("If a player leaves", (WALK_AWAY[rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[0], (WALK_AWAY[rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[1]) : ""}
     ${room ? row("Undo", rules.undo ? "Allowed" : "Off", rules.undo
       ? "the mover may take back steps that rolled no dice, until their move ends"
