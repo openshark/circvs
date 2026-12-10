@@ -1,6 +1,7 @@
 /// Zoom and pan by moving the board's viewBox; the track drawing itself never changes.
 const MAX_ZOOM = 5;
 const DRAG_START = 4;
+export const phone = matchMedia("(max-width: 700px)");
 
 export function zoomable(svg, controls) {
   let full = null;
@@ -39,10 +40,10 @@ export function zoomable(svg, controls) {
     apply();
   }
 
-  function follow() {
+  function follow(factor = 2.5) {
     const mover = svg.querySelector(".chariot.active");
     if (!mover) return;
-    if (view[2] >= full[2] - 1e-6) zoomAt(2.5);
+    if (view[2] >= full[2] - 1e-6) zoomAt(factor);
     const b = mover.getBBox();
     centreOn(b.x + b.width / 2, b.y + b.height / 2);
   }
@@ -56,12 +57,40 @@ export function zoomable(svg, controls) {
 
   let drag = null;
   let dragged = false;
+  let pinch = null;
+  const touches = new Map();
+  const zoomedIn = () => view[2] < full[2] - 1e-6;
+
+  const startPinch = () => {
+    const [a, b] = [...touches.values()];
+    pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, w: view[2], at: toBoard((a.x + b.x) / 2, (a.y + b.y) / 2) };
+    drag = null;
+    dragged = true;
+  };
+
   svg.addEventListener("pointerdown", (e) => {
-    if (!full || view[2] >= full[2] - 1e-6 || e.button !== 0) return;
-    drag = { x: e.clientX, y: e.clientY, view: [...view], scale: view[2] / svg.getBoundingClientRect().width };
+    if (!full || e.button !== 0) return;
+    if (e.pointerType === "touch") {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2) return startPinch();
+    }
+    if (pinch) return;
     dragged = false;
+    if (!zoomedIn()) return;
+    drag = { x: e.clientX, y: e.clientY, view: [...view], scale: view[2] / svg.getBoundingClientRect().width };
   });
   window.addEventListener("pointermove", (e) => {
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && touches.size === 2) {
+      const [a, b] = [...touches.values()];
+      const w = Math.min(full[2], Math.max(full[2] / MAX_ZOOM, pinch.w * pinch.dist / (Math.hypot(a.x - b.x, a.y - b.y) || 1)));
+      // Keeps the board point first under the fingers' midpoint under it now.
+      const [px, py] = toBoard((a.x + b.x) / 2, (a.y + b.y) / 2);
+      const k = w / view[2];
+      view = clamp([pinch.at[0] - (px - view[0]) * k, pinch.at[1] - (py - view[1]) * k, w, w * full[3] / full[2]]);
+      apply();
+      return;
+    }
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!dragged && Math.hypot(dx, dy) < DRAG_START) return;
@@ -70,10 +99,15 @@ export function zoomable(svg, controls) {
     view = clamp([drag.view[0] - dx * drag.scale, drag.view[1] - dy * drag.scale, drag.view[2], drag.view[3]]);
     apply();
   });
-  window.addEventListener("pointerup", () => {
+  const release = (e) => {
+    touches.delete(e.pointerId);
+    // The finger left after a pinch must not start a pan from where it was.
+    if (touches.size < 2) pinch = null;
     drag = null;
     svg.classList.remove("panning");
-  });
+  };
+  window.addEventListener("pointerup", release);
+  window.addEventListener("pointercancel", release);
   // A pan must not also count as a click on a square.
   svg.addEventListener("click", (e) => {
     if (!dragged) return;
@@ -88,7 +122,7 @@ export function zoomable(svg, controls) {
     if (action === "in") zoomAt(1.5);
     else if (action === "out") zoomAt(1 / 1.5);
     else if (action === "reset") { view = [...full]; apply(); }
-    else if (action === "follow") follow();
+    else if (action === "follow") follow(phone.matches ? 3 : 2.5);
   });
 
   document.addEventListener("keydown", (e) => {
@@ -100,6 +134,7 @@ export function zoomable(svg, controls) {
   });
 
   return {
+    follow,
     /// Call after the track is drawn: its viewBox is the zoomed-out view.
     reset() {
       full = svg.getAttribute("viewBox").split(" ").map(Number);

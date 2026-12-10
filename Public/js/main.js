@@ -8,7 +8,8 @@ import { playDice, initDicePreview } from "./dice.js";
 import { renderHome, renderLobby, renderSetup, esc } from "./lobby.js";
 import { replaySteps, replay } from "./rewind.js";
 import { initSettings } from "./settings.js";
-import { zoomable } from "./zoom.js";
+import { zoomable, phone } from "./zoom.js";
+import { initTabs } from "./tabs.js";
 import { announce } from "./alerts.js";
 import { raceInfo } from "./raceinfo.js";
 import { report, reportContext } from "./report.js";
@@ -22,6 +23,7 @@ const panel = document.getElementById("panel");
 const roster = document.getElementById("roster");
 const rewindBar = document.getElementById("rewind");
 const zoom = zoomable(board, document.querySelector("#board-wrap .zoom"));
+initTabs(document.querySelector("main"), panel);
 new MutationObserver(() => playDice(panel)).observe(panel, { childList: true, subtree: true });
 
 let track;
@@ -307,7 +309,11 @@ async function refresh(view) {
   else if (view.stage.kind === "awaitingStart") renderAwaitingStart(view);
   else if (view.phase.pendingAttack) renderDefence(view, view.phase.pendingAttack);
   else if (!mine(view, view.stage.faction)) waiting(view, view.stage.faction, "moving");
-  else plotter = new MovePlotter({ board, panel, track, view, show, top, onCommitted: refresh, onError: fail });
+  else {
+    plotter = new MovePlotter({ board, panel, track, view, show, top, onCommitted: refresh, onError: fail });
+    // Squares are a few pixels wide on a phone's whole-track view: too small to tap.
+    if (phone.matches) zoom.follow(3);
+  }
 }
 
 const isCorner = (id) => track.segments.find((s) => s.id === track.squares[id].segment)?.kind === "corner";
