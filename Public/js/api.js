@@ -15,9 +15,10 @@ let base = "/api/demo/race";
 export const api = {
   useRoom: (code) => { base = `/api/rooms/${code}`; },
   track: (id) => call("GET", `/api/tracks/${id}`),
+  tracks: () => call("GET", "/api/tracks"),
   me: () => call("GET", "/api/me"),
   rename: (name) => call("PATCH", "/api/me", { name }),
-  createRoom: (seats, undo = true, teams = "byTheBook") => call("POST", "/api/rooms", { seats, undo, teams }),
+  createRoom: ({ seats, track, undo, teams }) => call("POST", "/api/rooms", { seats, track, undo, teams }),
   room: (since) => call("GET", since == null ? base : `${base}?since=${since}`),
   lobby: () => call("GET", "/api/lobby"),
   join: () => call("POST", `${base}/join`, {}),
