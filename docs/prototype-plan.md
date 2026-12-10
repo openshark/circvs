@@ -71,9 +71,9 @@ Decision (2026-12-09, ttt): bone dice with a 3D cube roll. Demo: `Public/dice-de
 
 - Look: ivory dice with drilled pips. Original art, drawn as inline SVG.
 - Motion: a CSS 3D cube turns to the server's value in about 560 ms, plus a short stagger per extra die. Then the total pops and the chart row it hit flashes. Clicking the card skips to the result.
-- Reduced motion (`prefers-reduced-motion`): no spin, a 120 ms fade.
 - The client only plays back server rolls; the animation never picks a value. The server sends each event's dice faces (`eventDice`), so modified rolls show the faces plus the modifier.
-- Later: player-chosen dice style and motion (openshark/circvs#4).
+- Each player picks, in Settings: style Bone, Enamel (the roller's faction colour) or Bronze (I–VI); roll Cube 3D, Tumble 2D (about 420 ms) or Off (openshark/circvs#4). Stored in `localStorage` until accounts can be claimed.
+- Motion Low / High (openshark/circvs#55). Low: dice fade in over 120 ms and other animation is instant or a brief fade. The default follows `prefers-reduced-motion`; an explicit High overrides it.
 
 ## Counters
 

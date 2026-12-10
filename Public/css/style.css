@@ -247,12 +247,33 @@ button.attack { border-color: #ff6b5b; }
 .cube .f4 { transform: rotateY(-90deg) translateZ(13px); }
 .cube .f2 { transform: rotateX(90deg) translateZ(13px); }
 .cube .f5 { transform: rotateX(-90deg) translateZ(13px); }
-.die .bone { fill: #e9dfc6; stroke: #8d7a55; stroke-width: 2; }
+.die .body { fill: url(#die-bone); stroke: #8d7a55; stroke-width: 2; }
+.die .inset, .die .numeral { display: none; }
 .die .gloss { stroke: #fffaf0; stroke-width: 3; fill: none; opacity: 0.5; stroke-linecap: round; }
-.die .pip { fill: #3b2a1d; }
+.die .pip { fill: url(#die-hole); }
+.dice-enamel .die .body { fill: var(--faction, #b8b4aa); stroke: var(--on, #1d1f24); stroke-opacity: 0.35; stroke-width: 3; rx: 14px; }
+.dice-enamel .die .pip { fill: var(--on, #1d1f24); }
+.dice-enamel .die .gloss, .dice-bronze .die .gloss, .dice-bronze .die .pip { display: none; }
+.dice-bronze .die .body { fill: url(#die-bronze); stroke: #3d2814; stroke-width: 2.5; rx: 8px; }
+.dice-bronze .die .inset { display: inline; fill: none; stroke: #3d2814; stroke-opacity: 0.45; stroke-width: 1.5; }
+.dice-bronze .die .numeral { display: inline; text-anchor: middle; dominant-baseline: central; font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  font-weight: 700; fill: #2b1a0b; stroke: #f3d6a0; stroke-opacity: 0.35; stroke-width: 1; }
+.dice-bronze .tray .total { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
+.die.tumbling { animation: dice-tumble 420ms cubic-bezier(.2,.7,.3,1.15) both; }
 @keyframes dice-pop { from { transform: scale(1.35); } }
 @keyframes dice-fade { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .result-card.settled .total { animation: none; } }
+@keyframes dice-tumble {
+  0% { transform: translate(-16px, -9px) rotate(-260deg) scale(.75); opacity: 0; }
+  20% { opacity: 1; }
+  70% { transform: translate(2px, 1px) rotate(12deg) scale(1.04); }
+  100% { transform: none; }
+}
+/* Low motion (#55): instant or a brief fade. */
+.motion-low .result-card.settled .total { animation: none; }
+.motion-low *, .motion-low *::before, .motion-low *::after { transition-duration: 0s !important; animation-duration: 120ms !important; }
+#settings select { font: inherit; }
+.dice-preview-row { display: flex; align-items: center; gap: 0.6rem; padding-top: 0.2rem; border-top: 1px solid var(--line, #3a3e47); }
+.dice-preview { min-height: 28px; min-width: 5.5rem; }
 .standings { list-style: none; padding-left: 0; margin: 0.4rem 0; }
 .standings li { margin: 0.2rem 0; display: flex; align-items: center; gap: 0.4rem; }
 .standings .place { min-width: 2.2em; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -379,3 +400,8 @@ body.show-markers #board .marker { display: inline; }
 #board-wrap .zoom[hidden] { display: none; }
 #panel .host-setup label { text-transform: none; }
 #panel .host-setup input[type=checkbox] { width: auto; margin: 0; }
+.dice-preview.result-card { border: 0; padding: 0; margin: 0; }
+#settings .submenu summary { cursor: pointer; color: var(--text, inherit); list-style: none; }
+#settings .submenu summary::after { content: " ▸"; color: var(--muted); }
+#settings .submenu[open] summary::after { content: " ▾"; }
+#settings .submenu .sub { display: grid; gap: 0.4rem; padding: 0.4rem 0 0 0.8rem; }
