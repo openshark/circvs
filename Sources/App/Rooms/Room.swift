@@ -44,10 +44,10 @@ struct RoomView: Content {
 /// only checks that the caller owns the faction the action is for.
 actor Room {
     enum Status: String, Codable {
-        case open, setup, racing, finished, cancelled
+        case open, setup, racing, finished, cancelled, stopped
 
         var started: Bool { self != .open && self != .cancelled }
-        var ended: Bool { self == .finished || self == .cancelled }
+        var ended: Bool { self == .finished || self == .cancelled || self == .stopped }
     }
 
     enum Phase: Codable {
@@ -124,10 +124,16 @@ actor Room {
     }
 
     var summary: RaceSummary {
-        var turn: Int?
-        if case .racing(let race) = phase { turn = race.turn }
+        var turn: Int?, winner: String?
+        if case .racing(let race) = phase {
+            turn = race.turn
+            if case .over = race.stage, let first = race.standings.first,
+               let owner = race.chariots.first(where: { $0.faction == first })?.owner {
+                winner = "\(members.first { $0.id == owner }?.name ?? owner) (\(first.rawValue))"
+            }
+        }
         return RaceSummary(code: code, host: members.first { $0.id == host }?.name ?? "", track: track.name, seats: seats,
-                           players: members.map(\.name), status: status, turn: turn, created: created)
+                           players: members.map(\.name), status: status, turn: turn, created: created, winner: winner)
     }
 
     func isMember(_ player: PlayerID) -> Bool {
@@ -340,7 +346,8 @@ actor RoomRegistry {
 
     func restore() async throws -> Int {
         guard let store else { return 0 }
-        for (code, data) in try await store.load(.room) {
+        let stopped = try await directory?.stopped() ?? []
+        for (code, data) in try await store.load(.room) where !stopped.contains(code) {
             guard let saved = try? JSONDecoder().decode(Room.Snapshot.self, from: data) else { continue }
             await track(try Room(saved, store: store), host: saved.host)
         }
@@ -430,6 +437,26 @@ actor RoomRegistry {
         try await directory?.releaseAll(race: code)
     }
 
+    /// Any member stops the race and frees everyone. The save is kept for inspection but never reloaded.
+    func stop(_ code: String, by player: PlayerID) async throws {
+        let code = code.uppercased()
+        let room = rooms[code]
+        let inRoom = await room?.isMember(player) ?? false
+        let inRecord = try await directory?.current(player) == code
+        guard inRoom || inRecord else { throw Abort(.forbidden, reason: "Only someone in race \(code) can end it") }
+        rooms[code] = nil
+        let host = hosts.removeValue(forKey: code)
+        bumpLobby()
+        if let room, let host {
+            var summary = await room.summary
+            summary.status = .stopped
+            try await directory?.record(summary, host: host)
+        } else {
+            try await directory?.markStopped(race: code)
+        }
+        try await directory?.releaseAll(race: code)
+    }
+
     // MARK: Lobby
 
     func listen(_ id: UUID, _ send: @escaping @Sendable (Int) -> Void) {
@@ -447,6 +474,7 @@ actor RoomRegistry {
         all.sort { $0.created > $1.created }
         return LobbyView(version: lobbyVersion, yours: try await directory?.current(player),
                          open: all.filter { $0.status == .open },
-                         running: all.filter { $0.status == .setup || $0.status == .racing })
+                         running: all.filter { $0.status == .setup || $0.status == .racing },
+                         recent: try await directory?.recent() ?? [])
     }
 }

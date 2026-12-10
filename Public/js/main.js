@@ -185,7 +185,8 @@ function renderOver(view) {
   }).join("");
   panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Race over</h2>
     <ol class="standings">${rows}</ol>
-    <p class="hint">Finishers by MFs left at the line, then draw order (10.4, 10.5); the rest by distance covered.</p></div>`;
+    <p class="hint">Finishers by MFs left at the line, then draw order (10.4, 10.5); the rest by distance covered.</p>
+    ${online() ? `<a class="button" href="/lobby">Back to lobby</a>` : ""}</div>`;
 }
 
 function raceState(view) {

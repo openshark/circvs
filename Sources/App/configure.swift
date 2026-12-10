@@ -29,6 +29,7 @@ public func configure(_ app: Application) async throws {
     app.migrations.add(CreatePlayers())
     app.migrations.add(CreateSavedRaces())
     app.migrations.add(CreateRaceRecords())
+    app.migrations.add(AddRaceResults())
     try await app.autoMigrate()
 
     app.middleware.use(RevalidateMiddleware())

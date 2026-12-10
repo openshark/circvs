@@ -41,6 +41,10 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
         return MeResponse(id: p.member.id, name: p.name, race: try await registry.directory?.current(p.member.id))
     }
 
+    api.post("rooms", ":code", "stop") { req in
+        try await registry.stop(try req.parameters.require("code"), by: try req.player.member.id)
+        return HTTPStatus.noContent
+    }
     api.get("lobby") { req in try await registry.lobby(for: try req.player.member.id) }
     api.webSocket("lobby", "live") { _, ws in
         let id = UUID()

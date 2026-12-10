@@ -15,6 +15,7 @@ export function renderHome(panel, me, { onError }) {
       <button type="submit">Host a race</button></form>
     <h3>Open races</h3><ul id="open" class="races"></ul>
     <h3>Running races</h3><ul id="running" class="races"></ul>
+    <h3>Recent races</h3><ul id="recent" class="races"></ul>
     <form id="join"><label>Race code <input name="code" maxlength="6" autocomplete="off" placeholder="ABC123"></label>
       <button type="submit">Go</button></form>
     ${nameForm(me)}
@@ -37,7 +38,12 @@ export function renderHome(panel, me, { onError }) {
     const lobby = await api.lobby();
     const yours = lobby.yours;
     panel.querySelector("#yours").innerHTML = yours
-      ? `<p>You're in race ${yours}. <a href="/r/${yours}">Return to it</a></p>` : "";
+      ? `<p>You're in race ${yours}. <a href="/r/${yours}">Return to it</a> <button type="button" id="stop-race" class="danger">End it</button></p>` : "";
+    panel.querySelector("#stop-race")?.addEventListener("click", () => {
+      if (confirm(`End race ${yours} for everyone in it? It stops where it is and can't be resumed.`)) {
+        api.stopRace(yours).then(draw).catch(onError);
+      }
+    });
     panel.querySelector("#create").hidden = Boolean(yours);
     panel.querySelector("#open").innerHTML = lobby.open.map((r) => `<li>
       <span><strong>${esc(r.host)}</strong> · ${r.players.length} of ${r.seats} players · ${esc(r.track)} · ${ago(r.created)}</span>
@@ -48,6 +54,11 @@ export function renderHome(panel, me, { onError }) {
       <span>${r.players.map(esc).join(", ")} · ${r.turn ? `turn ${r.turn}` : "preparing chariots"}</span>
       ${r.code === yours ? `<a href="/r/${r.code}">Return</a>` : ""}</li>`).join("")
       || `<li class="hint">None right now.</li>`;
+    panel.querySelector("#recent").innerHTML = lobby.recent.map((r) => `<li>
+      <span>${r.players.map(esc).join(", ")} · ${r.status === "finished"
+        ? `won by <strong>${esc(r.winner ?? "nobody")}</strong>` : r.turn ? `ended on turn ${r.turn}` : "ended before the start"}${r.turn && r.status === "finished" ? `, ${r.turn} turns` : ""}</span>
+      <span class="hint">${r.ended ? ago(r.ended) : ""}</span></li>`).join("")
+      || `<li class="hint">None yet.</li>`;
   };
   const listen = () => {
     const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/lobby/live`);
