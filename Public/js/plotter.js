@@ -21,6 +21,17 @@ function cost(a) {
 // Field-wise: the server's JSON key order is not stable on Linux.
 const same = (a, b) => a.type === b.type && a.count === b.count && a.side === b.side;
 
+/// Consecutive identical steps as one line each.
+function runs(path) {
+  const out = [];
+  for (const a of path) {
+    const last = out.at(-1);
+    if (last && same(last.action, a)) last.n += 1;
+    else out.push({ action: a, n: 1 });
+  }
+  return out;
+}
+
 /// Builds a path one step at a time against server previews, then commits it (plan: Move input).
 export class MovePlotter {
   constructor({ board, panel, track, view, show, top, onCommitted, onError }) {
@@ -199,7 +210,8 @@ export class MovePlotter {
       ${this.start.phase.lashAdded ? `<p class="hint">Lashed: +${this.start.phase.lashAdded}</p>` : ""}
       ${this.start.phase.standingStartRoll ? `<p class="hint">Standing start: −${this.start.phase.standingStartRoll}</p>` : ""}
       ${this.start.phase.strainRoll ? `<p class="hint">Whipped: +${this.start.phase.strainAdded}</p>` : ""}
-      <ol class="steps">${this.path.map((a) => `<li>${LABEL[a.type](a)} <span class="cost">${cost(a)}</span></li>`).join("")}</ol>
+      <ol class="steps">${runs(this.path).map(({ action, n }) =>
+        `<li>${LABEL[action.type](action)}${n > 1 ? ` ×${n}` : ""} <span class="cost">${cost(action) * n}</span></li>`).join("")}</ol>
       ${risk ? `<ul class="risk">${risk}</ul>` : ""}
       ${boxedIn ? `<p class="warn">Boxed in: no free square ahead or beside you. Every MF must be spent (6.2.2), so brake the rest at 1 endurance each${attacks.length ? ", or attack" : ""}.</p>`
         : `<p class="hint">Click a highlighted square, or ↑ ← →. Click your team or Backspace to undo. Enter moves.</p>`}
