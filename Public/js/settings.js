@@ -1,6 +1,6 @@
 /// Display preferences, kept per browser.
 const KEY = "circvs.settings";
-const DEFAULTS = { expandCharts: true, showPaths: true, showClashes: true, allowUndo: true };
+const DEFAULTS = { expandCharts: true, showPaths: true, showClashes: true, allowUndo: true, showMarkers: false };
 
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { saved = {}; }
@@ -10,6 +10,7 @@ const APPLY = {
   expandCharts: (on) => document.querySelectorAll(".result-card details.chart").forEach((d) => { d.open = on; }),
   showPaths: (on) => document.body.classList.toggle("hide-paths", !on),
   showClashes: (on) => document.body.classList.toggle("hide-clashes", !on),
+  showMarkers: (on) => document.body.classList.toggle("show-markers", on),
 };
 
 export function initSettings(root) {

@@ -1,6 +1,7 @@
 import { shapeCenter } from "./track.js";
 import * as art from "./counters.js";
 import { brief } from "./events.js";
+import { badge } from "./emblems.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const WHEEL_LIMIT = 10;
@@ -84,6 +85,13 @@ export function drawChariots(svg, track, entrants) {
       for (let k = 0; k < done; k++) laps.append(el("circle", { cx: lx + (k - (done - 1) / 2) * 0.24, cy: ly, r: 0.08 }));
       g.append(laps);
     }
+    // Behind the car, in the chariot's own lane, so the marker can't be read as the lane beside it.
+    const len = Math.hypot(tx - cx, ty - cy) || 1;
+    const marker = el("g", { class: "marker", transform: `translate(${cx - (tx - cx) / len * 0.9} ${cy - (ty - cy) / len * 0.9})` });
+    const scaled = el("g", { class: "marker-scale" });
+    scaled.innerHTML = badge(e.faction);
+    marker.append(scaled);
+    g.append(marker);
     const tags = nextTags(e.next);
     if (tags.length) {
       const text = tags.map((t) => t.text).join(" ");

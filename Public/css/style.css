@@ -360,3 +360,7 @@ body.hide-clashes #board .history .clash { display: none; }
 #charts details.chart th, #charts details.chart td { padding: 0.08rem 0.45rem; border-bottom: 1px solid var(--line); text-align: center; color: var(--muted); font-weight: 400; }
 #charts details.chart tr.hit td, #charts details.chart td.hit, #charts details.chart th.hit { color: #1b1206; background: var(--label); font-weight: 700; }
 #charts details.chart tr.hit-row td, #charts details.chart tr.hit-row th { color: var(--text); }
+#board .marker { display: none; pointer-events: none; }
+body.show-markers #board .marker { display: inline; }
+#board .marker-scale { transform: scale(var(--marker-scale, 1.6)); transform-box: view-box; }
+#board .marker .badge { stroke: var(--on); stroke-width: 0.06; }
