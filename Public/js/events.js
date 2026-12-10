@@ -177,29 +177,29 @@ function lashChart(p, open = expanded()) {
     <p class="hint">B brake · S swerve · M movement loss · W wound · G whip grabbed · — no effect</p></details>`;
 }
 
-const labelled = (label, faces, total, tone = "") =>
-  `<span class="side-roll ${tone}"><small>${label}</small>${trayHTML(faces, total)}</span>`;
+const labelled = (label, faces, total, tone = "", faction) =>
+  `<span class="side-roll ${tone}"><small>${label}</small>${trayHTML(faces, total, faction)}</span>`;
 
 /// Ties go to the defender (9.3.2, 9.4.1); a driver lash has no winner, only a factor.
-function opposed(kind, p, groups) {
+function opposed(kind, p, groups, attacker) {
   const [a, d] = groups;
   const tie = kind === "lashedDriver" ? "even" : "defender";
   const winner = p.attackerTotal > p.defenderTotal ? "attacker" : p.attackerTotal < p.defenderTotal ? "defender" : tie;
   const tone = (side) => winner === "even" ? "" : winner === side ? "won" : "lost";
-  return labelled("attacker", a, p.attackerTotal, tone("attacker")) + labelled("defender", d, p.defenderTotal, tone("defender"));
+  return labelled("attacker", a, p.attackerTotal, tone("attacker"), attacker) + labelled("defender", d, p.defenderTotal, tone("defender"), p._0);
 }
 
 /// The event's own roll is its last group of dice. Opposed rolls (defence, lashes) show both
-/// sides first: attacker's group, then defender's.
-function tray(event, groups) {
+/// sides first: attacker's group, then defender's. `attacker` comes from the card's `attacked` event.
+function tray(event, groups, attacker) {
   const [kind, p] = Object.entries(event)[0];
   if (!groups?.length) return "";
   if (p.attackerTotal != null && p.defenderTotal != null && groups.length >= 2) {
-    const chartRoll = kind === "lashedDriver" && groups.length >= 3 ? labelled("chart", groups.at(-1), p.roll, "chart-roll") : "";
-    return opposed(kind, p, groups) + chartRoll;
+    const chartRoll = kind === "lashedDriver" && groups.length >= 3 ? labelled("chart", groups.at(-1), p.roll, "chart-roll", attacker) : "";
+    return opposed(kind, p, groups, attacker) + chartRoll;
   }
   const total = p.roll ?? p.total;
-  return total != null ? trayHTML(groups.at(-1), total) : "";
+  return total != null ? trayHTML(groups.at(-1), total, typeof p._0 === "string" ? p._0 : undefined) : "";
 }
 
 /// What a roll did to a chariot, as opposed to the roll itself.
@@ -216,7 +216,11 @@ const isForced = (e) => e.attacked?._0?.involuntary === true;
 
 /// `stacked`: an older card, collapsed to its first line. A forced attack stays open until acknowledged.
 export function resultCard(events, id, dice = [], { stacked = false, acked = false } = {}) {
-  const lines = events.map((e, i) => [Object.keys(e)[0], describe(e), tray(e, dice[i]), chart(e)]).filter(([, text]) => text);
+  let attacker;
+  const lines = events.map((e, i) => {
+    attacker = e.attacked?._0?.attacker ?? attacker;
+    return [Object.keys(e)[0], describe(e), tray(e, dice[i], attacker), chart(e)];
+  }).filter(([, text]) => text);
   if (!lines.length) return "";
   const forced = events.some(isForced);
   const body = `<ul>${lines.map(([kind, text, tray, table]) =>

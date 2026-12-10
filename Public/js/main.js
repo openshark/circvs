@@ -4,7 +4,7 @@ import { drawChariots, drawCombat, drawHistory, drawLapMarkers, renderRoster, or
 import { MovePlotter } from "./plotter.js";
 import { resultCard, attackLine, loadTables, allCharts } from "./events.js";
 import { raceLog } from "./racelog.js";
-import { playDice } from "./dice.js";
+import { playDice, initDicePreview } from "./dice.js";
 import { renderHome, renderLobby, renderSetup } from "./lobby.js";
 import { replaySteps, replay } from "./rewind.js";
 import { initSettings } from "./settings.js";
@@ -12,6 +12,7 @@ import { zoomable } from "./zoom.js";
 import { announce } from "./alerts.js";
 
 initSettings(document.getElementById("settings"));
+initDicePreview(document.getElementById("settings"));
 
 const status = document.getElementById("status");
 const board = document.getElementById("board");

@@ -19,7 +19,12 @@
         <label><input type="checkbox" data-setting="showClashes"> Show ram and lash badges</label>
         <label><input type="checkbox" data-setting="allowUndo"> Undo plain moves</label>
         <label title="An emblem beside each chariot, larger when zoomed out"><input type="checkbox" data-setting="showMarkers"> Faction markers</label>
-        <label title="A browser notification when the race waits on you and this tab is hidden"><input type="checkbox" data-setting="turnAlerts"> Your-turn notifications</label></div>
+        <label title="A browser notification when the race waits on you and this tab is hidden"><input type="checkbox" data-setting="turnAlerts"> Your-turn notifications</label>
+        <details class="submenu"><summary>Dice &amp; motion</summary><div class="sub">
+          <label>Dice <select data-setting="diceStyle"><option value="bone">Bone</option><option value="enamel">Enamel (roller's colour)</option><option value="bronze">Bronze (I–VI)</option></select></label>
+          <label>Roll <select data-setting="diceMotion"><option value="cube">Cube 3D</option><option value="tumble">Tumble 2D</option><option value="off">Off</option></select></label>
+          <label title="Low swaps the dice roll for a short fade and cuts other animation">Motion <select data-setting="motion"><option value="auto">System</option><option value="high">High</option><option value="low">Low</option></select></label>
+          <span class="dice-preview-row"><span class="dice-preview result-card"></span><button type="button" data-preview-roll>Roll</button></span></div></details></div>
     </details>
   </header>
   <main>
