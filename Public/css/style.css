@@ -325,6 +325,9 @@ button.attack { border-color: #ff6b5b; }
 #panel form.prep .points { color: var(--muted); font-size: 0.8125rem; }
 #panel form.prep button, #panel .home button, #panel form#name button { width: auto; margin: 0; }
 #panel ol.members { padding-left: 1.25rem; }
+#panel ul.entrants { list-style: none; padding: 0; display: grid; gap: 0.3rem; }
+#panel ul.entrants .state { margin-left: 0.6em; color: var(--muted); font-size: 0.85em; }
+#panel ul.entrants .done .state { color: var(--text); }
 #panel .home h3 { font-size: 0.875rem; margin: 1rem 0 0.25rem; color: var(--muted); font-weight: 500; }
 #panel [hidden] { display: none !important; }
 #panel ul.races { list-style: none; padding: 0; margin: 0 0 0.75rem; }

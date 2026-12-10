@@ -74,7 +74,7 @@ export function renderHome(panel, me, { onError }) {
       || `<li class="hint">None yet.</li>`;
     panel.querySelector("#running").innerHTML = lobby.running.map((r) => `<li>
       <span>${r.players.map(esc).join(", ")} · ${r.turn ? `turn ${r.turn}` : "preparing chariots"}</span>
-      ${r.code === yours ? `<a href="/r/${r.code}">Return</a>` : ""}</li>`).join("")
+      <a${r.code === yours ? "" : ` class="button"`} href="/r/${r.code}">${r.code === yours ? "Return" : "Watch"}</a></li>`).join("")
       || `<li class="hint">None right now.</li>`;
     panel.querySelector("#recent").innerHTML = lobby.recent.map((r) => `<li>
       <span>${r.players.map(esc).join(", ")} · ${r.status === "finished"
@@ -165,11 +165,20 @@ function chariotArt(faction) {
 const buildLine = (p) => `Driver +${p.driver} · ${p.car[0].toUpperCase()}${p.car.slice(1)} · Speed ${p.teamSpeed} · Endurance ${p.endurance}`;
 let selected = null;
 
+function renderWatchingSetup(panel, setup, names) {
+  const rows = [...setup.entrants].sort((a, b) => a.lane - b.lane).map((e) => `<li class="faction-${e.faction}${e.submitted ? " done" : ""}"><span class="swatch"></span>
+    ${esc(names[e.owner] ?? e.owner)} · lane ${e.lane}<span class="state">${e.submitted ? "ready" : "choosing"}</span></li>`).join("");
+  panel.innerHTML = `<div class="controls setup"><h2>Watching: chariots being prepared</h2>
+    <p class="hint">Builds are secret until every chariot is ready; the race starts then.</p>
+    <ul class="entrants">${rows}</ul></div>`;
+}
+
 /// 3.6: each of your factions spends four preparation points, secretly.
 export function renderSetup(panel, room, me, names, { onError, onChange }) {
   const setup = room.setup;
   // Another player's submit re-renders this screen; keep what is half chosen.
   const kept = Object.fromEntries([...panel.querySelectorAll("form.prep")].map((f) => [f.dataset.faction, Object.fromEntries(new FormData(f))]));
+  if (!room.members.some((m) => m.id === me.id)) return renderWatchingSetup(panel, setup, names);
   const mine = setup.entrants.filter((e) => e.owner === me.id).sort((a, b) => a.lane - b.lane);
   const pending = mine.filter((e) => !e.submitted);
   if (!pending.some((e) => e.faction === selected)) selected = pending[0]?.faction ?? null;

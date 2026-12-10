@@ -100,6 +100,41 @@ struct Empty: Encodable {}
         }
     }
 
+    @Test func aSpectatorWatchesWithoutSeeingSecretsOrActing() async throws {
+        try await withApp { app in
+            let ann = Client(app), bo = Client(app), cy = Client(app)
+            let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 3)))
+            let base = "api/rooms/\(room.code)"
+            let boID = try #require(try await bo.call(.POST, "\(base)/join", Empty())).you
+            let setup = try #require(try await ann.call(.POST, "\(base)/start", Empty())?.setup)
+            try await cy.call(.POST, "\(base)/join", Empty(), status: .conflict)
+
+            let prep = Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1)
+            let annFactions = setup.entrants.filter { $0.owner == room.host }.map(\.faction)
+            let boFactions = setup.entrants.filter { $0.owner == boID }.map(\.faction)
+            for f in annFactions { try await ann.call(.POST, "\(base)/prepare", PrepareRequest(faction: f, preparation: prep)) }
+            let watching = try #require(try await cy.call(.GET, base))
+            #expect(!watching.members.contains { $0.id == watching.you })
+            #expect(watching.setup?.yours.isEmpty == true)
+            try await cy.call(.POST, "\(base)/prepare", PrepareRequest(faction: boFactions[0], preparation: prep), status: .unprocessableEntity)
+            for f in boFactions { try await bo.call(.POST, "\(base)/prepare", PrepareRequest(faction: f, preparation: prep)) }
+
+            try await ann.call(.POST, "\(base)/orders", OrdersRequest(speeds: Dictionary(uniqueKeysWithValues: annFactions.map { ($0.rawValue, 3) })),
+                               as: RaceView.self)
+            let orders = try #require(try await cy.call(.GET, base)?.race)
+            #expect(orders.stage.kind == "orders" && orders.written.isEmpty)
+            try await cy.call(.POST, "\(base)/orders", OrdersRequest(speeds: [boFactions[0].rawValue: 0]), as: RaceView.self,
+                              status: .unprocessableEntity)
+
+            try await bo.call(.POST, "\(base)/orders", OrdersRequest(speeds: Dictionary(uniqueKeysWithValues: boFactions.map { ($0.rawValue, 0) })),
+                              as: RaceView.self)
+            let racing = try #require(try await cy.call(.GET, base)?.race)
+            let mover = try #require(racing.stage.faction)
+            #expect(Set(racing.written.keys) == [mover.rawValue])
+            try await cy.call(.POST, "\(base)/begin", BeginRequest(strain: false), as: RaceView.self, status: .forbidden)
+        }
+    }
+
     @Test(arguments: [true, false])
     func plainStepsCanBeUndoneUntilSomethingElseHappens(allowed: Bool) async throws {
         try await withApp { app in

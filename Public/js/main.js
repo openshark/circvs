@@ -46,6 +46,7 @@ let names = {};
 const online = () => room != null;
 const ownerOf = (view, f) => view.chariots.find((c) => c.faction === f)?.owner;
 const mine = (view, f) => !online() || ownerOf(view, f) === me.id;
+const watching = () => online() && !room.members.some((m) => m.id === me.id);
 const nameOf = (view, f) => names[ownerOf(view, f)] ?? ownerOf(view, f);
 
 function waiting(view, f, doing) {
@@ -135,7 +136,7 @@ function renderOrders(view) {
   if (!due.length) {
     const others = [...new Set(view.awaitingOrders.map((f) => nameOf(view, f)))];
     panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Turn ${view.turn}: Turn Speeds</h2>
-      <p class="hint">Yours are in. Waiting for ${others.join(", ")}.</p></div>`;
+      <p class="hint">${watching() ? "" : "Yours are in. "}Waiting for ${others.join(", ")}.</p></div>`;
     return;
   }
   const writeS = view.optionals?.includes("voluntaryStraining");
@@ -314,7 +315,7 @@ async function refresh(view) {
   if (!info.el.hidden) info.show(true);
   show(view);
   const sky = view.weather?.mud ? " · mud" + (view.weather.raining ? " and rain" : "") : view.weather?.raining ? " · rain" : "";
-  status.textContent = `${room ? `Race ${room.code} · ` : ""}${track.name} · turn ${view.turn} · ${raceState(view)}${sky}`;
+  status.textContent = `${watching() ? "Watching · " : ""}${room ? `Race ${room.code} · ` : ""}${track.name} · turn ${view.turn} · ${raceState(view)}${sky}`;
   if (view.stage.kind === "over") renderOver(view);
   else if (view.wreckRam) renderDefence(view, view.wreckRam);
   else if (view.stage.kind === "orders") renderOrders(view);
@@ -416,7 +417,7 @@ async function loadRoom() {
   await useTrack(fresh.trackID);
   names = Object.fromEntries(fresh.members.map((m) => [m.id, m.name]));
   info.button.hidden = false;
-  if (fresh.phase !== "racing") status.textContent = `Race ${fresh.code} · ${fresh.phase}`;
+  if (fresh.phase !== "racing") status.textContent = `${watching() ? "Watching · " : ""}Race ${fresh.code} · ${fresh.phase}`;
   if (fresh.phase === "lobby") return renderLobby(panel, fresh, me, handlers);
   document.body.classList.toggle("setup-phase", fresh.phase === "setup");
   if (fresh.phase === "setup") return renderSetup(panel, fresh, me, names, handlers);
