@@ -353,9 +353,12 @@ body.hide-clashes #board .history .clash { display: none; }
 #charts[hidden] { display: none; }
 #charts > header { position: sticky; top: 0; background: var(--bg); display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 0 0.5rem; }
 #charts h2 { margin: 0; font-size: 1rem; }
-#charts h3 { margin: 0.9rem 0 0.3rem; font-size: 0.85rem; color: var(--label); }
-#charts details.chart { margin: 0 0 0.6rem; }
-#charts details.chart summary { cursor: pointer; color: var(--muted); }
+#charts .chart-group { margin-top: 1.2rem; padding-top: 0.5rem; border-top: 3px solid var(--label); }
+#charts .chart-group:first-of-type { margin-top: 0.4rem; }
+#charts h3 { margin: 0 0 0.5rem; font-size: 1.05rem; color: var(--label); text-transform: uppercase; letter-spacing: 0.06em; }
+#charts details.chart { margin: 0 0 0.9rem; padding-bottom: 0.7rem; border-bottom: 1px solid var(--line); }
+#charts details.chart:last-child { border-bottom: 0; }
+#charts details.chart summary { cursor: pointer; color: var(--text); font-size: 0.95rem; font-weight: 600; padding: 0.2rem 0; }
 #charts details.chart table { border-collapse: collapse; margin-top: 0.25rem; }
 #charts details.chart th, #charts details.chart td { padding: 0.08rem 0.45rem; border-bottom: 1px solid var(--line); text-align: center; color: var(--muted); font-weight: 400; }
 #charts details.chart tr.hit td, #charts details.chart td.hit, #charts details.chart th.hit { color: #1b1206; background: var(--label); font-weight: 700; }

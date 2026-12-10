@@ -1,6 +1,6 @@
 /// Display preferences, kept per browser.
 const KEY = "circvs.settings";
-const DEFAULTS = { expandCharts: true, showPaths: true, showClashes: true, allowUndo: true, showMarkers: false };
+const DEFAULTS = { expandCharts: true, showPaths: true, showClashes: true, allowUndo: true, showMarkers: false, turnAlerts: false };
 
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { saved = {}; }
@@ -11,6 +11,7 @@ const APPLY = {
   showPaths: (on) => document.body.classList.toggle("hide-paths", !on),
   showClashes: (on) => document.body.classList.toggle("hide-clashes", !on),
   showMarkers: (on) => document.body.classList.toggle("show-markers", on),
+  turnAlerts: (on) => { if (on && "Notification" in window && Notification.permission === "default") Notification.requestPermission(); },
 };
 
 export function initSettings(root) {
@@ -23,5 +24,5 @@ export function initSettings(root) {
       APPLY[key]?.(box.checked);
     });
   }
-  for (const [key, apply] of Object.entries(APPLY)) if (key !== "expandCharts") apply(settings[key]);
+  for (const [key, apply] of Object.entries(APPLY)) if (key !== "expandCharts" && key !== "turnAlerts") apply(settings[key]);
 }
