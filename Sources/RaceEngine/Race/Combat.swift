@@ -228,7 +228,7 @@ extension Race {
         let roll = roll(2, &dice)
         var result = LashFactorChart.result(roll: roll, factor: factor)
         let faction = chariots[di].faction
-        events.append(.lashedDriver(faction, factor: factor, roll: roll, result: result))
+        events.append(.lashedDriver(faction, attackerTotal: at, defenderTotal: dt, factor: factor, roll: roll, result: result))
         if result == .brake {
             if chariots[di].stats.team.hasDeadHorse {
                 // 9.5.2: forced movement is ignored, its endurance cost is not.
