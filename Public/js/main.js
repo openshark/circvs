@@ -9,6 +9,7 @@ import { renderHome, renderLobby, renderSetup } from "./lobby.js";
 import { replaySteps, replay } from "./rewind.js";
 import { initSettings } from "./settings.js";
 import { zoomable } from "./zoom.js";
+import { announce } from "./alerts.js";
 
 initSettings(document.getElementById("settings"));
 
@@ -229,9 +230,22 @@ function raceState(view) {
   return `${6 - view.markers.eggs - view.markers.dolphins} of 6 half laps led`;
 }
 
+/// What the race waits on from this player, and a key that changes with each new ask.
+function waitingOnMe(view) {
+  const defender = view.phase?.pendingAttack?.defender;
+  if (defender) return mine(view, defender) ? ["defence", `d${view.eventCount}`] : [null];
+  if (view.stage.kind === "orders") {
+    return view.awaitingOrders.some((f) => mine(view, f)) ? ["Turn Speeds", `o${view.turn}`] : [null];
+  }
+  const f = view.stage.faction;
+  if (f && (view.stage.kind === "awaitingStart" || view.stage.kind === "moving") && mine(view, f)) return ["move", `m${view.turn}${f}`];
+  return [null];
+}
+
 async function refresh(view) {
   view ??= await api.race();
   latest = view;
+  if (online()) announce(...waitingOnMe(view));
   rewindBar.hidden = !online();
   const undoBox = document.querySelector('[data-setting="allowUndo"]');
   undoBox.disabled = room?.rules?.undo === false;
