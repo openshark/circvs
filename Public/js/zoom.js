@@ -10,6 +10,7 @@ export function zoomable(svg, controls) {
     svg.setAttribute("viewBox", view.join(" "));
     const zoomed = view[2] < full[2] - 1e-6;
     svg.classList.toggle("zoomed", zoomed);
+    svg.style.setProperty("--marker-scale", String(Math.min(1.6, Math.max(0.7, 1.6 * view[2] / full[2]))));
     controls.querySelector("[data-zoom=reset]").disabled = !zoomed;
   };
 
