@@ -7,6 +7,8 @@ struct Member: Content, Hashable {
     /// A bot seat, or the stand-in for a player who left mid-race.
     var bot: BotKind?
     var left: Bool?
+    /// Took an empty lane at the start rather than a seat.
+    var filler: Bool?
 }
 
 /// Issue 45: what drives the chariots of a player who leaves mid-race.
@@ -48,9 +50,12 @@ struct RaceRules: Content, Equatable {
     var ruleset: Ruleset = .standard
     var optionals: Set<OptionalRule> = []
     var walkAway: WalkAway = .bot
+    /// Bots of random presets take the lanes the team share leaves empty.
+    var fillLanes = false
 
     init(undo: Bool = true, teams: TeamShare = .byTheBook, ruleset: Ruleset = .standard, optionals: Set<OptionalRule> = [],
-         walkAway: WalkAway = .bot) {
+         walkAway: WalkAway = .bot, fillLanes: Bool = false) {
+        self.fillLanes = fillLanes
         self.undo = undo
         self.teams = teams
         self.ruleset = ruleset
@@ -66,6 +71,7 @@ struct RaceRules: Content, Equatable {
         ruleset = try c.decodeIfPresent(Ruleset.self, forKey: .ruleset) ?? .standard
         optionals = try c.decodeIfPresent(Set<OptionalRule>.self, forKey: .optionals) ?? []
         walkAway = try c.decodeIfPresent(WalkAway.self, forKey: .walkAway) ?? .bot
+        fillLanes = try c.decodeIfPresent(Bool.self, forKey: .fillLanes) ?? false
     }
 }
 
@@ -264,10 +270,14 @@ actor Room {
         guard case .lobby = phase else { throw Abort(.conflict, reason: "This race has already started") }
         guard BotKind.presets.contains(kind) else { throw Abort(.badRequest, reason: "Unknown bot") }
         guard members.count < seats else { throw Abort(.conflict, reason: "This race is full") }
-        let same = members.filter { $0.bot == kind }.count
-        let name = "\(kind.name) bot" + (same == 0 ? "" : " \(same + 1)")
-        members.append(Member(id: "bot-" + UUID().uuidString.prefix(8).lowercased(), name: name, bot: kind))
+        members.append(botMember(kind))
         changed()
+    }
+
+    private func botMember(_ kind: BotKind) -> Member {
+        let same = members.filter { $0.bot == kind && $0.left != true }.count
+        let name = "\(kind.name) bot" + (same == 0 ? "" : " \(same + 1)")
+        return Member(id: "bot-" + UUID().uuidString.prefix(8).lowercased(), name: name, bot: kind)
     }
 
     func removeBot(_ id: PlayerID, by player: PlayerID) throws {
@@ -349,6 +359,16 @@ actor Room {
         var setup = try RaceSetup(track: track, players: members.map(\.id), share: rules.teams,
                                   detailed: rules.optionals.contains(.detailedSpec),
                                   weapons: rules.optionals.isSuperset(of: [.detailedSpec, .specialWeapons]), dice: &dice)
+        if rules.fillLanes {
+            var fillers: [PlayerID] = []
+            for _ in 0..<setup.emptyLanes(on: track) {
+                var bot = botMember(BotKind.presets[dice.next(below: BotKind.presets.count)])
+                bot.filler = true
+                members.append(bot)
+                fillers.append(bot.id)
+            }
+            setup.fillEmptyLanes(on: track, owners: fillers, dice: &dice)
+        }
         advance(&setup)
         changed()
     }
@@ -660,7 +680,7 @@ actor RoomRegistry {
             try await inOrder(old) { try await directory.releaseAll(race: old) }
         }
         let next = try await create(track: room.track, host: host, seats: room.seats, rules: room.rules)
-        for member in members where member.id != player && member.left != true {
+        for member in members where member.id != player && member.left != true && member.filler != true {
             try? await join(next, member)
         }
         await room.setRematch(next.code)

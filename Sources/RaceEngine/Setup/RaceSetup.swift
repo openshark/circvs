@@ -58,6 +58,20 @@ public struct RaceSetup: Codable, Sendable {
         }
     }
 
+    /// Start lanes the draw left empty.
+    public func emptyLanes(on track: Track) -> Int { track.startPositions.count - entrants.count }
+
+    /// House option: one more chariot in each empty lane, for the given owners in turn.
+    public mutating func fillEmptyLanes(on track: Track, owners: [PlayerID], dice: inout some Dice) {
+        let used = Set(entrants.map(\.faction)), taken = Set(entrants.map(\.lane))
+        let factions = dice.shuffled(Faction.allCases.filter { !used.contains($0) })
+        let starts = track.startPositions.filter { !taken.contains($0.lane) }
+        for ((faction, start), owner) in zip(zip(factions, starts), owners) {
+            entrants.append(StartingChariot(faction: faction, owner: owner, lane: start.lane, car: start.car, team: start.team))
+            if !players.contains(owner) { players.append(owner) }
+        }
+    }
+
     public func factions(of player: PlayerID) -> [Faction] {
         entrants.filter { $0.owner == player }.map(\.faction)
     }

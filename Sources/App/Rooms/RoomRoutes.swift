@@ -9,6 +9,7 @@ struct CreateRoomRequest: Content {
     var ruleset: Ruleset?
     var optionals: [OptionalRule]?
     var walkAway: WalkAway?
+    var fillLanes: Bool?
 }
 
 struct BotRequest: Content {
@@ -75,7 +76,8 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
         guard let track = Tracks.track(id: body.track ?? "oval") else { throw Abort(.badRequest, reason: "Unknown track") }
         let me = try req.player.member
         let room = try await registry.create(track: track, host: me, seats: seats, rules: RaceRules(undo: body.undo ?? true, teams: body.teams ?? .byTheBook, ruleset: body.ruleset ?? .standard,
-                                                                                                         optionals: Set(body.optionals ?? []), walkAway: body.walkAway ?? .bot))
+                                                                                                         optionals: Set(body.optionals ?? []), walkAway: body.walkAway ?? .bot,
+                                                                                                         fillLanes: body.fillLanes ?? false))
         return await room.view(for: me.id, since: nil)
     }
 
