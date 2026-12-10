@@ -21,6 +21,7 @@ function details(e) {
     `Horses ${team.horses.map((h) => `${left(h)}/${h.speed}`).join(" ")}`,
     `Car ${car.type}, wheel damage ${car.leftWheelDamage} left, ${car.rightWheelDamage} right (of ${WHEEL_LIMIT})`,
     `Whip ${driver.hasWhip ? "yes" : "lost"}`,
+    `Lap ${lapOf(e)} of 3`,
   ].join("\n");
 }
 
@@ -42,6 +43,9 @@ export function nextTags(next) {
   ].filter(Boolean);
 }
 
+// 10.1: six half laps, so a lap is two corners entered.
+const lapOf = (c) => Math.min(Math.floor((c.cornersEntered ?? 0) / 2) + 1, 3);
+
 export function drawChariots(svg, track, entrants) {
   svg.querySelector(".chariots")?.remove();
   const layer = el("g", { class: "chariots" });
@@ -57,6 +61,13 @@ export function drawChariots(svg, track, entrants) {
     const wheels = [car.leftWheelDamage, car.rightWheelDamage].map((d) => health(WHEEL_LIMIT - d, WHEEL_LIMIT));
     const hurt = health(driver.hits - driver.hitsTaken, driver.hits);
     g.append(counter(art.car(e.faction, wheels, hurt), cx, cy, heading, "car", e.car), counter(art.team(horses), tx, ty, heading, "team", e.team));
+    const done = lapOf(e) - 1;
+    if (done) {
+      const [lx, ly] = [(cx + tx) / 2, (cy + ty) / 2 + 0.5];
+      const laps = el("g", { class: "laps-done" });
+      for (let k = 0; k < done; k++) laps.append(el("circle", { cx: lx + (k - (done - 1) / 2) * 0.24, cy: ly, r: 0.08 }));
+      g.append(laps);
+    }
     const tags = nextTags(e.next);
     if (tags.length) {
       const text = tags.map((t) => t.text).join(" ");
@@ -111,7 +122,6 @@ export function drawLapMarkers(svg, track, markers) {
 const signed = (n) => `${n >= 0 ? "+" : ""}${n}`;
 
 /// Same value, same tint, so modifier and CDM compare at a glance.
-export const modifierTag = (n) => `<span class="mv mv-${n < 0 ? "neg" : Math.min(n, 2)}">${signed(n)}</span>`;
 
 /// full → worn (half or more left) → bad → dead, for colour coding.
 export function health(left, full) {
@@ -141,26 +151,29 @@ export const enduranceCell = (team) =>
 /// Modifier, then one pip per hit box: filled left, hollow taken.
 export function driverCell(d) {
   const left = Math.max(d.hits - d.hitsTaken, 0);
-  return `${modifierTag(d.modifier)} <span class="pips hp-${health(left, d.hits)}" title="${left} of ${d.hits} hits left">${"●".repeat(left)}${"○".repeat(d.hits - left)}</span>`;
+  const now = d.currentModifier ?? d.modifier;
+  const shift = now < d.modifier ? "down" : now > d.modifier ? "up" : "";
+  const mod = shift
+    ? `<span class="mod-${shift}" title="Driver modifier ${signed(now)} now, ${signed(d.modifier)} at the start">${signed(now)}</span>`
+    : `<span class="mod" title="Driver modifier, unchanged">${signed(now)}</span>`;
+  return `${mod} <span class="pips hp-${health(left, d.hits)}" title="${left} of ${d.hits} hits left">${"●".repeat(left)}${"○".repeat(d.hits - left)}</span>${d.hasWhip ? "" : `<span class="no-whip" title="Whip lost: no whipping for speed, no lash attacks">no whip</span>`}`;
 }
 
 export const ordinal = (n) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : Math.min(n % 10, 4) % 4] ?? "th"}`;
 
 export const CAR_LETTER = { light: "L", normal: "N", heavy: "H" };
 
-// Ln, CDM, Spd, End, Whl.
-const NUMERIC = new Set([0, 3, 6, 7, 8, 9]);
+// Ln, Spd, TS, End, Whl.
+const NUMERIC = new Set([0, 5, 6, 7, 8]);
 
 export function renderRoster(table, entrants) {
   const rows = [...entrants].sort((a, b) => a.lane - b.lane).map((e) => {
     const c = e.chariot;
     const out = e.status !== "racing";
-    const cdm = c ? modifierTag(c.driver.currentModifier) : "–";
     const cells = [
       `<span title="Currently in lane ${e.lane}">${e.lane}</span>`,
       `<span class="swatch" title="${e.faction}"></span>${e.ownerName ?? e.owner}`,
       c ? driverCell(c.driver) : "–",
-      cdm,
       c ? `<span class="car-type car-${c.car.type}" title="${c.car.type}">${CAR_LETTER[c.car.type]}</span>` : "–",
       c ? horsesCell(c.team) : "–",
       c ? Math.max(c.team.horses.reduce((t, h) => t + Math.max(h.speed - h.damage, 0), 0) - (c.team.fatigue ?? 0), 0) : "–",
@@ -173,8 +186,8 @@ export function renderRoster(table, entrants) {
     return `<tr class="faction-${e.faction} ${e.status === "finished" ? "home" : out ? "out" : ""}${e.active ? " active" : ""}">${cells.map((v, i) =>
       `<td${NUMERIC.has(i) ? ' class="num"' : ""}>${v}</td>`).join("")}</tr>`;
   });
-  table.innerHTML = `<thead><tr><th class="num" title="Current lane">Ln</th><th>Player</th><th title="Driver modifier, then hit boxes">Driver</th>
-    <th class="num" title="Current driver modifier">CDM</th><th title="Car: light, normal, heavy">Car</th>
+  table.innerHTML = `<thead><tr><th class="num" title="Current lane">Ln</th><th>Player</th><th title="Current driver modifier (red if reduced, green if raised), then hit boxes">Driver</th>
+    <th title="Car: light, normal, heavy">Car</th>
     <th>Horses</th><th class="num" title="Team speed">Spd</th><th class="num" title="Turn Speed written, shown once the counter is drawn">TS</th><th class="num" title="Endurance left">End</th>
     <th class="num" title="Wheel damage left / right">Whl</th><th></th></tr></thead><tbody>${rows.join("")}</tbody>`;
 }

@@ -100,8 +100,8 @@ function renderOrders(view) {
       const team = Math.max(c.stats.team.horses.reduce((t, h) => t + Math.max(h.speed - h.damage, 0), 0) - c.stats.team.fatigue, 0);
       const max = Math.max(team + c.stats.driver.currentModifier, 0);
       const tags = nextTags(c.next).map((t) => `<span class="next-tag ${t.cls}" title="${t.title}">${t.text}</span>`).join(" ");
-      return `<label class="faction-${c.faction}"><span class="swatch"></span>${c.faction}
-        <input type="number" name="${c.faction}" min="0" max="${max}" value="${max}"> / ${max} ${tags}</label>`;
+      return `<label class="speed faction-${c.faction}"><span class="swatch"></span><span class="name">${c.faction}</span>
+        <input type="number" name="${c.faction}" min="0" max="${max}" value="${max}"><span class="max">/ ${max}</span><span class="tags">${tags}</span></label>`;
     }).join("")}<button type="submit">Set Turn Speeds</button></form></div>`;
   panel.querySelector("form").addEventListener("submit", async (e) => {
     e.preventDefault();
