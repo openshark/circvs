@@ -307,3 +307,4 @@ button.attack { border-color: #ff6b5b; }
 .mod { color: var(--text); }
 #board .laps-done { pointer-events: none; }
 #board .laps-done circle { fill: var(--faction); stroke: #1b1206; stroke-width: 0.03; }
+.calc { cursor: help; text-decoration: underline dotted var(--muted); text-underline-offset: 2px; }

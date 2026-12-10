@@ -1,6 +1,6 @@
 import { api } from "./api.js";
 import { drawTrack, setStartPhase } from "./track.js";
-import { drawChariots, drawCombat, drawLapMarkers, renderRoster, ordinal, nextTags } from "./chariots.js";
+import { drawChariots, drawCombat, drawLapMarkers, renderRoster, ordinal, nextTags, speedBreakdown } from "./chariots.js";
 import { MovePlotter } from "./plotter.js";
 import { resultCard, attackLine, loadTables } from "./events.js";
 import { raceLog } from "./racelog.js";
@@ -97,11 +97,10 @@ function renderOrders(view) {
   panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Turn ${view.turn}: write Turn Speeds</h2>
     <p class="hint">${online() ? "Secret until everyone has written theirs" : "Hot seat: each faction's speed"}: 0 up to team speed plus driver modifier (6.1.2).</p>
     <form id="orders">${due.map((c) => {
-      const team = Math.max(c.stats.team.horses.reduce((t, h) => t + Math.max(h.speed - h.damage, 0), 0) - c.stats.team.fatigue, 0);
-      const max = Math.max(team + c.stats.driver.currentModifier, 0);
+      const { max, title } = speedBreakdown(c.stats);
       const tags = nextTags(c.next).map((t) => `<span class="next-tag ${t.cls}" title="${t.title}">${t.text}</span>`).join(" ");
       return `<label class="speed faction-${c.faction}"><span class="swatch"></span><span class="name">${c.faction}</span>
-        <input type="number" name="${c.faction}" min="0" max="${max}" value="${max}"><span class="max">/ ${max}</span><span class="tags">${tags}</span></label>`;
+        <input type="number" name="${c.faction}" min="0" max="${max}" value="${max}"><span class="max calc" title="${title}">/ ${max}</span><span class="tags">${tags}</span></label>`;
     }).join("")}<button type="submit">Set Turn Speeds</button></form></div>`;
   panel.querySelector("form").addEventListener("submit", async (e) => {
     e.preventDefault();
