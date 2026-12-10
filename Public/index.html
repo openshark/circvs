@@ -12,6 +12,12 @@
     <p id="status">Loading track…</p>
     <span id="rewind" hidden><button type="button" data-step="-1" title="Previous move">◀</button><span class="where"></span><button type="button" data-step="1" title="Next move">▶</button><button type="button" data-step="live">Live</button></span>
     <button id="new-race" type="button">New demo race</button>
+    <details id="settings"><summary>Settings</summary>
+      <div class="menu"><label><input type="checkbox" data-setting="expandCharts"> Expand charts in results</label>
+        <label><input type="checkbox" data-setting="showPaths"> Show chariot paths</label>
+        <label><input type="checkbox" data-setting="showClashes"> Show ram and lash badges</label>
+        <label><input type="checkbox" data-setting="allowUndo"> Undo plain moves</label></div>
+    </details>
   </header>
   <main>
     <svg id="board" role="img" aria-label="Race track"></svg>

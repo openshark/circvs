@@ -51,6 +51,8 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 
 - Faction draw: every player draws one colour in turn order; with 2, 4 or 8 players the turns repeat until all 8 are taken. Otherwise each player rolls 3 dice (ties re-roll among themselves) and the leftover colours go out in roll order, cycling.
 - Start lanes: factions are placed in the start lanes at random (3.2).
+- House options, not book rules: the host may pick **One team each** (every player draws one colour) or **Equal teams** (8 ÷ players each, rounded down, no roll-off). Undrawn colours never race; the chariots that do are still placed at random across all eight lanes, so empty lanes fall where the draw puts them.
+- House option, not a book rule: the host may allow **undo** of steps that only moved the mover's own chariot. Any roll, attack, marker or other effect ends what can be undone.
 - Preparation Points are secret until every faction has submitted; then all are revealed and rolled in faction order (yellow, red, blue, green, purple, black, brown, white): driver hits, team speed, endurance.
 - Lap markers start at 3 eggs and 3 dolphins (3.7).
 

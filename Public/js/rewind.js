@@ -23,9 +23,12 @@ export function replay(lineUp, events, from, to, isCorner = () => false) {
   const at = Object.fromEntries(Object.entries(lineUp).map(([f, p]) => [f, { ...p, status: "racing", cornersEntered: 0 }]));
   const paths = {};
   const clashes = [];
+  let open = false;
   events.slice(0, to).forEach((e, i) => {
     const [kind, p] = Object.entries(e)[0];
     const live = i >= from;
+    if (["moved", "phaseEnded", "attacked"].includes(kind)) open = false;
+    else if (open && live) clashes.at(-1).outcome.push(e);
     if (PLACED.includes(kind)) {
       const f = p._0;
       if (live) {
@@ -41,7 +44,8 @@ export function replay(lineUp, events, from, to, isCorner = () => false) {
     } else if (kind === "attacked" && live) {
       const a = p._0;
       clashes.push({ attacker: a.attacker, defender: a.defender, kind: a.kind, involuntary: a.involuntary,
-        from: at[a.attacker].team, at: at[a.defender].team });
+        from: at[a.attacker].team, at: at[a.defender].team, outcome: [] });
+      open = true;
     }
   });
   const trails = Object.entries(paths).filter(([, s]) => s.length > 1).map(([faction, squares]) => ({ faction, squares }));

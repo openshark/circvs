@@ -175,3 +175,34 @@ import Testing
         #expect(a.entrants == b.entrants)
     }
 }
+
+@Suite struct TeamShareTests {
+    @Test(arguments: [(TeamShare.oneEach, 3, [1, 1, 1]), (.oneEach, 5, [1, 1, 1, 1, 1]), (.equal, 3, [2, 2, 2]),
+                      (.equal, 5, [1, 1, 1, 1, 1]), (.equal, 2, [4, 4]), (.byTheBook, 3, [3, 3, 2])])
+    func sharesOut(share: TeamShare, players: Int, counts: [Int]) throws {
+        var dice = SeededDice(seed: 11)
+        let ids = (1...players).map { "p\($0)" }
+        let setup = try RaceSetup(track: Tracks.oval, players: ids, share: share, dice: &dice)
+        #expect(ids.map { setup.factions(of: $0).count }.sorted(by: >) == counts)
+        #expect(Set(setup.entrants.map(\.lane)).count == setup.entrants.count)
+    }
+
+    @Test func aShortFieldRaces() throws {
+        var dice = SeededDice(seed: 3)
+        var setup = try RaceSetup(track: Tracks.oval, players: ["a", "b", "c"], share: .oneEach, dice: &dice)
+        for e in setup.entrants {
+            try setup.submit(Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1), for: e.faction, by: e.owner)
+        }
+        setup.revealIfComplete(dice: &dice)
+        var race = Race(setup: setup, track: Tracks.oval)
+        for c in race.chariots { try race.submitTurnSpeed(6, for: c.faction, by: c.owner) }
+        race.startTurnIfReady(dice: &dice)
+        var moved = 0
+        while case .awaitingStart = race.stage {
+            try race.beginMove(strain: false, dice: &dice)
+            if let left = race.currentPhase?.remaining, left > 0 { try race.commit([.brake(left)], dice: &dice) }
+            moved += 1
+        }
+        #expect(race.chariots.count == 3 && moved == 3)
+    }
+}

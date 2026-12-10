@@ -2,6 +2,12 @@ import { api } from "./api.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+const TEAMS = {
+  byTheBook: ["By the book", "every lane filled; a roll-off decides who gets extra teams (3.3, 3.4)"],
+  oneEach: ["One team each", "one chariot per player; other lanes stay empty"],
+  equal: ["Equal teams", "the same number per player; spare lanes stay empty"],
+};
+
 const ago = (iso) => {
   const min = Math.round((Date.now() - Date.parse(iso)) / 60000);
   return min < 1 ? "just now" : min < 60 ? `${min} min ago` : `${Math.round(min / 60)} h ago`;
@@ -12,6 +18,9 @@ export function renderHome(panel, me, { onError }) {
     <div id="yours"></div>
     <form id="create"><label>Players <select name="seats">${[2, 3, 4, 5, 6, 7, 8].map((n) =>
       `<option ${n === 2 ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      <label>Teams <select name="teams">${Object.entries(TEAMS).map(([k, [name, what]]) =>
+        `<option value="${k}" title="${what}">${name}</option>`).join("")}</select></label>
+      <label title="Players may take back steps that only moved their own chariot"><input type="checkbox" name="undo" checked> Allow undo</label>
       <button type="submit">Host a race</button></form>
     <h3>Open races</h3><ul id="open" class="races"></ul>
     <h3>Running races</h3><ul id="running" class="races"></ul>
@@ -23,7 +32,8 @@ export function renderHome(panel, me, { onError }) {
   panel.querySelector("#create").addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
-      const room = await api.createRoom(Number(new FormData(e.target).get("seats")));
+      const form = new FormData(e.target);
+      const room = await api.createRoom(Number(form.get("seats")), form.get("undo") === "on", form.get("teams"));
       location.href = `/r/${room.code}`;
     } catch (err) { onError(err); }
   });
@@ -46,7 +56,7 @@ export function renderHome(panel, me, { onError }) {
     });
     panel.querySelector("#create").hidden = Boolean(yours);
     panel.querySelector("#open").innerHTML = lobby.open.map((r) => `<li>
-      <span><strong>${esc(r.host)}</strong> · ${r.players.length} of ${r.seats} players · ${esc(r.track)} · ${ago(r.created)}</span>
+      <span><strong>${esc(r.host)}</strong> · ${r.players.length} of ${r.seats} players · ${esc(r.track)}${r.rules?.teams && r.rules.teams !== "byTheBook" ? ` · ${TEAMS[r.rules.teams][0].toLowerCase()}` : ""}${r.rules?.undo === false ? " · no undo" : ""} · ${ago(r.created)}</span>
       ${r.code === yours ? `<a href="/r/${r.code}">Return</a>`
         : yours || r.players.length >= r.seats ? "" : `<a class="button" href="/r/${r.code}">Join</a>`}</li>`).join("")
       || `<li class="hint">None yet.</li>`;
@@ -92,7 +102,7 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
     <p class="hint">Share this link: <a href="${link}">${link}</a> <button type="button" id="copy">Copy</button></p>
     <ol class="members">${room.members.map((m) =>
       `<li>${esc(m.name)}${m.id === room.host ? " (host)" : ""}${m.id === me.id ? " · you" : ""}</li>`).join("")}</ol>
-    <p class="hint">${room.members.length} of ${room.seats} players. The eight factions are shared out when the race starts (3.3, 3.4).</p>
+    <p class="hint">${room.members.length} of ${room.seats} players. Teams: ${TEAMS[room.rules.teams][0]}, ${TEAMS[room.rules.teams][1]}. Undo is ${room.rules.undo ? "allowed" : "off"}.</p>
     ${joined ? nameForm(me) : `<button type="button" id="join">Join this race</button>`}
     ${isHost ? `<button type="button" id="start" ${room.members.length >= 2 ? "" : "disabled"}>Start the race</button>
       <button type="button" id="cancel">Cancel the race</button>`

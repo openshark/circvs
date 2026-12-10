@@ -1,5 +1,6 @@
 import { shapeCenter } from "./track.js";
 import * as art from "./counters.js";
+import { brief } from "./events.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const WHEEL_LIMIT = 10;
@@ -144,7 +145,9 @@ export function drawHistory(svg, track, trails = [], clashes = []) {
     const g = el("g", { class: `clash ${c.kind}${c.involuntary ? " forced" : ""}` });
     const icon = el("g", { transform: `translate(${mx - 0.19} ${my - 0.19}) scale(${0.38 / 24})` });
     for (const [tag, attrs] of ATTACK_ICON[c.kind]) icon.append(el(tag, attrs));
-    g.append(el("title", {}, `${c.attacker} ${c.involuntary ? "was forced to ram" : c.kind === "lash" ? "lashed" : "rammed"} ${c.defender}`),
+    const head = `${c.attacker} ${c.involuntary ? "was forced to ram" : c.kind === "lash" ? "lashed" : "rammed"} ${c.defender}`;
+    const lines = (c.outcome ?? []).map(brief).filter(Boolean);
+    g.append(el("title", {}, [head, ...lines].join("\n")),
       el("line", { x1, y1, x2, y2 }), el("circle", { class: "badge", cx: mx, cy: my, r: 0.27 }), icon);
     layer.append(g);
   }

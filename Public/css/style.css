@@ -331,3 +331,12 @@ details.result-card[open] { opacity: 1; }
 #rewind:not(.looking) [data-step="live"], #rewind:not(.looking) [data-step="1"] { display: none; }
 #rewind.looking [data-step="live"] { border-color: var(--label); color: var(--label); }
 #rewind.behind [data-step="live"]::after { content: " •"; color: #ff6b5b; }
+#settings { position: relative; margin-left: auto; font-size: 0.85rem; }
+#settings summary { cursor: pointer; color: var(--muted); list-style: none; }
+#settings[open] summary { color: var(--label); }
+#settings .menu { position: absolute; right: 0; top: 1.6rem; z-index: 5; white-space: nowrap; display: grid; gap: 0.4rem;
+  background: var(--bg); border: 1px solid var(--muted); border-radius: 4px; padding: 0.5rem 0.75rem; }
+#settings label { display: flex; gap: 0.4rem; align-items: center; cursor: pointer; }
+body.hide-paths #board .history .trail { display: none; }
+body.hide-clashes #board .history .clash { display: none; }
+#settings label:has(input:disabled) { opacity: 0.5; cursor: not-allowed; }

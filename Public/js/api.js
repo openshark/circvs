@@ -17,7 +17,7 @@ export const api = {
   track: (id) => call("GET", `/api/tracks/${id}`),
   me: () => call("GET", "/api/me"),
   rename: (name) => call("PATCH", "/api/me", { name }),
-  createRoom: (seats) => call("POST", "/api/rooms", { seats }),
+  createRoom: (seats, undo = true, teams = "byTheBook") => call("POST", "/api/rooms", { seats, undo, teams }),
   room: (since) => call("GET", since == null ? base : `${base}?since=${since}`),
   lobby: () => call("GET", "/api/lobby"),
   join: () => call("POST", `${base}/join`, {}),
@@ -35,4 +35,5 @@ export const api = {
   preview: (path) => call("POST", `${base}/preview`, { path }),
   route: (path, to) => call("POST", `${base}/route`, { path, to }),
   commit: (path) => call("POST", `${base}/commit`, { path }),
+  undoCommit: () => call("POST", `${base}/undo`, {}),
 };

@@ -7,6 +7,9 @@ import { raceLog } from "./racelog.js";
 import { playDice } from "./dice.js";
 import { renderHome, renderLobby, renderSetup } from "./lobby.js";
 import { replaySteps, replay } from "./rewind.js";
+import { initSettings } from "./settings.js";
+
+initSettings(document.getElementById("settings"));
 
 const status = document.getElementById("status");
 const board = document.getElementById("board");
@@ -228,6 +231,9 @@ async function refresh(view) {
   view ??= await api.race();
   latest = view;
   rewindBar.hidden = !online();
+  const undoBox = document.querySelector('[data-setting="allowUndo"]');
+  undoBox.disabled = room?.rules?.undo === false;
+  undoBox.parentElement.title = undoBox.disabled ? "Undo is off for this race" : "";
   if (rewind) {
     rewindBar.classList.add("behind");
     return;
@@ -257,7 +263,7 @@ function showStep() {
   drawHistory(board, track, trails, clashes);
   drawCombat(board, track, null, chariots);
   for (const row of roster.querySelectorAll("tr")) row.classList.toggle("active", row.classList.contains(`faction-${s.faction}`));
-  const past = resultCard(view.events.slice(s.from, s.to), 100000 + i, view.dice.slice(s.from, s.to));
+  const past = resultCard(view.events.slice(s.from, s.to), 100000 + i, view.dice.slice(s.from, s.to), { acked: true });
   panel.innerHTML = `<div class="live-info">${past}</div><div class="controls"><h2>Looking back: turn ${s.turn}, ${s.faction ?? "move in progress"}</h2>
     <p class="hint">The board and results are as they were after this move. The table shows the chariots as they are now.</p></div>`;
   rewindBar.querySelector(".where").textContent = `${i + 1} / ${steps.length}`;
