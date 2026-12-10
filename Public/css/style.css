@@ -221,7 +221,8 @@ button.attack { border-color: #ff6b5b; }
 .side-roll small { color: var(--muted); font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.04em; }
 .side-roll.won .total { color: #6fd08c; font-weight: 700; }
 .side-roll.won small { color: #6fd08c; }
-.side-roll.lost .total { color: var(--muted); font-weight: 400; }
+.side-roll.lost .total { color: #f08a5d; font-weight: 400; }
+.side-roll.lost small { color: #f08a5d; }
 .side-roll.chart-roll .total { color: #7fb8ff; }
 .side-roll.chart-roll small { color: #7fb8ff; }
 .result-card .verdict { color: var(--label); font-weight: 700; }
@@ -273,9 +274,10 @@ button.attack { border-color: #ff6b5b; }
 #panel a.button { border: 1px solid var(--muted); border-radius: 4px; padding: 0.2rem 0.6rem; background: var(--lane-a); color: var(--text); text-decoration: none; }
 #panel .controls.wide { grid-column: 1 / -1; max-width: 40rem; }
 #panel .setup-forms { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
-#panel form#orders { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); }
-#panel form#orders label { display: flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
-#panel form#orders input { width: 3.25rem; }
+#panel form#orders { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); }
+#panel form#orders label { display: grid; grid-template-columns: 1.1em 3.6em 3.25rem 2.4em auto; gap: 0.3rem; white-space: nowrap; }
+#panel form#orders input { width: 3.25rem; margin-left: 0; }
+#panel form#orders .max { color: var(--muted); font-variant-numeric: tabular-nums; }
 #panel .warn { color: var(--label); font-size: 0.8rem; border-left: 2px solid var(--label); padding-left: 0.4rem; }
 
 /* Charts behind a roll, inside the result card */
@@ -299,3 +301,9 @@ button.attack { border-color: #ff6b5b; }
 #panel .written { margin: 0.25rem 0; }
 #panel .written strong { color: var(--label); font-size: 1.1rem; }
 #panel button.danger { border-color: #c0392b; color: #ff8a7a; }
+.no-whip { margin-left: 0.5em; padding: 0 0.35em; border: 1px solid #e5483a; border-radius: 3px; color: #ff8a7a; font-size: 0.65rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; vertical-align: 1px; }
+.mod-down { color: #ff6b5b; font-weight: 700; }
+.mod-up { color: #6fd08c; font-weight: 700; }
+.mod { color: var(--text); }
+#board .laps-done { pointer-events: none; }
+#board .laps-done circle { fill: var(--faction); stroke: #1b1206; stroke-width: 0.03; }
