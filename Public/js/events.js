@@ -62,7 +62,8 @@ export function describe(event) {
     case "attacked": return attackLine(p._0);
     case "defended":
       return p._1 === "hold" ? `${f} holds`
-        : `${f} tries to ${p._1}: ${p.defenderTotal} against ${p.attackerTotal}, ${p.succeeded ? "made it" : "failed and holds"}`;
+        : `${f} tries to ${p._1} out of the attack (9.3.2): 2 dice + CDM, ${p.defenderTotal} against the attacker's ${p.attackerTotal}, `
+          + `${p.succeeded ? "equal or higher, so it works" : "lower, so it fails and holds"}`;
     case "braked": return `${f} brakes back a square (−2 endurance)`;
     case "evaded": return `${f} evades a lane, paid next move`;
     case "lashedTeam":
@@ -139,12 +140,23 @@ function chart(event) {
     <p class="hint">B brake · S swerve · M movement loss · W wound · G whip grabbed · — no effect</p></details>`;
 }
 
-/// The event's own roll is its last group of dice; opposed rolls before it only set modifiers.
+const labelled = (label, faces, total) => `<span class="side-roll"><small>${label}</small>${trayHTML(faces, total)}</span>`;
+
+/// The event's own roll is its last group of dice. Opposed rolls (defence, lashes) show both
+/// sides first: attacker's group, then defender's.
 function tray(event, groups) {
-  const p = Object.values(event)[0];
-  const faces = groups?.at(-1);
+  const [kind, p] = Object.entries(event)[0];
+  if (!groups?.length) return "";
+  if (kind === "lashedDriver" && groups.length >= 3) {
+    const [a, d] = groups;
+    const at = a.reduce((x, y) => x + y, 0), dt = d.reduce((x, y) => x + y, 0);
+    return labelled("attacker", a, at) + labelled("defender", d, dt) + labelled("chart", groups.at(-1), p.roll);
+  }
+  if (p.attackerTotal != null && p.defenderTotal != null && groups.length >= 2) {
+    return labelled("attacker", groups[0], p.attackerTotal) + labelled("defender", groups[1], p.defenderTotal);
+  }
   const total = p.roll ?? p.total;
-  return faces && total != null ? trayHTML(faces, total) : "";
+  return total != null ? trayHTML(groups.at(-1), total) : "";
 }
 
 export function resultCard(events, id, dice = []) {

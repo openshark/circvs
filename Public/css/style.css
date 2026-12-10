@@ -150,13 +150,15 @@ main { padding: 0 0.75rem 0.75rem; }
 #board .square.path-step { fill: #5b5440; }
 #board .square.path-head { stroke: var(--label); stroke-width: 0.08; cursor: pointer; }
 
-/* Board full width; chariot table bottom left, live panel bottom right. */
 main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem 1rem; align-items: start; }
 #board { grid-column: 1 / -1; max-height: 68vh; }
 #roster { grid-column: 1; grid-row: 2; justify-self: start; }
 #panel { grid-column: 2; grid-row: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 1rem; padding: 0 0.5rem; border-left: 1px solid var(--line); font-size: 0.85rem; }
-#panel .live-info { grid-column: 1; }
-#panel .controls { grid-column: 2; }
+/* Bottom row in quarters: roster half, results quarter, actions quarter with the mover's log beneath. */
+#panel { grid-auto-flow: dense; align-items: start; }
+#panel .live-info { grid-column: 1; grid-row: 1 / span 2; }
+#panel .controls { grid-column: 2; grid-row: 1; }
+#panel .race-log { grid-column: 2; grid-row: 2; }
 #panel h2 { font-size: 1rem; margin: 0.5rem 0; text-transform: capitalize; }
 #panel .hint { color: var(--muted); font-size: 0.8rem; }
 #panel .mf strong { font-size: 1.6rem; color: var(--label); }
@@ -213,8 +215,10 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 button.attack { border-color: #ff6b5b; }
 
 .result-card li.rolled { list-style: none; margin-left: -1.1rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; padding: 0.2rem 0; }
-.result-card li.rolled > span:not(.tray) { flex: 1 1 7rem; }
+.result-card li.rolled > span:not(.tray):not(.side-roll) { flex: 1 1 7rem; }
 .tray { display: inline-flex; align-items: center; gap: 0.25rem; flex: none; }
+.side-roll { display: inline-flex; flex-direction: column; align-items: flex-start; flex: none; }
+.side-roll small { color: var(--muted); font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.04em; }
 .tray .mod { color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .tray .total { min-width: 1.4em; font-size: 1.1rem; color: var(--label); font-variant-numeric: tabular-nums; }
 .result-card.rolling .total { visibility: hidden; }

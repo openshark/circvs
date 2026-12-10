@@ -321,3 +321,17 @@ private let oval = Tracks.oval
         #expect(outcome == CommitOutcome(applied: 3, interrupted: false))
     }
 }
+
+@Suite struct StartBoxTests {
+    @Test func laneChangeOffTheLastStartBoxKeepsTheCarOutOfTurnTwo() throws {
+        let boxes = oval.squares(lane: 1, segment: "start")
+        var red = chariot(.red, on: oval, lane: 1, segment: "start")
+        red.car = boxes[boxes.count - 2].id
+        var race = try moving([red], speed: 18)
+        try race.perform(.laneChange(.outside))
+        let car = oval.square(race.chariot(.red).car)
+        #expect(car.isStart && car.lane == 2)
+        #expect(race.currentPhase?.pendingCheck == nil)
+        #expect(!race.events.contains { if case .cornerStrain = $0 { true } else { false } })
+    }
+}

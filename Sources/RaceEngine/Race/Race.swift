@@ -453,11 +453,17 @@ public struct Race: Codable, Sendable {
     }
 
     private func pair(_ target: Square, for c: RaceChariot) -> Result<(SquareID, SquareID), Failure> {
-        guard let car = target.previous else { return .failure(.noSquare) }
+        guard let car = carSquare(behind: target, from: c) else { return .failure(.noSquare) }
         if isOccupied(target.id, ignoring: c.faction) || isOccupied(car, ignoring: c.faction) {
             return .failure(.occupied)
         }
         return .success((target.id, car))
+    }
+
+    /// Leaving the start boxes, the square behind is the new lane's start box, not the end of turn 2.
+    func carSquare(behind target: Square, from c: RaceChariot) -> SquareID? {
+        guard track.square(c.car).isStart else { return target.previous }
+        return track.squares.first { $0.isStart && $0.lane == target.lane && $0.next == target.id }?.id ?? target.previous
     }
 
     func isWall(_ square: Square, _ side: Track.Side) -> Bool {
@@ -681,7 +687,7 @@ public struct Race: Codable, Sendable {
                 flip(i, .wall)
                 return false
             }
-            guard let target = sideslipTarget(from: team.id, side: side), let car = target.previous else { return true }
+            guard let target = sideslipTarget(from: team.id, side: side), let car = carSquare(behind: target, from: chariots[i]) else { return true }
             let carBlocker = occupant(car, ignoring: faction)
             if let blocker = carBlocker ?? occupant(target.id, ignoring: faction) {
                 // 9.6.3: the forced chariot stays put and is slower next phase.
