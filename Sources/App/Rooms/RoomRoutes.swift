@@ -167,5 +167,6 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     let index = app.directory.publicDirectory + "index.html"
     app.get("r", ":code") { req in try await req.fileio.asyncStreamFile(at: index) }
     app.get("lobby") { req in try await req.fileio.asyncStreamFile(at: index) }
+    app.get("rules") { req in try await req.fileio.asyncStreamFile(at: app.directory.publicDirectory + "rules.html") }
     app.get("demo") { req in try await req.fileio.asyncStreamFile(at: index) }
 }
