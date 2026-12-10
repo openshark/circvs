@@ -2,7 +2,7 @@ import { api } from "./api.js";
 import { drawTrack, setStartPhase } from "./track.js";
 import { drawChariots, drawCombat, drawHistory, drawLapMarkers, renderRoster, ordinal, nextTags, speedBreakdown } from "./chariots.js";
 import { MovePlotter } from "./plotter.js";
-import { resultCard, attackLine, loadTables } from "./events.js";
+import { resultCard, attackLine, loadTables, allCharts } from "./events.js";
 import { raceLog } from "./racelog.js";
 import { playDice } from "./dice.js";
 import { renderHome, renderLobby, renderSetup } from "./lobby.js";
@@ -241,6 +241,7 @@ async function refresh(view) {
   plotter?.stop();
   plotter = null;
   takeNewEvents(view);
+  if (!chartsPanel.hidden) showCharts(true);
   show(view);
   status.textContent = `${room ? `Race ${room.code} · ` : ""}${track.name} · turn ${view.turn} · ${raceState(view)}`;
   if (view.stage.kind === "over") renderOver(view);
@@ -298,6 +299,19 @@ rewindBar.addEventListener("click", (e) => {
   const dir = e.target.closest("[data-step]")?.dataset.step;
   if (dir) step(dir === "live" ? "live" : Number(dir)).catch(fail);
 });
+
+const chartsPanel = document.getElementById("charts");
+const chartsButton = document.getElementById("charts-button");
+
+function showCharts(open) {
+  chartsPanel.hidden = !open;
+  chartsButton.setAttribute("aria-expanded", String(open));
+  if (open && track) chartsPanel.querySelector(".body").innerHTML = allCharts(track);
+}
+
+chartsButton.addEventListener("click", () => showCharts(chartsPanel.hidden));
+document.getElementById("charts-close").addEventListener("click", () => showCharts(false));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !chartsPanel.hidden) showCharts(false); });
 
 const handlers = { onError: fail, onChange: () => loadRoom() };
 

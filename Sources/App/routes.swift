@@ -15,9 +15,14 @@ func routes(_ app: Application) async throws {
     roomRoutes(app, registry: registry)
 
     app.get("api", "tables") { _ in
-        CombatTablesView(lash: LashFactorChart.table, carRam: CarDamageTable.bands, wheel: WheelDamageChart.bands,
-                         horse: HorseInjuryTable.bands,
-                         corner: (1...20).map { points in (1...9).map { CornerStrainChart.result(points: points, column: $0) } })
+        TablesView(lash: LashFactorChart.table, carRam: CarDamageTable.bands, wheel: WheelDamageChart.bands,
+                   horse: HorseInjuryTable.bands,
+                   corner: (1...20).map { points in (1...9).map { CornerStrainChart.result(points: points, column: $0) } },
+                   driverHits: SetupTables.driverHits, teamSpeed: SetupTables.teamSpeed, endurance: SetupTables.endurance,
+                   cars: CarType.allCases.map {
+                       .init(type: $0, cost: Preparation(driver: 0, car: $0, teamSpeed: 0, endurance: 0).carCost,
+                             opponentDamageModifier: $0.opponentDamageModifier)
+                   })
     }
 
     let tracks = app.grouped("api", "tracks")
@@ -28,14 +33,27 @@ func routes(_ app: Application) async throws {
     }
 }
 
-/// The charts a roll is read against, so the client can show the row that was hit.
-struct CombatTablesView: Content {
+/// The rulebook's charts, for the result cards and the charts panel.
+struct TablesView: Content {
+    struct CarRow: Content {
+        var type: CarType
+        var cost: Int
+        var opponentDamageModifier: Int
+    }
+
     var lash: [[LashResult]]
     var carRam: [Band<CarDamage>]
     var wheel: [Band<Int>]
     var horse: [Band<Int>]
     /// Strain points 1 to 20, columns 1 to 9.
     var corner: [[CornerStrainResult]]
+    /// 3.6.1: index is d6 + driver points, 1 to 8.
+    var driverHits: [Int]
+    /// 3.6.3: [points][d6 - 1] → horse speeds.
+    var teamSpeed: [[[Int]]]
+    /// 3.6.4: [points][d6 - 1].
+    var endurance: [[Int]]
+    var cars: [CarRow]
 }
 
 struct TrackSummary: Content {

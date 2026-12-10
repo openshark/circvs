@@ -340,3 +340,17 @@ details.result-card[open] { opacity: 1; }
 body.hide-paths #board .history .trail { display: none; }
 body.hide-clashes #board .history .clash { display: none; }
 #settings label:has(input:disabled) { opacity: 0.5; cursor: not-allowed; }
+#charts-button { margin-left: auto; }
+#charts-button + #settings { margin-left: 0; }
+#charts { position: fixed; top: 0; right: 0; bottom: 0; width: min(36rem, 100vw); overflow-y: auto; z-index: 20;
+  background: var(--bg); border-left: 1px solid var(--muted); box-shadow: -6px 0 18px rgb(0 0 0 / 0.35); padding: 0 1rem 1rem; font-size: 0.8rem; }
+#charts[hidden] { display: none; }
+#charts > header { position: sticky; top: 0; background: var(--bg); display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 0 0.5rem; }
+#charts h2 { margin: 0; font-size: 1rem; }
+#charts h3 { margin: 0.9rem 0 0.3rem; font-size: 0.85rem; color: var(--label); }
+#charts details.chart { margin: 0 0 0.6rem; }
+#charts details.chart summary { cursor: pointer; color: var(--muted); }
+#charts details.chart table { border-collapse: collapse; margin-top: 0.25rem; }
+#charts details.chart th, #charts details.chart td { padding: 0.08rem 0.45rem; border-bottom: 1px solid var(--line); text-align: center; color: var(--muted); font-weight: 400; }
+#charts details.chart tr.hit td, #charts details.chart td.hit, #charts details.chart th.hit { color: #1b1206; background: var(--label); font-weight: 700; }
+#charts details.chart tr.hit-row td, #charts details.chart tr.hit-row th { color: var(--text); }
