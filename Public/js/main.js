@@ -32,10 +32,10 @@ function waiting(view, f, doing) {
     <p class="hint">Waiting for ${nameOf(view, f)}.</p></div>`;
 }
 
-/// Result card for events since the last view, then the mover's race log.
+/// Result card for events since the last view, and the mover's race log.
 function top(view, f = view.stage.faction) {
   const c = f && view.chariots.find((x) => x.faction === f);
-  return `<div class="live-info">${card}${c ? raceLog(c, view.phase, view.turn, view.written?.[f]) : ""}</div>`;
+  return `<div class="live-info">${card}</div>${c ? raceLog(c, view.phase, view.turn, view.written?.[f]) : ""}`;
 }
 
 function takeNewEvents(view) {
