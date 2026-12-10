@@ -115,7 +115,10 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
         }
     }
     room.post("orders") { req in
-        try await handle(req) { room, me in try await room.orders(try req.content.decode(OrdersRequest.self).speeds, by: me) }
+        try await handle(req) { room, me in
+            let body = try req.content.decode(OrdersRequest.self)
+            return try await room.orders(body.speeds, strain: body.strain ?? [], by: me)
+        }
     }
     room.post("begin") { req in
         try await handle(req) { room, me in

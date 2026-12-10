@@ -136,18 +136,22 @@ function renderOrders(view) {
       <p class="hint">Yours are in. Waiting for ${others.join(", ")}.</p></div>`;
     return;
   }
+  const writeS = view.optionals?.includes("voluntaryStraining");
   panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Turn ${view.turn}: write Turn Speeds</h2>
     <p class="hint">${online() ? "Secret until everyone has written theirs" : "Hot seat: each faction's speed"}: 0 up to team speed plus driver modifier (6.1.2).</p>
     <form id="orders">${due.map((c) => {
       const { max, title } = speedBreakdown(c.stats);
       const tags = nextTags(c.next).map((t) => `<span class="next-tag ${t.cls}" title="${t.title}">${t.text}</span>`).join(" ");
+      const s = writeS ? `<label class="strain-s" title="Write an S: strain at the start of this move. Without it, no voluntary strain this turn (27.6)">
+        <input type="checkbox" data-strain="${c.faction}"> S</label>` : "";
       return `<label class="speed faction-${c.faction}"><span class="swatch"></span><span class="name">${c.faction}</span>
-        <input type="number" name="${c.faction}" min="0" max="${max}" value="${max}"><span class="max calc" title="${title}">/ ${max}</span><span class="tags">${tags}</span></label>`;
+        <input type="number" name="${c.faction}" min="0" max="${max}" value="${max}"><span class="max calc" title="${title}">/ ${max}</span>${s}<span class="tags">${tags}</span></label>`;
     }).join("")}<button type="submit">Set Turn Speeds</button></form></div>`;
   panel.querySelector("form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const speeds = Object.fromEntries([...new FormData(e.target)].map(([k, v]) => [k, Number(v)]));
-    try { await refresh(await api.orders(speeds)); } catch (err) { fail(err); }
+    const strain = [...e.target.querySelectorAll("[data-strain]:checked")].map((b) => b.dataset.strain);
+    try { await refresh(await api.orders(speeds, strain)); } catch (err) { fail(err); }
   });
 }
 
@@ -158,6 +162,8 @@ function renderAwaitingStart(view) {
   if (c.status === "runaway") return renderRunawayStart(view, c);
   const n = c.next;
   const dead = c.stats.team.horses.some((h) => h.damage >= h.speed);
+  const writeS = view.optionals?.includes("voluntaryStraining");
+  const writtenS = view.strainWritten?.includes(f);
   const notes = [
     view.turn === 1 && "standing start: a die comes off the Turn Speed",
     dead && "a dead horse must be cut free first: one die per live horse, less CDM, comes off the Turn Speed",
@@ -167,13 +173,15 @@ function renderAwaitingStart(view) {
   panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${f} to move</h2>
     <p class="hint">Turn ${view.turn} · drawn so far: ${view.order.join(", ")}</p>
     ${notes.map((x) => `<p class="hint">${x}</p>`).join("")}
-    <p class="written">Turn Speed written: <strong>${view.written[f] ?? "?"}</strong>${n.forcedBoost ? ` + ${n.forcedBoost} forced` : ""}${n.speedLoss ? `, −${n.speedLoss} from combat` : ""}</p>
+    <p class="written">Turn Speed written: <strong>${view.written[f] ?? "?"}${writtenS ? "S" : ""}</strong>${n.forcedBoost ? ` + ${n.forcedBoost} forced` : ""}${n.speedLoss ? `, −${n.speedLoss} from combat` : ""}</p>
     ${n.optionalBoost ? `<label class="hint"><input type="checkbox" id="boost"> Optional: take +${n.optionalBoost} MF (held-off lash, 9.4.1)</label>` : ""}
-    <button id="go" type="button">Move</button>
-    <button id="whip" type="button" ${view.canStrain && !dead ? "" : "disabled"}>Whip and move</button></div>`;
+    ${writeS ? `<p class="hint">${writtenS ? "The S was written: the team strains as the move starts (27.6)." : "No S was written: no voluntary strain this turn (27.6)."}</p>
+    <button id="go" type="button">Move</button></div>`
+    : `<button id="go" type="button">Move</button>
+    <button id="whip" type="button" ${view.canStrain && !dead ? "" : "disabled"}>Whip and move</button></div>`}`;
   const begin = (strain) => api.begin(strain, panel.querySelector("#boost")?.checked ?? false).then(refresh).catch(fail);
   panel.querySelector("#go").addEventListener("click", () => begin(false));
-  panel.querySelector("#whip").addEventListener("click", () => begin(true));
+  panel.querySelector("#whip")?.addEventListener("click", () => begin(true));
 }
 
 /// 15.2: nothing to choose; the team runs at full speed and swerves round what is in its way.
@@ -302,7 +310,8 @@ async function refresh(view) {
   if (!chartsPanel.hidden) showCharts(true);
   if (!info.el.hidden) info.show(true);
   show(view);
-  status.textContent = `${room ? `Race ${room.code} · ` : ""}${track.name} · turn ${view.turn} · ${raceState(view)}`;
+  const sky = view.weather?.mud ? " · mud" + (view.weather.raining ? " and rain" : "") : view.weather?.raining ? " · rain" : "";
+  status.textContent = `${room ? `Race ${room.code} · ` : ""}${track.name} · turn ${view.turn} · ${raceState(view)}${sky}`;
   if (view.stage.kind === "over") renderOver(view);
   else if (view.wreckRam) renderDefence(view, view.wreckRam);
   else if (view.stage.kind === "orders") renderOrders(view);

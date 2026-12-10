@@ -88,6 +88,8 @@ public struct Team: Codable, Sendable, Hashable {
     public var fatigue = 0
     /// 9.5.2: deaths so far, cut free or not; sets the endurance lost on the next.
     public var horsesLost = 0
+    /// 27.8, 27.9: speed lost to rain or mud.
+    public var weather: Int?
 
     public init(speeds: [Int], endurance: Int) {
         horses = speeds.map(Horse.init)
@@ -95,7 +97,7 @@ public struct Team: Codable, Sendable, Hashable {
         self.endurance = endurance
     }
 
-    public var speed: Int { max(horses.reduce(0) { $0 + $1.currentSpeed } - fatigue, 0) }
+    public var speed: Int { max(horses.reduce(0) { $0 + $1.currentSpeed } - fatigue - (weather ?? 0), 0) }
     public var hasDeadHorse: Bool { horses.contains(where: \.isDead) }
 }
 

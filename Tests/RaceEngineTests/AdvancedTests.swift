@@ -474,4 +474,80 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         try r.beginMove(strain: false, dice: &dice)
         #expect(r.wrecks == [Wreck(faction: .red, square: sq(4, 10), jumpModifier: -1, carcass: true)])
     }
+
+    @Test func strainingIsWrittenWithTheOrder() throws {
+        var r = race([.voluntaryStraining])
+        try r.submitTurnSpeed(10, for: .red, by: "p", strain: true)
+        var order = ScriptedDice([1])
+        r.startTurnIfReady(dice: &order)
+        var dice = ScriptedDice([4])
+        try r.beginMove(strain: false, dice: &dice)
+        #expect(r.events.contains(.strained(.red, roll: 4, added: 4)))
+    }
+
+    @Test func noSNoStrain() throws {
+        var r = race([.voluntaryStraining])
+        try r.submitTurnSpeed(10, for: .red, by: "p")
+        var order = ScriptedDice([1])
+        r.startTurnIfReady(dice: &order)
+        var dice = ScriptedDice([])
+        try r.beginMove(strain: true, dice: &dice)
+        #expect(!r.events.contains { if case .strained = $0 { true } else { false } })
+    }
+}
+
+@Suite struct WeatherTests {
+    private func race(others: [RaceChariot] = []) -> Race {
+        var race = Race(track: oval, chariots: [chariot(.red, lane: 4, at: 10)] + others, turn: 1)
+        race.ruleset = .advanced
+        race.optionals = [.weather]
+        return race
+    }
+
+    @Test func aOneMeansRainAndTheTeamSlows() throws {
+        var r = race()
+        try r.submitTurnSpeed(10, for: .red, by: "p")
+        var dice = ScriptedDice([1, 3, 1])
+        r.startTurnIfReady(dice: &dice)
+        #expect(r.weather?.raining == true && r.weather?.mud == false)
+        #expect(r.chariot(.red).stats.team.speed == 17)
+    }
+
+    @Test func twoOnesMeanMudFromTheStart() throws {
+        var r = race()
+        try r.submitTurnSpeed(10, for: .red, by: "p")
+        var dice = ScriptedDice([1, 1, 1])
+        r.startTurnIfReady(dice: &dice)
+        #expect(r.weather?.mud == true)
+        #expect(r.chariot(.red).stats.team.speed == 16)
+        let corner = oval.squares.first { $0.safeSpeed != nil && $0.lane == 1 }!
+        #expect(r.safeSpeed(corner) == corner.safeSpeed! - 3)
+    }
+
+    @Test func aTwoIsClearButRolledAgainEachLap() throws {
+        var r = race()
+        try r.submitTurnSpeed(10, for: .red, by: "p")
+        var dice = ScriptedDice([2, 1])
+        r.startTurnIfReady(dice: &dice)
+        #expect(r.weather == Weather(raining: false, mud: false, unsettled: true, lapChecked: 1))
+    }
+
+    @Test func wetLaneChangesMaySkid() throws {
+        var r = try movingPast([], speed: 4)
+        r.optionals = [.weather]
+        r.weather = Weather(raining: true)
+        var dice = ScriptedDice([5])
+        let outcome = try r.commit([.laneChange(.outside), .forward], dice: &dice)
+        #expect(r.events.contains(.skid(.red, roll: 5, skidded: true)))
+        #expect(outcome.interrupted)
+        #expect(oval.square(r.chariot(.red).team).lane == 6)
+    }
+
+    @Test func rainRoughensTheCornerStrainRoll() {
+        var r = race()
+        r.weather = Weather(raining: true)
+        #expect(r.strainWeather(r.chariot(.red)) == 2)
+        r.weather = Weather(raining: true, mud: true)
+        #expect(r.strainWeather(r.chariot(.red)) == 3)
+    }
 }

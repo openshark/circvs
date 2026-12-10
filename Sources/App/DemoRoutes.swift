@@ -51,6 +51,9 @@ struct RaceView: Content {
     var forecasts: [StrainForecast]
     /// Faction name → Turn Speed written, for counters drawn so far this turn.
     var written: [String: Int]
+    var strainWritten: [String]
+    var optionals: [OptionalRule]
+    var weather: Weather?
     var trails: [Trail]
     /// Faction name → starting squares; empty for races begun before this was recorded.
     var lineUp: [String: Placement]
@@ -75,6 +78,10 @@ struct RaceView: Content {
         (trails, clashes) = race.history()
         lineUp = Dictionary(uniqueKeysWithValues: race.lineUp.map { ($0.key.rawValue, $0.value) })
         written = Dictionary(uniqueKeysWithValues: race.chariots.compactMap { c in race.writtenSpeed(c.faction).map { (c.faction.rawValue, $0) } })
+        weather = race.weather
+        optionals = race.ruleset == .advanced ? race.optionals.sorted { $0.rawValue < $1.rawValue } : []
+        let shown = written
+        strainWritten = race.strainOrders.map(\.rawValue).filter { shown[$0] != nil }.sorted()
         chariots = race.chariots
         wrecks = race.wrecks
         footDrivers = race.footDrivers
@@ -119,6 +126,8 @@ struct PathRequest: Content {
 
 struct OrdersRequest: Content {
     var speeds: [String: Int]
+    /// 27.6: factions whose Turn Speed carries an S.
+    var strain: [String]?
 }
 
 struct RouteRequest: Content {
@@ -188,11 +197,11 @@ actor DemoRace {
 
     var view: RaceView { RaceView(race) }
 
-    func orders(_ speeds: [String: Int]) throws -> RaceView {
+    func orders(_ speeds: [String: Int], strain: [String] = []) throws -> RaceView {
         var next = race
         for (name, speed) in speeds {
             guard let faction = Faction(rawValue: name) else { throw Abort(.badRequest, reason: "Unknown faction \(name)") }
-            try next.submitTurnSpeed(speed, for: faction, by: next.chariot(faction).owner)
+            try next.submitTurnSpeed(speed, for: faction, by: next.chariot(faction).owner, strain: strain.contains(name))
         }
         next.startTurnIfReady(dice: &dice)
         race = next
@@ -279,7 +288,10 @@ func demoRaceRoutes(_ app: Application, demos: DemoRaces) {
         try await race.reset(seed: seed, track: track)
         return await race.view
     }
-    r.post("orders") { req in try await demo(req).orders(try req.content.decode(OrdersRequest.self).speeds) }
+    r.post("orders") { req in
+        let body = try req.content.decode(OrdersRequest.self)
+        return try await demo(req).orders(body.speeds, strain: body.strain ?? [])
+    }
     r.post("begin") { req in
         let body = try req.content.decode(BeginRequest.self)
         return try await demo(req).begin(strain: body.strain, boost: body.boost ?? false)

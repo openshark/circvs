@@ -77,6 +77,8 @@ export function describe(event) {
     case "standingStart": return `${f}: standing start, −${p.roll}`;
     case "acceleration": return `${f}: first-turn acceleration (27.5), 2 dice ${p.roll} − modifier: −${p.lost}`;
     case "criticalHorseHit": return `${f}: critical horse hit (27.4) on horse ${p.horse}, rolled ${p.roll}: ${p.killed ? "horse killed" : p.extra ? `${p.extra} more hit${p.extra === 1 ? "" : "s"}` : "no more"}`;
+    case "weather": return `Weather (27.7), rolled ${p.roll}: ${p.mud ? `mud${p.raining ? " and rain" : ""}` : p.raining ? "rain" : "clear"}`;
+    case "skid": return `${f} changes lane in the wet (27.8), rolled ${p.roll}: ${p.skidded ? "slides one more lane" : "holds the line"}`;
     case "carcass": return `${f}'s dead horse is left on the track, jumped like a wreck at −1 (27.3)`;
     case "strained": return `${f}: whipped, rolled ${p.roll}, +${p.added} MF`;
     case "cornerStrain":

@@ -171,7 +171,7 @@ extension Race {
         if side == .inside {
             if (c.noInsideThroughTurn ?? 0) >= turn { return nil }
             // 9.3.1.2: an inside evasion over the safe speed strains; not if straining is barred.
-            let overSafe = [target.id, car].compactMap { track.square($0).safeSpeed }.contains { $0 < movingSpeed(c) }
+            let overSafe = [target.id, car].compactMap { safeSpeed(track.square($0)) }.contains { $0 < movingSpeed(c) }
             if overSafe, isStrainBanned(c.faction) || c.stats.team.endurance <= 0 { return nil }
         }
         return (target.id, car)
@@ -468,12 +468,12 @@ extension Race {
         let c = chariots[i]
         let corner = [c.team, c.car].map(track.square).filter { $0.safeSpeed != nil }
         let speed = movingSpeed(c)
-        guard let square = corner.min(by: { $0.safeSpeed! < $1.safeSpeed! }), speed > square.safeSpeed! else { return }
+        guard let square = corner.min(by: { $0.safeSpeed! < $1.safeSpeed! }), let safe = safeSpeed(square), speed > safe else { return }
         if c.stats.team.endurance <= 0 {
             flip(i, .exhaustedInCorner)
             return
         }
-        let points = speed - square.safeSpeed!
+        let points = speed - safe
         loseEndurance(i, points)
         strainCheck(i, StrainCheck(square: square.id, points: points, enduranceLost: points), dice: &dice)
     }

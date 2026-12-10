@@ -246,7 +246,8 @@ extension Race {
     /// 16.3: half a die of hits, rounded up.
     mutating func dragDamage(_ i: Int, dice: inout some Dice) {
         let roll = roll(1, &dice)
-        let hits = (roll + 1) / 2
+        // 27.9.5: a third in mud.
+        let hits = weather?.mud == true ? (roll + 2) / 3 : (roll + 1) / 2
         events.append(.dragged(chariots[i].faction, roll: roll, hits: hits))
         for _ in 0..<hits where chariots[i].dragging == true {
             _ = wound(i)
@@ -309,7 +310,9 @@ extension Race {
                 still.append(d)
                 continue
             }
-            var steps = (chariots[index(of: d.faction)].stats.driver.hitsLeft + 1) / 2
+            let hitsLeft = chariots[index(of: d.faction)].stats.driver.hitsLeft
+            // 27.9.6: one square per three hits in mud.
+            var steps = weather?.mud == true ? (hitsLeft + 2) / 3 : (hitsLeft + 1) / 2
             var path: [SquareID] = []
             var climbs: [RaceEvent] = []
             var escaped = false

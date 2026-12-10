@@ -135,3 +135,9 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - First-turn acceleration (27.5) replaces the standing-start die on turn 1.
 - Critical horse hits (27.4) follow rams on the team, including a falling wreck's. A roll of 12 kills the horse.
 - A horse carcass (27.3) is left in the team's square when the dead horse is cut free. The cutting chariot never jumps it, because the jump is only made on entering a square.
+- Strain on the order (27.6): the S is written with the Turn Speed, and the team strains as its move starts. The S is shown once that faction is drawn. If the whip, endurance or a dead horse rules out straining by then, the S lapses.
+- Weather (27.7) is rolled as turn 1's draw is made, and again at each later draw that's due: every even turn while it rains, and at the leader's new lap after an initial 2.
+- Rain turns to mud once the leader has entered three corners since the rain began and is back on a straight.
+- Rain costs team speed 1 and mud 2, not both. In mud, the rain strain modifier gets +1 (light 4, normal 3, heavy 2).
+- Skids (27.8.4) apply to the mover's own lane changes, not to evading or forced moves. A skid stops the plotted path.
+- In mud, a dragged driver takes a third of the die and a driver on foot moves one square per three hits, both rounded up.
