@@ -12,6 +12,7 @@
     <p id="status">Loading track…</p>
     <span id="rewind" hidden><button type="button" data-step="-1" title="Previous move">◀</button><span class="where"></span><button type="button" data-step="1" title="Next move">▶</button><button type="button" data-step="live">Live</button></span>
     <button id="new-race" type="button">New demo race</button>
+    <button id="charts-button" type="button" aria-expanded="false" aria-controls="charts">Charts</button>
     <details id="settings"><summary>Settings</summary>
       <div class="menu"><label><input type="checkbox" data-setting="expandCharts"> Expand charts in results</label>
         <label><input type="checkbox" data-setting="showPaths"> Show chariot paths</label>
@@ -24,6 +25,7 @@
     <section id="panel" aria-live="polite"></section>
     <table id="roster" aria-label="Chariots"></table>
   </main>
+  <aside id="charts" hidden aria-label="Charts"><header><h2>Charts</h2><button type="button" id="charts-close">Close</button></header><div class="body"></div></aside>
   <script type="module" src="/js/main.js"></script>
 </body>
 </html>

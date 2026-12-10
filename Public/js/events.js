@@ -126,8 +126,8 @@ export async function loadTables() {
 const span = (b) => b.low == null ? `${b.high} or less` : b.high == null ? `${b.low}+` : b.low === b.high ? `${b.low}` : `${b.low}–${b.high}`;
 const hits = (b, n) => (b.low == null || n >= b.low) && (b.high == null || n <= b.high);
 
-function bandTable(title, head, bands, n, label) {
-  return `<details class="chart"${expanded()}><summary>${title}</summary><table><tr><th>${head}</th><th>Result</th></tr>${bands.map((b) =>
+function bandTable(title, head, bands, n, label, open = expanded()) {
+  return `<details class="chart"${open}><summary>${title}</summary><table><tr><th>${head}</th><th>Result</th></tr>${bands.map((b) =>
     `<tr${hits(b, n) ? ' class="hit"' : ""}><td>${span(b)}</td><td>${label(b.result)}</td></tr>`).join("")}</table></details>`;
 }
 
@@ -135,23 +135,29 @@ const LASH_CODE = { none: "—", brake: "B", swerve: "S", movementLoss: "M", wou
 
 const STRAIN_CODE = { none: "—", sideslip: "S", doubleSideslip: "SS", jostle: "J", leftHorse: "LH", rightHorse: "RH", flip: "F" };
 
-/// 7.3.2: rows are strain points, columns 3 dice minus CDM; only the rows around this check.
-function cornerChart(p) {
-  const top = Math.max(1, Math.min(p.points - 2, tables.corner.length - 4));
-  const rows = tables.corner.slice(top - 1, top + 4).map((row, k) => {
+/// 7.3.2: rows are strain points, columns 3 dice minus CDM; `full` shows all rows, else those around this check.
+function cornerChart(p, full = false, open = expanded()) {
+  const top = full ? 1 : Math.max(1, Math.min(p.points - 2, tables.corner.length - 4));
+  const rows = tables.corner.slice(top - 1, full ? undefined : top + 4).map((row, k) => {
     const pts = top + k;
     return `<tr${pts === p.points ? ' class="hit-row"' : ""}><th>${pts}</th>${row.map((x, i) =>
       `<td${pts === p.points && i + 1 === p.column ? ' class="hit"' : ""}>${STRAIN_CODE[x]}</td>`).join("")}</tr>`;
   }).join("");
   const head = [1, 2, 3, 4, 5, 6, 7, 8, "9+"].map((c, i) => `<th${i + 1 === p.column ? ' class="hit"' : ""}>${c}</th>`).join("");
-  return `<details class="chart"${expanded()}><summary>Corner strain chart (7.3.2)</summary><table><tr><th>Pts</th>${head}</tr>${rows}</table>
+  return `<details class="chart"${open}><summary>Corner strain chart (7.3.2)</summary><table><tr><th>Pts</th>${head}</tr>${rows}</table>
     <p class="hint">Column: 3 dice minus CDM. S sideslip · SS double sideslip · J jostle · LH/RH left/right horse · F flip</p></details>`;
 }
+
+/// The latest roll read against each chart, for the charts panel.
+const lastRolls = {};
 
 /// 7.3.2, 9.4.2, 9.5, 9.5.4, 9.5.5: the chart behind a roll, with the row (or cell) it landed on.
 function chart(event) {
   if (!tables) return "";
   const [kind, p] = Object.entries(event)[0];
+  if (["carRam", "wheelDamaged", "horseInjured", "lashedDriver"].includes(kind) || (kind === "cornerStrain" && p.column != null)) {
+    lastRolls[kind] = p;
+  }
   if (kind === "carRam") return bandTable("Car damage table (9.5.4)", "3 dice + CDM", tables.carRam, p.total, (r) => CAR[r]);
   if (kind === "wheelDamaged") return bandTable("Wheel damage chart (9.5.5)", "2 dice ± car", tables.wheel, p.roll, (r) => `${r} points`);
   if (kind === "horseInjured") {
@@ -159,11 +165,15 @@ function chart(event) {
   }
   if (kind === "cornerStrain") return p.column == null ? "" : cornerChart(p);
   if (kind !== "lashedDriver") return "";
-  const col = Math.min(Math.max(p.factor, -4), 5) + 4;
+  return lashChart(p);
+}
+
+function lashChart(p, open = expanded()) {
+  const col = p.factor == null ? -1 : Math.min(Math.max(p.factor, -4), 5) + 4;
   const head = [-4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map((f, i) => `<th${i === col ? ' class="hit"' : ""}>${f > 0 ? "+" : ""}${f}</th>`).join("");
   const rows = tables.lash.map((row, r) => `<tr${r + 2 === p.roll ? ' class="hit-row"' : ""}><th>${r + 2}</th>${row.map((x, i) =>
     `<td${r + 2 === p.roll && i === col ? ' class="hit"' : ""}>${LASH_CODE[x]}</td>`).join("")}</tr>`).join("");
-  return `<details class="chart lash"${expanded()}><summary>Lash factor chart (9.4.2)</summary><table><tr><th>Roll</th>${head}</tr>${rows}</table>
+  return `<details class="chart lash"${open}><summary>Lash factor chart (9.4.2)</summary><table><tr><th>Roll</th>${head}</tr>${rows}</table>
     <p class="hint">B brake · S swerve · M movement loss · W wound · G whip grabbed · — no effect</p></details>`;
 }
 
@@ -220,4 +230,32 @@ export function resultCard(events, id, dice = [], { stacked = false, acked = fal
   }
   const title = forced ? "Results: forced attack" : "Results";
   return `<div class="${cls}" data-card="${id}"><h3>${title}</h3>${body}${ok}</div>`;
+}
+
+const grid = (title, head, rows, note = "") => `<details class="chart" open><summary>${title}</summary><table>
+  <tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c, i) => i ? `<td>${c}</td>` : `<th>${c}</th>`).join("")}</tr>`).join("")}
+  </table>${note ? `<p class="hint">${note}</p>` : ""}</details>`;
+
+/// Every chart, each highlighting the last roll made on it.
+export function allCharts(track) {
+  if (!tables) return "<p class=\"hint\">Charts are loading.</p>";
+  const open = " open";
+  const last = (k) => lastRolls[k] ?? {};
+  const lanes = [...new Set(Object.values(track.squares).filter((s) => s.safeSpeed).map((s) => `${s.lane}:${s.safeSpeed}`))]
+    .map((x) => x.split(":").map(Number)).sort((a, b) => a[0] - b[0]);
+  const pts = ["0 points", "1 point", "2 points"];
+  return `<section class="chart-group"><h3>Movement and corners</h3>
+    ${grid("Safe corner speed by lane (6.3.1.1)", ["Lane", "Safe speed"], lanes)}
+    ${cornerChart({ points: last("cornerStrain").points, column: last("cornerStrain").column }, true, open)}</section>
+  <section class="chart-group"><h3>Combat</h3>
+    ${lashChart({ factor: last("lashedDriver").factor, roll: last("lashedDriver").roll }, open)}
+    ${bandTable("Horse injury table (9.5)", "2 dice ± car", tables.horse, last("horseInjured").roll, (r) => r ? `${r} point${r > 1 ? "s" : ""}` : "no injury", open)}
+    ${bandTable("Car damage table (9.5.4)", "3 dice + CDM", tables.carRam, last("carRam").total, (r) => CAR[r], open)}
+    ${bandTable("Wheel damage chart (9.5.5)", "2 dice ± car", tables.wheel, last("wheelDamaged").roll, (r) => `${r} points`, open)}</section>
+  <section class="chart-group"><h3>Preparing a chariot (3.6)</h3>
+    ${grid("Driver hit boxes (3.6.1)", ["d6 + driver points", "Hits"], tables.driverHits.map((h, i) => [i + 1, h]))}
+    ${grid("Team speed (3.6.3)", ["Points", 1, 2, 3, 4, 5, 6], tables.teamSpeed.map((row, i) => [pts[i], ...row.map((s) => s.join(" "))]),
+      "Horse speeds, horse 1 first, by d6.")}
+    ${grid("Endurance (3.6.4)", ["Points", 1, 2, 3, 4, 5, 6], tables.endurance.map((row, i) => [pts[i], ...row]), "By d6.")}
+    ${grid("Cars", ["Car", "Points", "Opponent's damage rolls"], tables.cars.map((c) => [c.type, c.cost, c.opponentDamageModifier > 0 ? `+${c.opponentDamageModifier}` : c.opponentDamageModifier]))}</section>`;
 }
