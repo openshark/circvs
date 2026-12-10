@@ -367,13 +367,20 @@ details.result-card[open] { opacity: 1; }
 body.hide-paths #board .history .trail { display: none; }
 body.hide-clashes #board .history .clash { display: none; }
 #settings label:has(input:disabled) { opacity: 0.5; cursor: not-allowed; }
-#charts-button { margin-left: auto; }
-#charts-button + #settings { margin-left: 0; }
-#charts { position: fixed; top: 0; right: 0; bottom: 0; width: min(36rem, 100vw); overflow-y: auto; z-index: 20;
+#info-button:not([hidden]), #charts-button { margin-left: auto; }
+#info-button:not([hidden]) + #charts-button, #charts-button + #settings { margin-left: 0; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(36rem, 100vw); overflow-y: auto; z-index: 20;
   background: var(--bg); border-left: 1px solid var(--muted); box-shadow: -6px 0 18px rgb(0 0 0 / 0.35); padding: 0 1rem 1rem; font-size: 0.8rem; }
-#charts[hidden] { display: none; }
-#charts > header { position: sticky; top: 0; background: var(--bg); display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 0 0.5rem; }
-#charts h2 { margin: 0; font-size: 1rem; }
+.drawer[hidden] { display: none; }
+.drawer > header { position: sticky; top: 0; background: var(--bg); display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 0 0.5rem; }
+.drawer h2 { margin: 0; font-size: 1rem; }
+#race-info { font-size: 0.9rem; }
+#race-info table.info { border-collapse: collapse; width: 100%; }
+#race-info table.info th { text-align: left; color: var(--muted); font-weight: 400; padding: 0.45rem 0.8rem 0.45rem 0; vertical-align: top; white-space: nowrap; }
+#race-info table.info td { padding: 0.45rem 0; border-bottom: 1px solid var(--line); }
+#race-info .what { display: block; color: var(--muted); font-size: 0.82rem; }
+#race-info h3 { margin: 1.2rem 0 0.4rem; font-size: 0.85rem; color: var(--label); text-transform: uppercase; letter-spacing: 0.06em; }
+#race-info ul.off { margin: 0; padding-left: 1.1rem; color: var(--muted); }
 #charts .chart-group { margin-top: 1.2rem; padding-top: 0.5rem; border-top: 3px solid var(--label); }
 #charts .chart-group:first-of-type { margin-top: 0.4rem; }
 #charts h3 { margin: 0 0 0.5rem; font-size: 1.05rem; color: var(--label); text-transform: uppercase; letter-spacing: 0.06em; }
