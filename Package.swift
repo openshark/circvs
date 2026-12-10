@@ -9,6 +9,8 @@ let package = Package(
         .package(url: "https://github.com/vapor/fluent.git", from: "4.12.0"),
         .package(url: "https://github.com/vapor/fluent-postgres-driver.git", from: "2.10.0"),
         .package(url: "https://github.com/vapor/fluent-sqlite-driver.git", from: "4.8.0"),
+        .package(url: "https://github.com/swift-server/swift-webauthn.git", exact: "1.0.0-beta.4"),
+        .package(url: "https://github.com/vapor/jwt.git", from: "5.2.0"),
     ],
     targets: [
         .target(name: "RaceEngine"),
@@ -20,6 +22,8 @@ let package = Package(
                 .product(name: "Fluent", package: "fluent"),
                 .product(name: "FluentPostgresDriver", package: "fluent-postgres-driver"),
                 .product(name: "FluentSQLiteDriver", package: "fluent-sqlite-driver"),
+                .product(name: "WebAuthn", package: "swift-webauthn"),
+                .product(name: "JWT", package: "jwt"),
             ]
         ),
         .testTarget(name: "RaceEngineTests", dependencies: ["RaceEngine"]),
@@ -28,6 +32,8 @@ let package = Package(
             dependencies: [
                 "App",
                 .product(name: "VaporTesting", package: "vapor"),
+                .product(name: "WebAuthn", package: "swift-webauthn"),
+                .product(name: "JWT", package: "jwt"),
             ]
         ),
     ]

@@ -160,17 +160,20 @@ actor Room {
     }
 
     var summary: RaceSummary {
-        var turn: Int?, winner: String?
+        var turn: Int?, winner: String?, results: [Placing]?
         if case .racing(let race) = phase {
             turn = race.turn
-            if case .over = race.stage, let first = race.standings.first,
-               let owner = race.chariots.first(where: { $0.faction == first })?.owner {
-                winner = "\(members.first { $0.id == owner }?.name ?? owner) (\(first.rawValue))"
+            if case .over = race.stage {
+                let standings = race.standings
+                results = race.chariots.map { Placing(player: $0.owner, faction: $0.faction, place: standings.firstIndex(of: $0.faction).map { $0 + 1 }) }
+                if let first = standings.first, let owner = race.chariots.first(where: { $0.faction == first })?.owner {
+                    winner = "\(members.first { $0.id == owner }?.name ?? owner) (\(first.rawValue))"
+                }
             }
         }
         return RaceSummary(code: code, host: members.first { $0.id == host }?.name ?? "", track: track.name, seats: seats,
                            players: members.map(\.name), status: status, turn: turn, created: created, winner: winner,
-                           rules: rules)
+                           rules: rules, results: results)
     }
 
     func isMember(_ player: PlayerID) -> Bool {

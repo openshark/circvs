@@ -7,3 +7,4 @@ dist/
 
 # Local player database
 circvs.sqlite*
+dev.sqlite*

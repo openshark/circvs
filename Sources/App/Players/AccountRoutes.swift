@@ -1,0 +1,218 @@
+import Fluent
+import JWT
+import RaceEngine
+import Vapor
+import WebAuthn
+
+extension PublicKeyCredentialCreationOptions: @retroactive Content {}
+extension PublicKeyCredentialRequestOptions: @retroactive Content {}
+
+struct ProfileStats: Content, Equatable {
+    var races: Int
+    var wins: Int
+    /// Mean of the best place per race, over races with a chariot that finished.
+    var averageFinish: Double?
+    var favouriteFaction: Faction?
+}
+
+/// Ceremony challenges live in memory for a few minutes, keyed by the asking guest.
+actor PasskeyChallenges {
+    enum Purpose { case register, signIn }
+
+    private var pending: [String: (challenge: [UInt8], expires: Date)] = [:]
+
+    func put(_ challenge: [UInt8], _ purpose: Purpose, for player: UUID) {
+        let now = Date()
+        pending = pending.filter { $0.value.expires > now }
+        pending["\(purpose):\(player)"] = (challenge, now.addingTimeInterval(300))
+    }
+
+    func take(_ purpose: Purpose, for player: UUID) throws -> [UInt8] {
+        guard let entry = pending.removeValue(forKey: "\(purpose):\(player)"), entry.expires > Date() else {
+            throw Abort(.badRequest, reason: "That passkey request expired. Try again.")
+        }
+        return entry.challenge
+    }
+}
+
+struct GoogleSignIn: Sendable {
+    var clientID: String
+    /// Returns the token's subject; tests swap in their own.
+    var verify: @Sendable (Request, String) async throws -> String
+
+    init(clientID: String, verify: (@Sendable (Request, String) async throws -> String)? = nil) {
+        self.clientID = clientID
+        self.verify = verify ?? { req, token in
+            try await req.jwt.google.verify(token, applicationIdentifier: clientID).subject.value
+        }
+    }
+}
+
+struct GoogleSignInRequest: Content {
+    var credential: String
+}
+
+private struct GoogleSignInKey: StorageKey {
+    typealias Value = GoogleSignIn
+}
+
+extension Application {
+    var googleSignIn: GoogleSignIn? {
+        get { storage[GoogleSignInKey.self] }
+        set { storage[GoogleSignInKey.self] = newValue }
+    }
+}
+
+extension MeResponse {
+    init(_ player: Player, on req: Request, directory: RaceDirectory?) async throws {
+        let id = try player.requireID()
+        self.init(id: id.uuidString, name: player.name, race: try await directory?.current(id.uuidString),
+                  passkeys: try await Passkey.query(on: req.db).filter(\.$player.$id == id).count(),
+                  google: try await Identity.query(on: req.db).filter(\.$player.$id == id).filter(\.$kind == .google).count() > 0,
+                  googleClientID: req.application.googleSignIn?.clientID)
+    }
+}
+
+/// A player with a passkey or Google login can be signed back into; a bare guest can't.
+private func isClaimed(_ player: UUID, on db: any Database) async throws -> Bool {
+    if try await Passkey.query(on: db).filter(\.$player.$id == player).count() > 0 { return true }
+    return try await Identity.query(on: db).filter(\.$player.$id == player).filter(\.$kind != .guest).count() > 0
+}
+
+private func googleHash(_ subject: String) -> String { GuestMiddleware.hash("google:\(subject)") }
+
+/// Points this device at `account`.
+private func signIn(to account: Player, on req: Request, directory: RaceDirectory?) async throws {
+    let device = try req.player
+    guard try account.requireID() != device.requireID() else { return }
+    try await absorb(device, into: account, on: req, directory: directory)
+    try await GuestMiddleware.signOut(req)
+    try await GuestMiddleware.issueToken(for: account, on: req)
+}
+
+/// The page's origin is the relying party: localhost in development, the Fly host in production.
+private func webAuthn(_ req: Request) -> WebAuthnManager {
+    let host = req.headers.first(name: .host) ?? "localhost:8080"
+    let scheme = req.headers.first(name: "X-Forwarded-Proto") ?? "http"
+    return WebAuthnManager(configuration: .init(
+        relyingPartyID: String(host.split(separator: ":").first ?? "localhost"),
+        relyingPartyName: "circvs", relyingPartyOrigin: "\(scheme)://\(host)"))
+}
+
+func accountRoutes(_ app: Application, directory: RaceDirectory?) {
+    let api = app.grouped("api").grouped(GuestMiddleware())
+    let challenges = PasskeyChallenges()
+
+    api.get("me", "stats") { req in try await stats(for: try req.player.requireID(), on: req.db) }
+
+    api.post("passkeys", "register") { req -> PublicKeyCredentialCreationOptions in
+        let player = try req.player, id = try player.requireID()
+        let options = webAuthn(req).beginRegistration(
+            user: .init(id: Array(withUnsafeBytes(of: id.uuid) { Data($0) }), name: player.name, displayName: player.name),
+            authenticatorSelection: .init(residentKey: .required, userVerification: .preferred))
+        await challenges.put(options.challenge, .register, for: id)
+        return options
+    }
+    api.post("passkeys", "register", "finish") { req -> MeResponse in
+        let player = try req.player, id = try player.requireID()
+        let body = try req.content.decode(RegistrationCredential.self)
+        let challenge = try await challenges.take(.register, for: id)
+        let credential: Credential
+        do {
+            credential = try await webAuthn(req).finishRegistration(challenge: challenge, credentialCreationData: body) { _ in
+                try await Passkey.find(body.id.asString(), on: req.db) == nil
+            }
+        } catch let error as WebAuthnError {
+            throw Abort(.badRequest, reason: "The passkey couldn't be added (\(error)).")
+        }
+        try await Passkey(id: body.id.asString(), playerID: id, publicKey: credential.publicKey, signCount: credential.signCount)
+            .create(on: req.db)
+        return try await MeResponse(player, on: req, directory: directory)
+    }
+
+    api.post("passkeys", "signin") { req -> PublicKeyCredentialRequestOptions in
+        let options = webAuthn(req).beginAuthentication()
+        await challenges.put(options.challenge, .signIn, for: try req.player.requireID())
+        return options
+    }
+    api.post("passkeys", "signin", "finish") { req -> MeResponse in
+        let body = try req.content.decode(AuthenticationCredential.self)
+        let challenge = try await challenges.take(.signIn, for: try req.player.requireID())
+        guard let key = try await Passkey.query(on: req.db).filter(\.$id == body.id.asString()).with(\.$player).first() else {
+            throw Abort(.notFound, reason: "This passkey isn't registered here. It may belong to a player that was removed.")
+        }
+        let verified: VerifiedAuthentication
+        do {
+            verified = try webAuthn(req).finishAuthentication(
+                credential: body, expectedChallenge: challenge, credentialPublicKey: Array(key.publicKey),
+                credentialCurrentSignCount: UInt32(key.signCount))
+        } catch let error as WebAuthnError {
+            throw Abort(.unauthorized, reason: "The passkey didn't check out (\(error)).")
+        }
+        key.signCount = Int(verified.newSignCount)
+        key.lastUsedAt = Date()
+        try await key.update(on: req.db)
+        try await signIn(to: key.player, on: req, directory: directory)
+        return try await MeResponse(key.player, on: req, directory: directory)
+    }
+
+    /// A known Google account signs in to its player; a new one is added to this player.
+    api.post("google") { req -> MeResponse in
+        guard let google = req.application.googleSignIn else { throw Abort(.notFound, reason: "Google sign-in isn't set up here.") }
+        let subject: String
+        do {
+            subject = try await google.verify(req, try req.content.decode(GoogleSignInRequest.self).credential)
+        } catch let error as JWTError {
+            throw Abort(.unauthorized, reason: "Google sign-in didn't check out (\(error.reason ?? "invalid token")).")
+        }
+        if let known = try await Identity.query(on: req.db).filter(\.$kind == .google).filter(\.$secretHash == googleHash(subject))
+            .with(\.$player).first() {
+            try await signIn(to: known.player, on: req, directory: directory)
+            return try await MeResponse(known.player, on: req, directory: directory)
+        }
+        let player = try req.player
+        guard try await Identity.query(on: req.db).filter(\.$player.$id == player.requireID()).filter(\.$kind == .google).count() == 0 else {
+            throw Abort(.conflict, reason: "This player already has a different Google account.")
+        }
+        try await Identity(playerID: player.requireID(), kind: .google, secretHash: googleHash(subject)).create(on: req.db)
+        return try await MeResponse(player, on: req, directory: directory)
+    }
+
+    api.post("signout") { req -> HTTPStatus in
+        let id = try req.player.requireID()
+        guard try await isClaimed(id, on: req.db) else {
+            throw Abort(.conflict, reason: "Add a passkey or Google login first, or this player is lost when you sign out.")
+        }
+        try await GuestMiddleware.signOut(req)
+        return .noContent
+    }
+}
+
+/// A guest signing in on this device: an unclaimed guest's finished races move to the account and the guest
+/// is removed. A claimed player stays as it is, to sign back into later.
+private func absorb(_ guest: Player, into account: Player, on req: Request, directory: RaceDirectory?) async throws {
+    let from = try guest.requireID(), to = try account.requireID()
+    guard try await !isClaimed(from, on: req.db) else { return }
+    // Live race state names players by ID; moving it between players isn't supported.
+    if let race = try await directory?.current(from.uuidString) {
+        throw Abort(.conflict, reason: "Finish or leave race \(race) on this device before signing in.")
+    }
+    try await req.db.transaction { db in
+        try await RaceMembership.query(on: db).filter(\.$player == from).set(\.$player, to: to).update()
+        try await RaceRecord.query(on: db).filter(\.$host == from).set(\.$host, to: to).update()
+        try await RaceResult.query(on: db).filter(\.$player == from).set(\.$player, to: to).update()
+        try await guest.delete(on: db)
+    }
+    try await SavedRace.query(on: req.db).filter(\.$id == from.uuidString).filter(\.$kind == .demo).delete()
+}
+
+func stats(for player: UUID, on db: any Database) async throws -> ProfileStats {
+    let rows = try await RaceResult.query(on: db).filter(\.$player == player).all()
+    let byRace = Dictionary(grouping: rows, by: \.race)
+    let best = byRace.values.compactMap { $0.compactMap(\.place).min() }
+    let factions = Dictionary(grouping: rows.compactMap { Faction(rawValue: $0.faction) }, by: { $0 }).mapValues(\.count)
+    return ProfileStats(
+        races: byRace.count, wins: best.filter { $0 == 1 }.count,
+        averageFinish: best.isEmpty ? nil : Double(best.reduce(0, +)) / Double(best.count),
+        favouriteFaction: factions.max { a, b in a.value != b.value ? a.value < b.value : a.key > b.key }?.key)
+}

@@ -4,6 +4,10 @@ primary_region = 'sjc'
 [build]
   dockerfile = 'Dockerfile'
 
+[env]
+  # Public OAuth client ID, not a secret.
+  GOOGLE_CLIENT_ID = '875655691543-esmsa8vohkukbjbp4roefjfg235micdf.apps.googleusercontent.com'
+
 [http_service]
   internal_port = 8080
   force_https = true

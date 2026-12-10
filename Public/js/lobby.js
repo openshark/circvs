@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { renderHostSetup, TEAMS } from "./hostsetup.js";
+import { renderAccount } from "./account.js";
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -19,8 +20,10 @@ export function renderHome(panel, me, { onError }) {
     <form id="join"><label>Race code <input name="code" maxlength="6" autocomplete="off" placeholder="ABC123"></label>
       <button type="submit">Go</button></form>
     ${nameForm(me)}
+    <div id="account"></div>
     <p class="hint">Or <a href="/demo">try the hot-seat demo</a>, every faction on one screen.</p></div>`;
   renderHostSetup(panel.querySelector("#host"), { onError });
+  renderAccount(panel.querySelector("#account"), me, { onError });
   panel.querySelector("#join").addEventListener("submit", (e) => {
     e.preventDefault();
     const code = String(new FormData(e.target).get("code")).trim().toUpperCase();

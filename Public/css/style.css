@@ -444,3 +444,4 @@ body.show-markers #board .marker { display: inline; }
 #settings .submenu summary::after { content: " ▸"; color: var(--muted); }
 #settings .submenu[open] summary::after { content: " ▾"; }
 #settings .submenu .sub { display: grid; gap: 0.4rem; padding: 0.4rem 0 0 0.8rem; }
+#panel .home .account-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }

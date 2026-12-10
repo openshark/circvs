@@ -22,13 +22,13 @@ final class Identity: Model, @unchecked Sendable {
     static let schema = "identities"
 
     enum Kind: String, Codable {
-        case guest
+        case guest, google
     }
 
     @ID(key: .id) var id: UUID?
     @Parent(key: "player_id") var player: Player
     @Enum(key: "kind") var kind: Kind
-    /// SHA-256 of the guest token; the token itself lives only in the cookie.
+    /// SHA-256 of the guest token (only the cookie holds the token), or of "google:<subject>".
     @Field(key: "secret_hash") var secretHash: String
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
 
@@ -63,5 +63,15 @@ struct CreatePlayers: AsyncMigration {
         try await db.schema(Identity.schema).delete()
         try await db.enum("identity_kind").delete()
         try await db.schema(Player.schema).delete()
+    }
+}
+
+struct AddGoogleIdentities: AsyncMigration {
+    func prepare(on db: Database) async throws {
+        _ = try await db.enum("identity_kind").case("google").update()
+    }
+
+    func revert(on db: Database) async throws {
+        _ = try await db.enum("identity_kind").deleteCase("google").update()
     }
 }

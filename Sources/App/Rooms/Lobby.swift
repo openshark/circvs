@@ -96,6 +96,15 @@ struct RaceSummary: Content, Equatable {
     var created: Date
     var winner: String?
     var rules: RaceRules
+    /// Set once the race is finished.
+    var results: [Placing]? = nil
+}
+
+struct Placing: Content, Equatable {
+    var player: PlayerID
+    var faction: Faction
+    /// nil: flipped or still on the track when the race ended.
+    var place: Int?
 }
 
 struct PastRace: Content {
@@ -181,5 +190,12 @@ struct RaceDirectory: Sendable {
         if summary.status.started, row.startedAt == nil { row.startedAt = Date() }
         if summary.status.ended, row.endedAt == nil { row.endedAt = Date() }
         try await row.save(on: db)
+        if summary.status == .finished, let results = summary.results {
+            try await RaceResult.query(on: db).filter(\.$race == summary.code).delete()
+            for placing in results {
+                guard let player = UUID(uuidString: placing.player) else { continue }
+                try await RaceResult(race: summary.code, player: player, faction: placing.faction, place: placing.place).create(on: db)
+            }
+        }
     }
 }

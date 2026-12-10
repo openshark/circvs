@@ -1,0 +1,181 @@
+@testable import App
+import Crypto
+import Fluent
+import Foundation
+import JWT
+import RaceEngine
+import Testing
+import VaporTesting
+import WebAuthn
+
+/// A platform authenticator holding one ES256 passkey, with "none" attestation.
+struct FakeAuthenticator {
+    let key = P256.Signing.PrivateKey()
+    let credentialID: [UInt8]
+
+    init(credentialID: [UInt8]? = nil) {
+        self.credentialID = credentialID ?? (0..<16).map { _ in UInt8.random(in: 0...255) }
+    }
+    let origin = "http://localhost:8080"
+
+    private func authData(rpID: String, flags: UInt8, extra: [UInt8] = []) -> [UInt8] {
+        Array(SHA256.hash(data: Data(rpID.utf8))) + [flags, 0, 0, 0, 0] + extra
+    }
+
+    private func clientData(_ type: String, _ challenge: [UInt8]) -> [UInt8] {
+        Array(#"{"type":"\#(type)","challenge":"\#(challenge.base64URLEncodedString().asString())","origin":"\#(origin)"}"#.utf8)
+    }
+
+    func create(_ options: PublicKeyCredentialCreationOptions) -> RegistrationCredential {
+        let xy = Array(key.publicKey.rawRepresentation)
+        let cose: [UInt8] = [0xA5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20] + xy[..<32] + [0x22, 0x58, 0x20] + xy[32...]
+        let attested = [UInt8](repeating: 0, count: 16) + [0, UInt8(credentialID.count)] + credentialID + cose
+        let data = authData(rpID: options.relyingParty.id, flags: 0x45, extra: attested)
+        let object: [UInt8] = [0xA3] + text("fmt") + text("none") + text("attStmt") + [0xA0] + text("authData") + bytes(data)
+        let id = credentialID.base64URLEncodedString()
+        return RegistrationCredential(id: id, type: .publicKey, rawID: credentialID, attestationResponse: AuthenticatorAttestationResponse(
+            clientDataJSON: clientData("webauthn.create", options.challenge), attestationObject: object))
+    }
+
+    func get(_ options: PublicKeyCredentialRequestOptions, user: [UInt8]?) throws -> AuthenticationCredential {
+        let data = authData(rpID: options.relyingPartyID, flags: 0x05)
+        let client = clientData("webauthn.get", options.challenge)
+        let signature = try key.signature(for: data + Array(SHA256.hash(data: client))).derRepresentation
+        return AuthenticationCredential(
+            id: credentialID.base64URLEncodedString(), rawID: credentialID,
+            response: AuthenticatorAssertionResponse(clientDataJSON: client, authenticatorData: data, signature: Array(signature),
+                                                     userHandle: user, attestationObject: nil),
+            authenticatorAttachment: .platform, type: .publicKey)
+    }
+
+    private func text(_ s: String) -> [UInt8] { [0x60 + UInt8(s.utf8.count)] + Array(s.utf8) }
+    private func bytes(_ b: [UInt8]) -> [UInt8] { (b.count < 256 ? [0x58, UInt8(b.count)] : [0x59, UInt8(b.count >> 8), UInt8(b.count & 0xFF)]) + b }
+}
+
+@Suite struct AccountTests {
+    private func withApp(_ test: (Application) async throws -> Void) async throws {
+        let app = try await Application.make(.testing)
+        do {
+            try await configure(app)
+            try await test(app)
+        } catch {
+            try await app.asyncShutdown()
+            throw error
+        }
+        try await app.asyncShutdown()
+    }
+
+    private func addPasskey(_ client: Client, _ authenticator: FakeAuthenticator) async throws -> MeResponse {
+        let options = try #require(try await client.call(.POST, "api/passkeys/register", Empty(), as: PublicKeyCredentialCreationOptions.self))
+        #expect(options.authenticatorSelection?.residentKey == .required)
+        return try #require(try await client.call(.POST, "api/passkeys/register/finish", authenticator.create(options), as: MeResponse.self))
+    }
+
+    private func signIn(_ client: Client, _ authenticator: FakeAuthenticator, status: HTTPStatus = .ok) async throws -> MeResponse? {
+        let options = try #require(try await client.call(.POST, "api/passkeys/signin", Empty(), as: PublicKeyCredentialRequestOptions.self))
+        return try await client.call(.POST, "api/passkeys/signin/finish", authenticator.get(options, user: nil), as: MeResponse.self, status: status)
+    }
+
+    private func finish(_ app: Application, race code: String, host: UUID, _ placings: [(UUID, Faction, Int?)]) async throws {
+        let summary = RaceSummary(code: code, host: "", track: "Oval", seats: 2, players: [], status: .finished, turn: 9,
+                                  created: Date(), winner: nil, rules: RaceRules(),
+                                  results: placings.map { Placing(player: $0.0.uuidString, faction: $0.1, place: $0.2) })
+        try await RaceDirectory(db: app.db).record(summary, host: host.uuidString)
+    }
+
+    @Test func aPasskeyBringsThePlayerToAnotherDevice() async throws {
+        try await withApp { app in
+            let laptop = Client(app), phone = Client(app), passkey = FakeAuthenticator()
+            let ann = try #require(try await laptop.call(.PATCH, "api/me", RenameRequest(name: "Ann"), as: MeResponse.self))
+            #expect(ann.passkeys == 0)
+            #expect(try await addPasskey(laptop, passkey).passkeys == 1)
+
+            let guest = try #require(try await phone.call(.GET, "api/me", as: MeResponse.self))
+            let me = try #require(try await signIn(phone, passkey))
+            #expect(me.id == ann.id && me.name == "Ann" && me.passkeys == 1)
+            #expect(try await phone.call(.GET, "api/me", as: MeResponse.self)?.id == ann.id)
+            #expect(try await Player.find(UUID(uuidString: guest.id), on: app.db) == nil)
+            #expect(try await laptop.call(.GET, "api/me", as: MeResponse.self)?.id == ann.id)
+
+            try await phone.call(.POST, "api/signout", Empty(), as: String.self, status: .noContent)
+            #expect(try await phone.call(.GET, "api/me", as: MeResponse.self)?.id != ann.id)
+            #expect(try await laptop.call(.GET, "api/me", as: MeResponse.self)?.id == ann.id)
+        }
+    }
+
+    @Test func aGuestCannotSignOutOrReplayAChallenge() async throws {
+        try await withApp { app in
+            let laptop = Client(app), phone = Client(app), passkey = FakeAuthenticator()
+            try await laptop.call(.POST, "api/signout", Empty(), as: String.self, status: .conflict)
+            _ = try await addPasskey(laptop, passkey)
+            let options = try #require(try await phone.call(.POST, "api/passkeys/signin", Empty(), as: PublicKeyCredentialRequestOptions.self))
+            let assertion = try passkey.get(options, user: nil)
+            try await phone.call(.POST, "api/passkeys/signin/finish", assertion, as: MeResponse.self)
+            try await phone.call(.POST, "api/passkeys/signin/finish", assertion, as: MeResponse.self, status: .badRequest)
+            try await Client(app).call(.POST, "api/passkeys/signin/finish", assertion, as: MeResponse.self, status: .badRequest)
+        }
+    }
+
+    @Test func anUnknownOrForgedPasskeyIsRefused() async throws {
+        try await withApp { app in
+            let laptop = Client(app), phone = Client(app), passkey = FakeAuthenticator()
+            _ = try await signIn(phone, passkey, status: .notFound)
+            _ = try await addPasskey(laptop, passkey)
+            let options = try #require(try await phone.call(.POST, "api/passkeys/signin", Empty(), as: PublicKeyCredentialRequestOptions.self))
+            let forged = FakeAuthenticator(credentialID: passkey.credentialID)
+            try await phone.call(.POST, "api/passkeys/signin/finish", forged.get(options, user: nil), as: MeResponse.self, status: .unauthorized)
+        }
+    }
+
+    @Test func signingInBringsTheGuestsFinishedRacesAlong() async throws {
+        try await withApp { app in
+            let laptop = Client(app), phone = Client(app), passkey = FakeAuthenticator()
+            let ann = try #require(UUID(uuidString: try await addPasskey(laptop, passkey).id))
+            let guestMe = try #require(try await phone.call(.GET, "api/me", as: MeResponse.self))
+            let guest = try #require(UUID(uuidString: guestMe.id))
+            try await finish(app, race: "AAAAAA", host: ann, [(ann, .red, 1), (ann, .blue, 4), (guest, .green, 2)])
+            try await finish(app, race: "BBBBBB", host: guest, [(guest, .red, 3), (ann, .white, nil)])
+
+            #expect(try await phone.call(.GET, "api/me/stats", as: ProfileStats.self)
+                == ProfileStats(races: 2, wins: 0, averageFinish: 2.5, favouriteFaction: .red))
+            _ = try await signIn(phone, passkey)
+            #expect(try await phone.call(.GET, "api/me/stats", as: ProfileStats.self)
+                == ProfileStats(races: 2, wins: 1, averageFinish: 2, favouriteFaction: .red))
+            #expect(try await RaceRecord.find("BBBBBB", on: app.db)?.host == ann)
+        }
+    }
+
+    @Test func aGuestInALiveRaceFinishesItBeforeSigningIn() async throws {
+        try await withApp { app in
+            let laptop = Client(app), phone = Client(app), passkey = FakeAuthenticator()
+            let ann = try await addPasskey(laptop, passkey)
+            let room = try #require(try await phone.call(.POST, "api/rooms", CreateRoomRequest(seats: 2)))
+            _ = try await signIn(phone, passkey, status: .conflict)
+            #expect(try await phone.call(.GET, "api/me", as: MeResponse.self)?.id != ann.id)
+            try await phone.call(.POST, "api/rooms/\(room.code)/cancel", Empty(), as: String.self, status: .noContent)
+            #expect(try await signIn(phone, passkey)?.id == ann.id)
+        }
+    }
+
+    @Test func googleSignsInAndOutLikeAPasskey() async throws {
+        try await withApp { app in
+            let laptop = Client(app), phone = Client(app)
+            #expect(try await laptop.call(.GET, "api/me", as: MeResponse.self)?.googleClientID == nil)
+            try await laptop.call(.POST, "api/google", GoogleSignInRequest(credential: "ok:ann"), as: MeResponse.self, status: .notFound)
+
+            app.googleSignIn = GoogleSignIn(clientID: "test-client") { _, token in
+                guard token.hasPrefix("ok:") else { throw JWTError.signatureVerificationFailed }
+                return String(token.dropFirst(3))
+            }
+            let ann = try #require(try await laptop.call(.POST, "api/google", GoogleSignInRequest(credential: "ok:ann"), as: MeResponse.self))
+            #expect(ann.google && ann.passkeys == 0 && ann.googleClientID == "test-client")
+            try await laptop.call(.POST, "api/google", GoogleSignInRequest(credential: "ok:other"), as: MeResponse.self, status: .conflict)
+
+            try await phone.call(.POST, "api/google", GoogleSignInRequest(credential: "forged"), as: MeResponse.self, status: .unauthorized)
+            #expect(try await phone.call(.POST, "api/google", GoogleSignInRequest(credential: "ok:ann"), as: MeResponse.self)?.id == ann.id)
+            try await phone.call(.POST, "api/signout", Empty(), as: String.self, status: .noContent)
+            #expect(try await phone.call(.GET, "api/me", as: MeResponse.self)?.id != ann.id)
+            #expect(try await laptop.call(.GET, "api/me", as: MeResponse.self)?.id == ann.id)
+        }
+    }
+}
