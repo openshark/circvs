@@ -15,41 +15,68 @@ private struct PlayerKey: StorageKey {
     typealias Value = Player
 }
 
+struct GuestIdentityKey: StorageKey {
+    typealias Value = Identity
+}
+
 /// Every API visitor is a player: a guest cookie is issued on first contact (plan: guest-first).
 struct GuestMiddleware: AsyncMiddleware {
     static let cookie = "circvs_guest"
 
     func respond(to req: Request, chainingTo next: any AsyncResponder) async throws -> Response {
-        var issued: String?
-        if let token = req.cookies[Self.cookie]?.string, let player = try await Self.player(for: token, on: req.db) {
-            req.storage[PlayerKey.self] = player
+        if let token = req.cookies[Self.cookie]?.string, let identity = try await Self.identity(for: token, on: req.db) {
+            req.storage[PlayerKey.self] = identity.player
+            req.storage[GuestIdentityKey.self] = identity
         } else {
-            let token = [UInt8].random(count: 32).base64URLEncoded
             let count = try await Player.query(on: req.db).count()
             let player = Player(name: "Player \(count + 1)")
             try await player.save(on: req.db)
-            try await Identity(playerID: player.requireID(), kind: .guest, secretHash: Self.hash(token)).save(on: req.db)
-            req.storage[PlayerKey.self] = player
-            issued = token
+            try await Self.issueToken(for: player, on: req)
         }
         let response = try await next.respond(to: req)
-        if let issued {
+        if let issued = req.storage[IssuedTokenKey.self] {
             response.cookies[Self.cookie] = HTTPCookies.Value(
                 string: issued, maxAge: 60 * 60 * 24 * 365, path: "/",
                 isSecure: req.application.environment == .production, isHTTPOnly: true, sameSite: .lax)
+        } else if req.storage[GuestIdentityKey.self] == nil {
+            response.cookies[Self.cookie] = HTTPCookies.Value(string: "", expires: Date(timeIntervalSince1970: 0), path: "/")
         }
         return response
     }
 
-    static func player(for token: String, on db: Database) async throws -> Player? {
+    /// Points this browser at `player` from now on; the cookie is set on the way out.
+    @discardableResult
+    static func issueToken(for player: Player, on req: Request) async throws -> String {
+        let token = [UInt8].random(count: 32).base64URLEncoded
+        let identity = Identity(playerID: try player.requireID(), kind: .guest, secretHash: hash(token))
+        try await identity.save(on: req.db)
+        identity.$player.value = player
+        req.storage[PlayerKey.self] = player
+        req.storage[GuestIdentityKey.self] = identity
+        req.storage[IssuedTokenKey.self] = token
+        return token
+    }
+
+    /// Forgets this browser's token; the response clears the cookie.
+    static func signOut(_ req: Request) async throws {
+        try await req.storage[GuestIdentityKey.self]?.delete(on: req.db)
+        req.storage[GuestIdentityKey.self] = nil
+        req.storage[IssuedTokenKey.self] = nil
+    }
+
+    static func identity(for token: String, on db: Database) async throws -> Identity? {
         try await Identity.query(on: db)
             .filter(\.$kind == .guest).filter(\.$secretHash == hash(token))
-            .with(\.$player).first()?.player
+            .with(\.$player).first()
     }
 
     static func hash(_ token: String) -> String {
         SHA256.hash(data: Data(token.utf8)).hex
     }
+}
+
+private struct IssuedTokenKey: StorageKey {
+    typealias Value = String
 }
 
 private extension [UInt8] {

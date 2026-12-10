@@ -264,8 +264,13 @@ struct Empty: Encodable {}
             var saved = try JSONDecoder().decode(Room.Snapshot.self, from: try #require(try await store.load(.room).first).1)
             guard case .racing(var race) = saved.phase else { Issue.record("not racing"); return }
             race.stage = .over
+            race.chariots[0].status = .finished
+            race.chariots[0].finishRemaining = 1
             saved.phase = .racing(race)
             let finished = try Room(saved, store: nil)
+            #expect(await finished.summary.results == race.chariots.enumerated().map {
+                Placing(player: $1.owner, faction: $1.faction, place: $0 == 0 ? 1 : nil)
+            })
 
             await #expect(throws: Abort.self) { try await registry.rematch(finished, by: bo) }
             let next = try await registry.rematch(finished, by: ann)

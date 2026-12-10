@@ -13,6 +13,7 @@ func routes(_ app: Application) async throws {
     app.logger.notice("Restored \(restored.rooms) rooms and \(restored.demos) demo races")
     demoRaceRoutes(app, demos: demos)
     roomRoutes(app, registry: registry)
+    accountRoutes(app, directory: registry.directory)
     clientErrorRoutes(app)
     adminRoutes(app, registry: registry)
 

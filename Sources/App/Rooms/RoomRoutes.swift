@@ -18,6 +18,10 @@ struct MeResponse: Content {
     var id: PlayerID
     var name: String
     var race: String?
+    var passkeys: Int
+    var google: Bool
+    /// nil: Google sign-in is not configured on this server.
+    var googleClientID: String?
 }
 
 struct RenameRequest: Content {
@@ -31,17 +35,14 @@ extension Player {
 func roomRoutes(_ app: Application, registry: RoomRegistry) {
     let api = app.grouped("api").grouped(GuestMiddleware())
 
-    api.get("me") { req in
-        let p = try req.player
-        return MeResponse(id: p.member.id, name: p.name, race: try await registry.directory?.current(p.member.id))
-    }
+    api.get("me") { req in try await MeResponse(try req.player, on: req, directory: registry.directory) }
     api.patch("me") { req -> MeResponse in
         let p = try req.player
         let name = try req.content.decode(RenameRequest.self).name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (1...24).contains(name.count) else { throw Abort(.badRequest, reason: "Names are 1 to 24 characters") }
         p.name = name
         try await p.save(on: req.db)
-        return MeResponse(id: p.member.id, name: p.name, race: try await registry.directory?.current(p.member.id))
+        return try await MeResponse(p, on: req, directory: registry.directory)
     }
 
     api.post("rooms", ":code", "stop") { req in

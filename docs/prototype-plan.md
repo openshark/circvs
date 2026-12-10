@@ -104,6 +104,10 @@ Decision (2026-12-09, ttt): guest-first accounts that can be claimed later. Gett
 - Later a guest attaches Sign in with Apple, a passkey or email to the same `Player`, losing nothing; signing in on another device merges into it.
 - Identity is separate from the player: a `Player` has many `Identities` (guest token, Apple, email). Campaign, faction and stats data belong to `Player` only, so adding a login method never touches game data.
 - Accepted risk: a guest who clears cookies loses their history until they claim an account.
+- Passkeys (issues 39 and 40): the home page adds a passkey to the current player, or signs in with one. Credentials live in `passkeys`; the relying party is the page's own host, so a passkey made on localhost doesn't work on circvs.fly.dev. Signing in on a device whose guest has no passkey moves that guest's finished races to the account and removes the guest; a guest in a live race must finish or leave it first, because live race state names players by ID. Sign-out needs a passkey.
+- Profile (issue 41): finished races write one `race_results` row per chariot; the home page shows races, wins, average best finish and most-raced faction.
+- Google (ttt, 2026-12-10: before Apple): Google Identity Services button; the server verifies the ID token for `GOOGLE_CLIENT_ID` and stores an `Identity` of kind `google`. A known Google account signs in to its player, a new one attaches to the current player. Hidden when `GOOGLE_CLIENT_ID` is unset.
+- Sign in with Apple and email: later; Apple waits on an Apple Developer account, email on a sending service.
 
 ## Deploy (Fly.io)
 
