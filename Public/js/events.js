@@ -62,8 +62,8 @@ export function describe(event) {
     case "attacked": return attackLine(p._0);
     case "defended":
       return p._1 === "hold" ? `${f} holds`
-        : `${f} tries to ${p._1} out of the attack (9.3.2): 2 dice + CDM, ${p.defenderTotal} against the attacker's ${p.attackerTotal}, `
-          + `${p.succeeded ? "equal or higher, so it works" : "lower, so it fails and holds"}`;
+        : `${f} tries to ${p._1} out of the attack (9.3.2): 2 dice + CDM, ${p.defenderTotal} against the attacker's ${p.attackerTotal}: `
+          + `${p.succeeded ? "equal or higher, it works" : "lower, it fails and holds"}`;
     case "braked": return `${f} brakes back a square (−2 endurance)`;
     case "evaded": return `${f} evades a lane, paid next move`;
     case "lashedTeam":
@@ -140,28 +140,45 @@ function chart(event) {
     <p class="hint">B brake · S swerve · M movement loss · W wound · G whip grabbed · — no effect</p></details>`;
 }
 
-const labelled = (label, faces, total) => `<span class="side-roll"><small>${label}</small>${trayHTML(faces, total)}</span>`;
+const labelled = (label, faces, total, tone = "") =>
+  `<span class="side-roll ${tone}"><small>${label}</small>${trayHTML(faces, total)}</span>`;
+
+/// Ties go to the defender (9.3.2, 9.4.1); a driver lash has no winner, only a factor.
+function opposed(kind, p, groups) {
+  const [a, d] = groups;
+  const tie = kind === "lashedDriver" ? "even" : "defender";
+  const winner = p.attackerTotal > p.defenderTotal ? "attacker" : p.attackerTotal < p.defenderTotal ? "defender" : tie;
+  const tone = (side) => winner === "even" ? "" : winner === side ? "won" : "lost";
+  return labelled("attacker", a, p.attackerTotal, tone("attacker")) + labelled("defender", d, p.defenderTotal, tone("defender"));
+}
 
 /// The event's own roll is its last group of dice. Opposed rolls (defence, lashes) show both
 /// sides first: attacker's group, then defender's.
 function tray(event, groups) {
   const [kind, p] = Object.entries(event)[0];
   if (!groups?.length) return "";
-  if (kind === "lashedDriver" && groups.length >= 3) {
-    const [a, d] = groups;
-    const at = a.reduce((x, y) => x + y, 0), dt = d.reduce((x, y) => x + y, 0);
-    return labelled("attacker", a, at) + labelled("defender", d, dt) + labelled("chart", groups.at(-1), p.roll);
-  }
   if (p.attackerTotal != null && p.defenderTotal != null && groups.length >= 2) {
-    return labelled("attacker", groups[0], p.attackerTotal) + labelled("defender", groups[1], p.defenderTotal);
+    const chartRoll = kind === "lashedDriver" && groups.length >= 3 ? labelled("chart", groups.at(-1), p.roll, "chart-roll") : "";
+    return opposed(kind, p, groups) + chartRoll;
   }
   const total = p.roll ?? p.total;
   return total != null ? trayHTML(groups.at(-1), total) : "";
 }
 
+/// What a roll did to a chariot, as opposed to the roll itself.
+const OUTCOMES = new Set(["braked", "evaded", "swerved", "movementLoss", "wounded", "whipGrabbed", "flipped",
+  "forcedSideslip", "jostled", "exhausted", "stuck", "finished", "finalTurn", "raceOver"]);
+
+/// A rolled line's result is the text after its last colon.
+function emphasise(text) {
+  const at = text.lastIndexOf(": ");
+  return at < 0 ? text : `${text.slice(0, at + 2)}<strong class="verdict">${text.slice(at + 2)}</strong>`;
+}
+
 export function resultCard(events, id, dice = []) {
-  const lines = events.map((e, i) => [describe(e), tray(e, dice[i]), chart(e)]).filter(([text]) => text);
+  const lines = events.map((e, i) => [Object.keys(e)[0], describe(e), tray(e, dice[i]), chart(e)]).filter(([, text]) => text);
   if (!lines.length) return "";
-  return `<div class="result-card" data-card="${id}"><h3>Results</h3><ul>${lines.map(([text, tray, table]) =>
-    `<li${tray ? ' class="rolled"' : ""}>${tray}<span>${text}</span>${table}</li>`).join("")}</ul></div>`;
+  return `<div class="result-card" data-card="${id}"><h3>Results</h3><ul>${lines.map(([kind, text, tray, table]) =>
+    tray ? `<li class="rolled">${tray}<span>${emphasise(text)}</span>${table}</li>`
+      : `<li${OUTCOMES.has(kind) ? ' class="outcome"' : ""}>${text}</li>`).join("")}</ul></div>`;
 }

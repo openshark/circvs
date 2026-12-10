@@ -219,6 +219,13 @@ button.attack { border-color: #ff6b5b; }
 .tray { display: inline-flex; align-items: center; gap: 0.25rem; flex: none; }
 .side-roll { display: inline-flex; flex-direction: column; align-items: flex-start; flex: none; }
 .side-roll small { color: var(--muted); font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.side-roll.won .total { color: #6fd08c; font-weight: 700; }
+.side-roll.won small { color: #6fd08c; }
+.side-roll.lost .total { color: var(--muted); font-weight: 400; }
+.side-roll.chart-roll .total { color: #7fb8ff; }
+.side-roll.chart-roll small { color: #7fb8ff; }
+.result-card .verdict { color: var(--label); font-weight: 700; }
+.result-card li.outcome { list-style: none; margin-left: -1rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--label); }
 .tray .mod { color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .tray .total { min-width: 1.4em; font-size: 1.1rem; color: var(--label); font-variant-numeric: tabular-nums; }
 .result-card.rolling .total { visibility: hidden; }

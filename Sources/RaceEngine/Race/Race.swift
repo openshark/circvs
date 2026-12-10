@@ -148,7 +148,7 @@ public enum RaceEvent: Codable, Sendable, Hashable {
     case braked(Faction, team: SquareID, car: SquareID)
     case evaded(Faction, team: SquareID, car: SquareID)
     case lashedTeam(Faction, attackerTotal: Int, defenderTotal: Int, enduranceLost: Int, boost: Int, forced: Bool)
-    case lashedDriver(Faction, factor: Int, roll: Int, result: LashResult)
+    case lashedDriver(Faction, attackerTotal: Int, defenderTotal: Int, factor: Int, roll: Int, result: LashResult)
     case swerved(Faction, team: SquareID, car: SquareID)
     case movementLoss(Faction, roll: Int)
     case wounded(Faction, hitsLeft: Int, modifier: Int)
