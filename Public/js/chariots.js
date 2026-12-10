@@ -70,6 +70,10 @@ export function drawChariots(svg, track, entrants) {
   svg.querySelector(".chariots")?.remove();
   const layer = el("g", { class: "chariots" });
   for (const e of entrants) {
+    if (e.status === "runaway") {
+      layer.append(runaway(track, e));
+      continue;
+    }
     if (e.status !== "racing") continue;
     const [cx, cy] = shapeCenter(track.squares[e.car].shape);
     const [tx, ty] = shapeCenter(track.squares[e.team].shape);
@@ -107,6 +111,47 @@ export function drawChariots(svg, track, entrants) {
     layer.append(g);
   }
   svg.append(layer);
+}
+
+/// 15, 16: the team alone, with its driver's badge in the square behind while he is dragged.
+function runaway(track, e) {
+  const [tx, ty] = shapeCenter(track.squares[e.team].shape);
+  const behind = track.squares[e.team].previous ?? e.team;
+  const [cx, cy] = shapeCenter(track.squares[e.dragging ? e.car : behind].shape);
+  const heading = (Math.atan2(ty - cy, tx - cx) * 180) / Math.PI;
+  const g = el("g", { class: `chariot runaway faction-${e.faction}${e.active ? " active" : ""}` });
+  g.append(el("title", {}, `${e.faction} runaway team${e.dragging ? ", dragging its driver" : ""} · ${e.ownerName ?? e.owner}`));
+  const horses = e.stats.team.horses.map((h) => health(h.speed - h.damage, h.speed));
+  g.append(counter(art().team(horses, heading), tx, ty, heading, "team", e.team));
+  if (e.dragging) {
+    const driver = el("g", { class: "dragged", transform: `translate(${cx} ${cy})` });
+    driver.dataset.id = e.car;
+    driver.innerHTML = badge(e.faction);
+    g.append(driver);
+  }
+  return g;
+}
+
+/// 12: flipped cars left on the track, under the chariots; 17: drivers on foot.
+export function drawWrecks(svg, track, wrecks = [], drivers = []) {
+  svg.querySelector(".wrecks")?.remove();
+  const layer = el("g", { class: "wrecks" });
+  for (const d of drivers) {
+    const [x, y] = shapeCenter(track.squares[d.square].shape);
+    const g = el("g", { class: `on-foot faction-${d.faction}`, transform: `translate(${x} ${y})` });
+    g.dataset.id = d.square;
+    g.innerHTML = badge(d.faction);
+    g.prepend(el("title", {}, `${d.faction}'s driver on foot, running for the wall (17); a chariot that runs him down loses a die of MFs`));
+    layer.append(g);
+  }
+  for (const w of wrecks) {
+    const [x, y] = shapeCenter(track.squares[w.square].shape);
+    const g = counter(art().car(w.faction, ["", ""], ""), x, y, 35, `wreck faction-${w.faction}`, w.square);
+    g.prepend(el("title", {}, `${w.faction} wreck: a chariot crossing it pays a die of endurance and rolls on the wreck chart (14)`));
+    layer.append(g);
+  }
+  const chariots = svg.querySelector(".chariots");
+  chariots ? svg.insertBefore(layer, chariots) : svg.append(layer);
 }
 
 /// A declared attack waiting on the defence: attacker's car to the struck counter, labelled ram or lash.

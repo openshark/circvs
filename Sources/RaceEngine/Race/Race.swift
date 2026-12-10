@@ -5,6 +5,8 @@ public struct RaceChariot: Codable, Sendable, Hashable {
         case flipped
         /// 10.3: crossed the finish line and left the track.
         case finished
+        /// 15: the car is wrecked; the team runs on alone.
+        case runaway
     }
 
     public var faction: Faction
@@ -28,6 +30,26 @@ public struct RaceChariot: Codable, Sendable, Hashable {
     public var cornersEntered = 0
     /// 10.3, 10.4: MFs left on crossing the finish line.
     public var finishRemaining: Int?
+    /// 16.1: the driver is dragged behind a runaway team, in the car square.
+    public var dragging: Bool?
+    /// 16.2, 16.3: rolled once the phase the chariot flipped in is over.
+    public var pendingDrag: DragCheck?
+}
+
+public struct DragCheck: Codable, Sendable, Hashable {
+    public var cutLoose: Bool
+    public var moved: Bool
+    public var turn: Int?
+    /// Car squares the driver was dragged through since the flip, for where he comes free (16.2).
+    public var trail: [SquareID]?
+}
+
+/// 17: a driver who cut himself free, on foot on the track.
+public struct FootDriver: Codable, Sendable, Hashable {
+    public var faction: Faction
+    public var square: SquareID
+    /// 17.1: first moves at the end of the turn after the one he came free in.
+    public var movesFrom: Int
 }
 
 /// Combat effects on the chariot's coming movement phase (9.3.1.1, 9.4.1, 9.4.3 M, 9.6.3).
@@ -52,6 +74,8 @@ public enum FlipCause: String, Codable, Sendable {
     case cornerStrain, wall, exhaustedInCorner, wheel, driverDown
     /// 13.1: pulled from the car by the whip; a runaway team until rule 16 is built.
     case pulledOut
+    /// 14.2: stopped on a wreck, or 14.3: the jump went wrong.
+    case wreck
     /// 28.3: horses lashed from the front reared up.
     case reared
 }
@@ -128,6 +152,12 @@ public struct MovementPhase: Codable, Sendable, Hashable {
     /// Announced and waiting for the defender's choice (9.3).
     public var pendingAttack: Attack?
     public var cuttingFree = false
+    /// 14.2: the wreck square the team entered this phase and has not yet cleared.
+    public var wreckUnder: SquareID?
+    /// 14.2: the team just cleared this wreck; the jump is rolled before the next step.
+    public var pendingJump: SquareID?
+    /// 17.4: ran down a driver on foot; the MFs lost are rolled before the next step.
+    public var pendingRunDown: Bool?
 
     /// MFs this phase will actually use: the strain chart compares this with the safe speed.
     public var speed: Int { used + remaining }
@@ -164,6 +194,19 @@ public enum RaceEvent: Codable, Sendable, Hashable {
     case criticalHit(Faction, roll: Int, result: CriticalHit)
     /// 13.1 roll 12: two dice plus unmarked driver hits each; the higher pulls the other out, a tie pulls nobody.
     case whipTangle(Faction, attackerTotal: Int, defenderTotal: Int, pulledOut: Faction?)
+    case wreckLanded(Faction, roll: Int, square: SquareID, on: Faction?)
+    case wreckJump(Faction, enduranceRoll: Int, enduranceLost: Int, roll: Int, total: Int, result: WreckJumpResult)
+    case cutLoose(Faction, roll: Int, total: Int, freed: Bool)
+    case dragged(Faction, roll: Int, hits: Int)
+    case driverKilled(Faction, overWreck: Bool)
+    case teamLeft(Faction)
+    case draggedRam(Faction, roll: Int, points: Int)
+    case teamDown(Faction)
+    case onFoot(Faction, square: SquareID)
+    case ranForCover(Faction, path: [SquareID])
+    case climbedWall(Faction, roll: Int, escaped: Bool)
+    case ranDown(Faction, driver: Faction)
+    case runDownLoss(Faction, roll: Int, now: Int)
     case whipGrabbed(Faction, keptBy: Faction?)
     case carRam(Faction, total: Int, result: CarDamage)
     case wheelDamaged(Faction, left: Bool, roll: Int, points: Int)
@@ -195,6 +238,7 @@ public struct Race: Codable, Sendable {
     public enum Failure: Error, Equatable {
         case notYourFaction(Faction)
         case wrongStage
+        case wreckJumpPending
         case speedOutOfRange(max: Int)
         case alreadyOrdered(Faction)
         case cannotStrain
@@ -217,6 +261,14 @@ public struct Race: Codable, Sendable {
     public let track: Track
     public var ruleset = Ruleset.standard
     public internal(set) var chariots: [RaceChariot]
+    public internal(set) var wrecks: [Wreck] = []
+    /// 12.1: flipped this phase, landing when it ends.
+    var fallingWrecks: [Wreck] = []
+    /// 12.4: chariots a wreck fell onto, due a jump at the start of their move.
+    var landedOn: Set<Faction> = []
+    public internal(set) var footDrivers: [FootDriver] = []
+    /// 17.6: drivers on foot move once this turn's chariots have all moved.
+    var footMovesDue: Int?
     public private(set) var turn = 1
     public internal(set) var stage = Stage.orders
     public private(set) var order: [Faction] = []
@@ -254,7 +306,7 @@ public struct Race: Codable, Sendable {
 
     // Saved races name their track instead of embedding it.
     private enum CodingKeys: String, CodingKey {
-        case trackID, ruleset, chariots, turn, stage, order, markers, events, eventDice, pendingDice, finalTurn, orders, turnStart, lineUp
+        case trackID, ruleset, chariots, wrecks, fallingWrecks, landedOn, footDrivers, footMovesDue, turn, stage, order, markers, events, eventDice, pendingDice, finalTurn, orders, turnStart, lineUp
     }
 
     public enum DecodingFailure: Error { case unknownTrack(String) }
@@ -266,6 +318,11 @@ public struct Race: Codable, Sendable {
         self.track = track
         ruleset = try c.decodeIfPresent(Ruleset.self, forKey: .ruleset) ?? .standard
         chariots = try c.decode([RaceChariot].self, forKey: .chariots)
+        wrecks = try c.decodeIfPresent([Wreck].self, forKey: .wrecks) ?? []
+        fallingWrecks = try c.decodeIfPresent([Wreck].self, forKey: .fallingWrecks) ?? []
+        landedOn = try c.decodeIfPresent(Set<Faction>.self, forKey: .landedOn) ?? []
+        footDrivers = try c.decodeIfPresent([FootDriver].self, forKey: .footDrivers) ?? []
+        footMovesDue = try c.decodeIfPresent(Int.self, forKey: .footMovesDue)
         turn = try c.decode(Int.self, forKey: .turn)
         stage = try c.decode(Stage.self, forKey: .stage)
         order = try c.decode([Faction].self, forKey: .order)
@@ -284,6 +341,11 @@ public struct Race: Codable, Sendable {
         try c.encode(track.id, forKey: .trackID)
         try c.encode(ruleset, forKey: .ruleset)
         try c.encode(chariots, forKey: .chariots)
+        try c.encode(wrecks, forKey: .wrecks)
+        try c.encode(fallingWrecks, forKey: .fallingWrecks)
+        try c.encode(landedOn, forKey: .landedOn)
+        try c.encode(footDrivers, forKey: .footDrivers)
+        try c.encodeIfPresent(footMovesDue, forKey: .footMovesDue)
         try c.encode(turn, forKey: .turn)
         try c.encode(stage, forKey: .stage)
         try c.encode(order, forKey: .order)
@@ -314,6 +376,10 @@ public struct Race: Codable, Sendable {
     }
 
     public var racing: [RaceChariot] { chariots.filter { $0.status == .racing } }
+    /// Racing chariots and runaway teams (15): both are drawn for and take up squares.
+    public var onTrack: [RaceChariot] { chariots.filter { $0.status == .racing || $0.status == .runaway } }
+    /// Ruling: the race goes on while a driver can still finish, even one being dragged (16.4).
+    var contenders: [RaceChariot] { chariots.filter { $0.status == .racing || ($0.status == .runaway && $0.dragging == true) } }
 
     // MARK: Orders
 
@@ -341,8 +407,9 @@ public struct Race: Codable, Sendable {
     /// 5.2: once every Turn Speed is in, draw the movement order from the cup.
     public mutating func startTurnIfReady(dice: inout some Dice) {
         guard stage == .orders, awaitingOrders.isEmpty else { return }
-        order = dice.shuffled(racing.map(\.faction))
-        turnStart = Dictionary(uniqueKeysWithValues: racing.map { ($0.faction, $0.team) })
+        landFallingWrecks(dice: &dice)
+        order = dice.shuffled(onTrack.map(\.faction))
+        turnStart = Dictionary(uniqueKeysWithValues: onTrack.map { ($0.faction, $0.team) })
         events.append(.turnStarted(turn: turn, order: order))
         stage = order.isEmpty ? .orders : .awaitingStart(order[0])
     }
@@ -358,14 +425,19 @@ public struct Race: Codable, Sendable {
     /// 6.5.2.1: whip in hand and endurance left, too.
     public func canStrain(_ faction: Faction) -> Bool {
         let s = chariot(faction).stats
-        return s.driver.hasWhip && s.team.endurance > 0 && !isStrainBanned(faction)
+        return chariot(faction).status == .racing && s.driver.hasWhip && s.team.endurance > 0 && !isStrainBanned(faction)
     }
 
     /// Straining is announced before any die is seen (6.5.2.2, first-turn special rule).
     /// `boost`: take the MF a held-off lash offers (9.4.1).
     public mutating func beginMove(strain: Bool, boost: Bool = false, dice: inout some Dice) throws {
         guard case .awaitingStart(let faction) = stage else { throw Failure.wrongStage }
+        landFallingWrecks(dice: &dice)
         let i = index(of: faction)
+        if chariots[i].status == .runaway {
+            runawayPhase(i, dice: &dice)
+            return
+        }
         let cutting = chariots[i].stats.team.hasDeadHorse
         if strain, cutting || !canStrain(faction) { throw Failure.cannotStrain }
         // 9.5.1, 9.4.3: injuries since the order was written cap it.
@@ -399,6 +471,8 @@ public struct Race: Codable, Sendable {
         }
         phase.remaining = phase.totalSpeed
         stage = .moving(phase)
+        // 12.4: a wreck that fell onto this chariot is jumped before it moves.
+        if landedOn.remove(faction) != nil, runOverWreck(i, dice: &dice) == .flip { return }
         // 7.4.1: a damaged wheel is checked before a phase of 14 or more MFs.
         if phase.totalSpeed >= 14, !wheelChecks(i, dice: &dice) { return }
         finishIfDone()
@@ -439,7 +513,10 @@ public struct Race: Codable, Sendable {
 
     func occupant(_ id: SquareID, ignoring faction: Faction? = nil) -> Faction? {
         let cell = track.cell(id)
-        return racing.first { $0.faction != faction && (track.cell($0.team) == cell || track.cell($0.car) == cell) }?.faction
+        // 16.5: a dragged driver doesn't hold his square; a team may come onto it to ram him.
+        return onTrack.first {
+            $0.faction != faction && (track.cell($0.team) == cell || ($0.status == .racing && track.cell($0.car) == cell))
+        }?.faction
     }
 
     func isOccupied(_ id: SquareID, ignoring faction: Faction? = nil) -> Bool {
@@ -513,6 +590,7 @@ public struct Race: Codable, Sendable {
     public func check(_ action: MoveAction) -> Failure? {
         guard let phase = currentPhase else { return .wrongStage }
         if phase.pendingCheck != nil { return .strainCheckPending }
+        if phase.pendingJump != nil || phase.pendingRunDown == true { return .wreckJumpPending }
         if phase.pendingAttack != nil { return .attackPending }
         guard action.cost > 0, action.cost <= phase.remaining else { return .notEnoughMovement }
         let c = chariot(phase.faction)
@@ -591,6 +669,17 @@ public struct Race: Codable, Sendable {
         var trial = self
         for (n, action) in path.enumerated() {
             try trial.perform(action)
+            if trial.currentPhase?.pendingJump != nil, trial.resolveWreckJump(dice: &dice) != .none, n < path.count - 1 {
+                self = trial
+                return CommitOutcome(applied: n + 1, interrupted: true)
+            }
+            if trial.currentPhase?.pendingRunDown == true {
+                trial.resolveRunDown(dice: &dice)
+                if n < path.count - 1 {
+                    self = trial
+                    return CommitOutcome(applied: n + 1, interrupted: true)
+                }
+            }
             if trial.currentPhase?.pendingCheck != nil {
                 let result = trial.resolveStrainCheck(dice: &dice)
                 if result != .none, n < path.count - 1 {
@@ -608,6 +697,12 @@ public struct Race: Codable, Sendable {
         guard var phase = currentPhase, case .success(let (team, car)) = landing(action, for: chariot(phase.faction))
         else { return }
         let i = index(of: phase.faction)
+        if let under = phase.wreckUnder, track.cell(team) != track.cell(under) {
+            phase.wreckUnder = nil
+            phase.pendingJump = under
+        }
+        if let wreck = wreck(at: team), track.cell(team) != track.cell(chariots[i].team) { phase.wreckUnder = wreck.square }
+        if runDown(at: team, by: phase.faction) { phase.pendingRunDown = true }
         chariots[i].team = team
         chariots[i].car = car
         phase.remaining -= action.cost
@@ -645,6 +740,12 @@ public struct Race: Codable, Sendable {
 
     /// Preview only: record the check without rolling, as if it came up "no effect".
     public mutating func skipPendingCheck() {
+        if var phase = currentPhase, phase.pendingJump != nil || phase.pendingRunDown == true {
+            phase.pendingJump = nil
+            phase.pendingRunDown = nil
+            stage = .moving(phase)
+            finishIfDone()
+        }
         guard var phase = currentPhase, let check = phase.pendingCheck else { return }
         phase.pendingCheck = nil
         stage = .moving(phase)
@@ -820,13 +921,26 @@ public struct Race: Codable, Sendable {
         guard chariots[i].status == .racing else { return }
         chariots[i].status = .flipped
         events.append(.flipped(chariots[i].faction, cause))
+        if ruleset == .advanced {
+            fallingWrecks.append(Wreck(faction: chariots[i].faction, square: chariots[i].car))
+            becomeRunaway(i)
+            // 15.1: the team completes the flipped chariot's move.
+            if let phase = currentPhase, phase.faction == chariots[i].faction, chariots[i].status == .runaway {
+                stage = .awaitingStart(phase.faction)
+                let moved = runaway(i, mfs: phase.remaining)
+                if moved > 0 { chariots[i].pendingDrag?.moved = true }
+                endPhase(phase.faction)
+                return
+            }
+        }
         if let phase = currentPhase, phase.faction == chariots[i].faction { endPhase(phase.faction) }
     }
 
     /// 6.2.2: every MF must be spent. 6.7.4: a chariot that can neither move nor brake loses
     /// its remaining endurance and, if blocked, takes an involuntary ram from the chariot ahead.
     mutating func finishIfDone() {
-        guard var phase = currentPhase, phase.pendingCheck == nil, phase.pendingAttack == nil else { return }
+        guard var phase = currentPhase, phase.pendingCheck == nil, phase.pendingJump == nil, phase.pendingRunDown != true,
+              phase.pendingAttack == nil else { return }
         if phase.remaining > 0 {
             guard legalActions().isEmpty else { return }
             let i = index(of: phase.faction)
@@ -835,11 +949,15 @@ public struct Race: Codable, Sendable {
             loseEndurance(i, lost)
             phase.remaining = 0
             stage = .moving(phase)
-            if let ahead = occupant(track.square(chariots[i].team).next, ignoring: phase.faction) {
+            if let ahead = occupant(track.square(chariots[i].team).next, ignoring: phase.faction), chariot(ahead).status == .racing {
                 announceInvoluntary(Attack(attacker: ahead, defender: phase.faction, kind: .ram, target: .team,
                                            side: .outside, involuntary: true, fromAhead: true))
                 return
             }
+        }
+        if phase.wreckUnder != nil {
+            flip(index(of: phase.faction), .wreck)
+            return
         }
         endPhase(phase.faction)
     }
@@ -853,7 +971,8 @@ public struct Race: Codable, Sendable {
         chariots[i].cornersEntered += 1
         let n = chariots[i].cornersEntered
         let removed = LapMarkers.total - markers.eggs - markers.dolphins
-        if n > removed {
+        // Ruling: a team with no driver behind it takes no marker and cannot start the final turn.
+        if n > removed, c.status == .racing || c.dragging == true {
             let egg = n % 2 == 0
             if egg { markers.eggs -= 1 } else { markers.dolphins -= 1 }
             events.append(.markerRemoved(c.faction, egg: egg, eggs: markers.eggs, dolphins: markers.dolphins))
@@ -863,6 +982,11 @@ public struct Race: Codable, Sendable {
             }
         }
         guard n == LapMarkers.total else { return false }
+        if c.status == .runaway, c.dragging != true {
+            chariots[i].status = .flipped
+            events.append(.teamLeft(c.faction))
+            return true
+        }
         let remaining = currentPhase.flatMap { $0.faction == c.faction ? $0.remaining : nil } ?? 0
         chariots[i].status = .finished
         chariots[i].finishRemaining = remaining
@@ -895,7 +1019,7 @@ public struct Race: Codable, Sendable {
         if let phase = currentPhase, phase.faction == faction { chariots[index(of: faction)].lastSpeed = phase.used }
         events.append(.phaseEnded(faction))
         let next = (order.firstIndex(of: faction) ?? order.count) + 1
-        if let mover = order.dropFirst(next).first(where: { chariot($0).status == .racing }) {
+        if let mover = order.dropFirst(next).first(where: { [.racing, .runaway].contains(chariot($0).status) }) {
             stage = .awaitingStart(mover)
         } else {
             startNextTurn()
@@ -904,11 +1028,12 @@ public struct Race: Codable, Sendable {
 
     /// 7.3.5.4: CDM recovers by one a turn. 8.4.3: an exhausted team loses one speed a turn.
     private mutating func startNextTurn() {
-        if finalTurn != nil || racing.isEmpty {
+        if finalTurn != nil || contenders.isEmpty {
             stage = .over
             events.append(.raceOver(standings: standings))
             return
         }
+        if !footDrivers.isEmpty { footMovesDue = turn }
         turn += 1
         orders = [:]
         order = []

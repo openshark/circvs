@@ -21,7 +21,16 @@ const CAUSE = {
   driverDown: "lost its driver and flipped",
   reared: "was flipped by its rearing horses",
   pulledOut: "lost its driver to the whip and flipped",
+  wreck: "came to grief on a wreck and flipped",
 };
+
+const WRECK_LANDING = {
+  2: "1 lane left, 3 forward", 3: "2 lanes right, 5 forward", 4: "where it flipped", 5: "2 forward", 6: "1 forward",
+  7: "1 lane right, 3 forward", 8: "1 lane left, 1 forward", 9: "1 lane right, 4 forward", 10: "3 lanes right, 2 forward",
+  11: "4 lanes right, 6 forward", 12: "3 lanes left, 4 forward",
+};
+
+const WRECK_JUMP = { none: "clears it safely", jostle: "driver jostled", carDamaged: "car damaged", flip: "flips" };
 
 const CRITICAL = {
   pulledOut: "pulled out of the car by the whip; the attacker loses the whip",
@@ -92,6 +101,20 @@ export function describe(event) {
     case "movementLoss": return `${f} loses ${p.roll} speed next move`;
     case "wounded": return `${f}'s driver wounded, ${p.hitsLeft} hits left, modifier ${p.modifier}`;
     case "criticalHit": return `${f}: critical hit (13.1), rolled ${p.roll}: ${CRITICAL[p.result]}`;
+    case "cutLoose": return `${f}'s driver tries to cut loose (16.2): 2 dice ${p.roll} − modifier = ${p.total}, ${p.freed ? "free of the team" : "still dragged"}`;
+    case "dragged": return `${f}'s driver is dragged (16.3): rolled ${p.roll}, ${p.hits} hit${p.hits === 1 ? "" : "s"}`;
+    case "driverKilled": return `${f}'s driver is killed${p.overWreck ? " dragged over a wreck (16.6)" : " by the dragging (16.3)"}`;
+    case "onFoot": return `${f}'s driver is on his feet and will run for cover (17)`;
+    case "ranForCover": return `${f}'s driver runs ${p.path.length} square${p.path.length === 1 ? "" : "s"} for the wall (17.2)`;
+    case "climbedWall": return `${f}'s driver tries the wall (17.3): rolled ${p.roll}, ${p.escaped ? "over and safe" : "falls back"}`;
+    case "ranDown": return `${f} runs down ${p.driver}'s driver, who is killed (17.4)`;
+    case "runDownLoss": return `${f} loses ${p.roll} MF hitting the driver${p.roll > p.now ? `, ${p.roll - p.now} of them off next turn's speed` : ""}`;
+    case "draggedRam": return `${f}'s dragged driver is rammed (16.5): rolled ${p.roll}, ${p.points} wheel damage taken as ${2 * p.points} hit${p.points === 0 ? "s" : ""}`;
+    case "teamDown": return `${f}'s runaway team is stopped by a dead horse and is a wreck now, jumped at +3 (15.2.5)`;
+    case "teamLeft": return `${f}'s runaway team leaves the track with no driver`;
+    case "wreckLanded": return `${f}'s wreck lands (12.2), rolled ${p.roll}: ${WRECK_LANDING[p.roll] ?? ""}${p.on ? `, on top of ${p.on}` : ""}`;
+    case "wreckJump": return `${f} runs over a wreck (14): −${p.enduranceLost} endurance of ${p.enduranceRoll}, `
+      + `3 dice ${p.roll} − CDM${p.enduranceRoll > p.enduranceLost ? ` + ${p.enduranceRoll - p.enduranceLost} unpaid` : ""} = ${p.total}: ${WRECK_JUMP[p.result]}`;
     case "whipTangle": return `Whip tangle: 2 dice + driver hits left, ${f} ${p.attackerTotal} against ${p.defenderTotal}: `
       + `${p.pulledOut ? `${p.pulledOut} is pulled out` : "a tie, nobody falls"}; ${f} loses the whip`;
     case "whipGrabbed": return `${f} loses the whip${p.keptBy ? `, ${p.keptBy} keeps it` : ""}`;
@@ -125,6 +148,11 @@ export function brief(event) {
     case "lashedDriver": return `${f} driver ${p.attackerTotal}–${p.defenderTotal}: ${LASH[p.result]}`;
     case "wounded": return `${f} driver wounded, ${p.hitsLeft} hits left`;
     case "criticalHit": return `${f} critical: ${CRITICAL[p.result].split(",")[0]}`;
+    case "wreckJump": return `${f} wreck jump: ${WRECK_JUMP[p.result]}`;
+    case "cutLoose": return `${f} driver ${p.freed ? "cut loose" : "still dragged"}`;
+    case "driverKilled": return `${f} driver killed`;
+    case "ranDown": return `${f} ran down ${p.driver}'s driver`;
+    case "climbedWall": return p.escaped ? `${f} driver over the wall` : `${f} driver fell back`;
     case "whipTangle": return p.pulledOut ? `${p.pulledOut} pulled out` : "whip tangle: tie";
     case "whipGrabbed": return `${f} loses the whip`;
     case "carRam": return `cars: ${CAR[p.result]}`;

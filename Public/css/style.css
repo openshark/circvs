@@ -445,3 +445,7 @@ body.show-markers #board .marker { display: inline; }
 #settings .submenu[open] summary::after { content: " ▾"; }
 #settings .submenu .sub { display: grid; gap: 0.4rem; padding: 0.4rem 0 0 0.8rem; }
 #panel .home .account-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+#board .wreck { opacity: 0.8; filter: grayscale(0.7); }
+#board .dragged { transform-box: fill-box; }
+#board .dragged svg, #board .dragged > * { opacity: 0.9; }
+#board .on-foot { opacity: 0.95; }

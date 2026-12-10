@@ -63,6 +63,17 @@ extension Race {
         else { return [] }
         let kinds: [AttackKind] = a.stats.driver.hasWhip ? [.lash, .ram] : [.ram]
         var options: [AttackOption] = []
+        for d in onTrack where d.faction != a.faction && d.status == .runaway {
+            // 16.5: the only attack a team makes, from the dragged driver's own square.
+            if d.dragging == true, track.cell(a.team) == track.cell(d.car) {
+                options.append(AttackOption(defender: d.faction, target: .car, side: .outside, kinds: [.ram]))
+            }
+            // 15.2.5: only the team, by lash or ram.
+            let relation = track.relation(of: a.car, to: d.team)
+            guard relation == .parallel || relation == .partiallyAhead else { continue }
+            let side: Track.Side = track.square(a.car).lane < track.square(d.team).lane ? .inside : .outside
+            options.append(AttackOption(defender: d.faction, target: .team, side: side, kinds: kinds))
+        }
         for d in racing where d.faction != a.faction {
             for (target, square) in [(AttackTarget.team, d.team), (.car, d.car)] {
                 let relation = track.relation(of: a.car, to: square)
@@ -124,6 +135,10 @@ extension Race {
     public func defenceOptions() -> [Defence] {
         guard let attack = currentPhase?.pendingAttack else { return [] }
         let d = chariot(attack.defender)
+        // 15.2.3, 16.5: a runaway is never braked; its dragged driver takes what comes.
+        if d.status == .runaway {
+            return attack.target == .car || evadeSide(d, attack) == nil ? [.hold] : [.hold, .evade]
+        }
         guard d.cutFreeTurn != turn, !d.stats.team.hasDeadHorse else { return [.hold] }
         var options: [Defence] = [.hold]
         // 28.1: no braking back into a chariot behind.
@@ -202,6 +217,8 @@ extension Race {
 
     /// 9.5.2: a chariot that must cut a horse free defends at CDM 0 unless already negative.
     func defenceModifier(_ i: Int) -> Int {
+        // 15.2.5, 16.5: no driver in charge.
+        if chariots[i].status == .runaway { return 0 }
         let cdm = chariots[i].stats.driver.currentModifier
         return chariots[i].stats.team.hasDeadHorse ? min(cdm, 0) : cdm
     }
@@ -215,19 +232,27 @@ extension Race {
     }
 
     mutating func evade(_ i: Int, side: Track.Side, dice: inout some Dice) {
-        guard let (team, car) = evadeLanding(chariots[i], side: side) else { return }
+        guard let (team, landing) = evadeLanding(chariots[i], side: side) else { return }
+        let alone = chariots[i].status == .runaway && chariots[i].dragging != true
+        let car = alone ? team : landing
         chariots[i].team = team
         chariots[i].car = car
         chariots[i].next.speedLoss += MoveAction.laneChange(side).cost
         events.append(.evaded(chariots[i].faction, team: team, car: car))
         if passedMarker(i) { return }
-        if side == .inside { forcedInsideStrain(i, dice: &dice) }
+        // 15.2.4: a runaway has no car to strain.
+        if side == .inside, chariots[i].status == .racing { forcedInsideStrain(i, dice: &dice) }
     }
 
     // MARK: Resolving
 
     mutating func resolve(_ attack: Attack, horse: Int?, rearDamage: RearDamage? = nil, dice: inout some Dice) {
         let ai = index(of: attack.attacker), di = index(of: attack.defender)
+        if chariots[di].status == .runaway, attack.target == .car {
+            ramDraggedDriver(ai, di, dice: &dice)
+            return
+        }
+        defer { runawayDown(di) }
         switch (attack.kind, attack.target) {
         case (.lash, .team) where attack.approach == .front: lashFront(ai, di, attack, dice: &dice)
         case (.lash, .team): lashTeam(ai, di, attack, dice: &dice)

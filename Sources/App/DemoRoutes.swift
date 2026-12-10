@@ -34,6 +34,8 @@ struct RaceView: Content {
     var order: [Faction]
     var awaitingOrders: [Faction]
     var chariots: [RaceChariot]
+    var wrecks: [Wreck]
+    var footDrivers: [FootDriver]
     var phase: MovementPhase?
     var canStrain: Bool
     var options: [MoveOption]
@@ -73,6 +75,8 @@ struct RaceView: Content {
         lineUp = Dictionary(uniqueKeysWithValues: race.lineUp.map { ($0.key.rawValue, $0.value) })
         written = Dictionary(uniqueKeysWithValues: race.chariots.compactMap { c in race.writtenSpeed(c.faction).map { (c.faction.rawValue, $0) } })
         chariots = race.chariots
+        wrecks = race.wrecks
+        footDrivers = race.footDrivers
         phase = race.currentPhase
         if case .awaitingStart(let f) = race.stage { canStrain = race.canStrain(f) } else { canStrain = false }
         options = race.options()
