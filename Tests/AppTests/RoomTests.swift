@@ -1,5 +1,5 @@
 @testable import App
-import RaceEngine
+@testable import RaceEngine
 import Testing
 import VaporTesting
 
@@ -202,6 +202,47 @@ struct Empty: Encodable {}
             #expect(try await RaceRecord.find(room.code, on: app.db)?.status == "stopped")
             #expect(try await store.load(.room).map(\.0) == [room.code])
             #expect(try await RoomRegistry(store: store, directory: directory).restore() == 0)
+        } catch {
+            try await app.asyncShutdown()
+            throw error
+        }
+        try await app.asyncShutdown()
+    }
+
+    @Test func theHostStartsOneRematchWithTheSamePlayersAndRules() async throws {
+        let app = try await Application.make(.testing)
+        do {
+            try await configure(app)
+            let store = RaceStore(db: app.db), directory = RaceDirectory(db: app.db)
+            let players = [Player(name: "Ann"), Player(name: "Bo")]
+            for p in players { try await p.create(on: app.db) }
+            let ann = players[0].id!.uuidString, bo = players[1].id!.uuidString
+            let rules = RaceRules(undo: false, teams: .oneEach)
+            let registry = RoomRegistry(store: store, directory: directory)
+            let room = try await registry.create(track: Tracks.oval, host: Member(id: ann, name: "Ann"), seats: 3, rules: rules)
+            try await registry.join(room, Member(id: bo, name: "Bo"))
+            try await room.start(by: ann)
+            await #expect(throws: Abort.self) { try await registry.rematch(room, by: ann) }
+
+            let prep = Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1)
+            for e in try #require(await room.view(for: ann, since: nil).setup).entrants {
+                try await room.prepare(prep, for: e.faction, by: e.owner)
+            }
+            await store.flush()
+            var saved = try JSONDecoder().decode(Room.Snapshot.self, from: try #require(try await store.load(.room).first).1)
+            guard case .racing(var race) = saved.phase else { Issue.record("not racing"); return }
+            race.stage = .over
+            saved.phase = .racing(race)
+            let finished = try Room(saved, store: nil)
+
+            await #expect(throws: Abort.self) { try await registry.rematch(finished, by: bo) }
+            let next = try await registry.rematch(finished, by: ann)
+            let view = await next.view(for: ann, since: nil)
+            #expect(view.phase == .lobby && view.host == ann && view.seats == 3 && view.rules == rules)
+            #expect(view.members.map(\.id) == [ann, bo])
+            #expect(await finished.view(for: bo, since: nil).rematch == next.code)
+            #expect(try await registry.rematch(finished, by: ann).code == next.code)
+            #expect(try await directory.current(bo) == next.code)
         } catch {
             try await app.asyncShutdown()
             throw error

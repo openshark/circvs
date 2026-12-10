@@ -1,7 +1,7 @@
 import { api } from "./api.js";
 import { renderHostSetup, TEAMS } from "./hostsetup.js";
 
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 
 const ago = (iso) => {

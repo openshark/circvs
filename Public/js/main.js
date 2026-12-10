@@ -5,7 +5,7 @@ import { MovePlotter } from "./plotter.js";
 import { resultCard, attackLine, loadTables, allCharts } from "./events.js";
 import { raceLog } from "./racelog.js";
 import { playDice, initDicePreview } from "./dice.js";
-import { renderHome, renderLobby, renderSetup } from "./lobby.js";
+import { renderHome, renderLobby, renderSetup, esc } from "./lobby.js";
 import { replaySteps, replay } from "./rewind.js";
 import { initSettings } from "./settings.js";
 import { zoomable } from "./zoom.js";
@@ -224,7 +224,17 @@ function renderOver(view) {
   panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Race over</h2>
     <ol class="standings">${rows}</ol>
     <p class="hint">Finishers by MFs left at the line, then draw order (10.4, 10.5); the rest by distance covered.</p>
-    ${online() ? `<a class="button" href="/lobby">Back to lobby</a>` : ""}</div>`;
+    ${online() ? rematchControls() : ""}</div>`;
+  panel.querySelector("#rematch")?.addEventListener("click", () =>
+    api.rematch().then((next) => { location.href = `/r/${next.code}`; }).catch(fail));
+}
+
+function rematchControls() {
+  const back = `<a class="button" href="/lobby">Back to lobby</a>`;
+  if (room.rematch) return `<p class="hint">${room.host === me.id ? "You" : esc(names[room.host] ?? "The host")} started a rematch.</p>
+    <a class="button" href="/r/${room.rematch}">Go to the rematch</a> ${back}`;
+  if (room.host !== me.id) return back;
+  return `<button type="button" id="rematch" title="Same track, seats and rules; everyone here joins the new race">Rematch</button> ${back}`;
 }
 
 function raceState(view) {

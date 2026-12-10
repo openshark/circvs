@@ -26,6 +26,7 @@ export const api = {
   cancel: () => call("POST", `${base}/cancel`, {}),
   stopRace: (code) => call("POST", `/api/rooms/${code}/stop`, {}),
   start: () => call("POST", `${base}/start`, {}),
+  rematch: () => call("POST", `${base}/rematch`, {}),
   prepare: (faction, preparation) => call("POST", `${base}/prepare`, { faction, preparation }),
   race: () => call("GET", base),
   newRace: () => call("POST", base),
