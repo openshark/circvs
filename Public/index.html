@@ -21,7 +21,15 @@
     </details>
   </header>
   <main>
-    <svg id="board" role="img" aria-label="Race track"></svg>
+    <div id="board-wrap">
+      <svg id="board" role="img" aria-label="Race track"></svg>
+      <div class="zoom" role="group" aria-label="Board zoom">
+        <button type="button" data-zoom="in" title="Zoom in (+, or pinch)">+</button>
+        <button type="button" data-zoom="out" title="Zoom out (−)">−</button>
+        <button type="button" data-zoom="follow" title="Zoom to the chariot moving now (F)">Mover</button>
+        <button type="button" data-zoom="reset" title="Whole track (0)">Fit</button>
+      </div>
+    </div>
     <section id="panel" aria-live="polite"></section>
     <table id="roster" aria-label="Chariots"></table>
   </main>

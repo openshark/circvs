@@ -8,6 +8,7 @@ import { playDice } from "./dice.js";
 import { renderHome, renderLobby, renderSetup } from "./lobby.js";
 import { replaySteps, replay } from "./rewind.js";
 import { initSettings } from "./settings.js";
+import { zoomable } from "./zoom.js";
 
 initSettings(document.getElementById("settings"));
 
@@ -16,6 +17,7 @@ const board = document.getElementById("board");
 const panel = document.getElementById("panel");
 const roster = document.getElementById("roster");
 const rewindBar = document.getElementById("rewind");
+const zoom = zoomable(board, document.querySelector("#board-wrap .zoom"));
 new MutationObserver(() => playDice(panel)).observe(panel, { childList: true, subtree: true });
 
 let track;
@@ -340,6 +342,7 @@ function listen(code) {
 try {
   [track] = await Promise.all([api.track("oval"), loadTables()]);
   drawTrack(board, track);
+  zoom.reset();
   const newRace = document.getElementById("new-race");
   const path = location.pathname;
   const code = path.match(/^\/r\/([A-Za-z0-9]+)/)?.[1]?.toUpperCase();
