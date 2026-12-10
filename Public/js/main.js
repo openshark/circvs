@@ -85,7 +85,7 @@ panel.addEventListener("click", (e) => {
 });
 
 function show(view) {
-  const active = view.phase?.pendingAttack?.defender ?? view.stage.faction;
+  const active = (view.phase?.pendingAttack ?? view.wreckRam)?.defender ?? view.stage.faction;
   for (const c of view.chariots) {
     c.ownerName = names[c.owner] ?? c.owner;
     c.active = c.faction === active;
@@ -187,8 +187,7 @@ function renderRunawayStart(view, c) {
   panel.querySelector("#go").addEventListener("click", () => api.begin(false, false).then(refresh).catch(fail));
 }
 
-function renderDefence(view) {
-  const a = view.phase.pendingAttack;
+function renderDefence(view, a) {
   if (!mine(view, a.defender)) return waiting(view, a.defender, "defends");
   const d = view.chariots.find((x) => x.faction === a.defender);
   const pick = a.fromAhead
@@ -204,7 +203,8 @@ function renderDefence(view) {
   };
   panel.innerHTML = top(view, a.defender) + `<div class="controls"><h2 class="faction-${a.defender}"><span class="swatch"></span>${a.defender} defends</h2>
     <p>${attackLine(a)}.</p>
-    <p class="hint">Brake or evade needs 2 dice + CDM at least equal to the attacker's (9.3.2).${a.approach === "rear" ? " From behind: no braking, and evading rolls at −2 (28.1)." : ""}</p>
+    <p class="hint">${a.fromWreck ? "Brake or evade needs 2 dice + CDM at least equal to the wreck's 2 dice, which have no driver modifier (12.4). Staying on the wreck means jumping it at the start of your move."
+      : `Brake or evade needs 2 dice + CDM at least equal to the attacker's (9.3.2).${a.approach === "rear" ? " From behind: no braking, and evading rolls at −2 (28.1)." : ""}`}</p>
     ${pick}
     <div class="actions">${view.defenceOptions.map((o) =>
       `<button type="button" data-defence="${o}" title="${help[o]}">${o[0].toUpperCase() + o.slice(1)}</button>`).join("")}</div></div>`;
@@ -264,7 +264,7 @@ function raceState(view) {
 
 /// What the race waits on from this player, and a key that changes with each new ask.
 function waitingOnMe(view) {
-  const defender = view.phase?.pendingAttack?.defender;
+  const defender = (view.phase?.pendingAttack ?? view.wreckRam)?.defender;
   if (defender) return mine(view, defender) ? ["defence", `d${view.eventCount}`] : [null];
   if (view.stage.kind === "orders") {
     return view.awaitingOrders.some((f) => mine(view, f)) ? ["Turn Speeds", `o${view.turn}`] : [null];
@@ -302,9 +302,10 @@ async function refresh(view) {
   show(view);
   status.textContent = `${room ? `Race ${room.code} · ` : ""}${track.name} · turn ${view.turn} · ${raceState(view)}`;
   if (view.stage.kind === "over") renderOver(view);
+  else if (view.wreckRam) renderDefence(view, view.wreckRam);
   else if (view.stage.kind === "orders") renderOrders(view);
   else if (view.stage.kind === "awaitingStart") renderAwaitingStart(view);
-  else if (view.phase.pendingAttack) renderDefence(view);
+  else if (view.phase.pendingAttack) renderDefence(view, view.phase.pendingAttack);
   else if (!mine(view, view.stage.faction)) waiting(view, view.stage.faction, "moving");
   else plotter = new MovePlotter({ board, panel, track, view, show, top, onCommitted: refresh, onError: fail });
 }

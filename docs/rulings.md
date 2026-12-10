@@ -119,7 +119,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - A wreck lands (12.2) just before the next roll that needs it, which is the next mover's start or the next turn's draw. Nothing can happen in between.
 - Lane shifts on the wreck chart are the driver's left and right. On a track that loops the other way round, left and right swap with inside and outside.
 - Running over a wreck (14.2): the endurance die is paid as far as the team can; the rest is added to the jump roll. 14.3 lists 11 as car damaged and 17 as a flip, so 12–16 are read as car damaged too.
-- A wreck that lands on a chariot makes it jump at the start of its next move (12.4). The falling-wreck ram is not built yet.
+- A wreck landing on a chariot rams its team or car (12.4) before anything else happens. The wreck rolls 2 dice with no modifier against a brake or evade. A chariot still on the wreck at the start of its move jumps it. On the team, the defender picks the horse, as the wreck falls from above.
 - A team that ends its move on a wreck square flips (14.2). A car passing over a wreck behind its team is not checked.
 - Runaway teams (15) move by themselves when drawn; the owner only starts them. They run at team speed with no driver modifier. They go straight on and swerve to the outside first, then the inside, only round a chariot or wreck directly ahead.
 - A runaway that can't swerve runs over a wreck (there is no car to flip), but stops behind a chariot.
@@ -131,3 +131,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - A dragged driver doesn't block his square, so a team can come onto it to ram him (16.5).
 - A driver on foot (17) moves by himself at the end of each turn, from the turn after he came free. He runs sideways to the nearer wall, then forward along it, trying to climb at each wall square. He goes past chariots and wrecks as if they weren't there.
 - A chariot running down a driver on foot loses its die of MFs before its next step; the plotted path stops there. A runaway team that runs one down loses nothing.
+- Optional rules (27) are picked by the host and only apply in the Advanced Game.
+- First-turn acceleration (27.5) replaces the standing-start die on turn 1.
+- Critical horse hits (27.4) follow rams on the team, including a falling wreck's. A roll of 12 kills the horse.
+- A horse carcass (27.3) is left in the team's square when the dead horse is cut free. The cutting chariot never jumps it, because the jump is only made on entering a square.

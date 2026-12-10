@@ -36,6 +36,7 @@ struct RaceView: Content {
     var chariots: [RaceChariot]
     var wrecks: [Wreck]
     var footDrivers: [FootDriver]
+    var wreckRam: Attack?
     var phase: MovementPhase?
     var canStrain: Bool
     var options: [MoveOption]
@@ -77,6 +78,7 @@ struct RaceView: Content {
         chariots = race.chariots
         wrecks = race.wrecks
         footDrivers = race.footDrivers
+        wreckRam = race.pendingWreckRam
         phase = race.currentPhase
         if case .awaitingStart(let f) = race.stage { canStrain = race.canStrain(f) } else { canStrain = false }
         options = race.options()

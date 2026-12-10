@@ -63,6 +63,7 @@ export const TARGET = { team: "horses", car: "car" };
 export const APPROACH = { rear: " from behind", front: " head-on" };
 
 export function attackLine(a) {
+  if (a.fromWreck) return `${a.attacker}'s falling wreck lands on ${a.defender}'s ${TARGET[a.target]} (12.4)`;
   const what = a.kind === "lash" && a.target === "car" ? "driver" : TARGET[a.target];
   return `${a.attacker} ${a.involuntary ? "is forced into" : a.kind === "lash" ? "lashes" : "rams"} ${a.defender}'s ${what}${APPROACH[a.approach] ?? ""}`
     + (a.involuntary ? ` (ram${a.modifierPenalty ? `, attacker CDM ${a.modifierPenalty}` : ""})` : "");
@@ -74,6 +75,9 @@ export function describe(event) {
   const f = p._0;
   switch (kind) {
     case "standingStart": return `${f}: standing start, −${p.roll}`;
+    case "acceleration": return `${f}: first-turn acceleration (27.5), 2 dice ${p.roll} − modifier: −${p.lost}`;
+    case "criticalHorseHit": return `${f}: critical horse hit (27.4) on horse ${p.horse}, rolled ${p.roll}: ${p.killed ? "horse killed" : p.extra ? `${p.extra} more hit${p.extra === 1 ? "" : "s"}` : "no more"}`;
+    case "carcass": return `${f}'s dead horse is left on the track, jumped like a wreck at −1 (27.3)`;
     case "strained": return `${f}: whipped, rolled ${p.roll}, +${p.added} MF`;
     case "cornerStrain":
       return p.roll == null ? null

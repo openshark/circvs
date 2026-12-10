@@ -380,3 +380,98 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         #expect(race.chariot(.blue).stats.driver.hitsTaken == min(2 * points, 7))
     }
 }
+
+@Suite struct FallingWreckTests {
+    /// Red flips on a wreck; a roll of 7 (one lane right, 3 forward of red's car) lands on blue's team.
+    private func falling() throws -> Race {
+        var race = try flippedRed(others: [chariot(.blue, lane: 5, at: 13)])
+        // Red's driver cuts loose (2) so only the wreck is left to land.
+        var dice = ScriptedDice([1, 1, 3, 4])
+        race.landFallingWrecks(dice: &dice)
+        return race
+    }
+
+    @Test func aWreckLandingOnAChariotRamsIt() throws {
+        let race = try falling()
+        let ram = try #require(race.pendingWreckRam)
+        #expect(ram.defender == .blue && ram.target == .team && ram.fromWreck == true)
+        #expect(race.defenceOptions().contains(.hold))
+        #expect(race.landedOn.contains(.blue))
+    }
+
+    @Test func nothingMovesUntilTheDefenceIsIn() throws {
+        var race = try falling()
+        try race.submitTurnSpeed(0, for: .blue, by: "p")
+        var order = ScriptedDice(Array(repeating: 1, count: 20))
+        race.startTurnIfReady(dice: &order)
+        #expect(race.stage == .orders)
+        // Hold: the horse injury roll.
+        var dice = ScriptedDice([2, 2] + Array(repeating: 1, count: 20))
+        try race.defend(.hold, dice: &dice)
+        #expect(race.pendingWreckRam == nil)
+        #expect(race.stage != .orders)
+    }
+
+    @Test func aSuccessfulBrakeGetsOffTheWreck() throws {
+        var race = try falling()
+        #expect(race.defenceOptions().contains(.brake))
+        // Wreck 2 against blue 12.
+        var dice = ScriptedDice([1, 1, 6, 6])
+        try race.defend(.brake, dice: &dice)
+        #expect(race.events.contains(.defended(.blue, .brake, attackerTotal: 2, defenderTotal: 12, succeeded: true)))
+        #expect(!race.onWreck(race.chariot(.blue)))
+    }
+}
+
+@Suite struct OptionalRuleTests {
+    private func race(_ optionals: Set<OptionalRule>, turn: Int = 2) -> Race {
+        var race = Race(track: oval, chariots: [chariot(.red, lane: 4, at: 10)], turn: turn)
+        race.ruleset = .advanced
+        race.optionals = optionals
+        return race
+    }
+
+    @Test func criticalHorseHitsAddHits() {
+        var r = race([.criticalHorseHits])
+        // Injury roll 2 (1 point on the chart or none), then a critical 10: two more hits.
+        var dice = ScriptedDice([1, 1, 5, 5])
+        r.injureHorse(0, horse: 0, critical: true, dice: &dice)
+        #expect(r.events.contains(.criticalHorseHit(.red, horse: 1, roll: 10, extra: 2, killed: false)))
+    }
+
+    @Test func aCriticalTwelveKillsTheHorse() {
+        var r = race([.criticalHorseHits])
+        var dice = ScriptedDice([1, 1, 6, 6])
+        r.injureHorse(0, horse: 0, critical: true, dice: &dice)
+        #expect(r.chariot(.red).stats.team.horses[0].isDead)
+    }
+
+    @Test func withoutTheRuleThereIsNoCritical() {
+        var r = race([])
+        var dice = ScriptedDice([1, 1])
+        r.injureHorse(0, horse: 0, critical: true, dice: &dice)
+        #expect(!r.events.contains { if case .criticalHorseHit = $0 { true } else { false } })
+    }
+
+    @Test func firstTurnAccelerationTakesTwoDiceLessTheModifier() throws {
+        var r = race([.firstTurnAcceleration], turn: 1)
+        try r.submitTurnSpeed(14, for: .red, by: "p")
+        var order = ScriptedDice([1])
+        r.startTurnIfReady(dice: &order)
+        var dice = ScriptedDice([4, 5])
+        try r.beginMove(strain: false, dice: &dice)
+        #expect(r.events.contains(.acceleration(.red, roll: 9, lost: 9)))
+        #expect(r.currentPhase?.turnSpeed == 5)
+    }
+
+    @Test func aDeadHorseCutFreeLeavesACarcass() throws {
+        var r = race([.horseCarcasses])
+        r.chariots[0].stats.team.horses[0].damage = r.chariots[0].stats.team.horses[0].speed
+        try r.submitTurnSpeed(10, for: .red, by: "p")
+        var order = ScriptedDice([1])
+        r.startTurnIfReady(dice: &order)
+        var dice = ScriptedDice([1, 1, 1])
+        try r.beginMove(strain: false, dice: &dice)
+        #expect(r.wrecks == [Wreck(faction: .red, square: sq(4, 10), jumpModifier: -1, carcass: true)])
+    }
+}
