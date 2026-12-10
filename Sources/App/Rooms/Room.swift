@@ -23,6 +23,12 @@ struct SetupView: Content {
     var options: [Preparation]
 }
 
+/// Rules the host fixes when creating the race.
+struct RaceRules: Content, Equatable {
+    var undo = true
+    var teams: TeamShare = .byTheBook
+}
+
 struct RoomView: Content {
     enum Phase: String, Content {
         case lobby, setup, racing
@@ -32,6 +38,7 @@ struct RoomView: Content {
     var trackID: String
     var phase: Phase
     var seats: Int
+    var rules: RaceRules
     var host: PlayerID
     var you: PlayerID
     var members: [Member]
@@ -66,15 +73,19 @@ actor Room {
         var dice: SeededDice
         var version: Int
         var created: Date
+        var rules: RaceRules?
     }
 
     let code: String
     let track: Track
     let host: PlayerID
     let seats: Int
+    let rules: RaceRules
     private(set) var members: [Member] = []
     private var phase = Phase.lobby
     private var dice: SeededDice
+    /// States before each commit of the current move that only moved the chariot; any other effect clears it.
+    private var undoable: [(race: Race, dice: SeededDice)] = []
     private(set) var version = 0
     let created: Date
     private var listeners: [UUID: @Sendable (Int) -> Void] = [:]
@@ -82,18 +93,19 @@ actor Room {
     private var lastSummary: RaceSummary?
     private var onSummary: (@Sendable (RaceSummary, Int) -> Void)?
 
-    init(code: String, track: Track, host: Member, seats: Int, seed: UInt64, store: RaceStore?) {
+    init(code: String, track: Track, host: Member, seats: Int, rules: RaceRules = RaceRules(), seed: UInt64, store: RaceStore?) {
         self.code = code
         self.track = track
         self.host = host.id
         self.seats = seats
+        self.rules = rules
         members = [host]
         dice = SeededDice(seed: seed)
         created = Date()
         self.store = store
         store?.save(code, kind: .room, version: 0, state: Snapshot(
             code: code, trackID: track.id, host: host.id, seats: seats, members: [host], phase: .lobby,
-            dice: SeededDice(seed: seed), version: 0, created: created))
+            dice: SeededDice(seed: seed), version: 0, created: created, rules: rules))
     }
 
     init(_ saved: Snapshot, store: RaceStore?) throws {
@@ -102,6 +114,7 @@ actor Room {
         self.track = track
         host = saved.host
         seats = saved.seats
+        rules = saved.rules ?? RaceRules()
         members = saved.members
         phase = saved.phase
         dice = saved.dice
@@ -112,7 +125,7 @@ actor Room {
 
     private var snapshot: Snapshot {
         Snapshot(code: code, trackID: track.id, host: host, seats: seats, members: members, phase: phase, dice: dice,
-                 version: version, created: created)
+                 version: version, created: created, rules: rules)
     }
 
     var status: Status {
@@ -133,7 +146,8 @@ actor Room {
             }
         }
         return RaceSummary(code: code, host: members.first { $0.id == host }?.name ?? "", track: track.name, seats: seats,
-                           players: members.map(\.name), status: status, turn: turn, created: created, winner: winner)
+                           players: members.map(\.name), status: status, turn: turn, created: created, winner: winner,
+                           rules: rules)
     }
 
     func isMember(_ player: PlayerID) -> Bool {
@@ -198,7 +212,7 @@ actor Room {
         guard player == host else { throw Abort(.forbidden, reason: "Only the host can start the race") }
         guard case .lobby = phase else { throw Abort(.conflict, reason: "Already started") }
         guard members.count >= 2 else { throw Abort(.conflict, reason: "Waiting for at least one more player") }
-        phase = .setup(try RaceSetup(track: track, players: members.map(\.id), dice: &dice))
+        phase = .setup(try RaceSetup(track: track, players: members.map(\.id), share: rules.teams, dice: &dice))
         changed()
     }
 
@@ -238,6 +252,7 @@ actor Room {
         var race = try race()
         let before = race.events.count
         let outcome = try body(&race)
+        undoable = []
         phase = .racing(race)
         changed()
         return RaceView(race, since: before, outcome: outcome)
@@ -279,9 +294,33 @@ actor Room {
     }
 
     func commit(_ path: [MoveAction], by player: PlayerID) throws -> RaceView {
+        let before = try race()
+        let faction = mover
+        try requireOwner(faction, player, before)
+        let saved = undoable + [(before, dice)]
+        var view = try act { race in try race.commit(path, dice: &dice) }
+        let after = try race()
+        let onlyMoved = after.events[before.events.count...].allSatisfy {
+            if case .moved = $0 { true } else { false }
+        }
+        if rules.undo, onlyMoved, case .moving(let p) = after.stage, p.faction == faction, case .moving = before.stage {
+            undoable = saved
+            view.canUndo = true
+        }
+        return view
+    }
+
+    func undo(by player: PlayerID) throws -> RaceView {
         let race = try race()
         try requireOwner(mover, player, race)
-        return try act { race in try race.commit(path, dice: &dice) }
+        guard rules.undo else { throw Abort(.forbidden, reason: "Undo is off for this race") }
+        guard let last = undoable.popLast() else { throw Abort(.conflict, reason: "Nothing to undo") }
+        phase = .racing(last.race)
+        dice = last.dice
+        changed()
+        var view = RaceView(last.race, since: last.race.events.count)
+        view.canUndo = !undoable.isEmpty
+        return view
     }
 
     func attack(_ request: AttackRequest, by player: PlayerID) throws -> RaceView {
@@ -305,7 +344,7 @@ actor Room {
     // MARK: Views
 
     func view(for player: PlayerID, since: Int?) -> RoomView {
-        var view = RoomView(code: code, trackID: track.id, phase: .lobby, seats: seats, host: host, you: player,
+        var view = RoomView(code: code, trackID: track.id, phase: .lobby, seats: seats, rules: rules, host: host, you: player,
                             members: members, version: version)
         switch phase {
         case .lobby:
@@ -323,6 +362,7 @@ actor Room {
         case .racing(let race):
             view.phase = .racing
             view.race = RaceView(race, since: since)
+            view.race?.canUndo = !undoable.isEmpty
         }
         return view
     }
@@ -333,6 +373,8 @@ actor RoomRegistry {
     private var rooms: [String: Room] = [:]
     private var hosts: [String: PlayerID] = [:]
     private var recorded: [String: Int] = [:]
+    /// Directory writes per race run in order: a write read before another saved would undo it.
+    private var writes: [String: Task<Void, any Error>] = [:]
     private var lobbyVersion = 0
     private var listeners: [UUID: @Sendable (Int) -> Void] = [:]
     private static let alphabet = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
@@ -368,11 +410,20 @@ actor RoomRegistry {
         bumpLobby()
         guard let directory, let host = hosts[summary.code] else { return }
         do {
-            try await directory.record(summary, host: host)
-            if summary.status.ended { try await directory.releaseAll(race: summary.code) }
+            try await inOrder(summary.code) {
+                try await directory.record(summary, host: host)
+                if summary.status.ended { try await directory.releaseAll(race: summary.code) }
+            }
         } catch {
             directory.db.logger.error("Recording race \(summary.code) failed: \(error)")
         }
+    }
+
+    private func inOrder(_ code: String, _ body: @escaping @Sendable () async throws -> Void) async throws {
+        let previous = writes[code]
+        let task = Task { _ = await previous?.result; try await body() }
+        writes[code] = task
+        try await task.value
     }
 
     private func bumpLobby() {
@@ -380,12 +431,12 @@ actor RoomRegistry {
         for send in listeners.values { send(lobbyVersion) }
     }
 
-    func create(track: Track, host: Member, seats: Int) async throws -> Room {
+    func create(track: Track, host: Member, seats: Int, rules: RaceRules = RaceRules()) async throws -> Room {
         var code: String
         repeat {
             code = String((0..<6).map { _ in Self.alphabet.randomElement()! })
         } while rooms[code] != nil
-        let room = Room(code: code, track: track, host: host, seats: seats, seed: .random(in: 1 ... .max), store: store)
+        let room = Room(code: code, track: track, host: host, seats: seats, rules: rules, seed: .random(in: 1 ... .max), store: store)
         if let directory {
             try await directory.record(await room.summary, host: host.id)
             do {
@@ -447,14 +498,15 @@ actor RoomRegistry {
         rooms[code] = nil
         let host = hosts.removeValue(forKey: code)
         bumpLobby()
-        if let room, let host {
-            var summary = await room.summary
-            summary.status = .stopped
-            try await directory?.record(summary, host: host)
-        } else {
-            try await directory?.markStopped(race: code)
+        guard let directory else { return }
+        var stopped = await room?.summary
+        stopped?.status = .stopped
+        let summary = stopped
+        try await inOrder(code) {
+            if let summary, let host { try await directory.record(summary, host: host) }
+            else { try await directory.markStopped(race: code) }
+            try await directory.releaseAll(race: code)
         }
-        try await directory?.releaseAll(race: code)
     }
 
     // MARK: Lobby

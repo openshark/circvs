@@ -1,4 +1,7 @@
 import { trayHTML } from "./dice.js";
+import { settings } from "./settings.js";
+
+const expanded = () => settings.expandCharts ? " open" : "";
 
 const RESULT = {
   none: "no effect",
@@ -90,6 +93,30 @@ export function describe(event) {
   }
 }
 
+/// One short line per consequence, for the board's clash badges.
+export function brief(event) {
+  const [kind, p] = Object.entries(event)[0];
+  const f = p._0;
+  switch (kind) {
+    case "defended":
+      return p._1 === "hold" ? `${f} holds`
+        : `${f} ${p._1}s ${p.defenderTotal}–${p.attackerTotal}: ${p.succeeded ? "escapes" : "fails"}`;
+    case "horseInjured": return `${f} horse ${p.horse}: ${p.dead ? "dead" : p.points ? `−${p.points}` : "unhurt"}`;
+    case "lashedTeam": return p.enduranceLost || p.boost ? `${f} team −${p.enduranceLost} end, +${p.boost} MF` : `${f} team: no effect`;
+    case "lashedDriver": return `${f} driver ${p.attackerTotal}–${p.defenderTotal}: ${LASH[p.result]}`;
+    case "wounded": return `${f} driver wounded, ${p.hitsLeft} hits left`;
+    case "whipGrabbed": return `${f} loses the whip`;
+    case "carRam": return `cars: ${CAR[p.result]}`;
+    case "wheelDamaged": return `${f} ${p.left ? "left" : "right"} wheel −${p.points}`;
+    case "movementLoss": return `${f} −${p.roll} MF next move`;
+    case "swerved": return `${f} swerves`;
+    case "braked": return `${f} brakes back`;
+    case "evaded": return `${f} evades a lane`;
+    case "flipped": return `${f} flips`;
+    default: return describe(event)?.replace(/<[^>]+>/g, "") ?? null;
+  }
+}
+
 let tables = null;
 
 export async function loadTables() {
@@ -100,7 +127,7 @@ const span = (b) => b.low == null ? `${b.high} or less` : b.high == null ? `${b.
 const hits = (b, n) => (b.low == null || n >= b.low) && (b.high == null || n <= b.high);
 
 function bandTable(title, head, bands, n, label) {
-  return `<details class="chart" open><summary>${title}</summary><table><tr><th>${head}</th><th>Result</th></tr>${bands.map((b) =>
+  return `<details class="chart"${expanded()}><summary>${title}</summary><table><tr><th>${head}</th><th>Result</th></tr>${bands.map((b) =>
     `<tr${hits(b, n) ? ' class="hit"' : ""}><td>${span(b)}</td><td>${label(b.result)}</td></tr>`).join("")}</table></details>`;
 }
 
@@ -117,7 +144,7 @@ function cornerChart(p) {
       `<td${pts === p.points && i + 1 === p.column ? ' class="hit"' : ""}>${STRAIN_CODE[x]}</td>`).join("")}</tr>`;
   }).join("");
   const head = [1, 2, 3, 4, 5, 6, 7, 8, "9+"].map((c, i) => `<th${i + 1 === p.column ? ' class="hit"' : ""}>${c}</th>`).join("");
-  return `<details class="chart" open><summary>Corner strain chart (7.3.2)</summary><table><tr><th>Pts</th>${head}</tr>${rows}</table>
+  return `<details class="chart"${expanded()}><summary>Corner strain chart (7.3.2)</summary><table><tr><th>Pts</th>${head}</tr>${rows}</table>
     <p class="hint">Column: 3 dice minus CDM. S sideslip · SS double sideslip · J jostle · LH/RH left/right horse · F flip</p></details>`;
 }
 
@@ -136,7 +163,7 @@ function chart(event) {
   const head = [-4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map((f, i) => `<th${i === col ? ' class="hit"' : ""}>${f > 0 ? "+" : ""}${f}</th>`).join("");
   const rows = tables.lash.map((row, r) => `<tr${r + 2 === p.roll ? ' class="hit-row"' : ""}><th>${r + 2}</th>${row.map((x, i) =>
     `<td${r + 2 === p.roll && i === col ? ' class="hit"' : ""}>${LASH_CODE[x]}</td>`).join("")}</tr>`).join("");
-  return `<details class="chart lash" open><summary>Lash factor chart (9.4.2)</summary><table><tr><th>Roll</th>${head}</tr>${rows}</table>
+  return `<details class="chart lash"${expanded()}><summary>Lash factor chart (9.4.2)</summary><table><tr><th>Roll</th>${head}</tr>${rows}</table>
     <p class="hint">B brake · S swerve · M movement loss · W wound · G whip grabbed · — no effect</p></details>`;
 }
 

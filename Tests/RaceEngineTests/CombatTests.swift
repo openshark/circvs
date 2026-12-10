@@ -309,6 +309,11 @@ private func attacked(_ race: Race, _ kind: AttackKind, _ target: AttackTarget =
         let (trails, clashes) = race.history()
         #expect(trails.map(\.faction) == [.red])
         #expect(trails.first?.squares == [start, one])
-        #expect(clashes == [Clash(attacker: .red, defender: .blue, kind: .ram, involuntary: false, from: start, at: blue)])
+        var bare = clashes
+        bare.indices.forEach { bare[$0].outcome = [] }
+        #expect(bare == [Clash(attacker: .red, defender: .blue, kind: .ram, involuntary: false, from: start, at: blue)])
+        let outcome = try #require(clashes.first?.outcome)
+        #expect(outcome.contains { if case .defended(.blue, _, _, _, _) = $0 { true } else { false } })
+        #expect(!outcome.contains { if case .moved = $0 { true } else { false } })
     }
 }

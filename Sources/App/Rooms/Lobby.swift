@@ -95,6 +95,7 @@ struct RaceSummary: Content, Equatable {
     var turn: Int?
     var created: Date
     var winner: String?
+    var rules: RaceRules
 }
 
 struct PastRace: Content {

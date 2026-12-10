@@ -1,4 +1,5 @@
 import { api } from "./api.js";
+import { settings } from "./settings.js";
 import { TARGET } from "./events.js";
 
 const LABEL = {
@@ -70,8 +71,23 @@ export class MovePlotter {
     return this.setPath([...this.path, action]);
   }
 
-  undo() {
+  get canUndo() {
+    return this.path.length > 0 || this.committedUndo;
+  }
+
+  get committedUndo() {
+    return this.start.canUndo && settings.allowUndo;
+  }
+
+  /// Past the plotted path, takes back the last committed steps that only moved the chariot.
+  async undo() {
     if (this.path.length) return this.setPath(this.path.slice(0, -1));
+    if (!this.committedUndo) return;
+    try {
+      this.onCommitted(await api.undoCommit());
+    } catch (err) {
+      this.onError(err);
+    }
   }
 
   async commit() {
@@ -186,12 +202,12 @@ export class MovePlotter {
       <ol class="steps">${this.path.map((a) => `<li>${LABEL[a.type](a)} <span class="cost">${cost(a)}</span></li>`).join("")}</ol>
       ${risk ? `<ul class="risk">${risk}</ul>` : ""}
       ${boxedIn ? `<p class="warn">Boxed in: no free square ahead or beside you. Every MF must be spent (6.2.2), so brake the rest at 1 endurance each${attacks.length ? ", or attack" : ""}.</p>`
-        : `<p class="hint">Click a highlighted square, or ↑ ← →. Click your team or Backspace to undo. Enter commits.</p>`}
+        : `<p class="hint">Click a highlighted square, or ↑ ← →. Click your team or Backspace to undo. Enter moves.</p>`}
       ${attackButtons ? `<div class="actions attacks"><span class="hint">Attack (1 MF):</span> ${attackButtons}</div>` : ""}
       <div class="actions">
         ${extras.map((o, i) => `<button type="button" data-extra="${i}">${LABEL[o.action.type](o.action)} (${cost(o.action)})</button>`).join("")}
-        <button type="button" id="undo" ${this.path.length ? "" : "disabled"}>Undo</button>
-        <button type="button" id="commit" ${this.done || this.path.length ? "" : "disabled"}>${this.done ? "Commit move" : "Commit so far"}</button>
+        <button type="button" id="undo" ${this.canUndo ? "" : "disabled"}>Undo</button>
+        <button type="button" id="commit" ${this.done || this.path.length ? "" : "disabled"}>${this.done ? "End move" : "Move so far"}</button>
       </div></div>`;
     this.panel.querySelectorAll("[data-extra]").forEach((b) =>
       b.addEventListener("click", () => this.serial(() => this.push(extras[Number(b.dataset.extra)].action))));

@@ -4,6 +4,8 @@ import Vapor
 struct CreateRoomRequest: Content {
     var seats: Int?
     var track: String?
+    var undo: Bool?
+    var teams: TeamShare?
 }
 
 struct PrepareRequest: Content {
@@ -59,7 +61,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
         guard (2...8).contains(seats) else { throw Abort(.badRequest, reason: "2 to 8 players") }
         guard let track = Tracks.track(id: body.track ?? "oval") else { throw Abort(.badRequest, reason: "Unknown track") }
         let me = try req.player.member
-        let room = try await registry.create(track: track, host: me, seats: seats)
+        let room = try await registry.create(track: track, host: me, seats: seats, rules: RaceRules(undo: body.undo ?? true, teams: body.teams ?? .byTheBook))
         return await room.view(for: me.id, since: nil)
     }
 
@@ -123,6 +125,9 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     }
     room.post("commit") { req in
         try await handle(req) { room, me in try await room.commit(try req.content.decode(PathRequest.self).path, by: me) }
+    }
+    room.post("undo") { req in
+        try await handle(req) { room, me in try await room.undo(by: me) }
     }
     room.post("attack") { req in
         try await handle(req) { room, me in try await room.attack(try req.content.decode(AttackRequest.self), by: me) }

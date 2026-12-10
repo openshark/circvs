@@ -927,6 +927,8 @@ public struct Clash: Codable, Sendable, Hashable {
     public var involuntary: Bool
     public var from: SquareID
     public var at: SquareID
+    /// What the attack did: the events up to the next attack or move.
+    public var outcome: [RaceEvent] = []
 }
 
 extension Race {
@@ -940,7 +942,12 @@ extension Race {
             at[f] = team
             if paths[f]?.last != team { paths[f, default: []].append(team) }
         }
+        var open = false
         for event in events[(start + 1)...] {
+            switch event {
+            case .moved, .phaseEnded, .attacked: open = false
+            default: if open { clashes[clashes.count - 1].outcome.append(event) }
+            }
             switch event {
             case .moved(let f, _, let team, _), .forcedSideslip(let f, let team, _), .braked(let f, let team, _),
                  .evaded(let f, let team, _), .swerved(let f, let team, _):
@@ -949,6 +956,7 @@ extension Race {
                 if let from = at[a.attacker], let to = at[a.defender] {
                     clashes.append(Clash(attacker: a.attacker, defender: a.defender, kind: a.kind, involuntary: a.involuntary,
                                          from: from, at: to))
+                    open = true
                 }
             default: break
             }

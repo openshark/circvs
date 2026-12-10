@@ -40,13 +40,13 @@ public struct RaceSetup: Codable, Sendable {
     /// Secret until every faction has submitted (3.6).
     public private(set) var preparations: [Faction: Preparation] = [:]
 
-    /// 3.2–3.3: draw factions, then place them randomly in the start lanes.
-    public init(track: Track, players: [PlayerID], dice: inout some Dice) throws {
-        let owners = try FactionDraw.assign(players: players, dice: &dice)
+    /// 3.2–3.3: draw factions, then place them randomly in the start lanes; undrawn lanes stay empty.
+    public init(track: Track, players: [PlayerID], share: TeamShare = .byTheBook, dice: inout some Dice) throws {
+        let owners = try FactionDraw.assign(players: players, share: share, dice: &dice)
         let starts = dice.shuffled(track.startPositions)
         trackID = track.id
         self.players = players
-        entrants = zip(Faction.allCases, starts).map { faction, start in
+        entrants = zip(Faction.allCases.filter { owners[$0] != nil }, starts).map { faction, start in
             StartingChariot(faction: faction, owner: owners[faction]!, lane: start.lane, car: start.car, team: start.team)
         }
     }

@@ -100,6 +100,45 @@ struct Empty: Encodable {}
         }
     }
 
+    @Test(arguments: [true, false])
+    func plainStepsCanBeUndoneUntilSomethingElseHappens(allowed: Bool) async throws {
+        try await withApp { app in
+            let ann = Client(app), bo = Client(app)
+            let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 2, undo: allowed)))
+            #expect(room.rules.undo == allowed)
+            let base = "api/rooms/\(room.code)"
+            try await bo.call(.POST, "\(base)/join", Empty())
+            let setup = try #require(try await ann.call(.POST, "\(base)/start", Empty())?.setup)
+            let prep = Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1)
+            for e in setup.entrants {
+                try await (e.owner == room.host ? ann : bo).call(.POST, "\(base)/prepare", PrepareRequest(faction: e.faction, preparation: prep))
+            }
+            for client in [ann, bo] {
+                let mine = setup.entrants.filter { ($0.owner == room.host) == (client === ann) }
+                try await client.call(.POST, "\(base)/orders", OrdersRequest(speeds: Dictionary(uniqueKeysWithValues: mine.map { ($0.faction.rawValue, 12) })), as: RaceView.self)
+            }
+            let start = try #require(try await ann.call(.GET, base)?.race)
+            let mover = try #require(start.stage.faction)
+            let owner = setup.entrants.first { $0.faction == mover }!.owner == room.host ? ann : bo
+            let begun = try #require(try await owner.call(.POST, "\(base)/begin", BeginRequest(strain: false), as: RaceView.self))
+            #expect(!begun.canUndo)
+            let square = { (v: RaceView) in v.chariots.first { $0.faction == mover }!.team }
+            let one = try #require(try await owner.call(.POST, "\(base)/commit", PathRequest(path: [.forward]), as: RaceView.self))
+            guard allowed else {
+                #expect(!one.canUndo)
+                try await owner.call(.POST, "\(base)/undo", Empty(), as: RaceView.self, status: .forbidden)
+                return
+            }
+            let two = try #require(try await owner.call(.POST, "\(base)/commit", PathRequest(path: [.forward]), as: RaceView.self))
+            #expect(one.canUndo && two.canUndo)
+            let back = try #require(try await owner.call(.POST, "\(base)/undo", Empty(), as: RaceView.self))
+            #expect(square(back) == square(one) && back.canUndo)
+            let first = try #require(try await owner.call(.POST, "\(base)/undo", Empty(), as: RaceView.self))
+            #expect(square(first) == square(begun) && !first.canUndo)
+            try await owner.call(.POST, "\(base)/undo", Empty(), as: RaceView.self, status: .conflict)
+        }
+    }
+
     @Test func unknownRoomIsNotFound() async throws {
         try await withApp { app in
             try await Client(app).call(.GET, "api/rooms/NOPE00", status: .notFound)
