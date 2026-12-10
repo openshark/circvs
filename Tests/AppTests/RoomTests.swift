@@ -149,6 +149,25 @@ struct Empty: Encodable {}
         }
     }
 
+    @Test func theOperatorListsAndEndsRacesWithTheToken() async throws {
+        setenv("ADMIN_TOKEN", "test-admin-token", 1)
+        try await withApp { app in
+            let ann = Client(app)
+            let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 2)))
+            var list: [AdminRace]?
+            try await app.testing().test(.GET, "api/admin/races") { res in #expect(res.status == .unauthorized) }
+            try await app.testing().test(.GET, "api/admin/races", beforeRequest: { req in
+                req.headers.add(name: "X-Admin-Token", value: "test-admin-token")
+            }, afterResponse: { res async throws in list = try res.content.decode([AdminRace].self) })
+            let race = try #require(list?.first { $0.summary.code == room.code })
+            #expect(race.waitingOn.contains("host to start"))
+            try await app.testing().test(.POST, "api/admin/races/\(room.code)/stop", beforeRequest: { req in
+                req.headers.add(name: "X-Admin-Token", value: "test-admin-token")
+            }) { res in #expect(res.status == .noContent) }
+            try await ann.call(.GET, "api/rooms/\(room.code)", status: .notFound)
+        }
+    }
+
     @Test func unknownRoomIsNotFound() async throws {
         try await withApp { app in
             try await Client(app).call(.GET, "api/rooms/NOPE00", status: .notFound)
