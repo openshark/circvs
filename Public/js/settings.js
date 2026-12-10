@@ -2,7 +2,7 @@
 const KEY = "circvs.settings";
 const DEFAULTS = {
   expandCharts: true, showPaths: true, showClashes: true, allowUndo: true, showMarkers: false, turnAlerts: false,
-  diceStyle: "bone", diceMotion: "cube", motion: "auto",
+  diceStyle: "bone", arena: "sand", diceMotion: "cube", motion: "auto",
 };
 
 let saved = {};
@@ -24,6 +24,10 @@ const APPLY = {
   diceStyle: (style) => {
     document.body.classList.remove("dice-bone", "dice-enamel", "dice-bronze");
     document.body.classList.add(`dice-${style}`);
+  },
+  arena: (theme) => {
+    document.body.classList.remove("arena-sand", "arena-evening");
+    document.body.classList.add(`arena-${theme}`);
   },
   motion: applyMotion,
 };

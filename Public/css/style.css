@@ -35,15 +35,29 @@ main { padding: 0 0.75rem 0.75rem; }
 
 #board {
   width: 100%; height: auto; display: block; border-radius: 6px;
-  --lane-a: #dcc79c; --lane-b: #d2bb8c; --line: #b89d68; --start: #c4ab7a; --spina: #efe8da; --finish: #fff;
+  --lane-a: var(--arena-lane-a); --lane-b: var(--arena-lane-b); --line: var(--arena-line); --start: var(--arena-start);
+  --spina: var(--arena-spina); --finish: var(--arena-finish);
 }
+/* Arena themes: colours only, so every theme shares one board and one set of overlays. */
+body, body.arena-sand {
+  --arena-lane-a: #dcc79c; --arena-lane-b: #d2bb8c; --arena-line: #b89d68; --arena-start: #c4ab7a;
+  --arena-spina: #efe8da; --arena-spina-edge: #b9ad94; --arena-finish: #fff; --arena-tier: #8f7f63; --arena-tier-edge: #786a52;
+  --arena-speed: #6e5838; --arena-path: #5b5440; --arena-option: #2f6f4f; --arena-option-hover: #3f9a6a;
+}
+body.arena-evening {
+  --arena-lane-a: #3e3b35; --arena-lane-b: #383530; --arena-line: #57503f; --arena-start: #4c483f;
+  --arena-spina: #d8d2c4; --arena-spina-edge: #8f8778; --arena-finish: #e8e4da; --arena-tier: #2b2d33; --arena-tier-edge: #32343b;
+  --arena-speed: #f2c14e; --arena-path: #6e6448; --arena-option: #2f7a55; --arena-option-hover: #44a874;
+}
+/* Black cars vanish on dark lanes without a light edge. */
+body.arena-evening #board .chariot .body, body.arena-evening #board .chariot .yoke, body.arena-evening #board .badge { stroke: #9a958a; }
 #board .stands { fill: url(#seating); }
-#board .tier { fill: #8f7f63; }
-#board .tier-edge { fill: #786a52; }
-#board .spina { stroke: #b9ad94; stroke-width: 0.06; }
-#board .monument { fill: #efe8da; stroke: #b9ad94; stroke-width: 0.05; }
-#board .monument-base { fill: #b9ad94; }
-#board .speed { fill: #6e5838; }
+#board .tier { fill: var(--arena-tier); }
+#board .tier-edge { fill: var(--arena-tier-edge); }
+#board .spina { stroke: var(--arena-spina-edge); stroke-width: 0.06; }
+#board .monument { fill: var(--arena-spina); stroke: var(--arena-spina-edge); stroke-width: 0.05; }
+#board .monument-base { fill: var(--arena-spina-edge); }
+#board .speed { fill: var(--arena-speed); }
 #board .lane-label { fill: #fff; stroke: #3d2614; stroke-width: 0.08; paint-order: stroke; }
 #board .badge { fill: var(--faction); stroke: #0e0f12; stroke-width: 0.05; }
 #board .emblem { color: var(--on); }
@@ -145,9 +159,9 @@ main { padding: 0 0.75rem 0.75rem; }
 #board .combat .badge-text { fill: #1b1206; font-size: 0.32px; font-weight: 700; text-anchor: middle; }
 #roster tr.active td { background: rgba(242, 193, 78, 0.14); }
 #roster tr.active td:first-child { box-shadow: inset 2px 0 0 var(--label); }
-#board .square.option { fill: #2f6f4f; cursor: pointer; }
-#board .square.option:hover { fill: #3f9a6a; }
-#board .square.path-step { fill: #5b5440; }
+#board .square.option { fill: var(--arena-option); cursor: pointer; }
+#board .square.option:hover { fill: var(--arena-option-hover); }
+#board .square.path-step { fill: var(--arena-path); }
 #board .square.path-head { stroke: var(--label); stroke-width: 0.08; cursor: pointer; }
 
 main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem 1rem; align-items: start; }
