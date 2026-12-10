@@ -76,6 +76,7 @@ actor Room {
         var created: Date
         var rules: RaceRules?
         var rematch: String?
+        var updated: Date?
     }
 
     let code: String
@@ -89,6 +90,7 @@ actor Room {
     /// States before each commit of the current move that only moved the chariot; any other effect clears it.
     private var undoable: [(race: Race, dice: SeededDice)] = []
     private(set) var version = 0
+    private(set) var updated: Date
     private(set) var rematch: String?
     let created: Date
     private var listeners: [UUID: @Sendable (Int) -> Void] = [:]
@@ -105,6 +107,7 @@ actor Room {
         members = [host]
         dice = SeededDice(seed: seed)
         created = Date()
+        updated = created
         self.store = store
         store?.save(code, kind: .room, version: 0, state: Snapshot(
             code: code, trackID: track.id, host: host.id, seats: seats, members: [host], phase: .lobby,
@@ -123,13 +126,14 @@ actor Room {
         dice = saved.dice
         version = saved.version
         created = saved.created
+        updated = saved.updated ?? saved.created
         rematch = saved.rematch
         self.store = store
     }
 
     private var snapshot: Snapshot {
         Snapshot(code: code, trackID: track.id, host: host, seats: seats, members: members, phase: phase, dice: dice,
-                 version: version, created: created, rules: rules, rematch: rematch)
+                 version: version, created: created, rules: rules, rematch: rematch, updated: updated)
     }
 
     var status: Status {
@@ -176,6 +180,7 @@ actor Room {
 
     private func changed() {
         version += 1
+        updated = Date()
         store?.save(code, kind: .room, version: version, state: snapshot)
         for send in listeners.values { send(version) }
         let now = summary
@@ -359,6 +364,31 @@ actor Room {
 
     // MARK: Views
 
+    /// Who or what the race is stuck on, for the admin page.
+    var waitingOn: String {
+        switch phase {
+        case .lobby: return "players to join and the host to start"
+        case .setup(let setup):
+            let owners = Set(setup.entrants.filter { setup.waitingFor.contains($0.faction) }.map(\.owner))
+            return "preparation from " + names(owners)
+        case .racing(let race):
+            switch race.stage {
+            case .over: return "nothing; finished"
+            case .orders:
+                let owners = Set(race.chariots.filter { race.awaitingOrders.contains($0.faction) }.map(\.owner))
+                return "Turn Speeds from " + names(owners)
+            case .awaitingStart(let f): return "\(f.rawValue) to start moving"
+            case .moving(let m):
+                if let attack = m.pendingAttack { return "defence by \(attack.defender.rawValue)" }
+                return "\(m.faction.rawValue) to finish moving"
+            }
+        }
+    }
+
+    private func names(_ ids: Set<PlayerID>) -> String {
+        members.filter { ids.contains($0.id) }.map(\.name).joined(separator: ", ")
+    }
+
     func view(for player: PlayerID, since: Int?) -> RoomView {
         var view = RoomView(code: code, trackID: track.id, phase: .lobby, seats: seats, rules: rules, host: host, you: player,
                             members: members, version: version, rematch: rematch)
@@ -522,12 +552,17 @@ actor RoomRegistry {
     }
 
     /// Any member stops the race and frees everyone. The save is kept for inspection but never reloaded.
-    func stop(_ code: String, by player: PlayerID) async throws {
+    /// A nil player is the operator, who may end any race the server holds.
+    func stop(_ code: String, by player: PlayerID?) async throws {
         let code = code.uppercased()
         let room = rooms[code]
-        let inRoom = await room?.isMember(player) ?? false
-        let inRecord = try await directory?.current(player) == code
-        guard inRoom || inRecord else { throw Abort(.forbidden, reason: "Only someone in race \(code) can end it") }
+        if let player {
+            let inRoom = await room?.isMember(player) ?? false
+            let inRecord = try await directory?.current(player) == code
+            guard inRoom || inRecord else { throw Abort(.forbidden, reason: "Only someone in race \(code) can end it") }
+        } else if room == nil {
+            throw Abort(.notFound, reason: "No race with code \(code)")
+        }
         rooms[code] = nil
         let host = hosts.removeValue(forKey: code)
         bumpLobby()
@@ -540,6 +575,15 @@ actor RoomRegistry {
             else { try await directory.markStopped(race: code) }
             try await directory.releaseAll(race: code)
         }
+    }
+
+    func adminList() async -> [AdminRace] {
+        var all: [AdminRace] = []
+        for room in rooms.values {
+            all.append(AdminRace(summary: await room.summary, waitingOn: await room.waitingOn, version: await room.version,
+                                 updated: await room.updated))
+        }
+        return all.sorted { $0.updated < $1.updated }
     }
 
     // MARK: Lobby

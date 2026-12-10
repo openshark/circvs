@@ -14,6 +14,7 @@ func routes(_ app: Application) async throws {
     demoRaceRoutes(app, demos: demos)
     roomRoutes(app, registry: registry)
     clientErrorRoutes(app)
+    adminRoutes(app, registry: registry)
 
     app.get("api", "tables") { _ in
         TablesView(lash: LashFactorChart.table, carRam: CarDamageTable.bands, wheel: WheelDamageChart.bands,
