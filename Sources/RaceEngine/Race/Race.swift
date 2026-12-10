@@ -222,6 +222,8 @@ public struct Race: Codable, Sendable {
     private var orders: [Faction: Int] = [:]
     /// Team squares when the movement order was drawn, so this turn's trails have a first square.
     private var turnStart: [Faction: SquareID] = [:]
+    /// Where every chariot lined up, so the event log can be replayed from the start.
+    public private(set) var lineUp: [Faction: Placement] = [:]
 
     public init(setup: RaceSetup, track: Track) {
         precondition(setup.phase == .ready && setup.trackID == track.id)
@@ -230,11 +232,12 @@ public struct Race: Codable, Sendable {
         chariots = setup.entrants.sorted { $0.faction < $1.faction }.map {
             RaceChariot(faction: $0.faction, owner: $0.owner, stats: $0.chariot!, team: $0.team, car: $0.car)
         }
+        lineUp = Dictionary(uniqueKeysWithValues: chariots.map { ($0.faction, Placement(team: $0.team, car: $0.car)) })
     }
 
     // Saved races name their track instead of embedding it.
     private enum CodingKeys: String, CodingKey {
-        case trackID, chariots, turn, stage, order, markers, events, eventDice, pendingDice, finalTurn, orders, turnStart
+        case trackID, chariots, turn, stage, order, markers, events, eventDice, pendingDice, finalTurn, orders, turnStart, lineUp
     }
 
     public enum DecodingFailure: Error { case unknownTrack(String) }
@@ -255,6 +258,7 @@ public struct Race: Codable, Sendable {
         finalTurn = try c.decodeIfPresent(Int.self, forKey: .finalTurn)
         orders = try c.decode([Faction: Int].self, forKey: .orders)
         turnStart = try c.decodeIfPresent([Faction: SquareID].self, forKey: .turnStart) ?? [:]
+        lineUp = try c.decodeIfPresent([Faction: Placement].self, forKey: .lineUp) ?? [:]
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -271,6 +275,7 @@ public struct Race: Codable, Sendable {
         try c.encodeIfPresent(finalTurn, forKey: .finalTurn)
         try c.encode(orders, forKey: .orders)
         try c.encode(turnStart, forKey: .turnStart)
+        try c.encode(lineUp, forKey: .lineUp)
     }
 
     /// Mid-race positions, for tests and scenarios.
@@ -902,6 +907,11 @@ extension Race {
         pendingDice.append(faces)
         return faces.reduce(0, +)
     }
+}
+
+public struct Placement: Codable, Sendable, Hashable {
+    public var team: SquareID
+    public var car: SquareID
 }
 
 public struct Trail: Codable, Sendable, Hashable {

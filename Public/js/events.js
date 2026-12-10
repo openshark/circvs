@@ -175,10 +175,22 @@ function emphasise(text) {
   return at < 0 ? text : `${text.slice(0, at + 2)}<strong class="verdict">${text.slice(at + 2)}</strong>`;
 }
 
-export function resultCard(events, id, dice = []) {
+const isForced = (e) => e.attacked?._0?.involuntary === true;
+
+/// `stacked`: an older card, collapsed to its first line. A forced attack stays open until acknowledged.
+export function resultCard(events, id, dice = [], { stacked = false, acked = false } = {}) {
   const lines = events.map((e, i) => [Object.keys(e)[0], describe(e), tray(e, dice[i]), chart(e)]).filter(([, text]) => text);
   if (!lines.length) return "";
-  return `<div class="result-card" data-card="${id}"><h3>Results</h3><ul>${lines.map(([kind, text, tray, table]) =>
+  const forced = events.some(isForced);
+  const body = `<ul>${lines.map(([kind, text, tray, table]) =>
     tray ? `<li class="rolled">${tray}<span>${emphasise(text)}</span>${table}</li>`
-      : `<li${OUTCOMES.has(kind) ? ' class="outcome"' : ""}>${text}</li>`).join("")}</ul></div>`;
+      : `<li${OUTCOMES.has(kind) ? ' class="outcome"' : ""}>${text}</li>`).join("")}</ul>`;
+  const hold = forced && !acked;
+  const ok = hold ? `<button type="button" class="ack" data-ack="${id}">OK</button>` : "";
+  const cls = `result-card${forced ? " forced" : ""}`;
+  if (stacked && !hold) {
+    return `<details class="${cls}" data-card="${id}"><summary>${lines[0][1]}${lines.length > 1 ? ` <small>+${lines.length - 1} more</small>` : ""}</summary>${body}</details>`;
+  }
+  const title = forced ? "Results: forced attack" : "Results";
+  return `<div class="${cls}" data-card="${id}"><h3>${title}</h3>${body}${ok}</div>`;
 }

@@ -6,11 +6,13 @@ import { resultCard, attackLine, loadTables } from "./events.js";
 import { raceLog } from "./racelog.js";
 import { playDice } from "./dice.js";
 import { renderHome, renderLobby, renderSetup } from "./lobby.js";
+import { replaySteps, replay } from "./rewind.js";
 
 const status = document.getElementById("status");
 const board = document.getElementById("board");
 const panel = document.getElementById("panel");
 const roster = document.getElementById("roster");
+const rewindBar = document.getElementById("rewind");
 new MutationObserver(() => playDice(panel)).observe(panel, { childList: true, subtree: true });
 
 let track;
@@ -18,6 +20,12 @@ let plotter;
 let seen = null;
 let card = "";
 let cards = 0;
+/// This turn's result cards, oldest first.
+let stack = [];
+const acked = new Set();
+/// Set while looking back: the full log, its steps and the one on the board.
+let rewind = null;
+let latest = null;
 let me = null;
 let room = null;
 let names = {};
@@ -43,9 +51,29 @@ function takeNewEvents(view) {
   const from = seen == null ? view.events.length : Math.max(seen - start, 0);
   const fresh = view.events.slice(from);
   seen = view.eventCount;
-  // A refetch with nothing new keeps the last card; online, every action is seen twice.
-  if (fresh.length || !online()) card = resultCard(fresh, ++cards, view.dice.slice(from));
+  // A refetch with nothing new keeps the stack; online, every action is seen twice.
+  if (fresh.length) {
+    if (fresh.some((e) => e.turnStarted)) stack = [];
+    stack.push({ id: ++cards, events: fresh, dice: view.dice.slice(from) });
+  }
+  card = renderStack();
 }
+
+/// Newest card with something to show stays open; older ones collapse.
+function renderStack() {
+  const shown = stack.filter((s) => resultCard(s.events, s.id, s.dice));
+  const newest = shown.at(-1)?.id;
+  return shown.map((s) => resultCard(s.events, s.id, s.dice, { stacked: s.id !== newest, acked: acked.has(s.id) }))
+    .reverse().join("");
+}
+
+panel.addEventListener("click", (e) => {
+  const id = e.target.closest?.("[data-ack]")?.dataset.ack;
+  if (!id) return;
+  acked.add(Number(id));
+  card = renderStack();
+  panel.querySelector(".live-info").innerHTML = card;
+});
 
 function show(view) {
   const active = view.phase?.pendingAttack?.defender ?? view.stage.faction;
@@ -198,6 +226,12 @@ function raceState(view) {
 
 async function refresh(view) {
   view ??= await api.race();
+  latest = view;
+  rewindBar.hidden = !online();
+  if (rewind) {
+    rewindBar.classList.add("behind");
+    return;
+  }
   plotter?.stop();
   plotter = null;
   takeNewEvents(view);
@@ -210,6 +244,54 @@ async function refresh(view) {
   else if (!mine(view, view.stage.faction)) waiting(view, view.stage.faction, "moving");
   else plotter = new MovePlotter({ board, panel, track, view, show, top, onCommitted: refresh, onError: fail });
 }
+
+const isCorner = (id) => track.segments.find((s) => s.id === track.squares[id].segment)?.kind === "corner";
+
+function showStep() {
+  const { view, steps, i } = rewind;
+  const s = steps[i];
+  const { at, trails, clashes } = replay(view.lineUp, view.events, s.from, s.to, isCorner);
+  const chariots = view.chariots.map((c) => ({ ...c, ...at[c.faction], next: {}, active: c.faction === s.faction,
+    ownerName: names[c.owner] ?? c.owner }));
+  drawChariots(board, track, chariots);
+  drawHistory(board, track, trails, clashes);
+  drawCombat(board, track, null, chariots);
+  for (const row of roster.querySelectorAll("tr")) row.classList.toggle("active", row.classList.contains(`faction-${s.faction}`));
+  const past = resultCard(view.events.slice(s.from, s.to), 100000 + i, view.dice.slice(s.from, s.to));
+  panel.innerHTML = `<div class="live-info">${past}</div><div class="controls"><h2>Looking back: turn ${s.turn}, ${s.faction ?? "move in progress"}</h2>
+    <p class="hint">The board and results are as they were after this move. The table shows the chariots as they are now.</p></div>`;
+  rewindBar.querySelector(".where").textContent = `${i + 1} / ${steps.length}`;
+}
+
+async function step(dir) {
+  if (dir === "live") {
+    rewind = null;
+    rewindBar.classList.remove("looking", "behind");
+    rewindBar.querySelector(".where").textContent = "";
+    return refresh(latest ?? undefined);
+  }
+  if (!rewind) {
+    if (dir > 0) return;
+    const view = (await api.room(0)).race;
+    if (!Object.keys(view.lineUp ?? {}).length) return fail(new Error("This race started before looking back was added."));
+    const steps = replaySteps(view.events);
+    const last = steps.at(-1)?.faction ? steps.length - 1 : steps.length - 2;
+    if (last < 0) return;
+    rewind = { view, steps, i: last };
+    rewindBar.classList.add("looking");
+    return showStep();
+  }
+  const i = rewind.i + dir;
+  if (i < 0) return;
+  if (i >= rewind.steps.length || (i === rewind.steps.length - 1 && !rewind.steps[i].faction)) return step("live");
+  rewind.i = i;
+  showStep();
+}
+
+rewindBar.addEventListener("click", (e) => {
+  const dir = e.target.closest("[data-step]")?.dataset.step;
+  if (dir) step(dir === "live" ? "live" : Number(dir)).catch(fail);
+});
 
 const handlers = { onError: fail, onChange: () => loadRoom() };
 

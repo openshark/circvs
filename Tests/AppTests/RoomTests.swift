@@ -123,6 +123,7 @@ struct Empty: Encodable {}
             #expect(started.stage.kind != "orders")
             // Only drawn counters reveal their written speed.
             #expect(started.written == [started.stage.faction!.rawValue: 0])
+            #expect(started.lineUp.count == 8)
         } catch {
             try await app.asyncShutdown()
             throw error
