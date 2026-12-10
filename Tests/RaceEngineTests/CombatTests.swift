@@ -298,3 +298,17 @@ private func attacked(_ race: Race, _ kind: AttackKind, _ target: AttackTarget =
         #expect(race.currentPhase?.remaining == 10)
     }
 }
+
+@Suite struct TurnHistoryTests {
+    @Test func trailsFollowTheTeamAndClashesMarkBothChariots() throws {
+        var race = try sideBySide()
+        let start = race.chariot(.red).team, blue = race.chariot(.blue).team
+        race = try attacked(race, .ram, dice: [1, 1, 6, 6, 3, 3, 3])
+        try race.perform(.forward)
+        let one = race.chariot(.red).team
+        let (trails, clashes) = race.history()
+        #expect(trails.map(\.faction) == [.red])
+        #expect(trails.first?.squares == [start, one])
+        #expect(clashes == [Clash(attacker: .red, defender: .blue, kind: .ram, involuntary: false, from: start, at: blue)])
+    }
+}

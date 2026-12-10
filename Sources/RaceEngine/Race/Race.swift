@@ -220,6 +220,8 @@ public struct Race: Codable, Sendable {
     /// 10.2: set by the first chariot to complete the last stretch.
     public private(set) var finalTurn: Int?
     private var orders: [Faction: Int] = [:]
+    /// Team squares when the movement order was drawn, so this turn's trails have a first square.
+    private var turnStart: [Faction: SquareID] = [:]
 
     public init(setup: RaceSetup, track: Track) {
         precondition(setup.phase == .ready && setup.trackID == track.id)
@@ -232,7 +234,7 @@ public struct Race: Codable, Sendable {
 
     // Saved races name their track instead of embedding it.
     private enum CodingKeys: String, CodingKey {
-        case trackID, chariots, turn, stage, order, markers, events, eventDice, pendingDice, finalTurn, orders
+        case trackID, chariots, turn, stage, order, markers, events, eventDice, pendingDice, finalTurn, orders, turnStart
     }
 
     public enum DecodingFailure: Error { case unknownTrack(String) }
@@ -252,6 +254,7 @@ public struct Race: Codable, Sendable {
         pendingDice = try c.decode([[Int]].self, forKey: .pendingDice)
         finalTurn = try c.decodeIfPresent(Int.self, forKey: .finalTurn)
         orders = try c.decode([Faction: Int].self, forKey: .orders)
+        turnStart = try c.decodeIfPresent([Faction: SquareID].self, forKey: .turnStart) ?? [:]
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -267,6 +270,7 @@ public struct Race: Codable, Sendable {
         try c.encode(pendingDice, forKey: .pendingDice)
         try c.encodeIfPresent(finalTurn, forKey: .finalTurn)
         try c.encode(orders, forKey: .orders)
+        try c.encode(turnStart, forKey: .turnStart)
     }
 
     /// Mid-race positions, for tests and scenarios.
@@ -314,6 +318,7 @@ public struct Race: Codable, Sendable {
     public mutating func startTurnIfReady(dice: inout some Dice) {
         guard stage == .orders, awaitingOrders.isEmpty else { return }
         order = dice.shuffled(racing.map(\.faction))
+        turnStart = Dictionary(uniqueKeysWithValues: racing.map { ($0.faction, $0.team) })
         events.append(.turnStarted(turn: turn, order: order))
         stage = order.isEmpty ? .orders : .awaitingStart(order[0])
     }
@@ -898,3 +903,49 @@ extension Race {
         return faces.reduce(0, +)
     }
 }
+
+public struct Trail: Codable, Sendable, Hashable {
+    public var faction: Faction
+    /// Team squares in order, starting where the team stood when the order was drawn.
+    public var squares: [SquareID]
+}
+
+public struct Clash: Codable, Sendable, Hashable {
+    public var attacker: Faction
+    public var defender: Faction
+    public var kind: AttackKind
+    public var involuntary: Bool
+    public var from: SquareID
+    public var at: SquareID
+}
+
+extension Race {
+    /// Where each chariot has gone and who attacked whom since the movement order was drawn.
+    public func history() -> (trails: [Trail], clashes: [Clash]) {
+        guard let start = events.lastIndex(where: { if case .turnStarted = $0 { true } else { false } }) else { return ([], []) }
+        var paths = turnStart.mapValues { [$0] }
+        var at = turnStart
+        var clashes: [Clash] = []
+        func step(_ f: Faction, _ team: SquareID) {
+            at[f] = team
+            if paths[f]?.last != team { paths[f, default: []].append(team) }
+        }
+        for event in events[(start + 1)...] {
+            switch event {
+            case .moved(let f, _, let team, _), .forcedSideslip(let f, let team, _), .braked(let f, let team, _),
+                 .evaded(let f, let team, _), .swerved(let f, let team, _):
+                step(f, team)
+            case .attacked(let a):
+                if let from = at[a.attacker], let to = at[a.defender] {
+                    clashes.append(Clash(attacker: a.attacker, defender: a.defender, kind: a.kind, involuntary: a.involuntary,
+                                         from: from, at: to))
+                }
+            default: break
+            }
+        }
+        let trails = paths.filter { $0.value.count > 1 }.map { Trail(faction: $0.key, squares: $0.value) }
+            .sorted { $0.faction < $1.faction }
+        return (trails, clashes)
+    }
+}
+

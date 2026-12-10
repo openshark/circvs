@@ -119,6 +119,39 @@ export function drawCombat(svg, track, attack, chariots) {
   svg.append(layer);
 }
 
+// 24-unit icons: ram is two arrows colliding, lash a whip with a handle.
+const ATTACK_ICON = {
+  ram: [["path", { d: "M2.5 12h7M6.5 8l4 4-4 4M21.5 12h-7M17.5 8l-4 4 4 4", class: "stroke" }]],
+  lash: [["path", { d: "M4 20l5-5", class: "stroke handle" }],
+    ["path", { d: "M9 15c3-3 1-7 4-9s6 1 4 4-6 2-4 6 5 3 6 2", class: "stroke thin" }]],
+};
+
+/// This turn so far: each chariot's path in its colour, and a small badge for each attack made.
+export function drawHistory(svg, track, trails = [], clashes = []) {
+  svg.querySelector(".history")?.remove();
+  const layer = el("g", { class: "history" });
+  const centre = (id) => shapeCenter(track.squares[id].shape);
+  for (const t of trails) {
+    const points = t.squares.map(centre);
+    const g = el("g", { class: `trail faction-${t.faction}` });
+    g.append(el("polyline", { points: points.map((p) => p.join(",")).join(" ") }));
+    for (const [x, y] of points.slice(0, -1)) g.append(el("circle", { cx: x, cy: y, r: 0.1 }));
+    layer.append(g);
+  }
+  for (const c of clashes) {
+    const [x1, y1] = centre(c.from), [x2, y2] = centre(c.at);
+    const [mx, my] = [(x1 + x2) / 2, (y1 + y2) / 2];
+    const g = el("g", { class: `clash ${c.kind}${c.involuntary ? " forced" : ""}` });
+    const icon = el("g", { transform: `translate(${mx - 0.19} ${my - 0.19}) scale(${0.38 / 24})` });
+    for (const [tag, attrs] of ATTACK_ICON[c.kind]) icon.append(el(tag, attrs));
+    g.append(el("title", {}, `${c.attacker} ${c.involuntary ? "was forced to ram" : c.kind === "lash" ? "lashed" : "rammed"} ${c.defender}`),
+      el("line", { x1, y1, x2, y2 }), el("circle", { class: "badge", cx: mx, cy: my, r: 0.27 }), icon);
+    layer.append(g);
+  }
+  const chariots = svg.querySelector(".chariots");
+  chariots ? svg.insertBefore(layer, chariots) : svg.append(layer);
+}
+
 // 3.7: eggs at the start/finish end of the spina, dolphins at the far end.
 export function drawLapMarkers(svg, track, markers) {
   svg.querySelector(".lap-markers")?.remove();

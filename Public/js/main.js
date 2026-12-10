@@ -1,6 +1,6 @@
 import { api } from "./api.js";
 import { drawTrack, setStartPhase } from "./track.js";
-import { drawChariots, drawCombat, drawLapMarkers, renderRoster, ordinal, nextTags, speedBreakdown } from "./chariots.js";
+import { drawChariots, drawCombat, drawHistory, drawLapMarkers, renderRoster, ordinal, nextTags, speedBreakdown } from "./chariots.js";
 import { MovePlotter } from "./plotter.js";
 import { resultCard, attackLine, loadTables } from "./events.js";
 import { raceLog } from "./racelog.js";
@@ -58,6 +58,7 @@ function show(view) {
   setStartPhase(board, inStart);
   drawLapMarkers(board, track, view.markers);
   drawChariots(board, track, view.chariots);
+  drawHistory(board, track, view.trails, view.clashes);
   drawCombat(board, track, view.phase?.pendingAttack, view.chariots);
   renderRoster(roster, view.chariots.map((c) => ({
     ...c, lane: track.squares[c.team].lane, chariot: c.stats, place: view.standings.indexOf(c.faction) + 1 || null,
