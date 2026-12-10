@@ -318,3 +318,16 @@ button.attack { border-color: #ff6b5b; }
 #board .clash .stroke { fill: none; stroke: #1b1206; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 #board .clash .stroke.handle { stroke-width: 3.2; }
 #board .clash .stroke.thin { stroke-width: 2; }
+details.result-card { padding: 0.15rem 0.7rem; border-color: var(--line); opacity: 0.8; }
+details.result-card summary { cursor: pointer; color: var(--muted); }
+details.result-card[open] { opacity: 1; }
+.result-card.forced { border-color: #ff6b5b; box-shadow: inset 3px 0 0 #ff6b5b; }
+.result-card.forced h3 { color: #ff8a7a; }
+.result-card .ack { margin: 0.4rem 0 0.2rem; }
+#rewind { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: 0.5rem; }
+#rewind[hidden] { display: none; }
+#rewind button { padding: 0.1rem 0.45rem; }
+#rewind .where { min-width: 4.5em; text-align: center; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+#rewind:not(.looking) [data-step="live"], #rewind:not(.looking) [data-step="1"] { display: none; }
+#rewind.looking [data-step="live"] { border-color: var(--label); color: var(--label); }
+#rewind.behind [data-step="live"]::after { content: " •"; color: #ff6b5b; }

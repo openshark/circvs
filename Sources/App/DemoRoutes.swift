@@ -48,6 +48,8 @@ struct RaceView: Content {
     /// Faction name → Turn Speed written, for counters drawn so far this turn.
     var written: [String: Int]
     var trails: [Trail]
+    /// Faction name → starting squares; empty for races begun before this was recorded.
+    var lineUp: [String: Placement]
     var clashes: [Clash]
     var outcome: CommitOutcome?
 
@@ -64,6 +66,7 @@ struct RaceView: Content {
         order = stage.faction.flatMap { race.order.firstIndex(of: $0) }.map { Array(race.order[...$0]) } ?? race.order
         awaitingOrders = race.awaitingOrders
         (trails, clashes) = race.history()
+        lineUp = Dictionary(uniqueKeysWithValues: race.lineUp.map { ($0.key.rawValue, $0.value) })
         written = Dictionary(uniqueKeysWithValues: race.chariots.compactMap { c in race.writtenSpeed(c.faction).map { (c.faction.rawValue, $0) } })
         chariots = race.chariots
         phase = race.currentPhase
