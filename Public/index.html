@@ -33,7 +33,7 @@
           <span class="dice-preview-row"><span class="dice-preview result-card"></span><button type="button" data-preview-roll>Roll</button></span></div></details></div>
     </details>
   </header>
-  <main>
+  <main data-tab="move">
     <div id="board-wrap">
       <svg id="board" role="img" aria-label="Race track"></svg>
       <div class="zoom" role="group" aria-label="Board zoom" hidden>
@@ -43,6 +43,12 @@
         <button type="button" data-zoom="reset" title="Whole track (0)">Fit</button>
       </div>
     </div>
+    <nav id="tabs" role="tablist" aria-label="Race panels">
+      <button type="button" role="tab" data-tab="move" aria-selected="true">Move</button>
+      <button type="button" role="tab" data-tab="results" aria-selected="false">Results</button>
+      <button type="button" role="tab" data-tab="log" aria-selected="false">Log</button>
+      <button type="button" role="tab" data-tab="chariots" aria-selected="false">Chariots</button>
+    </nav>
     <section id="panel" aria-live="polite"></section>
     <table id="roster" aria-label="Chariots"></table>
   </main>

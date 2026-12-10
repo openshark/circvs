@@ -32,6 +32,20 @@ function runs(path) {
   return out;
 }
 
+const coarse = matchMedia("(pointer: coarse)");
+const TAP_SLOP = 24;
+
+/// A fingertip covers several squares when zoomed out, so a near miss counts as the closest highlighted one.
+function nearestOption(board, e) {
+  let best = null, bestD = TAP_SLOP;
+  for (const node of board.querySelectorAll(".square.option, .square.path-head")) {
+    const r = node.getBoundingClientRect();
+    const d = Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom));
+    if (d < bestD) { best = node; bestD = d; }
+  }
+  return best;
+}
+
 /// Builds a path one step at a time against server previews, then commits it (plan: Move input).
 export class MovePlotter {
   constructor({ board, panel, track, view, show, top, onCommitted, onError }) {
@@ -124,7 +138,9 @@ export class MovePlotter {
   }
 
   async click(e) {
-    const id = Number(e.target.closest("[data-id]")?.dataset.id);
+    let hit = e.target.closest("[data-id]");
+    if (coarse.matches && !hit?.matches(".option, .path-head")) hit = nearestOption(this.board, e) ?? hit;
+    const id = Number(hit?.dataset.id);
     if (Number.isNaN(id)) return;
     if (id === this.head) return this.undo();
     const option = this.preview.options.find((o) => o.team === id && o.action.type !== "brake");
@@ -215,7 +231,8 @@ export class MovePlotter {
         `<li>${LABEL[action.type](action)}${n > 1 ? ` ×${n}` : ""} <span class="cost">${cost(action) * n}</span></li>`).join("")}</ol>
       ${risk ? `<ul class="risk">${risk}</ul>` : ""}
       ${boxedIn ? `<p class="warn">Boxed in: no free square ahead or beside you. Every MF must be spent (6.2.2), so brake the rest at 1 endurance each${attacks.length ? ", or attack" : ""}.</p>`
-        : `<p class="hint">Click a highlighted square, or ↑ ← →. Click your team or Backspace to undo. Enter moves.</p>`}
+        : coarse.matches ? `<p class="hint">Tap a highlighted square. Tap your team to undo.</p>`
+          : `<p class="hint">Click a highlighted square, or ↑ ← →. Click your team or Backspace to undo. Enter moves.</p>`}
       ${attackButtons ? `<div class="actions attacks"><span class="hint">Attack (1 MF):</span> ${attackButtons}</div>` : ""}
       <div class="actions">
         ${extras.map((o, i) => `<button type="button" data-extra="${i}">${LABEL[o.action.type](o.action)} (${cost(o.action)})</button>`).join("")}
@@ -227,6 +244,15 @@ export class MovePlotter {
     this.panel.querySelectorAll("[data-attack]").forEach((b) =>
       b.addEventListener("click", () => this.serial(() => this.attack(attacks[Number(b.dataset.attack)], b.dataset.kind))));
     this.panel.querySelector("#undo").addEventListener("click", () => this.serial(() => this.undo()));
-    this.panel.querySelector("#commit").addEventListener("click", () => this.serial(() => this.commit()));
+    const commit = this.panel.querySelector("#commit");
+    commit.addEventListener("click", () => {
+      // Touch: a move can't be taken back, so ending it takes a second tap.
+      if (coarse.matches && !commit.classList.contains("confirm")) {
+        commit.classList.add("confirm");
+        commit.textContent = `Tap again: ${commit.textContent.toLowerCase()}`;
+        return;
+      }
+      this.serial(() => this.commit());
+    });
   }
 }
