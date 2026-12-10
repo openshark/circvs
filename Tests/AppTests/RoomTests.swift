@@ -139,6 +139,16 @@ struct Empty: Encodable {}
         }
     }
 
+    @Test func clientErrorsAreLoggedWithinABudget() async throws {
+        try await withApp { app in
+            let ann = Client(app)
+            let report = ClientErrorReport(message: "boom", kind: "uncaught", stack: "at x", page: "/r/ABC", race: "ABC", version: 3)
+            for _ in 0..<20 { try await ann.call(.POST, "api/client-errors", report, as: String.self, status: .noContent) }
+            try await ann.call(.POST, "api/client-errors", report, as: String.self, status: .tooManyRequests)
+            try await Client(app).call(.POST, "api/client-errors", report, as: String.self, status: .noContent)
+        }
+    }
+
     @Test func unknownRoomIsNotFound() async throws {
         try await withApp { app in
             try await Client(app).call(.GET, "api/rooms/NOPE00", status: .notFound)

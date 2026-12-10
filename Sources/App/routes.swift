@@ -13,6 +13,7 @@ func routes(_ app: Application) async throws {
     app.logger.notice("Restored \(restored.rooms) rooms and \(restored.demos) demo races")
     demoRaceRoutes(app, demos: demos)
     roomRoutes(app, registry: registry)
+    clientErrorRoutes(app)
 
     app.get("api", "tables") { _ in
         TablesView(lash: LashFactorChart.table, carRam: CarDamageTable.bands, wheel: WheelDamageChart.bands,

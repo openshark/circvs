@@ -11,6 +11,7 @@ import { initSettings } from "./settings.js";
 import { zoomable } from "./zoom.js";
 import { announce } from "./alerts.js";
 import { raceInfo } from "./raceinfo.js";
+import { report, reportContext } from "./report.js";
 
 initSettings(document.getElementById("settings"));
 initDicePreview(document.getElementById("settings"));
@@ -105,6 +106,7 @@ let resyncing = false;
 
 /// A rejected action means this screen is stale (another tab, a lost response): reload the real state.
 async function fail(err) {
+  report(err);
   status.textContent = err.message;
   if (err.message.startsWith("No race with code")) {
     panel.innerHTML = `<div class="controls wide"><h2>This race no longer exists</h2>
@@ -347,6 +349,8 @@ const chartsPanel = charts.el;
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") for (const d of drawers) if (!d.el.hidden) d.show(false);
 });
+
+reportContext(() => ({ race: room?.code, version: room?.version }));
 
 const handlers = { onError: fail, onChange: () => loadRoom() };
 
