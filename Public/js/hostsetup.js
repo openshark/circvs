@@ -25,7 +25,7 @@ export function renderHostSetup(host, { onError }) {
     <fieldset><legend>Race</legend>
       <label>Players <select name="seats">${[2, 3, 4, 5, 6, 7, 8].map((n) => `<option>${n}</option>`).join("")}</select></label>
       <label>Track <select name="track"><option value="oval">Oval</option></select></label>
-      <label title="Every optional rule is in force; separate switches come later">Rules <select name="ruleset" disabled><option>Advanced game</option></select></label>
+      <label title="The Advanced and Campaign games come later">Rules <select name="ruleset" disabled><option>Standard game</option></select></label>
     </fieldset>
     <fieldset><legend>House options</legend>
       <label>Teams <select name="teams">${Object.entries(TEAMS).map(([k, [name, what]]) =>
