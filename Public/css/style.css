@@ -653,3 +653,8 @@ main.rules .links a { color: var(--label); }
   main.rules { grid-template-columns: 1fr; display: grid; }
   main.rules .toc { position: static; grid-template-columns: 1fr 1fr; }
 }
+.bot-tag { font-size: 0.7rem; padding: 0 0.35rem; border: 1px solid var(--muted); border-radius: 3px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.remove-bot { padding: 0 0.4rem; line-height: 1.2; }
+.add-bot { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.4rem 0; }
+.add-bot .bot-what { flex-basis: 100%; }
+#race-info .players button { font-size: 0.8rem; padding: 0 0.4rem; margin-left: 0.3rem; }

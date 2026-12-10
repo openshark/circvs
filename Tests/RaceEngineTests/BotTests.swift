@@ -1,0 +1,72 @@
+import Testing
+@testable import RaceEngine
+
+/// Eight bots from setup to the finish; a bot that cannot act throws `BotStuck`.
+private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .standard,
+                     optionals: Set<OptionalRule> = [], seed: UInt64) throws -> Race {
+    var dice = SeededDice(seed: seed)
+    let players = kinds.indices.map { "bot\($0)" }
+    var setup = try RaceSetup(track: track, players: players, share: .oneEach,
+                              detailed: optionals.contains(.detailedSpec), dice: &dice)
+    for e in setup.entrants {
+        let kind = kinds[players.firstIndex(of: e.owner)!]
+        try setup.submit(kind.driver.prepare(setup, for: e.faction), for: e.faction, by: e.owner)
+    }
+    setup.revealIfComplete(dice: &dice)
+    var race = Race(setup: setup, track: track)
+    race.ruleset = ruleset
+    race.optionals = optionals
+    let bots = Dictionary(uniqueKeysWithValues: race.chariots.map {
+        ($0.faction, kinds[players.firstIndex(of: $0.owner)!].driver)
+    })
+    try race.play(bots: bots, dice: &dice, limit: 20_000)
+    return race
+}
+
+@Suite struct BotTests {
+    @Test(arguments: [UInt64(1), 2, 3, 4, 5])
+    func everyPresetFinishesTheOval(seed: UInt64) throws {
+        let race = try botRace(Tracks.oval, kinds: BotKind.presets + BotKind.presets, seed: seed)
+        #expect(race.stage == .over)
+    }
+
+    @Test(arguments: [UInt64(6), 7, 8])
+    func advancedRacesWithEveryOptionFinish(seed: UInt64) throws {
+        let race = try botRace(Tracks.oval, kinds: BotKind.presets + [.holding, .coasting, .steady, .veteran],
+                               ruleset: .advanced, optionals: Set(OptionalRule.allCases), seed: seed)
+        #expect(race.stage == .over)
+    }
+
+    @Test(arguments: [UInt64(9), 10])
+    func figureEightFinishes(seed: UInt64) throws {
+        let race = try botRace(Tracks.figureEight, kinds: BotKind.presets + BotKind.presets, ruleset: .advanced, seed: seed)
+        #expect(race.stage == .over)
+    }
+
+    @Test func steadyNeverStrains() throws {
+        let race = try botRace(Tracks.oval, kinds: Array(repeating: .steady, count: 4), seed: 11)
+        #expect(race.stage == .over)
+        #expect(!race.events.contains { if case .cornerStrain = $0 { true } else { false } })
+    }
+}
+
+@Suite struct LastHorseTests {
+    @Test(arguments: [Ruleset.standard, .advanced])
+    func cuttingTheLastHorseFreeEndsTheRace(ruleset: Ruleset) throws {
+        let oval = Tracks.oval
+        let team = oval.squares(lane: 2, segment: "back")[3].id
+        var stats = Chariot(faction: .red, driver: Driver(modifier: 0, hits: 7), car: Car(type: .normal),
+                            team: Team(speeds: [4], endurance: 20))
+        stats.team.horses[0].damage = 4
+        let c = RaceChariot(faction: .red, owner: "p", stats: stats, team: team, car: oval.square(team).previous!)
+        var race = Race(track: oval, chariots: [c], turn: 2)
+        race.ruleset = ruleset
+        try race.submitTurnSpeed(0, for: .red, by: "p")
+        var dice = ScriptedDice([1, 1])
+        race.startTurnIfReady(dice: &dice)
+        try race.beginMove(strain: false, dice: &dice)
+        #expect(race.chariot(.red).status == .flipped)
+        #expect(race.events.contains(.flipped(.red, .noHorses)))
+        #expect(race.wrecks.contains { $0.square == c.car } == (ruleset == .advanced))
+    }
+}

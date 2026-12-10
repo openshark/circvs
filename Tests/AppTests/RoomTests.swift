@@ -100,6 +100,54 @@ struct Empty: Encodable {}
         }
     }
 
+    @Test func theHostFillsSeatsWithBotsThatPlayThemselves() async throws {
+        try await withApp { app in
+            let ann = Client(app), bo = Client(app)
+            let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 3, teams: .oneEach)))
+            let base = "api/rooms/\(room.code)"
+            try await bo.call(.POST, "\(base)/bots", BotRequest(kind: .brawler), status: .forbidden)
+            try await ann.call(.POST, "\(base)/bots", BotRequest(kind: .holding), status: .badRequest)
+            try await ann.call(.POST, "\(base)/bots", BotRequest(kind: .steady))
+            let full = try #require(try await ann.call(.POST, "\(base)/bots", BotRequest(kind: .steady)))
+            #expect(full.members.map(\.name) == [full.members[0].name, "Steady bot", "Steady bot 2"])
+            try await ann.call(.POST, "\(base)/bots", BotRequest(kind: .veteran), status: .conflict)
+            let one = try #require(try await ann.call(.POST, "\(base)/bots/remove", BotRequest(id: full.members[2].id)))
+            #expect(one.members.count == 2)
+
+            let setup = try #require(try await ann.call(.POST, "\(base)/start", Empty())?.setup)
+            let annFaction = try #require(setup.entrants.first { $0.owner == room.host }).faction
+            #expect(setup.waitingFor == [annFaction])
+            let prep = Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1)
+            try await ann.call(.POST, "\(base)/prepare", PrepareRequest(faction: annFaction, preparation: prep))
+            let view = try #require(try await ann.call(.POST, "\(base)/orders", OrdersRequest(speeds: [annFaction.rawValue: 4]), as: RaceView.self))
+            #expect(view.stage.faction == annFaction)
+            #expect(view.stage.kind == "awaitingStart")
+        }
+    }
+
+    @Test(arguments: [WalkAway.bot, .retire])
+    func aPlayerWhoLeavesMidRaceIsHandledByTheHostsChoice(walkAway: WalkAway) async throws {
+        try await withApp { app in
+            let ann = Client(app), bo = Client(app)
+            let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 2, teams: .oneEach, walkAway: walkAway)))
+            let base = "api/rooms/\(room.code)"
+            let boID = try #require(try await bo.call(.POST, "\(base)/join", Empty())).you
+            let setup = try #require(try await ann.call(.POST, "\(base)/start", Empty())?.setup)
+            let prep = Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1)
+            let annFaction = try #require(setup.entrants.first { $0.owner == room.host }).faction
+            let boFaction = try #require(setup.entrants.first { $0.owner == boID }).faction
+            try await ann.call(.POST, "\(base)/prepare", PrepareRequest(faction: annFaction, preparation: prep))
+            try await bo.call(.POST, "\(base)/leave", Empty(), as: String.self, status: .noContent)
+            let left = try #require(try await ann.call(.GET, base))
+            #expect(left.phase == .racing)
+            #expect(left.members.first { $0.id == boID }?.left == true)
+            let view = try #require(try await ann.call(.POST, "\(base)/orders", OrdersRequest(speeds: [annFaction.rawValue: 4]), as: RaceView.self))
+            let boChariot = try #require(view.chariots.first { $0.faction == boFaction })
+            #expect((boChariot.status == .flipped) == (walkAway == .retire))
+            #expect(view.stage.faction == annFaction)
+        }
+    }
+
     @Test func aSpectatorWatchesWithoutSeeingSecretsOrActing() async throws {
         try await withApp { app in
             let ann = Client(app), bo = Client(app), cy = Client(app)

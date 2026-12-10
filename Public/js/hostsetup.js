@@ -1,4 +1,5 @@
 import { api } from "./api.js";
+import { WALK_AWAY } from "./bots.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const KEY = "circvs.presets";
@@ -46,6 +47,8 @@ export function renderHostSetup(host, { onError }) {
       <label>Teams <select name="teams">${Object.entries(TEAMS).map(([k, [name, what]]) =>
         `<option value="${k}" title="${what}">${name}</option>`).join("")}</select></label>
       <label title="Players may take back steps that only moved their own chariot"><input type="checkbox" name="undo"> Allow undo</label>
+      <label>If a player leaves <select name="walkAway">${Object.entries(WALK_AWAY).map(([k, [name, what]]) =>
+        `<option value="${k}" title="${what}">${name}</option>`).join("")}</select></label>
       <p class="hint teams-hint"></p>
     </fieldset>
     <div class="actions"><button type="submit">Host a race</button>
@@ -55,7 +58,7 @@ export function renderHostSetup(host, { onError }) {
   const read = () => {
     const d = new FormData(form);
     const ruleset = d.get("ruleset");
-    return { seats: Number(d.get("seats")), track: d.get("track"), ruleset, teams: d.get("teams"), undo: d.get("undo") === "on",
+    return { seats: Number(d.get("seats")), track: d.get("track"), ruleset, teams: d.get("teams"), undo: d.get("undo") === "on", walkAway: d.get("walkAway"),
       optionals: ruleset === "advanced" ? d.getAll("optional") : [] };
   };
   const fill = (p) => {
@@ -63,12 +66,13 @@ export function renderHostSetup(host, { onError }) {
     if ([...form.track.options].some((o) => o.value === p.track)) form.track.value = p.track;
     form.teams.value = p.teams;
     form.undo.checked = p.undo;
+    form.walkAway.value = p.walkAway ?? "bot";
     form.ruleset.value = p.ruleset ?? "standard";
     for (const box of form.querySelectorAll("[name=optional]")) box.checked = (p.optionals ?? []).includes(box.value);
     sync();
   };
   const same = (a, b) => a.seats === b.seats && a.track === b.track && (a.ruleset ?? "standard") === (b.ruleset ?? "standard")
-    && a.teams === b.teams && a.undo === b.undo && [...(a.optionals ?? [])].sort().join() === [...(b.optionals ?? [])].sort().join();
+    && a.teams === b.teams && a.undo === b.undo && (a.walkAway ?? "bot") === (b.walkAway ?? "bot") && [...(a.optionals ?? [])].sort().join() === [...(b.optionals ?? [])].sort().join();
   const sync = () => {
     const now = read();
     form.querySelector(".teams-hint").textContent = `Teams: ${TEAMS[now.teams][1]}.`;

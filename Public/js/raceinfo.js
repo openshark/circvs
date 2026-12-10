@@ -1,10 +1,11 @@
 import { TEAMS, OPTIONALS } from "./hostsetup.js";
 import { esc } from "./lobby.js";
+import { BOTS, WALK_AWAY } from "./bots.js";
 
 const row = (name, value, what) => `<tr><th scope="row">${name}</th><td><strong>${value}</strong>${what ? `<span class="what">${what}</span>` : ""}</td></tr>`;
 
 /// Rules in force for this race; room is null in the hot-seat demo.
-export function raceInfo(track, room, names) {
+export function raceInfo(track, room, names, me) {
   const rules = room?.rules ?? { teams: "byTheBook" };
   const [teams, teamsWhat] = TEAMS[rules.teams] ?? [rules.teams, ""];
   const host = room && (names[room.host] ?? room.host);
@@ -16,10 +17,12 @@ export function raceInfo(track, room, names) {
     ${(rules.optionals ?? []).length ? row("Optional rules", rules.optionals.map((k) => OPTIONALS[k]?.[0] ?? k).join(", "),
       rules.optionals.map((k) => OPTIONALS[k]?.[1]).filter(Boolean).join("; ")) : ""}
     ${row("Teams", teams, teamsWhat)}
+    ${room ? row("If a player leaves", (WALK_AWAY[rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[0], (WALK_AWAY[rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[1]) : ""}
     ${room ? row("Undo", rules.undo ? "Allowed" : "Off", rules.undo
       ? "the mover may take back steps that rolled no dice, until their move ends"
       : "every step is final") : ""}
   </table>
+  ${room ? players(room, me) : ""}
   <h3>Not in play</h3>
   <ul class="off">
     ${rules.ruleset === "advanced" ? `<li>Advanced Game rules not built yet: turn timers (11), enlarged field (18)</li>`
@@ -28,4 +31,19 @@ export function raceInfo(track, room, names) {
     <li>Wreckus Maximus (28)</li>
   </ul>
   ${room ? `<p class="hint">The host fixed these when creating the race; they cannot change mid-race. Your own Settings menu only changes how this browser shows the race.</p>` : ""}`;
+}
+
+function players(room, me) {
+  const isHost = room.host === me?.id;
+  const inRace = room.members.some((m) => m.id === me?.id && !m.left);
+  const live = room.phase !== "lobby";
+  const line = (m) => {
+    const what = m.left ? `left · ${(BOTS[m.bot]?.[0] ?? "").toLowerCase()}` : m.bot ? "bot" : m.id === room.host ? "host" : "";
+    const hand = live && isHost && !m.bot && m.id !== room.host
+      ? ` <button type="button" data-hand-over="${esc(m.id)}" title="${esc((WALK_AWAY[room.rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[1])}">Hand over</button>` : "";
+    return `<li>${esc(m.name)}${what ? ` <span class="hint">${esc(what)}</span>` : ""}${m.id === me?.id ? " · you" : ""}${hand}</li>`;
+  };
+  return `<h3>Players</h3><ul class="players">${room.members.map(line).join("")}</ul>
+    ${live && inRace && !isHost ? `<p><button type="button" data-leave-race>Leave the race</button>
+      <span class="hint">Your chariots: ${esc((WALK_AWAY[room.rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[1])}.</span></p>` : ""}`;
 }

@@ -4,6 +4,22 @@ import Vapor
 struct Member: Content, Hashable {
     var id: PlayerID
     var name: String
+    /// A bot seat, or the stand-in for a player who left mid-race.
+    var bot: BotKind?
+    var left: Bool?
+}
+
+/// Issue 45: what drives the chariots of a player who leaves mid-race.
+enum WalkAway: String, Content, CaseIterable {
+    case bot, hold, coast, retire
+
+    var stand: BotKind {
+        switch self {
+        case .bot: .steady
+        case .coast: .coasting
+        case .hold, .retire: .holding
+        }
+    }
 }
 
 struct SetupView: Content {
@@ -31,12 +47,15 @@ struct RaceRules: Content, Equatable {
     var teams: TeamShare = .byTheBook
     var ruleset: Ruleset = .standard
     var optionals: Set<OptionalRule> = []
+    var walkAway: WalkAway = .bot
 
-    init(undo: Bool = true, teams: TeamShare = .byTheBook, ruleset: Ruleset = .standard, optionals: Set<OptionalRule> = []) {
+    init(undo: Bool = true, teams: TeamShare = .byTheBook, ruleset: Ruleset = .standard, optionals: Set<OptionalRule> = [],
+         walkAway: WalkAway = .bot) {
         self.undo = undo
         self.teams = teams
         self.ruleset = ruleset
         self.optionals = ruleset == .advanced ? optionals : []
+        self.walkAway = walkAway
     }
 
     // Saves from before the ruleset existed are Standard games.
@@ -46,6 +65,7 @@ struct RaceRules: Content, Equatable {
         teams = try c.decode(TeamShare.self, forKey: .teams)
         ruleset = try c.decodeIfPresent(Ruleset.self, forKey: .ruleset) ?? .standard
         optionals = try c.decodeIfPresent(Set<OptionalRule>.self, forKey: .optionals) ?? []
+        walkAway = try c.decodeIfPresent(WalkAway.self, forKey: .walkAway) ?? .bot
     }
 }
 
@@ -218,6 +238,12 @@ actor Room {
     func join(_ member: Member) throws {
         if let i = members.firstIndex(where: { $0.id == member.id }) {
             members[i].name = member.name
+            // A player who walked away takes their chariots back.
+            if members[i].left == true {
+                members[i].left = nil
+                members[i].bot = nil
+                changed()
+            }
             return
         }
         guard case .lobby = phase else { throw Abort(.conflict, reason: "This race has already started") }
@@ -227,10 +253,86 @@ actor Room {
     }
 
     func leave(_ player: PlayerID) throws {
-        guard case .lobby = phase else { throw Abort(.conflict, reason: "This race has already started") }
         guard player != host else { throw Abort(.forbidden, reason: "The host cancels the race instead of leaving") }
+        guard case .lobby = phase else { return try walkAway(player) }
         members.removeAll { $0.id == player }
         changed()
+    }
+
+    func addBot(_ kind: BotKind, by player: PlayerID) throws {
+        guard player == host else { throw Abort(.forbidden, reason: "Only the host can add bots") }
+        guard case .lobby = phase else { throw Abort(.conflict, reason: "This race has already started") }
+        guard BotKind.presets.contains(kind) else { throw Abort(.badRequest, reason: "Unknown bot") }
+        guard members.count < seats else { throw Abort(.conflict, reason: "This race is full") }
+        let same = members.filter { $0.bot == kind }.count
+        let name = "\(kind.name) bot" + (same == 0 ? "" : " \(same + 1)")
+        members.append(Member(id: "bot-" + UUID().uuidString.prefix(8).lowercased(), name: name, bot: kind))
+        changed()
+    }
+
+    func removeBot(_ id: PlayerID, by player: PlayerID) throws {
+        guard player == host else { throw Abort(.forbidden, reason: "Only the host can remove bots") }
+        guard case .lobby = phase else { throw Abort(.conflict, reason: "This race has already started") }
+        guard members.contains(where: { $0.id == id && $0.bot != nil }) else { throw Abort(.notFound, reason: "No such bot") }
+        members.removeAll { $0.id == id }
+        changed()
+    }
+
+    /// The host hands an absent player's chariots to the race's walk-away choice.
+    func handOver(_ player: PlayerID, by caller: PlayerID) throws {
+        guard caller == host else { throw Abort(.forbidden, reason: "Only the host can hand over a chariot") }
+        guard player != host else { throw Abort(.badRequest, reason: "The host can't hand over their own chariots") }
+        try walkAway(player)
+    }
+
+    private func walkAway(_ player: PlayerID) throws {
+        guard let i = members.firstIndex(where: { $0.id == player && $0.bot == nil }) else {
+            throw Abort(.notFound, reason: "Not a player in this race")
+        }
+        members[i].left = true
+        members[i].bot = rules.walkAway.stand
+        switch phase {
+        case .lobby: break
+        case .setup(var setup): advance(&setup)
+        case .racing(var race):
+            playBots(&race)
+            phase = .racing(race)
+        }
+        changed()
+    }
+
+    // MARK: Bots
+
+    private func prepareBots(_ setup: inout RaceSetup) {
+        for e in setup.entrants where setup.waitingFor.contains(e.faction) {
+            guard let bot = members.first(where: { $0.id == e.owner })?.bot else { continue }
+            try? setup.submit(bot.driver.prepare(setup, for: e.faction), for: e.faction, by: e.owner)
+        }
+    }
+
+    private func advance(_ setup: inout RaceSetup) {
+        prepareBots(&setup)
+        setup.revealIfComplete(dice: &dice)
+        guard setup.phase == .ready else { phase = .setup(setup); return }
+        var race = race(from: setup)
+        playBots(&race)
+        phase = .racing(race)
+    }
+
+    private func playBots(_ race: inout Race) {
+        if rules.walkAway == .retire {
+            for m in members where m.left == true {
+                for c in race.chariots where c.owner == m.id { race.withdraw(c.faction) }
+            }
+        }
+        let drivers = Dictionary(uniqueKeysWithValues: members.compactMap { m in m.bot.map { (m.id, $0.driver) } })
+        let bots = Dictionary(uniqueKeysWithValues: race.chariots.compactMap { c in drivers[c.owner].map { (c.faction, $0) } })
+        guard !bots.isEmpty else { return }
+        do {
+            if try race.play(bots: bots, dice: &dice) { undoable = [] }
+        } catch {
+            Logger(label: "circvs.bots").error("Room \(code): \(error)")
+        }
     }
 
     func checkCancel(by player: PlayerID) throws -> [PlayerID] {
@@ -244,9 +346,10 @@ actor Room {
         guard player == host else { throw Abort(.forbidden, reason: "Only the host can start the race") }
         guard case .lobby = phase else { throw Abort(.conflict, reason: "Already started") }
         guard members.count >= 2 else { throw Abort(.conflict, reason: "Waiting for at least one more player") }
-        phase = .setup(try RaceSetup(track: track, players: members.map(\.id), share: rules.teams,
-                                        detailed: rules.optionals.contains(.detailedSpec),
-                                        weapons: rules.optionals.isSuperset(of: [.detailedSpec, .specialWeapons]), dice: &dice))
+        var setup = try RaceSetup(track: track, players: members.map(\.id), share: rules.teams,
+                                  detailed: rules.optionals.contains(.detailedSpec),
+                                  weapons: rules.optionals.isSuperset(of: [.detailedSpec, .specialWeapons]), dice: &dice)
+        advance(&setup)
         changed()
     }
 
@@ -267,8 +370,7 @@ actor Room {
     func prepare(_ preparation: Preparation, for faction: Faction, by player: PlayerID) throws {
         guard case .setup(var setup) = phase else { throw Abort(.conflict, reason: "Not in setup") }
         try setup.submit(preparation, for: faction, by: player)
-        setup.revealIfComplete(dice: &dice)
-        phase = setup.phase == .ready ? .racing(race(from: setup)) : .setup(setup)
+        advance(&setup)
         changed()
     }
 
@@ -306,6 +408,7 @@ actor Room {
         let before = race.events.count
         let outcome = try body(&race)
         race.landFallingWrecks(dice: &dice)
+        playBots(&race)
         undoable = []
         phase = .racing(race)
         changed()
@@ -557,7 +660,7 @@ actor RoomRegistry {
             try await inOrder(old) { try await directory.releaseAll(race: old) }
         }
         let next = try await create(track: room.track, host: host, seats: room.seats, rules: room.rules)
-        for member in members where member.id != player {
+        for member in members where member.id != player && member.left != true {
             try? await join(next, member)
         }
         await room.setRematch(next.code)
@@ -570,7 +673,7 @@ actor RoomRegistry {
     }
 
     func join(_ room: Room, _ member: Member) async throws {
-        guard let directory, await !room.isMember(member.id) else { return try await room.join(member) }
+        guard let directory, member.bot == nil, await !room.isMember(member.id) else { return try await room.join(member) }
         try await directory.claim(member.id, race: room.code)
         do {
             try await room.join(member)

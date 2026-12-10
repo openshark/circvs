@@ -400,7 +400,19 @@ function drawer(id, buttonId, fill) {
 }
 
 const charts = drawer("charts", "charts-button", () => allCharts(track));
-const info = drawer("race-info", "info-button", () => raceInfo(track, room, names));
+const info = drawer("race-info", "info-button", () => raceInfo(track, room, names, me));
+info.el.addEventListener("click", async (e) => {
+  const hand = e.target.closest("[data-hand-over]");
+  if (hand) {
+    const who = names[hand.dataset.handOver] ?? "this player";
+    if (!confirm(`Hand ${who}'s chariots over for the rest of the race?`)) return;
+    await api.handOver(hand.dataset.handOver).then(() => { info.show(false); return loadRoom(); }).catch(fail);
+  }
+  if (e.target.closest("[data-leave-race]")) {
+    if (!confirm("Leave this race? You can rejoin from the race link to take your chariots back.")) return;
+    await api.leave().then(() => { location.href = "/lobby"; }).catch(fail);
+  }
+});
 const showCharts = charts.show;
 const chartsPanel = charts.el;
 document.addEventListener("keydown", (e) => {
