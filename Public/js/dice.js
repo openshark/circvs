@@ -122,8 +122,8 @@ export function initDicePreview(root) {
     box.innerHTML = trayHTML(faces, faces[0] + faces[1], PREVIEW_FACTIONS[previews++ % PREVIEW_FACTIONS.length]);
     roll(box);
   };
-  root.querySelector("[data-preview-roll]").addEventListener("click", show);
-  for (const pick of root.querySelectorAll("select[data-setting]")) pick.addEventListener("change", show);
-  const sub = root.querySelector(".submenu");
+  const sub = root.querySelector(".submenu.dice");
+  sub.querySelector("[data-preview-roll]").addEventListener("click", show);
+  for (const pick of sub.querySelectorAll("select[data-setting]")) pick.addEventListener("change", show);
   sub.addEventListener("toggle", () => { if (sub.open) show(); });
 }

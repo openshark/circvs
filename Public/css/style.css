@@ -500,3 +500,5 @@ body.setup-phase #panel { grid-column: 1 / -1; }
 #panel .prep-tab .tab-text { display: flex; flex-direction: column; line-height: 1.25; }
 #panel .prep-tab .tab-build, #panel .prep-tab .tab-state { color: var(--muted); font-size: 0.72rem; }
 #panel .prep-tab.done .tab-state { color: #6fcf8a; }
+#settings .menu > .submenu + .submenu { border-top: 1px solid var(--line); padding-top: 0.4rem; }
+#settings .submenu > summary { color: var(--label); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; }
