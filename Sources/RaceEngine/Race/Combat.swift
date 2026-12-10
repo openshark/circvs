@@ -128,7 +128,7 @@ extension Race {
         var options: [Defence] = [.hold]
         // 28.1: no braking back into a chariot behind.
         if attack.approach != .rear, brakeLanding(d) != nil { options.append(.brake) }
-        if evadeSide(d, attack) != nil { options.append(.evade) }
+        if evadeSide(d, attack) != nil, d.stats.driver.blindLeft != track.isLeft(attack.side, at: d.car) { options.append(.evade) }
         return options
     }
 
@@ -307,7 +307,10 @@ extension Race {
     mutating func lashDriver(_ ai: Int, _ di: Int, _ attack: Attack, dice: inout some Dice) {
         let at = roll(2, &dice) + attackModifier(ai, attack)
         let dt = roll(2, &dice) + defenceModifier(di)
-        let factor = LashFactorChart.factor(attacker: at, defender: dt)
+        resolveLash(ai, di, attack, factor: LashFactorChart.factor(attacker: at, defender: dt), at: at, dt: dt, dice: &dice)
+    }
+
+    mutating func resolveLash(_ ai: Int, _ di: Int, _ attack: Attack, factor: Int, at: Int, dt: Int, dice: inout some Dice) {
         let roll = roll(2, &dice)
         var result = LashFactorChart.result(roll: roll, factor: factor)
         let faction = chariots[di].faction
@@ -330,11 +333,46 @@ extension Race {
         case .wound:
             guard wound(di) else { return }
             movementLoss(di, dice: &dice)
+            if ruleset == .advanced { criticalHit(ai, di, attack, factor: factor, at: at, dt: dt, dice: &dice) }
         case .whipGrabbed:
             chariots[ai].stats.driver.hasWhip = false
             let kept = !chariots[di].stats.driver.hasWhip
             if kept { chariots[di].stats.driver.hasWhip = true }
             events.append(.whipGrabbed(chariots[ai].faction, keptBy: kept ? faction : nil))
+        }
+    }
+
+    /// 13.1.
+    mutating func criticalHit(_ ai: Int, _ di: Int, _ attack: Attack, factor: Int, at: Int, dt: Int, dice: inout some Dice) {
+        let roll = roll(2, &dice)
+        let result = CriticalHitTable.result(roll: roll)
+        events.append(.criticalHit(chariots[di].faction, roll: roll, result: result))
+        switch result {
+        case .pulledOut:
+            chariots[ai].stats.driver.hasWhip = false
+            flip(di, .pulledOut)
+        case .severeWound:
+            chariots[di].stats.driver.modifier -= 1
+            chariots[di].stats.driver.currentModifier -= 1
+        case .armWound:
+            chariots[di].stats.driver.armWound = true
+        case .eyeWound:
+            chariots[di].stats.driver.blindLeft = track.isLeft(attack.side, at: chariots[di].car)
+        case .surprise:
+            if chariots[di].status == .racing {
+                resolveLash(ai, di, attack, factor: max(factor - 1, LashFactorChart.factors.lowerBound), at: at, dt: dt, dice: &dice)
+            }
+        case .deepWound:
+            _ = wound(di)
+        case .none:
+            break
+        case .entangled:
+            let at = self.roll(2, &dice) + chariots[ai].stats.driver.hitsLeft
+            let dt = self.roll(2, &dice) + chariots[di].stats.driver.hitsLeft
+            let loser = at > dt ? di : dt > at ? ai : nil
+            events.append(.whipTangle(chariots[ai].faction, attackerTotal: at, defenderTotal: dt, pulledOut: loser.map { chariots[$0].faction }))
+            chariots[ai].stats.driver.hasWhip = false
+            if let loser { flip(loser, .pulledOut) }
         }
     }
 

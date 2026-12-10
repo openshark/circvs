@@ -40,7 +40,7 @@ export function renderHome(panel, me, { onError }) {
     });
     panel.querySelector("#host").hidden = Boolean(yours);
     panel.querySelector("#open").innerHTML = lobby.open.map((r) => `<li>
-      <span><strong>${esc(r.host)}</strong> · ${r.players.length} of ${r.seats} players · ${esc(r.track)}${r.rules?.teams && r.rules.teams !== "byTheBook" ? ` · ${TEAMS[r.rules.teams][0].toLowerCase()}` : ""}${r.rules?.undo === false ? " · no undo" : ""} · ${ago(r.created)}</span>
+      <span><strong>${esc(r.host)}</strong> · ${r.players.length} of ${r.seats} players · ${esc(r.track)}${r.rules?.teams && r.rules.teams !== "byTheBook" ? ` · ${TEAMS[r.rules.teams][0].toLowerCase()}` : ""}${r.rules?.ruleset === "advanced" ? " · advanced" : ""}${r.rules?.undo === false ? " · no undo" : ""} · ${ago(r.created)}</span>
       ${r.code === yours ? `<a href="/r/${r.code}">Return</a>`
         : yours || r.players.length >= r.seats ? "" : `<a class="button" href="/r/${r.code}">Join</a>`}</li>`).join("")
       || `<li class="hint">None yet.</li>`;
@@ -86,7 +86,7 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
     <p class="hint">Share this link: <a href="${link}">${link}</a> <button type="button" id="copy">Copy</button></p>
     <ol class="members">${room.members.map((m) =>
       `<li>${esc(m.name)}${m.id === room.host ? " (host)" : ""}${m.id === me.id ? " · you" : ""}</li>`).join("")}</ol>
-    <p class="hint">${room.members.length} of ${room.seats} players. Teams: ${TEAMS[room.rules.teams][0]}, ${TEAMS[room.rules.teams][1]}. Undo is ${room.rules.undo ? "allowed" : "off"}.</p>
+    <p class="hint">${room.members.length} of ${room.seats} players. ${room.rules.ruleset === "advanced" ? "Advanced" : "Standard"} game. Teams: ${TEAMS[room.rules.teams][0]}, ${TEAMS[room.rules.teams][1]}. Undo is ${room.rules.undo ? "allowed" : "off"}.</p>
     ${joined ? nameForm(me) : `<button type="button" id="join">Join this race</button>`}
     ${isHost ? `<button type="button" id="start" ${room.members.length >= 2 ? "" : "disabled"}>Start the race</button>
       <button type="button" id="cancel">Cancel the race</button>`

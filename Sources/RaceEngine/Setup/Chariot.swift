@@ -25,6 +25,12 @@ public struct Driver: Codable, Sendable, Hashable {
     public var hits: Int
     public var hitsTaken = 0
     public var hasWhip = true
+    /// 13.1 arm wound: voluntary strain rolls are halved, rounding up.
+    public var armWound = false
+    /// 13.1 eye wound: no evading attacks from this side of the car (true is the left).
+    public var blindLeft: Bool?
+
+    public var hitsLeft: Int { hits - hitsTaken }
 
     public init(modifier: Int, hits: Int) {
         self.modifier = modifier

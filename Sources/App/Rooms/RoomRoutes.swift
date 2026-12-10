@@ -6,6 +6,7 @@ struct CreateRoomRequest: Content {
     var track: String?
     var undo: Bool?
     var teams: TeamShare?
+    var ruleset: Ruleset?
 }
 
 struct PrepareRequest: Content {
@@ -61,7 +62,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
         guard (2...8).contains(seats) else { throw Abort(.badRequest, reason: "2 to 8 players") }
         guard let track = Tracks.track(id: body.track ?? "oval") else { throw Abort(.badRequest, reason: "Unknown track") }
         let me = try req.player.member
-        let room = try await registry.create(track: track, host: me, seats: seats, rules: RaceRules(undo: body.undo ?? true, teams: body.teams ?? .byTheBook))
+        let room = try await registry.create(track: track, host: me, seats: seats, rules: RaceRules(undo: body.undo ?? true, teams: body.teams ?? .byTheBook, ruleset: body.ruleset ?? .standard))
         return await room.view(for: me.id, since: nil)
     }
 

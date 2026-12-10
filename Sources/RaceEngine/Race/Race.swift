@@ -43,8 +43,15 @@ public struct StrainCheck: Codable, Sendable, Hashable {
     public var enduranceLost: Int
 }
 
+/// The rulebook's game layers; optional rules join a layer as they are built.
+public enum Ruleset: String, Codable, Sendable, CaseIterable {
+    case standard, advanced
+}
+
 public enum FlipCause: String, Codable, Sendable {
     case cornerStrain, wall, exhaustedInCorner, wheel, driverDown
+    /// 13.1: pulled from the car by the whip; a runaway team until rule 16 is built.
+    case pulledOut
     /// 28.3: horses lashed from the front reared up.
     case reared
 }
@@ -154,6 +161,9 @@ public enum RaceEvent: Codable, Sendable, Hashable {
     case swerved(Faction, team: SquareID, car: SquareID)
     case movementLoss(Faction, roll: Int)
     case wounded(Faction, hitsLeft: Int, modifier: Int)
+    case criticalHit(Faction, roll: Int, result: CriticalHit)
+    /// 13.1 roll 12: two dice plus unmarked driver hits each; the higher pulls the other out, a tie pulls nobody.
+    case whipTangle(Faction, attackerTotal: Int, defenderTotal: Int, pulledOut: Faction?)
     case whipGrabbed(Faction, keptBy: Faction?)
     case carRam(Faction, total: Int, result: CarDamage)
     case wheelDamaged(Faction, left: Bool, roll: Int, points: Int)
@@ -205,6 +215,7 @@ public struct Race: Codable, Sendable {
     }
 
     public let track: Track
+    public var ruleset = Ruleset.standard
     public internal(set) var chariots: [RaceChariot]
     public private(set) var turn = 1
     public internal(set) var stage = Stage.orders
@@ -243,7 +254,7 @@ public struct Race: Codable, Sendable {
 
     // Saved races name their track instead of embedding it.
     private enum CodingKeys: String, CodingKey {
-        case trackID, chariots, turn, stage, order, markers, events, eventDice, pendingDice, finalTurn, orders, turnStart, lineUp
+        case trackID, ruleset, chariots, turn, stage, order, markers, events, eventDice, pendingDice, finalTurn, orders, turnStart, lineUp
     }
 
     public enum DecodingFailure: Error { case unknownTrack(String) }
@@ -253,6 +264,7 @@ public struct Race: Codable, Sendable {
         let id = try c.decode(String.self, forKey: .trackID)
         guard let track = Tracks.track(id: id) else { throw DecodingFailure.unknownTrack(id) }
         self.track = track
+        ruleset = try c.decodeIfPresent(Ruleset.self, forKey: .ruleset) ?? .standard
         chariots = try c.decode([RaceChariot].self, forKey: .chariots)
         turn = try c.decode(Int.self, forKey: .turn)
         stage = try c.decode(Stage.self, forKey: .stage)
@@ -270,6 +282,7 @@ public struct Race: Codable, Sendable {
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(track.id, forKey: .trackID)
+        try c.encode(ruleset, forKey: .ruleset)
         try c.encode(chariots, forKey: .chariots)
         try c.encode(turn, forKey: .turn)
         try c.encode(stage, forKey: .stage)
@@ -373,7 +386,8 @@ public struct Race: Codable, Sendable {
         }
         if cutting { cutFree(i, phase: &phase, dice: &dice) }
         if strain {
-            let roll = roll(1, &dice)
+            var roll = roll(1, &dice)
+            if chariots[i].stats.driver.armWound { roll = (roll + 1) / 2 }
             let added = min(roll, chariots[i].stats.team.endurance)
             phase.strainRoll = roll
             phase.strainAdded = added

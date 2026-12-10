@@ -11,7 +11,8 @@ export function raceInfo(track, room, names) {
   return `<table class="info">
     ${room ? row("Race", room.code, `hosted by ${esc(host)} · ${room.members.length} of ${room.seats} players`) : row("Race", "Hot-seat demo")}
     ${row("Track", esc(track.name))}
-    ${row("Ruleset", "Standard Game", "rules 1–10")}
+    ${rules.ruleset === "advanced" ? row("Ruleset", "Advanced Game", "rules 1–10, plus critical injuries (13); wrecks, runaways and drivers on foot are still being built")
+      : row("Ruleset", "Standard Game", "rules 1–10")}
     ${row("Teams", teams, teamsWhat)}
     ${room ? row("Undo", rules.undo ? "Allowed" : "Off", rules.undo
       ? "the mover may take back steps that rolled no dice, until their move ends"
@@ -19,7 +20,8 @@ export function raceInfo(track, room, names) {
   </table>
   <h3>Not in play</h3>
   <ul class="off">
-    <li>Advanced Game (rules 11–18): turn timers, wrecks, injuries, runaways</li>
+    ${rules.ruleset === "advanced" ? `<li>Advanced Game rules not built yet: turn timers (11), wrecks (12, 14), runaways and dragged drivers (15, 16), drivers on foot (17), enlarged field (18)</li>`
+      : `<li>Advanced Game (rules 11–18): turn timers, wrecks, injuries, runaways</li>`}
     <li>Optional rules (27)</li>
     <li>Wreckus Maximus (28)</li>
   </ul>

@@ -27,6 +27,21 @@ struct SetupView: Content {
 struct RaceRules: Content, Equatable {
     var undo = true
     var teams: TeamShare = .byTheBook
+    var ruleset: Ruleset = .standard
+
+    init(undo: Bool = true, teams: TeamShare = .byTheBook, ruleset: Ruleset = .standard) {
+        self.undo = undo
+        self.teams = teams
+        self.ruleset = ruleset
+    }
+
+    // Saves from before the ruleset existed are Standard games.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        undo = try c.decode(Bool.self, forKey: .undo)
+        teams = try c.decode(TeamShare.self, forKey: .teams)
+        ruleset = try c.decodeIfPresent(Ruleset.self, forKey: .ruleset) ?? .standard
+    }
 }
 
 struct RoomView: Content {
@@ -243,11 +258,17 @@ actor Room {
         guard case .setup(var setup) = phase else { throw Abort(.conflict, reason: "Not in setup") }
         try setup.submit(preparation, for: faction, by: player)
         setup.revealIfComplete(dice: &dice)
-        phase = setup.phase == .ready ? .racing(Race(setup: setup, track: track)) : .setup(setup)
+        phase = setup.phase == .ready ? .racing(race(from: setup)) : .setup(setup)
         changed()
     }
 
     // MARK: Racing
+
+    private func race(from setup: RaceSetup) -> Race {
+        var race = Race(setup: setup, track: track)
+        race.ruleset = rules.ruleset
+        return race
+    }
 
     private func race() throws -> Race {
         guard case .racing(let race) = phase else { throw Abort(.conflict, reason: "The race has not started") }
