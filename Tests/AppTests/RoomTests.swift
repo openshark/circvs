@@ -181,6 +181,17 @@ struct Empty: Encodable {}
         }
     }
 
+    @Test func optionalRulesOnlyComeWithTheAdvancedGame() async throws {
+        try await withApp { app in
+            let advanced = try #require(try await Client(app).call(.POST, "api/rooms",
+                CreateRoomRequest(seats: 2, ruleset: .advanced, optionals: [.criticalHorseHits])))
+            #expect(advanced.rules.optionals == [.criticalHorseHits])
+            let standard = try #require(try await Client(app).call(.POST, "api/rooms",
+                CreateRoomRequest(seats: 2, optionals: [.criticalHorseHits])))
+            #expect(standard.rules.optionals.isEmpty)
+        }
+    }
+
     @Test func unknownRoomIsNotFound() async throws {
         try await withApp { app in
             try await Client(app).call(.GET, "api/rooms/NOPE00", status: .notFound)

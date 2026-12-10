@@ -147,6 +147,13 @@ export function drawWrecks(svg, track, wrecks = [], drivers = []) {
   }
   for (const w of wrecks) {
     const [x, y] = shapeCenter(track.squares[w.square].shape);
+    if (w.carcass) {
+      const g = el("g", { class: "carcass", transform: `translate(${x} ${y})` });
+      g.dataset.id = w.square;
+      g.append(el("title", {}, "A dead horse: jumped like a wreck at −1 (27.3)"), el("ellipse", { rx: 0.42, ry: 0.2 }));
+      layer.append(g);
+      continue;
+    }
     const g = counter(art().car(w.faction, ["", ""], ""), x, y, 35, `wreck faction-${w.faction}`, w.square);
     g.prepend(el("title", {}, `${w.faction} wreck: a chariot crossing it pays a die of endurance and rolls on the wreck chart (14)`));
     layer.append(g);

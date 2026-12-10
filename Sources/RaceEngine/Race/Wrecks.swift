@@ -4,11 +4,14 @@ public struct Wreck: Codable, Sendable, Hashable {
     public var square: SquareID
     /// 15.2.5: a runaway team stopped by a dead horse is jumped at +3.
     public var jumpModifier: Int?
+    /// 27.3: a dead horse cut free, jumped like a wreck at −1.
+    public var carcass: Bool?
 
-    public init(faction: Faction, square: SquareID, jumpModifier: Int? = nil) {
+    public init(faction: Faction, square: SquareID, jumpModifier: Int? = nil, carcass: Bool? = nil) {
         self.faction = faction
         self.square = square
         self.jumpModifier = jumpModifier
+        self.carcass = carcass
     }
 }
 
@@ -56,6 +59,7 @@ extension Race {
     /// 12.1: the car lands once the current mover's phase is over; here, before the next roll that needs it.
     public mutating func landFallingWrecks(dice: inout some Dice) {
         if case .moving = stage { return }
+        if pendingWreckRam != nil { return }
         for i in chariots.indices where chariots[i].pendingDrag != nil { settleDrag(i, dice: &dice) }
         if let due = footMovesDue {
             footMovesDue = nil
@@ -67,8 +71,18 @@ extension Race {
             let square = wreckLanding(from: falling.square, WreckLocationChart.offset(roll: roll))
             wrecks.append(Wreck(faction: falling.faction, square: square))
             let hit = occupant(square, ignoring: falling.faction)
-            if let hit { landedOn.insert(hit) }
             events.append(.wreckLanded(falling.faction, roll: roll, square: square, on: hit))
+            if let hit {
+                landedOn.insert(hit)
+                let d = chariot(hit)
+                let target: AttackTarget = track.cell(d.team) == track.cell(square) ? .team : .car
+                // Ruling: the wreck comes down from above, so the defender picks the horse it hits.
+                let attack = Attack(attacker: falling.faction, defender: hit, kind: .ram, target: target, side: .outside,
+                                    fromAhead: target == .team, fromWreck: true)
+                pendingWreckRam = attack
+                events.append(.attacked(attack))
+                return
+            }
         }
     }
 
@@ -353,4 +367,32 @@ extension Race {
             events.append(.onFoot(faction, square: square))
         }
     }
+}
+
+extension Race {
+    /// 12.4: brake or evade as against any ram, against 2 dice with no modifier.
+    mutating func defendWreck(_ defence: Defence, horse: Int?, dice: inout some Dice) throws {
+        guard let attack = pendingWreckRam else { throw Failure.wrongStage }
+        guard defenceOptions().contains(defence) else { throw Failure.cannotDefend }
+        pendingWreckRam = nil
+        let di = index(of: attack.defender)
+        var avoided = false
+        if defence == .hold {
+            events.append(.defended(attack.defender, .hold, attackerTotal: nil, defenderTotal: nil, succeeded: false))
+        } else {
+            let at = roll(2, &dice)
+            let dt = roll(2, &dice) + defenceModifier(di)
+            avoided = dt >= at
+            events.append(.defended(attack.defender, defence, attackerTotal: at, defenderTotal: dt, succeeded: avoided))
+            if avoided {
+                if defence == .brake { brakeBack(di) } else if let side = evadeSide(chariots[di], attack) { evade(di, side: side, dice: &dice) }
+            }
+        }
+        if !avoided { resolve(attack, horse: horse, dice: &dice) }
+        landFallingWrecks(dice: &dice)
+        startTurnIfReady(dice: &dice)
+    }
+
+    /// 12.4: still sharing a square with a wreck at the start of its move.
+    func onWreck(_ c: RaceChariot) -> Bool { wreck(at: c.team) != nil || wreck(at: c.car) != nil }
 }

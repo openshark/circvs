@@ -93,7 +93,7 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
     <p class="hint">Share this link: <a href="${link}">${link}</a> <button type="button" id="copy">Copy</button></p>
     <ol class="members">${room.members.map((m) =>
       `<li>${esc(m.name)}${m.id === room.host ? " (host)" : ""}${m.id === me.id ? " · you" : ""}</li>`).join("")}</ol>
-    <p class="hint">${room.members.length} of ${room.seats} players. ${room.rules.ruleset === "advanced" ? "Advanced" : "Standard"} game. Teams: ${TEAMS[room.rules.teams][0]}, ${TEAMS[room.rules.teams][1]}. Undo is ${room.rules.undo ? "allowed" : "off"}.</p>
+    <p class="hint">${room.members.length} of ${room.seats} players. ${room.rules.ruleset === "advanced" ? `Advanced game${room.rules.optionals?.length ? ` with ${room.rules.optionals.length} optional rule${room.rules.optionals.length === 1 ? "" : "s"}` : ""}` : "Standard game"}. Teams: ${TEAMS[room.rules.teams][0]}, ${TEAMS[room.rules.teams][1]}. Undo is ${room.rules.undo ? "allowed" : "off"}.</p>
     ${joined ? nameForm(me) : `<button type="button" id="join">Join this race</button>`}
     ${isHost ? `<button type="button" id="start" ${room.members.length >= 2 ? "" : "disabled"}>Start the race</button>
       <button type="button" id="cancel">Cancel the race</button>`

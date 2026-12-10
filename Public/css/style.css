@@ -502,3 +502,5 @@ body.setup-phase #panel { grid-column: 1 / -1; }
 #panel .prep-tab.done .tab-state { color: #6fcf8a; }
 #settings .menu > .submenu + .submenu { border-top: 1px solid var(--line); padding-top: 0.4rem; }
 #settings .submenu > summary { color: var(--label); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; }
+#panel .host-setup fieldset[hidden] { display: none; }
+#board .carcass ellipse { fill: #5a3a22; stroke: #2b1a0e; stroke-width: 0.04; opacity: 0.85; }

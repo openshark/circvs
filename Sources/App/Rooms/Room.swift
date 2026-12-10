@@ -28,11 +28,13 @@ struct RaceRules: Content, Equatable {
     var undo = true
     var teams: TeamShare = .byTheBook
     var ruleset: Ruleset = .standard
+    var optionals: Set<OptionalRule> = []
 
-    init(undo: Bool = true, teams: TeamShare = .byTheBook, ruleset: Ruleset = .standard) {
+    init(undo: Bool = true, teams: TeamShare = .byTheBook, ruleset: Ruleset = .standard, optionals: Set<OptionalRule> = []) {
         self.undo = undo
         self.teams = teams
         self.ruleset = ruleset
+        self.optionals = ruleset == .advanced ? optionals : []
     }
 
     // Saves from before the ruleset existed are Standard games.
@@ -41,6 +43,7 @@ struct RaceRules: Content, Equatable {
         undo = try c.decode(Bool.self, forKey: .undo)
         teams = try c.decode(TeamShare.self, forKey: .teams)
         ruleset = try c.decodeIfPresent(Ruleset.self, forKey: .ruleset) ?? .standard
+        optionals = try c.decodeIfPresent(Set<OptionalRule>.self, forKey: .optionals) ?? []
     }
 }
 
@@ -270,6 +273,7 @@ actor Room {
     private func race(from setup: RaceSetup) -> Race {
         var race = Race(setup: setup, track: track)
         race.ruleset = rules.ruleset
+        race.optionals = rules.optionals
         return race
     }
 
@@ -380,7 +384,7 @@ actor Room {
 
     func defend(_ request: DefendRequest, by player: PlayerID) throws -> RaceView {
         let race = try race()
-        try requireOwner(race.currentPhase?.pendingAttack?.defender, player, race)
+        try requireOwner(race.currentPhase?.pendingAttack?.defender ?? race.pendingWreckRam?.defender, player, race)
         return try act { race in
             try race.defend(request.defence, horse: request.horse, rearDamage: request.rearDamage, dice: &dice)
             return nil
@@ -397,6 +401,7 @@ actor Room {
             let owners = Set(setup.entrants.filter { setup.waitingFor.contains($0.faction) }.map(\.owner))
             return "preparation from " + names(owners)
         case .racing(let race):
+            if let attack = race.pendingWreckRam { return "defence by \(attack.defender.rawValue) against a falling wreck" }
             switch race.stage {
             case .over: return "nothing; finished"
             case .orders:

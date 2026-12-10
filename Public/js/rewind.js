@@ -48,6 +48,8 @@ export function replay(lineUp, events, from, to, isCorner = () => false) {
       delete drivers[p._0];
     } else if (kind === "ranDown") {
       delete drivers[p.driver];
+    } else if (kind === "carcass") {
+      wrecks.push({ faction: p._0, square: p.square, carcass: true });
     } else if (kind === "wreckLanded") {
       wrecks.push({ faction: p._0, square: p.square });
     } else if (kind === "flipped") {

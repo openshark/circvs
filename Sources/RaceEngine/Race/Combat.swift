@@ -36,6 +36,8 @@ public struct Attack: Codable, Sendable, Hashable {
     /// 6.7.4, 9.6.1: from the chariot directly ahead, so the defender picks the horse.
     public var fromAhead = false
     public var approach: Approach? = nil
+    /// 12.4: a falling wreck, with no driver behind it.
+    public var fromWreck: Bool? = nil
 }
 
 public struct AttackOption: Codable, Sendable, Hashable {
@@ -133,7 +135,7 @@ extension Race {
 
     /// 9.3: hold always; brake or evade only if the move itself would be possible.
     public func defenceOptions() -> [Defence] {
-        guard let attack = currentPhase?.pendingAttack else { return [] }
+        guard let attack = currentPhase?.pendingAttack ?? pendingWreckRam else { return [] }
         let d = chariot(attack.defender)
         // 15.2.3, 16.5: a runaway is never braked; its dragged driver takes what comes.
         if d.status == .runaway {
@@ -143,13 +145,14 @@ extension Race {
         var options: [Defence] = [.hold]
         // 28.1: no braking back into a chariot behind.
         if attack.approach != .rear, brakeLanding(d) != nil { options.append(.brake) }
-        if evadeSide(d, attack) != nil, d.stats.driver.blindLeft != track.isLeft(attack.side, at: d.car) { options.append(.evade) }
+        let blind = attack.fromWreck != true && d.stats.driver.blindLeft == track.isLeft(attack.side, at: d.car)
+        if evadeSide(d, attack) != nil, !blind { options.append(.evade) }
         return options
     }
 
     /// Away from a side attacker; from a crossing attack either way, outside first as it is cheaper.
     func evadeSide(_ c: RaceChariot, _ attack: Attack) -> Track.Side? {
-        let sides: [Track.Side] = attack.approach == nil ? [attack.side.opposite] : [.outside, .inside]
+        let sides: [Track.Side] = attack.approach == nil && attack.fromWreck != true ? [attack.side.opposite] : [.outside, .inside]
         return sides.first { evadeLanding(c, side: $0) != nil }
     }
 
@@ -182,6 +185,10 @@ extension Race {
 
     /// `horse`: the defender's pick when rammed from directly ahead (9.6.1, 28.5).
     public mutating func defend(_ defence: Defence, horse: Int? = nil, rearDamage: RearDamage? = nil, dice: inout some Dice) throws {
+        if currentPhase?.pendingAttack == nil, pendingWreckRam != nil {
+            try defendWreck(defence, horse: horse, dice: &dice)
+            return
+        }
         guard var phase = currentPhase, let attack = phase.pendingAttack else { throw Failure.wrongStage }
         guard defenceOptions().contains(defence) else { throw Failure.cannotDefend }
         phase.pendingAttack = nil
@@ -212,7 +219,7 @@ extension Race {
     }
 
     func attackModifier(_ i: Int, _ attack: Attack) -> Int {
-        chariots[i].stats.driver.currentModifier + attack.modifierPenalty
+        attack.fromWreck == true ? 0 : chariots[i].stats.driver.currentModifier + attack.modifierPenalty
     }
 
     /// 9.5.2: a chariot that must cut a horse free defends at CDM 0 unless already negative.
@@ -261,7 +268,7 @@ extension Race {
             let horses = chariots[di].stats.team.horses
             let nearest = track.isLeft(attack.side, at: chariots[di].team) ? 0 : horses.count - 1
             let pick = horse.flatMap { attack.fromAhead && horses.indices.contains($0) ? $0 : nil }
-            injureHorse(di, horse: pick ?? nearest, modifier: chariots[ai].stats.car.type.opponentDamageModifier, dice: &dice)
+            injureHorse(di, horse: pick ?? nearest, modifier: chariots[ai].stats.car.type.opponentDamageModifier, critical: true, dice: &dice)
         case (.ram, .car) where attack.approach == .rear: ramRear(ai, di, attack, pick: rearDamage, dice: &dice)
         case (.ram, .car): ramCar(ai, di, attack, dice: &dice)
         }

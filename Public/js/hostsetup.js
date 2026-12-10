@@ -19,6 +19,13 @@ const BUILT_IN = [
 const saved = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? []; } catch { return []; } };
 const store = (list) => localStorage.setItem(KEY, JSON.stringify(list));
 
+/// 27: the optional rules built so far.
+export const OPTIONALS = {
+  horseCarcasses: ["Horse carcasses", "A dead horse cut free stays on the track, jumped like a wreck at −1 (27.3)"],
+  criticalHorseHits: ["Critical horse hits", "A ram on the horses may add up to 3 more hits, or kill the horse on 12 (27.4)"],
+  firstTurnAcceleration: ["First-turn acceleration", "Turn 1 loses 2 dice less the driver modifier instead of 1 die (27.5)"],
+};
+
 export function renderHostSetup(host, { onError }) {
   host.innerHTML = `<form id="create" class="host-setup">
     <fieldset class="presets"><legend>Presets</legend><div class="preset-list"></div></fieldset>
@@ -27,6 +34,9 @@ export function renderHostSetup(host, { onError }) {
       <label>Track <select name="track"><option value="oval">Oval</option></select></label>
       <label title="Advanced adds the rules from 11 on as they are built; see Race info in a race">Rules <select name="ruleset">
         <option value="standard">Standard game</option><option value="advanced">Advanced game</option></select></label>
+    </fieldset>
+    <fieldset class="optionals"><legend>Optional rules (27)</legend>
+      ${Object.entries(OPTIONALS).map(([k, [name, what]]) => `<label title="${what}"><input type="checkbox" name="optional" value="${k}"> ${name}</label>`).join("")}
     </fieldset>
     <fieldset><legend>House options</legend>
       <label>Teams <select name="teams">${Object.entries(TEAMS).map(([k, [name, what]]) =>
@@ -40,7 +50,9 @@ export function renderHostSetup(host, { onError }) {
 
   const read = () => {
     const d = new FormData(form);
-    return { seats: Number(d.get("seats")), track: d.get("track"), ruleset: d.get("ruleset"), teams: d.get("teams"), undo: d.get("undo") === "on" };
+    const ruleset = d.get("ruleset");
+    return { seats: Number(d.get("seats")), track: d.get("track"), ruleset, teams: d.get("teams"), undo: d.get("undo") === "on",
+      optionals: ruleset === "advanced" ? d.getAll("optional") : [] };
   };
   const fill = (p) => {
     form.seats.value = String(p.seats);
@@ -48,13 +60,15 @@ export function renderHostSetup(host, { onError }) {
     form.teams.value = p.teams;
     form.undo.checked = p.undo;
     form.ruleset.value = p.ruleset ?? "standard";
+    for (const box of form.querySelectorAll("[name=optional]")) box.checked = (p.optionals ?? []).includes(box.value);
     sync();
   };
   const same = (a, b) => a.seats === b.seats && a.track === b.track && (a.ruleset ?? "standard") === (b.ruleset ?? "standard")
-    && a.teams === b.teams && a.undo === b.undo;
+    && a.teams === b.teams && a.undo === b.undo && [...(a.optionals ?? [])].sort().join() === [...(b.optionals ?? [])].sort().join();
   const sync = () => {
     const now = read();
     form.querySelector(".teams-hint").textContent = `Teams: ${TEAMS[now.teams][1]}.`;
+    form.querySelector(".optionals").hidden = now.ruleset !== "advanced";
     for (const b of form.querySelectorAll(".preset-list .preset")) b.classList.toggle("on", same(JSON.parse(b.dataset.preset), now));
   };
   const drawPresets = () => {

@@ -70,6 +70,11 @@ public enum Ruleset: String, Codable, Sendable, CaseIterable {
     case standard, advanced
 }
 
+/// 27: the host's pick of optional rules, on top of the Advanced Game.
+public enum OptionalRule: String, Codable, Sendable, CaseIterable {
+    case horseCarcasses, criticalHorseHits, firstTurnAcceleration
+}
+
 public enum FlipCause: String, Codable, Sendable {
     case cornerStrain, wall, exhaustedInCorner, wheel, driverDown
     /// 13.1: pulled from the car by the whip; a runaway team until rule 16 is built.
@@ -172,6 +177,9 @@ public struct CommitOutcome: Codable, Sendable, Hashable {
 public enum RaceEvent: Codable, Sendable, Hashable {
     case turnStarted(turn: Int, order: [Faction])
     case standingStart(Faction, roll: Int)
+    case acceleration(Faction, roll: Int, lost: Int)
+    case criticalHorseHit(Faction, horse: Int, roll: Int, extra: Int, killed: Bool)
+    case carcass(Faction, square: SquareID)
     case strained(Faction, roll: Int, added: Int)
     case moved(Faction, MoveAction, team: SquareID, car: SquareID)
     case stuck(Faction, enduranceLost: Int)
@@ -267,6 +275,9 @@ public struct Race: Codable, Sendable {
     /// 12.4: chariots a wreck fell onto, due a jump at the start of their move.
     var landedOn: Set<Faction> = []
     public internal(set) var footDrivers: [FootDriver] = []
+    public var optionals: Set<OptionalRule> = []
+    /// 12.4: a falling wreck's ram, waiting on the defence between movement phases.
+    public internal(set) var pendingWreckRam: Attack?
     /// 17.6: drivers on foot move once this turn's chariots have all moved.
     var footMovesDue: Int?
     public private(set) var turn = 1
@@ -306,7 +317,7 @@ public struct Race: Codable, Sendable {
 
     // Saved races name their track instead of embedding it.
     private enum CodingKeys: String, CodingKey {
-        case trackID, ruleset, chariots, wrecks, fallingWrecks, landedOn, footDrivers, footMovesDue, turn, stage, order, markers, events, eventDice, pendingDice, finalTurn, orders, turnStart, lineUp
+        case trackID, ruleset, chariots, wrecks, fallingWrecks, landedOn, footDrivers, footMovesDue, pendingWreckRam, optionals, turn, stage, order, markers, events, eventDice, pendingDice, finalTurn, orders, turnStart, lineUp
     }
 
     public enum DecodingFailure: Error { case unknownTrack(String) }
@@ -323,6 +334,8 @@ public struct Race: Codable, Sendable {
         landedOn = try c.decodeIfPresent(Set<Faction>.self, forKey: .landedOn) ?? []
         footDrivers = try c.decodeIfPresent([FootDriver].self, forKey: .footDrivers) ?? []
         footMovesDue = try c.decodeIfPresent(Int.self, forKey: .footMovesDue)
+        pendingWreckRam = try c.decodeIfPresent(Attack.self, forKey: .pendingWreckRam)
+        optionals = try c.decodeIfPresent(Set<OptionalRule>.self, forKey: .optionals) ?? []
         turn = try c.decode(Int.self, forKey: .turn)
         stage = try c.decode(Stage.self, forKey: .stage)
         order = try c.decode([Faction].self, forKey: .order)
@@ -346,6 +359,8 @@ public struct Race: Codable, Sendable {
         try c.encode(landedOn, forKey: .landedOn)
         try c.encode(footDrivers, forKey: .footDrivers)
         try c.encodeIfPresent(footMovesDue, forKey: .footMovesDue)
+        try c.encodeIfPresent(pendingWreckRam, forKey: .pendingWreckRam)
+        try c.encode(optionals, forKey: .optionals)
         try c.encode(turn, forKey: .turn)
         try c.encode(stage, forKey: .stage)
         try c.encode(order, forKey: .order)
@@ -376,6 +391,8 @@ public struct Race: Codable, Sendable {
     }
 
     public var racing: [RaceChariot] { chariots.filter { $0.status == .racing } }
+
+    public func has(_ rule: OptionalRule) -> Bool { ruleset == .advanced && optionals.contains(rule) }
     /// Racing chariots and runaway teams (15): both are drawn for and take up squares.
     public var onTrack: [RaceChariot] { chariots.filter { $0.status == .racing || $0.status == .runaway } }
     /// Ruling: the race goes on while a driver can still finish, even one being dragged (16.4).
@@ -408,6 +425,7 @@ public struct Race: Codable, Sendable {
     public mutating func startTurnIfReady(dice: inout some Dice) {
         guard stage == .orders, awaitingOrders.isEmpty else { return }
         landFallingWrecks(dice: &dice)
+        guard pendingWreckRam == nil else { return }
         order = dice.shuffled(onTrack.map(\.faction))
         turnStart = Dictionary(uniqueKeysWithValues: onTrack.map { ($0.faction, $0.team) })
         events.append(.turnStarted(turn: turn, order: order))
@@ -432,7 +450,9 @@ public struct Race: Codable, Sendable {
     /// `boost`: take the MF a held-off lash offers (9.4.1).
     public mutating func beginMove(strain: Bool, boost: Bool = false, dice: inout some Dice) throws {
         guard case .awaitingStart(let faction) = stage else { throw Failure.wrongStage }
+        guard pendingWreckRam == nil else { throw Failure.attackPending }
         landFallingWrecks(dice: &dice)
+        if pendingWreckRam != nil { return }
         let i = index(of: faction)
         if chariots[i].status == .runaway {
             runawayPhase(i, dice: &dice)
@@ -450,7 +470,14 @@ public struct Race: Codable, Sendable {
         }
 
         // Ruling: the standing-start die comes off the written Turn Speed, not below zero.
-        if turn == 1 {
+        if turn == 1, has(.firstTurnAcceleration) {
+            // 27.5: two dice less the driver modifier, in place of the standing-start die.
+            let roll = roll(2, &dice)
+            let lost = max(roll - chariots[i].stats.driver.currentModifier, 0)
+            phase.standingStartRoll = lost
+            phase.turnSpeed = max(phase.turnSpeed - lost, 0)
+            events.append(.acceleration(faction, roll: roll, lost: lost))
+        } else if turn == 1 {
             let roll = roll(1, &dice)
             phase.standingStartRoll = roll
             phase.turnSpeed = max(phase.turnSpeed - roll, 0)
@@ -472,7 +499,7 @@ public struct Race: Codable, Sendable {
         phase.remaining = phase.totalSpeed
         stage = .moving(phase)
         // 12.4: a wreck that fell onto this chariot is jumped before it moves.
-        if landedOn.remove(faction) != nil, runOverWreck(i, dice: &dice) == .flip { return }
+        if landedOn.remove(faction) != nil, onWreck(chariots[i]), runOverWreck(i, dice: &dice) == .flip { return }
         // 7.4.1: a damaged wheel is checked before a phase of 14 or more MFs.
         if phase.totalSpeed >= 14, !wheelChecks(i, dice: &dice) { return }
         finishIfDone()
@@ -491,6 +518,10 @@ public struct Race: Codable, Sendable {
             return
         }
         chariots[i].stats.team.horses.remove(at: dead)
+        if has(.horseCarcasses) {
+            wrecks.append(Wreck(faction: chariots[i].faction, square: chariots[i].team, jumpModifier: -1, carcass: true))
+            events.append(.carcass(chariots[i].faction, square: chariots[i].team))
+        }
         phase.turnSpeed = chariots[i].stats.team.hasDeadHorse ? 0 : left
     }
 
@@ -853,11 +884,23 @@ public struct Race: Codable, Sendable {
 
     /// 9.5 table, 9.5.1, 9.5.2: injury to one horse; a dead horse costs endurance and stops
     /// the chariot until cut free.
-    mutating func injureHorse(_ i: Int, horse: Int, modifier: Int = 0, dice: inout some Dice) {
+    /// `critical`: an attacker's hit, open to 27.4.
+    mutating func injureHorse(_ i: Int, horse: Int, modifier: Int = 0, critical: Bool = false, dice: inout some Dice) {
         let roll = roll(2, &dice) + modifier
+        hurtHorse(i, horse: horse, points: HorseInjuryTable.points(roll: roll), roll: roll)
+        guard critical, has(.criticalHorseHits), chariots[i].status != .flipped,
+              !chariots[i].stats.team.horses[horse].isDead else { return }
+        let crit = self.roll(2, &dice)
+        let h = chariots[i].stats.team.horses[horse]
+        let extra = crit == 12 ? h.speed - h.damage : max(crit - 8, 0)
+        events.append(.criticalHorseHit(chariots[i].faction, horse: horse + 1, roll: crit, extra: extra, killed: crit == 12))
+        if extra > 0 { hurtHorse(i, horse: horse, points: extra, roll: crit) }
+    }
+
+    mutating func hurtHorse(_ i: Int, horse: Int, points: Int, roll: Int) {
         var team = chariots[i].stats.team
         let wasDead = team.horses[horse].isDead
-        let points = min(HorseInjuryTable.points(roll: roll), team.horses[horse].speed - team.horses[horse].damage)
+        let points = min(points, team.horses[horse].speed - team.horses[horse].damage)
         team.horses[horse].damage += points
         let dead = !wasDead && team.horses[horse].isDead
         chariots[i].stats.team.horses = team.horses
