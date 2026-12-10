@@ -1,9 +1,12 @@
 import { shapeCenter } from "./track.js";
-import * as art from "./counters.js";
+import * as figures from "./counters.js";
+import * as chits from "./chits.js";
+import { settings } from "./settings.js";
 import { brief } from "./events.js";
 import { badge } from "./emblems.js";
 
 const SVG = "http://www.w3.org/2000/svg";
+const art = () => (settings.counterStyle === "chits" ? chits : figures);
 const WHEEL_LIMIT = 10;
 
 function el(name, attrs = {}, text) {
@@ -77,7 +80,7 @@ export function drawChariots(svg, track, entrants) {
     const horses = team.horses.map((h) => health(h.speed - h.damage, h.speed));
     const wheels = [car.leftWheelDamage, car.rightWheelDamage].map((d) => health(WHEEL_LIMIT - d, WHEEL_LIMIT));
     const hurt = health(driver.hits - driver.hitsTaken, driver.hits);
-    g.append(counter(art.car(e.faction, wheels, hurt), cx, cy, heading, "car", e.car), counter(art.team(horses), tx, ty, heading, "team", e.team));
+    g.append(counter(art().car(e.faction, wheels, hurt, heading), cx, cy, heading, "car", e.car), counter(art().team(horses, heading), tx, ty, heading, "team", e.team));
     const done = lapOf(e) - 1;
     if (done) {
       const [lx, ly] = [(cx + tx) / 2, (cy + ty) / 2 + 0.5];
@@ -173,8 +176,8 @@ export function drawLapMarkers(svg, track, markers) {
   const row = (count, x0, dir, draw, cls) => {
     for (let i = 0; i < count; i++) layer.append(counter(draw(), x0 + dir * i * 0.9, y, 0, cls));
   };
-  row(markers.eggs, rect.origin.x + 1, 1, art.egg, "egg");
-  row(markers.dolphins, rect.origin.x + rect.width - 1, -1, art.dolphin, "dolphin");
+  row(markers.eggs, rect.origin.x + 1, 1, art().egg, "egg");
+  row(markers.dolphins, rect.origin.x + rect.width - 1, -1, art().dolphin, "dolphin");
   svg.append(layer);
 }
 

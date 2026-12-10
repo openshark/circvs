@@ -434,3 +434,5 @@ try {
 } catch (err) {
   fail(err);
 }
+
+document.addEventListener("counterstyle", () => { if (latest && !rewind) refresh(latest); });

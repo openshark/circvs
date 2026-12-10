@@ -85,7 +85,7 @@ Decision (2026-12-09, ttt): top-down figures in faction colour (style A). Art in
 - Eggs and dolphins on stands along the spina.
 - Each counter fills one square and turns to face from car to team, so it follows the corners.
 - Drawn in the demo, not yet on the board: wreck, runaway team, driver on foot (combat and race-end milestones).
-- Later: player-chosen counter style (openshark/circvs#6).
+- Each player can switch to Chits in Settings: faction discs with an upright emblem and a notch for heading (openshark/circvs#6).
 
 ## Track art and emblems
 

@@ -50,7 +50,7 @@ body.arena-evening {
   --arena-speed: #f2c14e; --arena-path: #6e6448; --arena-option: #2f7a55; --arena-option-hover: #44a874;
 }
 /* Black cars vanish on dark lanes without a light edge. */
-body.arena-evening #board .chariot .body, body.arena-evening #board .chariot .yoke, body.arena-evening #board .badge { stroke: #9a958a; }
+body.arena-evening #board .chariot .body, body.arena-evening #board .chariot .yoke, body.arena-evening #board .chariot .chit, body.arena-evening #board .badge { stroke: #9a958a; }
 #board .stands { fill: url(#seating); }
 #board .tier { fill: var(--arena-tier); }
 #board .tier-edge { fill: var(--arena-tier-edge); }
@@ -127,6 +127,24 @@ body.arena-evening #board .chariot .body, body.arena-evening #board .chariot .yo
 .chariot .driver.bad { stroke: #ff6b5b; stroke-width: 0.05; }
 .chariot .driver.dead { fill: #5d5f66; }
 
+.chariot .chit { fill: var(--faction); stroke: #0e0f12; stroke-width: 0.04; }
+.chariot .chit-rim { fill: none; stroke: var(--on); stroke-opacity: 0.55; stroke-width: 0.03; }
+.chariot .chit-rim.driver.worn { stroke: #f2c14e; stroke-opacity: 1; stroke-width: 0.05; }
+.chariot .chit-rim.driver.bad { stroke: #ff6b5b; stroke-opacity: 1; stroke-width: 0.06; }
+.chariot .chit-rim.driver.dead { stroke: #5d5f66; stroke-opacity: 1; }
+.chariot .chit-notch { fill: var(--on); }
+.chariot .chit-wheel { fill: none; stroke: #2b2b2e; stroke-width: 0.07; stroke-linecap: round; }
+.chariot .chit-wheel.full { stroke: var(--on); stroke-opacity: 0.55; }
+.chariot .chit-wheel.worn { stroke: #f2c14e; }
+.chariot .chit-wheel.bad { stroke: #ff6b5b; }
+.chariot .chit-wheel.dead { stroke: #5d5f66; }
+.chariot .chit-horse { stroke: var(--on); stroke-width: 0.06; stroke-linecap: round; }
+.chariot .chit-horse.worn { stroke: #f2c14e; }
+.chariot .chit-horse.bad { stroke: #ff6b5b; stroke-dasharray: 0.06 0.04; }
+.chariot .chit-horse.dead { stroke: #5d5f66; opacity: 0.6; }
+.chariot .emblem { color: var(--on); }
+.lap-markers .chit-neutral { fill: #e9dfc6; stroke: #0e0f12; stroke-width: 0.04; }
+.lap-markers .chit-glyph { fill: #3b2a1d; }
 .lap-markers .stand { fill: #8d7a55; }
 .lap-markers .shell { fill: #f4efe2; stroke: #8d7a55; stroke-width: 0.03; }
 .lap-markers .gloss { stroke: #fff; stroke-width: 0.03; fill: none; opacity: 0.7; }

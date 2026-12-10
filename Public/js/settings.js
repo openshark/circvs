@@ -2,7 +2,7 @@
 const KEY = "circvs.settings";
 const DEFAULTS = {
   expandCharts: true, showPaths: true, showClashes: true, allowUndo: true, showMarkers: false, turnAlerts: false,
-  diceStyle: "bone", arena: "sand", diceMotion: "cube", motion: "auto",
+  diceStyle: "bone", arena: "sand", counterStyle: "figures", diceMotion: "cube", motion: "auto",
 };
 
 let saved = {};
@@ -29,6 +29,7 @@ const APPLY = {
     document.body.classList.remove("arena-sand", "arena-evening");
     document.body.classList.add(`arena-${theme}`);
   },
+  counterStyle: () => document.dispatchEvent(new Event("counterstyle")),
   motion: applyMotion,
 };
 
