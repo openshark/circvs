@@ -13,6 +13,7 @@ import { initTabs } from "./tabs.js";
 import { announce } from "./alerts.js";
 import { raceInfo } from "./raceinfo.js";
 import { report, reportContext } from "./report.js";
+import { setChariotNames, who } from "./names.js";
 
 initSettings(document.getElementById("settings"));
 initDicePreview(document.getElementById("settings"));
@@ -47,7 +48,7 @@ const mine = (view, f) => !online() || ownerOf(view, f) === me.id;
 const nameOf = (view, f) => names[ownerOf(view, f)] ?? ownerOf(view, f);
 
 function waiting(view, f, doing) {
-  panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${f} ${doing}</h2>
+  panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${who(f)} ${doing}</h2>
     <p class="hint">Waiting for ${nameOf(view, f)}.</p></div>`;
 }
 
@@ -144,7 +145,7 @@ function renderOrders(view) {
       const tags = nextTags(c.next).map((t) => `<span class="next-tag ${t.cls}" title="${t.title}">${t.text}</span>`).join(" ");
       const s = writeS ? `<label class="strain-s" title="Write an S: strain at the start of this move. Without it, no voluntary strain this turn (27.6)">
         <input type="checkbox" data-strain="${c.faction}"> S</label>` : "";
-      return `<label class="speed faction-${c.faction}"><span class="swatch"></span><span class="name">${c.faction}</span>
+      return `<label class="speed faction-${c.faction}"><span class="swatch"></span><span class="name" title="${who(c.faction)}">${who(c.faction)}</span>
         <input type="number" name="${c.faction}" min="0" max="${max}" value="${max}"><span class="max calc" title="${title}">/ ${max}</span>${s}<span class="tags">${tags}</span></label>`;
     }).join("")}<button type="submit">Set Turn Speeds</button></form></div>`;
   panel.querySelector("form").addEventListener("submit", async (e) => {
@@ -170,8 +171,8 @@ function renderAwaitingStart(view) {
     n.speedLoss && `−${n.speedLoss} speed from combat`,
     n.forcedBoost && `+${n.forcedBoost} MF forced by a lash`,
   ].filter(Boolean);
-  panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${f} to move</h2>
-    <p class="hint">Turn ${view.turn} · drawn so far: ${view.order.join(", ")}</p>
+  panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${who(f)} to move</h2>
+    <p class="hint">Turn ${view.turn} · drawn so far: ${view.order.map(who).join(", ")}</p>
     ${notes.map((x) => `<p class="hint">${x}</p>`).join("")}
     <p class="written">Turn Speed written: <strong>${view.written[f] ?? "?"}${writtenS ? "S" : ""}</strong>${n.forcedBoost ? ` + ${n.forcedBoost} forced` : ""}${n.speedLoss ? `, −${n.speedLoss} from combat` : ""}</p>
     ${n.optionalBoost ? `<label class="hint"><input type="checkbox" id="boost"> Optional: take +${n.optionalBoost} MF (held-off lash, 9.4.1)</label>` : ""}
@@ -190,8 +191,8 @@ function renderRunawayStart(view, c) {
   const speed = c.stats.team.horses.reduce((t, h) => t + Math.max(h.speed - h.damage, 0), 0) - (c.stats.team.fatigue ?? 0);
   const driver = c.dragging ? "Your driver is dragged behind it and takes half a die of hits for the move (16.3)."
     : "No driver is with it, so it cannot place.";
-  panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${f} runaway team</h2>
-    <p class="hint">Turn ${view.turn} · drawn so far: ${view.order.join(", ")}</p>
+  panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${who(f)} runaway team</h2>
+    <p class="hint">Turn ${view.turn} · drawn so far: ${view.order.map(who).join(", ")}</p>
     <p class="hint">The team runs at its full speed of ${Math.max(speed, 0)} MF, swerving only round chariots and wrecks (15.2). ${driver}</p>
     <button id="go" type="button">Let it run</button></div>`;
   panel.querySelector("#go").addEventListener("click", () => api.begin(false, false).then(refresh).catch(fail));
@@ -211,7 +212,7 @@ function renderDefence(view, a) {
     brake: "back one square, −2 endurance",
     evade: "lane change away, paid from the next move",
   };
-  panel.innerHTML = top(view, a.defender) + `<div class="controls"><h2 class="faction-${a.defender}"><span class="swatch"></span>${a.defender} defends</h2>
+  panel.innerHTML = top(view, a.defender) + `<div class="controls"><h2 class="faction-${a.defender}"><span class="swatch"></span>${who(a.defender)} defends</h2>
     <p>${attackLine(a)}.</p>
     <p class="hint">${a.fromWreck ? "Brake or evade needs 2 dice + CDM at least equal to the wreck's 2 dice, which have no driver modifier (12.4). Staying on the wreck means jumping it at the start of your move."
       : `Brake or evade needs 2 dice + CDM at least equal to the attacker's (9.3.2).${a.approach === "rear" ? " From behind: no braking, and evading rolls at −2 (28.1)." : ""}`}</p>
@@ -293,6 +294,7 @@ async function useTrack(id) {
 
 async function refresh(view) {
   view ??= await api.race();
+  setChariotNames(view.chariots, names);
   await useTrack(view.trackID);
   latest = view;
   if (online()) announce(...waitingOnMe(view));
@@ -339,7 +341,7 @@ function showStep() {
   drawCombat(board, track, null, chariots);
   for (const row of roster.querySelectorAll("tr")) row.classList.toggle("active", row.classList.contains(`faction-${s.faction}`));
   const past = resultCard(view.events.slice(s.from, s.to), 100000 + i, view.dice.slice(s.from, s.to), { acked: true });
-  panel.innerHTML = `<div class="live-info">${past}</div><div class="controls"><h2>Looking back: turn ${s.turn}, ${s.faction ?? "move in progress"}</h2>
+  panel.innerHTML = `<div class="live-info">${past}</div><div class="controls"><h2>Looking back: turn ${s.turn}, ${s.faction ? who(s.faction) : "move in progress"}</h2>
     <p class="hint">The board and results are as they were after this move. The table shows the chariots as they are now.</p></div>`;
   rewindBar.querySelector(".where").textContent = `${i + 1} / ${steps.length}`;
 }

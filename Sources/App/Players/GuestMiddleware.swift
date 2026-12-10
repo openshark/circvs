@@ -29,7 +29,7 @@ struct GuestMiddleware: AsyncMiddleware {
             req.storage[GuestIdentityKey.self] = identity
         } else {
             let count = try await Player.query(on: req.db).count()
-            let player = Player(name: "Player \(count + 1)")
+            let player = Player(name: "P\(count + 1)")
             try await player.save(on: req.db)
             try await Self.issueToken(for: player, on: req)
         }
