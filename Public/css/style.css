@@ -444,7 +444,7 @@ body.show-markers #board .marker { display: inline; }
 #settings .submenu summary::after { content: " ▸"; color: var(--muted); }
 #settings .submenu[open] summary::after { content: " ▾"; }
 #settings .submenu .sub { display: grid; gap: 0.4rem; padding: 0.4rem 0 0 0.8rem; }
-#panel .home .account-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+#user-menu .account-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 #board .wreck { opacity: 0.8; filter: grayscale(0.7); }
 #board .dragged { transform-box: fill-box; }
 #board .dragged svg, #board .dragged > * { opacity: 0.9; }
@@ -561,3 +561,73 @@ body.setup-phase #panel { grid-column: 1 / -1; }
 #panel form.prep:not(:has(.prep-charts)) { grid-template-columns: minmax(0, 40rem); }
 #panel fieldset.spec .spec-check { display: flex; gap: 0.3rem; align-items: center; font-size: 0.8rem; }
 #panel form#orders .name { overflow: hidden; text-overflow: ellipsis; }
+#user-menu { position: relative; font-size: 0.85rem; }
+#user-menu > summary { cursor: pointer; list-style: none; color: var(--muted); max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#user-menu > summary::before { content: "👤 "; }
+#user-menu[open] > summary { color: var(--label); }
+#user-menu .menu { position: absolute; right: 0; top: 1.6rem; z-index: 5; width: min(22rem, 90vw); display: grid; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--muted); border-radius: 4px; padding: 0.6rem 0.75rem; }
+#user-menu .menu h3 { margin: 0.2rem 0 0; font-size: 0.85rem; }
+#user-menu .menu p { margin: 0; }
+#user-menu .rename { display: flex; gap: 0.4rem; align-items: center; }
+#user-menu .rename label { display: flex; gap: 0.4rem; align-items: center; flex: 1; }
+#user-menu .rename input { flex: 1; min-width: 0; }
+#user-menu .rename button, #user-menu .account button { width: auto; margin: 0; }
+@media (max-width: 700px) {
+  #user-menu { position: static; }
+  #user-menu > summary { font-size: 0.78rem; }
+  #user-menu .menu { position: fixed; left: 0.5rem; right: 0.5rem; top: 3.25rem; width: auto; max-height: calc(100dvh - 4rem); overflow-y: auto; }
+}
+@media (pointer: coarse) { #user-menu > summary { min-height: 2.75rem; display: flex; align-items: center; } }
+
+/* Home page: no board, a hero and three cards. */
+body.home-page #board-wrap, body.home-page #roster, body.home-page #tabs { display: none; }
+body.home-page #panel { grid-column: 1 / -1; grid-row: 1; display: block; border-left: 0; padding: 0; font-size: 0.9rem; }
+#panel .home { max-width: 72rem; margin: 0 auto; }
+#panel .hero { position: relative; border-radius: 8px; overflow: hidden; margin: 0.25rem 0 1rem; aspect-ratio: 3 / 1; min-height: 12rem; }
+#panel .hero-art { display: block; width: 100%; height: 100%; }
+.hero-art .tiers { fill: #6b4a3a; }
+.hero-art .arches { fill: #2a1d22; opacity: 0.55; }
+.hero-art .spina { fill: #efe6d2; stroke: #8d7a55; stroke-width: 0.05; }
+.hero-art .obelisk { fill: #d8cbb0; stroke: #8d7a55; stroke-width: 0.04; }
+.hero-art .badge { fill: var(--faction); stroke: #0e0f12; stroke-width: 0.05; }
+.hero-art .dust { fill: #f3e3bf; opacity: 0.55; }
+#panel .hero-text { position: absolute; left: 0; right: 0; bottom: 0; padding: 2.5rem 1.25rem 0.9rem;
+  background: linear-gradient(transparent, rgba(14, 15, 18, 0.85)); color: #fff4ec; }
+#panel .hero-text h2 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.6rem); letter-spacing: 0.35em; color: var(--label); }
+#panel .hero-text p { margin: 0.2rem 0 0; max-width: 42rem; font-size: 0.95rem; }
+#panel .home-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+#panel .home-card { border: 1px solid var(--line); border-radius: 8px; padding: 0.75rem 1rem; min-width: 0; }
+#panel .home-card > h2 { margin: 0 0 0.5rem; font-size: 1.05rem; color: var(--label); }
+#panel .home-card h3 { font-size: 0.85rem; margin: 0.9rem 0 0.3rem; }
+#panel .home-card .record { font-size: 1rem; margin: 0; }
+#panel .howto { padding-left: 1.2rem; margin: 0 0 0.6rem; display: grid; gap: 0.4rem; }
+#panel .home-links { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+#panel .home-links button { width: auto; margin: 0; }
+@media (max-width: 1000px) { #panel .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+  body.home-page { overflow: auto; height: auto; }
+  #panel .home-grid { grid-template-columns: 1fr; }
+  #panel .hero { aspect-ratio: auto; height: 11rem; }
+  #panel .hero-text p { display: none; }
+  #panel .hero-text { padding: 1.5rem 0.9rem 0.6rem; }
+}
+#panel .home-card .races { max-height: 15rem; overflow-y: auto; }
+#panel .home-card #join input { width: 6.5rem; }
+#rules-link, body.rules-page header .button { font-size: 0.85rem; padding: 0.15rem 0.6rem; text-decoration: none; color: inherit;
+  border: 1px solid var(--muted); border-radius: 4px; }
+body.rules-page header h1 a { color: inherit; text-decoration: none; }
+body.rules-page header .button { margin-left: auto; }
+main.rules { display: grid; grid-template-columns: 13rem minmax(0, 46rem); gap: 1.5rem; justify-content: center; padding: 1rem; line-height: 1.5; }
+main.rules .toc { position: sticky; top: 1rem; align-self: start; display: grid; gap: 0.3rem; font-size: 0.85rem; }
+main.rules .toc a { color: var(--muted); text-decoration: none; }
+main.rules .toc a:hover { color: var(--label); }
+main.rules h2 { color: var(--label); font-size: 1.1rem; margin: 1.6rem 0 0.4rem; scroll-margin-top: 1rem; }
+main.rules h2:first-child { margin-top: 0; }
+main.rules li { margin-bottom: 0.3rem; }
+main.rules .links a { color: var(--label); }
+@media (max-width: 700px) {
+  body.rules-page { display: block; height: auto; overflow: auto; }
+  main.rules { grid-template-columns: 1fr; display: grid; }
+  main.rules .toc { position: static; grid-template-columns: 1fr 1fr; }
+}

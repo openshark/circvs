@@ -1,6 +1,6 @@
 import { api } from "./api.js";
+import { heroArt } from "./home.js";
 import { renderHostSetup, TEAMS } from "./hostsetup.js";
-import { renderAccount } from "./account.js";
 import { setupCharts, setupRanges } from "./events.js";
 import { settings } from "./settings.js";
 import * as spec from "./spec.js";
@@ -16,26 +16,46 @@ const ago = (iso) => {
 };
 
 export function renderHome(panel, me, { onError }) {
-  panel.innerHTML = `<div class="controls wide home"><h2>Races</h2>
-    <div id="yours"></div>
-    <div id="host"></div>
-    <h3>Open races</h3><ul id="open" class="races"></ul>
-    <h3>Running races</h3><ul id="running" class="races"></ul>
-    <h3>Recent races</h3><ul id="recent" class="races"></ul>
-    <form id="join"><label>Race code <input name="code" maxlength="6" autocomplete="off" placeholder="ABC123"></label>
-      <button type="submit">Go</button></form>
-    ${nameForm(me)}
-    <div id="account"></div>
-    <p class="hint">Or <a href="/demo">try the hot-seat demo</a>, every faction on one screen.</p></div>`;
+  document.body.classList.add("home-page");
+  panel.innerHTML = `<div class="home">
+    <div class="hero">${heroArt()}<div class="hero-text"><h2>CIRCVS</h2>
+      <p>Chariot racing in the great arena, for 2 to 8 players. Write your speed in secret, whip your team through the corners, and ram or lash anyone in your way.</p></div></div>
+    <div class="home-grid">
+      <section class="home-card"><h2>Race</h2>
+        <div id="yours"></div>
+        <div id="host"></div>
+        <form id="join"><label>Join with a code <input name="code" maxlength="6" autocomplete="off" placeholder="ABC123"></label>
+          <button type="submit">Go</button></form>
+        <h3>Open races</h3><ul id="open" class="races"></ul></section>
+      <section class="home-card"><h2>History</h2>
+        <h3>Your record</h3><p id="record" class="record">…</p>
+        <h3>Running now</h3><ul id="running" class="races"></ul>
+        <h3>Recent results</h3><ul id="recent" class="races"></ul></section>
+      <section class="home-card"><h2>How to play</h2>
+        <ol class="howto">
+          <li><b>Build a chariot.</b> Spend points on driver, car, horses and endurance. Nobody sees yours until all are ready.</li>
+          <li><b>Write a Turn Speed.</b> Everyone writes theirs in secret, then chariots move in a random draw.</li>
+          <li><b>Take the corners.</b> Faster than the safe speed strains the team: endurance goes, and the chariot may slide or flip.</li>
+          <li><b>Fight for position.</b> Ram wheels and horses, lash drivers, and steer around wrecks.</li>
+          <li><b>Finish three laps.</b> The eggs and dolphins on the spina count the laps down.</li>
+        </ol>
+        <p class="hint">The Advanced Game adds critical hits, runaway teams, drivers on foot and optional rules such as weather and special weapons. Pick it when you host.</p>
+        <p class="home-links"><a class="button" href="/rules">Read the rules</a> <a class="button" href="/demo">Try the hot-seat demo</a>
+          <button type="button" id="open-charts">Open the charts</button></p></section>
+    </div></div>`;
+  panel.querySelector("#open-charts").addEventListener("click", () => document.querySelector("#charts-button")?.click());
+  api.stats().then((s) => {
+    panel.querySelector("#record").textContent = s.races === 0 ? "No finished races yet. Your record builds as you race."
+      : [`${s.races} ${s.races === 1 ? "race" : "races"}`, `${s.wins} ${s.wins === 1 ? "win" : "wins"}`,
+        s.averageFinish != null ? `average finish ${s.averageFinish.toFixed(1).replace(/\.0$/, "")}` : null,
+        s.favouriteFaction ? `favourite faction ${s.favouriteFaction}` : null].filter(Boolean).join(" · ");
+  }).catch(onError);
   renderHostSetup(panel.querySelector("#host"), { onError });
-  renderAccount(panel.querySelector("#account"), me, { onError });
   panel.querySelector("#join").addEventListener("submit", (e) => {
     e.preventDefault();
     const code = String(new FormData(e.target).get("code")).trim().toUpperCase();
     if (code) location.href = `/r/${code}`;
   });
-  wireName(panel, onError);
-
   const draw = async () => {
     const lobby = await api.lobby();
     const yours = lobby.yours;

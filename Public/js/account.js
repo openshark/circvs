@@ -36,7 +36,7 @@ export function renderAccount(el, me, { onError }) {
   const logins = [me.passkeys === 1 ? "a passkey" : me.passkeys > 1 ? `${me.passkeys} passkeys` : null, me.google ? "Google" : null].filter(Boolean);
   const claimed = logins.length > 0;
   const passkeys = Boolean(window.PublicKeyCredential);
-  el.innerHTML = `<h3>Your record</h3><p id="stats" class="hint">…</p>
+  el.innerHTML = `<h3>Your record</h3><p class="stats hint">…</p>
     <p class="hint">${claimed
       ? `Signed in with ${logins.join(" and ")}. Use it to play as ${esc(me.name)} on another device.`
       : "You're playing as a guest in this browser. Add a login to keep this player if cookies are cleared, and to play on another device."}</p>
@@ -54,7 +54,7 @@ export function renderAccount(el, me, { onError }) {
     }).catch(onError);
   }
   api.stats().then((s) => {
-    el.querySelector("#stats").textContent = s.races === 0 ? "No finished races yet."
+    el.querySelector(".stats").textContent = s.races === 0 ? "No finished races yet."
       : [`${s.races} ${s.races === 1 ? "race" : "races"}`, `${s.wins} ${s.wins === 1 ? "win" : "wins"}`,
         s.averageFinish != null ? `average finish ${place(s.averageFinish)}` : null,
         s.favouriteFaction ? `favourite faction ${s.favouriteFaction}` : null].filter(Boolean).join(" · ");
@@ -71,4 +71,28 @@ export function renderAccount(el, me, { onError }) {
     if (!confirm("Sign out of this browser? You can sign back in later.")) throw Object.assign(new Error(), { name: "AbortError" });
     await api.signOut();
   }));
+}
+
+/// The header's player menu: name, record and logins, on every online page.
+export function renderUserMenu(header, me, { onError }) {
+  const menu = Object.assign(document.createElement("details"), { id: "user-menu" });
+  menu.innerHTML = `<summary title="Your player">${esc(me.name)}</summary><div class="menu">
+    <form class="rename"><label>Your name <input name="name" maxlength="24" value="${esc(me.name)}" autocomplete="off"></label>
+      <button type="submit">Save</button></form>
+    <div class="account"></div></div>`;
+  header.append(menu);
+  let drawn = false;
+  menu.addEventListener("toggle", () => {
+    if (!menu.open || drawn) return;
+    drawn = true;
+    renderAccount(menu.querySelector(".account"), me, { onError });
+  });
+  menu.querySelector(".rename").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await api.rename(String(new FormData(e.target).get("name")));
+      location.reload();
+    } catch (err) { onError(err); }
+  });
+  document.addEventListener("click", (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
 }

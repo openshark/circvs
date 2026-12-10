@@ -6,6 +6,7 @@ import { resultCard, attackLine, loadTables, allCharts } from "./events.js";
 import { raceLog } from "./racelog.js";
 import { playDice, initDicePreview } from "./dice.js";
 import { renderHome, renderLobby, renderSetup, esc } from "./lobby.js";
+import { renderUserMenu } from "./account.js";
 import { replaySteps, replay } from "./rewind.js";
 import { initSettings } from "./settings.js";
 import { zoomable, phone } from "./zoom.js";
@@ -452,6 +453,7 @@ try {
     newRace.textContent = code ? "Lobby" : "Hot-seat demo";
     newRace.addEventListener("click", () => { location.href = code ? "/lobby" : "/demo"; });
     me = await api.me();
+    renderUserMenu(document.querySelector("body > header"), me, handlers);
     // Coming back to the site returns a player to their race; /lobby shows the lobby regardless.
     if (path === "/" && me.race) {
       location.replace(`/r/${me.race}`);
