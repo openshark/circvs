@@ -1,12 +1,8 @@
 import { api } from "./api.js";
+import { renderHostSetup, TEAMS } from "./hostsetup.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-const TEAMS = {
-  byTheBook: ["By the book", "every lane filled; a roll-off decides who gets extra teams (3.3, 3.4)"],
-  oneEach: ["One team each", "one chariot per player; other lanes stay empty"],
-  equal: ["Equal teams", "the same number per player; spare lanes stay empty"],
-};
 
 const ago = (iso) => {
   const min = Math.round((Date.now() - Date.parse(iso)) / 60000);
@@ -16,12 +12,7 @@ const ago = (iso) => {
 export function renderHome(panel, me, { onError }) {
   panel.innerHTML = `<div class="controls wide home"><h2>Races</h2>
     <div id="yours"></div>
-    <form id="create"><label>Players <select name="seats">${[2, 3, 4, 5, 6, 7, 8].map((n) =>
-      `<option ${n === 2 ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-      <label>Teams <select name="teams">${Object.entries(TEAMS).map(([k, [name, what]]) =>
-        `<option value="${k}" title="${what}">${name}</option>`).join("")}</select></label>
-      <label title="Players may take back steps that only moved their own chariot"><input type="checkbox" name="undo" checked> Allow undo</label>
-      <button type="submit">Host a race</button></form>
+    <div id="host"></div>
     <h3>Open races</h3><ul id="open" class="races"></ul>
     <h3>Running races</h3><ul id="running" class="races"></ul>
     <h3>Recent races</h3><ul id="recent" class="races"></ul>
@@ -29,14 +20,7 @@ export function renderHome(panel, me, { onError }) {
       <button type="submit">Go</button></form>
     ${nameForm(me)}
     <p class="hint">Or <a href="/demo">try the hot-seat demo</a>, every faction on one screen.</p></div>`;
-  panel.querySelector("#create").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    try {
-      const form = new FormData(e.target);
-      const room = await api.createRoom(Number(form.get("seats")), form.get("undo") === "on", form.get("teams"));
-      location.href = `/r/${room.code}`;
-    } catch (err) { onError(err); }
-  });
+  renderHostSetup(panel.querySelector("#host"), { onError });
   panel.querySelector("#join").addEventListener("submit", (e) => {
     e.preventDefault();
     const code = String(new FormData(e.target).get("code")).trim().toUpperCase();
@@ -54,7 +38,7 @@ export function renderHome(panel, me, { onError }) {
         api.stopRace(yours).then(draw).catch(onError);
       }
     });
-    panel.querySelector("#create").hidden = Boolean(yours);
+    panel.querySelector("#host").hidden = Boolean(yours);
     panel.querySelector("#open").innerHTML = lobby.open.map((r) => `<li>
       <span><strong>${esc(r.host)}</strong> · ${r.players.length} of ${r.seats} players · ${esc(r.track)}${r.rules?.teams && r.rules.teams !== "byTheBook" ? ` · ${TEAMS[r.rules.teams][0].toLowerCase()}` : ""}${r.rules?.undo === false ? " · no undo" : ""} · ${ago(r.created)}</span>
       ${r.code === yours ? `<a href="/r/${r.code}">Return</a>`

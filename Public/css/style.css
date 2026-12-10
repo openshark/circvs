@@ -367,3 +367,15 @@ body.hide-clashes #board .history .clash { display: none; }
 body.show-markers #board .marker { display: inline; }
 #board .marker-scale { transform: scale(var(--marker-scale, 1.6)); transform-box: view-box; }
 #board .marker .badge { stroke: var(--on); stroke-width: 0.06; }
+#panel .home form.host-setup { display: grid; grid-template-columns: 1fr; gap: 0.6rem; margin: 0 0 1rem; max-width: 34rem; }
+#panel .host-setup fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin: 0; padding: 0.5rem 0.75rem 0.6rem; border: 1px solid var(--line); border-radius: 6px; }
+#panel .host-setup legend { padding: 0 0.3rem; color: var(--label); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
+#panel .host-setup .teams-hint { flex-basis: 100%; margin: 0; }
+#panel .host-setup .preset-list { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+#panel .host-setup .preset-item { display: inline-flex; }
+#panel .host-setup .preset.on { background: var(--label); color: #1b1206; border-color: var(--label); }
+#panel .host-setup .drop { padding: 0 0.4rem; margin-left: -1px; }
+#panel .host-setup .actions { display: flex; gap: 0.5rem; }
+#board-wrap .zoom[hidden] { display: none; }
+#panel .host-setup label { text-transform: none; }
+#panel .host-setup input[type=checkbox] { width: auto; margin: 0; }

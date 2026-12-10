@@ -103,6 +103,7 @@ export function zoomable(svg, controls) {
     /// Call after the track is drawn: its viewBox is the zoomed-out view.
     reset() {
       full = svg.getAttribute("viewBox").split(" ").map(Number);
+      controls.hidden = false;
       view = [...full];
       apply();
     },
