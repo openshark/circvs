@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import RaceEngine
 
@@ -34,6 +35,15 @@ import Testing
 }
 
 @Suite struct PreparationTests {
+    @Test func nameIsTrimmedCappedAndCarriedToTheChariot() throws {
+        let json = #"{"driver":1,"car":"normal","teamSpeed":1,"endurance":1,"name":"  Thunder of the Long Straight, Again  "}"#
+        let prep = try JSONDecoder().decode(Preparation.self, from: Data(json.utf8))
+        #expect(prep.name == "Thunder of the Long Stra")
+        var dice = SeededDice(seed: 1)
+        #expect(prep.roll(for: .red, dice: &dice).name == prep.name)
+        #expect(Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1, name: "   ").name == nil)
+    }
+
     @Test func mustSpendExactlyFourPoints() {
         #expect(Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1).isValid)
         #expect(Preparation(driver: 2, car: .light, teamSpeed: 2, endurance: 0).isValid)

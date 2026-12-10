@@ -314,3 +314,31 @@ export function allCharts(track) {
     ${grid("Endurance (3.6.4)", ["Points", 1, 2, 3, 4, 5, 6], tables.endurance.map((row, i) => [pts[i], ...row]), "By d6.")}
     ${grid("Cars", ["Car", "Points", "Opponent's damage rolls"], tables.cars.map((c) => [c.type, c.cost, c.opponentDamageModifier > 0 ? `+${c.opponentDamageModifier}` : c.opponentDamageModifier]))}</section>`;
 }
+
+const pickTable = (title, head, rows, hit, note = "") => `<details class="chart" open><summary>${title}</summary><table>
+  <tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r, k) => `<tr${k === hit ? ' class="hit-row"' : ""}>${r.map((c, i) =>
+    i ? `<td${k === hit ? ' class="hit"' : ""}>${c}</td>` : `<th>${c}</th>`).join("")}</tr>`).join("")}
+  </table>${note ? `<p class="hint">${note}</p>` : ""}</details>`;
+
+/// 3.6: the charts behind each preparation choice, the chosen row highlighted.
+export function setupCharts(p) {
+  if (!tables) return "<p class=\"hint\">Charts are loading.</p>";
+  const pts = ["0 pts", "1 pt", "2 pts"];
+  const d6 = [1, 2, 3, 4, 5, 6];
+  const car = tables.cars.findIndex((c) => c.type === p.car);
+  return `${pickTable("Driver hit boxes (3.6.1)", ["Driver", ...d6], pts.map((l, i) => [`+${i}`, ...d6.map((r) => tables.driverHits[r + i - 1])]), p.driver, "By d6.")}
+    ${pickTable("Cars", ["Car", "Cost", "Damage rolls against chariots it hits"], tables.cars.map((c) => [c.type, c.cost, c.opponentDamageModifier > 0 ? `+${c.opponentDamageModifier}` : c.opponentDamageModifier]), car)}
+    ${pickTable("Endurance (3.6.4)", ["Points", ...d6], tables.endurance.map((row, i) => [pts[i], ...row]), p.endurance, "By d6.")}
+    ${pickTable("Team speed (3.6.3)", ["Points", ...d6], tables.teamSpeed.map((row, i) => [pts[i], ...row.map((s) => s.join(" "))]), p.teamSpeed, "Horse speeds, horse 1 first, by d6.")}`;
+}
+
+export function setupRanges() {
+  if (!tables) return null;
+  const range = (xs) => { const lo = Math.min(...xs), hi = Math.max(...xs); return lo === hi ? `${lo}` : `${lo}–${hi}`; };
+  return {
+    hits: [0, 1, 2].map((i) => range([1, 2, 3, 4, 5, 6].map((r) => tables.driverHits[r + i - 1]))),
+    speed: tables.teamSpeed.map((row) => range(row.map((s) => s.reduce((a, b) => a + b, 0)))),
+    endurance: tables.endurance.map((row) => range(row)),
+    damage: Object.fromEntries(tables.cars.map((c) => [c.type, c.opponentDamageModifier])),
+  };
+}

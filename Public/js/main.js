@@ -237,7 +237,7 @@ function renderOver(view) {
   const rows = finishingOrder(view).map((c, i) => {
     const note = c.status === "finished" ? `${c.finishRemaining} MF left` : c.status === "flipped" ? "flipped" : c.status === "runaway" ? "flipped, team running" : "did not finish";
     return `<li class="faction-${c.faction} ${c.status}"><span class="place">${ordinal(i + 1)}</span>
-      <span class="swatch" title="${c.faction}"></span>${c.ownerName}<span class="note">${note}</span></li>`;
+      <span class="swatch" title="${c.faction}"></span>${c.stats?.name ? `${esc(c.stats.name)} · ` : ""}${esc(c.ownerName)}<span class="note">${note}</span></li>`;
   }).join("");
   panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Race over</h2>
     <ol class="standings">${rows}</ol>
@@ -399,6 +399,7 @@ async function loadRoom() {
   info.button.hidden = false;
   if (fresh.phase !== "racing") status.textContent = `Race ${fresh.code} · ${fresh.phase}`;
   if (fresh.phase === "lobby") return renderLobby(panel, fresh, me, handlers);
+  document.body.classList.toggle("setup-phase", fresh.phase === "setup");
   if (fresh.phase === "setup") return renderSetup(panel, fresh, me, names, handlers);
   if (plotter && !plotter.done && mine(fresh.race, plotter.faction) && fresh.race.stage.faction === plotter.faction
       && !fresh.race.phase?.pendingAttack) return;
