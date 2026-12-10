@@ -33,31 +33,35 @@ function loadGoogle() {
 }
 
 export function renderAccount(el, me, { onError }) {
-  const logins = [me.passkeys === 1 ? "a passkey" : me.passkeys > 1 ? `${me.passkeys} passkeys` : null, me.google ? "Google" : null].filter(Boolean);
+  const logins = [me.google ? "Google" : null, me.passkeys === 1 ? "a passkey" : me.passkeys > 1 ? `${me.passkeys} passkeys` : null].filter(Boolean);
   const claimed = logins.length > 0;
   const passkeys = Boolean(window.PublicKeyCredential);
-  el.innerHTML = `<h3>Your record</h3><p class="stats hint">…</p>
+  const google = me.googleClientID && !me.google;
+  el.querySelector(".status").textContent = claimed ? `Signed in with ${logins.join(" and ")}` : "Guest in this browser";
+  el.querySelector(".logins").innerHTML = `<h3>${claimed ? "Logins" : "Keep this player"}</h3>
     <p class="hint">${claimed
-      ? `Signed in with ${logins.join(" and ")}. Use it to play as ${esc(me.name)} on another device.`
-      : "You're playing as a guest in this browser. Add a login to keep this player if cookies are cleared, and to play on another device."}</p>
-    <p class="account-actions">${me.googleClientID && !me.google ? `<span id="google-button"></span>` : ""}
-      ${passkeys ? `<button type="button" data-act="add">${me.passkeys ? "Add another passkey" : "Add a passkey"}</button>
-      <button type="button" data-act="signin">Sign in with a passkey</button>` : ""}
-      ${claimed ? `<button type="button" data-act="signout">Sign out</button>` : ""}</p>
-    ${me.googleClientID && me.google ? `<p class="hint">To use another Google account, sign out first.</p>` : ""}`;
+      ? `Use ${logins.length > 1 ? "either" : "it"} to play as ${esc(me.name)} on another device.`
+      : "Add a login so a cleared browser or another device still plays as you."}</p>
+    <div class="stack">${google ? `<span id="google-button"></span>` : ""}
+      ${passkeys ? `<button type="button" data-act="add">${me.passkeys ? "Add another passkey" : "Add a passkey"}</button>` : ""}</div>
+`;
+  el.querySelector(".foot").innerHTML = claimed ? `<button type="button" class="link" data-act="signout">Sign out</button>
+    ${me.google ? `<span class="hint">to switch Google accounts</span>` : ""}`
+    : passkeys ? `<span class="hint">Played here before?</span> <button type="button" class="link" data-act="signin">Sign in with a passkey</button>` : "";
   const slot = el.querySelector("#google-button");
   if (slot) {
     loadGoogle().then(() => {
       google.accounts.id.initialize({ client_id: me.googleClientID, callback: ({ credential }) =>
         api.google(credential).then(() => location.reload()).catch(onError) });
-      google.accounts.id.renderButton(slot, { theme: "filled_black", size: "medium", text: "continue_with" });
+      google.accounts.id.renderButton(slot, { theme: "filled_black", size: "large", text: "continue_with", width: 256 });
     }).catch(onError);
   }
   api.stats().then((s) => {
-    el.querySelector(".stats").textContent = s.races === 0 ? "No finished races yet."
-      : [`${s.races} ${s.races === 1 ? "race" : "races"}`, `${s.wins} ${s.wins === 1 ? "win" : "wins"}`,
-        s.averageFinish != null ? `average finish ${place(s.averageFinish)}` : null,
-        s.favouriteFaction ? `favourite faction ${s.favouriteFaction}` : null].filter(Boolean).join(" · ");
+    const tile = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
+    el.querySelector(".record").innerHTML = `<h3>Record</h3>` + (s.races === 0 ? `<p class="hint">No finished races yet.</p>`
+      : `<dl class="tiles">${tile(s.races === 1 ? "Race" : "Races", s.races)}${tile(s.wins === 1 ? "Win" : "Wins", s.wins)}
+        ${s.averageFinish != null ? tile("Avg finish", place(s.averageFinish)) : ""}
+        ${s.favouriteFaction ? tile("Favourite", `<span class="swatch faction-${s.favouriteFaction}" title="${s.favouriteFaction}"></span>`) : ""}</dl>`);
   }).catch(onError);
   const run = (fn) => async () => {
     try { await fn(); location.reload(); } catch (err) {
@@ -77,17 +81,27 @@ export function renderAccount(el, me, { onError }) {
 export function renderUserMenu(header, me, { onError }) {
   const menu = Object.assign(document.createElement("details"), { id: "user-menu" });
   menu.innerHTML = `<summary title="Your player">${esc(me.name)}</summary><div class="menu">
-    <form class="rename"><label>Your name <input name="name" maxlength="24" value="${esc(me.name)}" autocomplete="off"></label>
+    <section class="who"><span class="avatar">${esc([...me.name][0] ?? "?")}</span>
+      <div class="id"><strong>${esc(me.name)}</strong><span class="status hint"></span></div>
+      <button type="button" class="link" data-act="rename">Rename</button></section>
+    <form class="rename" hidden><input name="name" maxlength="24" value="${esc(me.name)}" autocomplete="off" aria-label="Your name">
       <button type="submit">Save</button></form>
-    <div class="account"></div></div>`;
+    <section class="record"><h3>Record</h3></section>
+    <section class="logins"></section>
+    <footer class="foot"></footer></div>`;
   header.append(menu);
   let drawn = false;
   menu.addEventListener("toggle", () => {
     if (!menu.open || drawn) return;
     drawn = true;
-    renderAccount(menu.querySelector(".account"), me, { onError });
+    renderAccount(menu.querySelector(".menu"), me, { onError });
   });
-  menu.querySelector(".rename").addEventListener("submit", async (e) => {
+  const form = menu.querySelector(".rename");
+  menu.querySelector('[data-act="rename"]').addEventListener("click", () => {
+    form.hidden = !form.hidden;
+    if (!form.hidden) form.elements.name.select();
+  });
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
       await api.rename(String(new FormData(e.target).get("name")));
