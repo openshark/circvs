@@ -45,6 +45,7 @@ struct RoomView: Content {
     var version: Int
     var setup: SetupView?
     var race: RaceView?
+    var rematch: String?
 }
 
 /// One online race from lobby to finish. All rules decisions stay in the engine; the room
@@ -74,6 +75,7 @@ actor Room {
         var version: Int
         var created: Date
         var rules: RaceRules?
+        var rematch: String?
     }
 
     let code: String
@@ -87,6 +89,7 @@ actor Room {
     /// States before each commit of the current move that only moved the chariot; any other effect clears it.
     private var undoable: [(race: Race, dice: SeededDice)] = []
     private(set) var version = 0
+    private(set) var rematch: String?
     let created: Date
     private var listeners: [UUID: @Sendable (Int) -> Void] = [:]
     private let store: RaceStore?
@@ -120,12 +123,13 @@ actor Room {
         dice = saved.dice
         version = saved.version
         created = saved.created
+        rematch = saved.rematch
         self.store = store
     }
 
     private var snapshot: Snapshot {
         Snapshot(code: code, trackID: track.id, host: host, seats: seats, members: members, phase: phase, dice: dice,
-                 version: version, created: created, rules: rules)
+                 version: version, created: created, rules: rules, rematch: rematch)
     }
 
     var status: Status {
@@ -213,6 +217,18 @@ actor Room {
         guard case .lobby = phase else { throw Abort(.conflict, reason: "Already started") }
         guard members.count >= 2 else { throw Abort(.conflict, reason: "Waiting for at least one more player") }
         phase = .setup(try RaceSetup(track: track, players: members.map(\.id), share: rules.teams, dice: &dice))
+        changed()
+    }
+
+    /// Only the host, only once the race is over; a second call returns the same rematch.
+    func checkRematch(by player: PlayerID) throws -> String? {
+        guard player == host else { throw Abort(.forbidden, reason: "Only the host can start a rematch") }
+        guard status == .finished else { throw Abort(.conflict, reason: "The race is not over") }
+        return rematch
+    }
+
+    func setRematch(_ code: String) {
+        rematch = code
         changed()
     }
 
@@ -345,7 +361,7 @@ actor Room {
 
     func view(for player: PlayerID, since: Int?) -> RoomView {
         var view = RoomView(code: code, trackID: track.id, phase: .lobby, seats: seats, rules: rules, host: host, you: player,
-                            members: members, version: version)
+                            members: members, version: version, rematch: rematch)
         switch phase {
         case .lobby:
             break
@@ -454,6 +470,23 @@ actor RoomRegistry {
         var summary = summary
         summary.status = .cancelled
         return summary
+    }
+
+    /// Same track, seats and rules; everyone still free joins the new lobby, and the host starts it.
+    func rematch(_ room: Room, by player: PlayerID) async throws -> Room {
+        if let code = try await room.checkRematch(by: player), let existing = rooms[code] { return existing }
+        let members = await room.members
+        guard let host = members.first(where: { $0.id == player }) else { throw Abort(.forbidden, reason: "Not in this race") }
+        if let directory {
+            let old = room.code
+            try await inOrder(old) { try await directory.releaseAll(race: old) }
+        }
+        let next = try await create(track: room.track, host: host, seats: room.seats, rules: room.rules)
+        for member in members where member.id != player {
+            try? await join(next, member)
+        }
+        await room.setRematch(next.code)
+        return next
     }
 
     func room(_ code: String) throws -> Room {

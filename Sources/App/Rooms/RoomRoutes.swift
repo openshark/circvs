@@ -98,6 +98,11 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
             return await room.view(for: me, since: nil)
         }
     }
+    room.post("rematch") { req in
+        try await handle(req) { room, me in
+            try await registry.rematch(room, by: me).view(for: me, since: nil)
+        }
+    }
     room.post("prepare") { req in
         try await handle(req) { room, me in
             let body = try req.content.decode(PrepareRequest.self)
