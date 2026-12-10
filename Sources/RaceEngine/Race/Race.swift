@@ -77,6 +77,8 @@ public enum OptionalRule: String, Codable, Sendable, CaseIterable {
 
 public enum FlipCause: String, Codable, Sendable {
     case cornerStrain, wall, exhaustedInCorner, wheel, driverDown
+    /// Ruling: the last horse cut free leaves nothing to pull the car.
+    case noHorses
     /// 13.1: pulled from the car by the whip; a runaway team until rule 16 is built.
     case pulledOut
     /// 14.2: stopped on a wreck, or 14.3: the jump went wrong.
@@ -226,6 +228,8 @@ public enum RaceEvent: Codable, Sendable, Hashable {
     case dragged(Faction, roll: Int, hits: Int)
     case driverKilled(Faction, overWreck: Bool)
     case teamLeft(Faction)
+    /// Issue 45: its player left and the host's rules retire it.
+    case withdrew(Faction)
     case draggedRam(Faction, roll: Int, points: Int)
     case teamDown(Faction)
     case onFoot(Faction, square: SquareID)
@@ -516,6 +520,14 @@ public struct Race: Codable, Sendable {
             events.append(.standingStart(faction, roll: roll))
         }
         if cutting { cutFree(i, phase: &phase, dice: &dice) }
+        if chariots[i].stats.team.horses.isEmpty {
+            stage = .moving(phase)
+            chariots[i].status = .flipped
+            events.append(.flipped(faction, .noHorses))
+            if ruleset == .advanced { wrecks.append(Wreck(faction: faction, square: chariots[i].car)) }
+            endPhase(faction)
+            return
+        }
         if strain {
             var roll = roll(1, &dice)
             if chariots[i].stats.driver.armWound { roll = (roll + 1) / 2 }

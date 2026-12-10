@@ -8,6 +8,16 @@ struct CreateRoomRequest: Content {
     var teams: TeamShare?
     var ruleset: Ruleset?
     var optionals: [OptionalRule]?
+    var walkAway: WalkAway?
+}
+
+struct BotRequest: Content {
+    var kind: BotKind?
+    var id: PlayerID?
+}
+
+struct HandOverRequest: Content {
+    var player: PlayerID
 }
 
 struct PrepareRequest: Content {
@@ -65,7 +75,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
         guard let track = Tracks.track(id: body.track ?? "oval") else { throw Abort(.badRequest, reason: "Unknown track") }
         let me = try req.player.member
         let room = try await registry.create(track: track, host: me, seats: seats, rules: RaceRules(undo: body.undo ?? true, teams: body.teams ?? .byTheBook, ruleset: body.ruleset ?? .standard,
-                                                                                                         optionals: Set(body.optionals ?? [])))
+                                                                                                         optionals: Set(body.optionals ?? []), walkAway: body.walkAway ?? .bot))
         return await room.view(for: me.id, since: nil)
     }
 
@@ -88,6 +98,27 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
         try await handle(req) { room, me in
             try await registry.leave(room, me)
             return HTTPStatus.noContent
+        }
+    }
+    room.post("bots") { req in
+        try await handle(req) { room, me in
+            let body = try req.content.decode(BotRequest.self)
+            guard let kind = body.kind else { throw Abort(.badRequest, reason: "Which bot?") }
+            try await room.addBot(kind, by: me)
+            return await room.view(for: me, since: nil)
+        }
+    }
+    room.post("bots", "remove") { req in
+        try await handle(req) { room, me in
+            let body = try req.content.decode(BotRequest.self)
+            try await room.removeBot(body.id ?? "", by: me)
+            return await room.view(for: me, since: nil)
+        }
+    }
+    room.post("handover") { req in
+        try await handle(req) { room, me in
+            try await room.handOver(try req.content.decode(HandOverRequest.self).player, by: me)
+            return await room.view(for: me, since: nil)
         }
     }
     room.post("cancel") { req in

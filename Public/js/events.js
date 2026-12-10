@@ -20,6 +20,7 @@ const CAUSE = {
   exhaustedInCorner: "took a corner too fast with no endurance and flipped",
   wheel: "lost a wheel and flipped",
   driverDown: "lost its driver and flipped",
+  noHorses: "cut its last horse free and is out of the race",
   reared: "was flipped by its rearing horses",
   pulledOut: "lost its driver to the whip and flipped",
   wreck: "came to grief on a wreck and flipped",
@@ -136,6 +137,7 @@ export function describe(event) {
     case "draggedRam": return `${who(f)}'s dragged driver is rammed (16.5): rolled ${p.roll}, ${p.points} wheel damage taken as ${2 * p.points} hit${p.points === 0 ? "s" : ""}`;
     case "teamDown": return `${who(f)}'s runaway team is stopped by a dead horse and is a wreck now, jumped at +3 (15.2.5)`;
     case "teamLeft": return `${who(f)}'s runaway team leaves the track with no driver`;
+    case "withdrew": return `${who(f)} leaves the race with its player`;
     case "wreckLanded": return `${who(f)}'s wreck lands (12.2), rolled ${p.roll}: ${WRECK_LANDING[p.roll] ?? ""}${p.on ? `, on top of ${who(p.on)}` : ""}`;
     case "wreckJump": return `${who(f)} runs over a wreck (14): −${p.enduranceLost} endurance of ${p.enduranceRoll}, `
       + `3 dice ${p.roll} − CDM${p.enduranceRoll > p.enduranceLost ? ` + ${p.enduranceRoll - p.enduranceLost} unpaid` : ""} = ${p.total}: ${WRECK_JUMP[p.result]}`;

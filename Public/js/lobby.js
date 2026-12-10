@@ -1,3 +1,4 @@
+import { BOTS, PRESET_BOTS, WALK_AWAY } from "./bots.js";
 import { api } from "./api.js";
 import { heroArt } from "./home.js";
 import { renderHostSetup, TEAMS } from "./hostsetup.js";
@@ -113,8 +114,13 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
   panel.innerHTML = `<div class="controls wide"><h2>Race ${room.code}</h2>
     <p class="hint">Share this link: <a href="${link}">${link}</a> <button type="button" id="copy">Copy</button></p>
     <ol class="members">${room.members.map((m) =>
-      `<li>${esc(m.name)}${m.id === room.host ? " (host)" : ""}${m.id === me.id ? " · you" : ""}</li>`).join("")}</ol>
-    <p class="hint">${room.members.length} of ${room.seats} players. ${room.rules.ruleset === "advanced" ? `Advanced game${room.rules.optionals?.length ? ` with ${room.rules.optionals.length} optional rule${room.rules.optionals.length === 1 ? "" : "s"}` : ""}` : "Standard game"}. Teams: ${TEAMS[room.rules.teams][0]}, ${TEAMS[room.rules.teams][1]}. Undo is ${room.rules.undo ? "allowed" : "off"}.</p>
+      `<li>${esc(m.name)}${m.id === room.host ? " (host)" : ""}${m.id === me.id ? " · you" : ""}${m.bot
+        ? ` <span class="bot-tag" title="${esc(BOTS[m.bot]?.[1] ?? "")}">bot</span>${isHost ? ` <button type="button" class="remove-bot" data-id="${esc(m.id)}" aria-label="Remove ${esc(m.name)}">×</button>` : ""}`
+        : ""}</li>`).join("")}</ol>
+    ${isHost && room.members.length < room.seats ? `<form id="add-bot" class="add-bot"><label>Fill a seat with <select name="kind">${PRESET_BOTS.map((k) =>
+      `<option value="${k}" title="${esc(BOTS[k][1])}">${BOTS[k][0]}</option>`).join("")}</select></label> <button type="submit">Add a bot</button>
+      <span class="hint bot-what"></span></form>` : ""}
+    <p class="hint">${room.members.length} of ${room.seats} players. ${room.rules.ruleset === "advanced" ? `Advanced game${room.rules.optionals?.length ? ` with ${room.rules.optionals.length} optional rule${room.rules.optionals.length === 1 ? "" : "s"}` : ""}` : "Standard game"}. Teams: ${TEAMS[room.rules.teams][0]}, ${TEAMS[room.rules.teams][1]}. Undo is ${room.rules.undo ? "allowed" : "off"}. If a player leaves: ${(WALK_AWAY[room.rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[0].toLowerCase()}.</p>
     ${joined ? nameForm(me) : `<button type="button" id="join">Join this race</button>`}
     ${isHost ? `<button type="button" id="start" ${room.members.length >= 2 ? "" : "disabled"}>Start the race</button>
       <button type="button" id="cancel">Cancel the race</button>`
@@ -122,6 +128,14 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
   panel.querySelector("#copy").addEventListener("click", () => navigator.clipboard?.writeText(link));
   panel.querySelector("#join")?.addEventListener("click", () => api.join().then(onChange).catch(onError));
   panel.querySelector("#start")?.addEventListener("click", () => api.start().then(onChange).catch(onError));
+  const addBot = panel.querySelector("#add-bot");
+  if (addBot) {
+    const what = () => { addBot.querySelector(".bot-what").textContent = BOTS[addBot.kind.value][1]; };
+    addBot.kind.addEventListener("change", what);
+    what();
+    addBot.addEventListener("submit", (e) => { e.preventDefault(); api.addBot(addBot.kind.value).then(onChange).catch(onError); });
+  }
+  for (const b of panel.querySelectorAll(".remove-bot")) b.addEventListener("click", () => api.removeBot(b.dataset.id).then(onChange).catch(onError));
   const toLobby = () => { location.href = "/lobby"; };
   panel.querySelector("#leave")?.addEventListener("click", () => api.leave().then(toLobby).catch(onError));
   panel.querySelector("#cancel")?.addEventListener("click", () => {

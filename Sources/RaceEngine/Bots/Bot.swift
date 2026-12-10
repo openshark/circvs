@@ -1,0 +1,267 @@
+/// Every choice a player makes in a race, so code can drive a seat. A new bot, scripted or
+/// AI-guided, only implements this; `Race.play(bots:dice:)` asks it whenever its chariot is up.
+public protocol BotDriver: Sendable {
+    func prepare(_ setup: RaceSetup, for faction: Faction) -> Preparation
+    func turnSpeed(_ race: Race, for faction: Faction) -> (speed: Int, strain: Bool)
+    func start(_ race: Race, for faction: Faction) -> (strain: Bool, boost: Bool)
+    func move(_ race: Race, for faction: Faction) -> BotMove
+    func defend(_ race: Race, for faction: Faction) -> Defence
+}
+
+public enum BotMove: Sendable, Hashable {
+    /// Tried in order; the first legal one is taken.
+    case steps([MoveAction])
+    case attack(defender: Faction, kind: AttackKind, target: AttackTarget, approach: Approach?)
+    case weapon(Weapon, defender: Faction, target: AttackTarget)
+}
+
+public enum BotKind: String, Codable, Sendable, CaseIterable {
+    case steady, brawler, veteran, daredevil
+    /// Walk-away stand-ins, not offered when adding a bot.
+    case holding, coasting
+
+    public static let presets: [BotKind] = [.steady, .brawler, .veteran, .daredevil]
+
+    public var name: String {
+        switch self {
+        case .steady: "Steady"
+        case .brawler: "Brawler"
+        case .veteran: "Veteran"
+        case .daredevil: "Daredevil"
+        case .holding: "Holding speed"
+        case .coasting: "Coasting"
+        }
+    }
+
+    public var summary: String {
+        switch self {
+        case .steady: "Keeps to corner safe speeds and its lane. Never whips or attacks."
+        case .brawler: "Heavy car. Safe speeds, and attacks anyone it draws level with."
+        case .veteran: "Whips on the straights, rams horses on the straights and lashes drivers in the corners."
+        case .daredevil: "Flat out in a straight line, whipping every turn. Corners are someone else's problem."
+        case .holding: "Repeats its last Turn Speed in its lane."
+        case .coasting: "Slows each turn and stays in its lane."
+        }
+    }
+
+    public var driver: any BotDriver {
+        switch self {
+        case .steady: StyleBot(car: .normal, lane: 2)
+        case .brawler: StyleBot(car: .heavy, lane: 2, attacks: .any)
+        case .veteran: StyleBot(car: .normal, lane: 2, whip: .straights, attacks: .tactical)
+        case .daredevil: StyleBot(car: .light, lane: nil, whip: .always, corners: false)
+        case .holding: StyleBot(car: .normal, lane: nil, speed: .hold)
+        case .coasting: StyleBot(car: .normal, lane: nil, speed: .coast)
+        }
+    }
+}
+
+/// The presets: a few dials on one simple driver.
+public struct StyleBot: BotDriver {
+    public enum Whip: Sendable { case never, straights, always }
+    public enum Attacks: Sendable { case never, any, tactical }
+    public enum Speed: Sendable { case fast, hold, coast }
+
+    var car: CarType
+    /// Preferred lane, 1 innermost; nil stays in the lane it is in.
+    var lane: Int?
+    var whip = Whip.never
+    var attacks = Attacks.never
+    /// Keep to corner safe speeds.
+    var corners = true
+    var speed = Speed.fast
+
+    public func prepare(_ setup: RaceSetup, for faction: Faction) -> Preparation {
+        if setup.detailed == true {
+            return Preparation(detail: Spec(horses: [6, 5, 4, 5], driver: 1, hits: 6, whip: .regular,
+                                            leftWheel: 8, rightWheel: 8, endurance: 25))
+        }
+        switch car {
+        case .light: return Preparation(driver: 1, car: .light, teamSpeed: 2, endurance: 1)
+        case .heavy: return Preparation(driver: 1, car: .heavy, teamSpeed: 1, endurance: 0)
+        case .normal: return Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1)
+        }
+    }
+
+    public func turnSpeed(_ race: Race, for faction: Faction) -> (speed: Int, strain: Bool) {
+        let c = race.chariot(faction)
+        let top = c.stats.maximumTurnSpeed
+        let wanted: Int
+        switch speed {
+        case .fast: wanted = top
+        case .hold: wanted = c.lastSpeed > 0 ? c.lastSpeed : top
+        case .coast: wanted = max(c.lastSpeed - 2, 2)
+        }
+        var s = min(wanted, top)
+        if corners { while s > 0, !race.isSafe(c.team, at: s, ahead: s) { s -= 1 } }
+        return (s, wantsWhip(race, faction, speed: s))
+    }
+
+    public func start(_ race: Race, for faction: Faction) -> (strain: Bool, boost: Bool) {
+        let speed = race.writtenSpeed(faction) ?? 0
+        return (wantsWhip(race, faction, speed: speed), whip != .never)
+    }
+
+    func wantsWhip(_ race: Race, _ faction: Faction, speed: Int) -> Bool {
+        guard race.canStrain(faction) else { return false }
+        switch whip {
+        case .never: return false
+        case .always: return true
+        // A whip adds up to six; only when no corner can come of it.
+        case .straights: return race.isSafe(race.chariot(faction).team, at: 99, ahead: speed + 6)
+        }
+    }
+
+    public func move(_ race: Race, for faction: Faction) -> BotMove {
+        if let attack = pickAttack(race, faction) { return attack }
+        let c = race.chariot(faction)
+        let here = race.track.square(c.team).lane
+        var prefer: [MoveAction] = []
+        if let lane {
+            let target = min(lane, race.track.laneCount)
+            if here > target { prefer.append(.laneChange(.inside)) }
+            if here < target { prefer.append(.laneChange(.outside)) }
+        }
+        prefer += [.forward, .laneChange(.outside), .laneChange(.inside), .sideslip(.outside), .sideslip(.inside)]
+        let remaining = race.currentPhase?.remaining ?? 0
+        let brakes = (0..<max(remaining, 0)).map { MoveAction.brake($0 + 1) }
+        let legal = (prefer + brakes).filter { race.check($0) == nil }
+        guard corners else { return .steps(legal) }
+        let calm = legal.filter { !race.strains($0) }
+        return .steps(calm + legal.filter { !calm.contains($0) })
+    }
+
+    func pickAttack(_ race: Race, _ faction: Faction) -> BotMove? {
+        guard attacks != .never, (race.currentPhase?.remaining ?? 0) > 1 else { return nil }
+        let options = race.attackOptions()
+        let inCorner = race.track.square(race.chariot(faction).car).safeSpeed != nil
+        let choices: [(AttackOption, AttackKind)] = options.flatMap { o in o.kinds.map { (o, $0) } }
+        let pick: (AttackOption, AttackKind)?
+        switch attacks {
+        case .never: pick = nil
+        case .any: pick = choices.first { $0.1 == .ram && $0.0.target == .team } ?? choices.first
+        case .tactical:
+            pick = inCorner ? choices.first { $0.1 == .lash && $0.0.target == .car }
+                            : choices.first { $0.1 == .ram && $0.0.target == .team }
+        }
+        guard let (o, kind) = pick else { return nil }
+        return .attack(defender: o.defender, kind: kind, target: o.target, approach: o.approach)
+    }
+
+    public func defend(_ race: Race, for faction: Faction) -> Defence {
+        let options = race.defenceOptions()
+        if options.contains(.evade) { return .evade }
+        if options.contains(.brake), race.chariot(faction).stats.team.endurance > 10 { return .brake }
+        return .hold
+    }
+}
+
+public enum BotDecision: Sendable, Hashable {
+    case orders, start, move, defend
+}
+
+public struct BotStuck: Error, Sendable {
+    public var faction: Faction
+    public var decision: BotDecision
+}
+
+extension Race {
+    /// The chariot leaves the race where it stands; an attack on it lapses.
+    public mutating func withdraw(_ faction: Faction) {
+        let i = index(of: faction)
+        guard [.racing, .runaway].contains(chariots[i].status) else { return }
+        if pendingWreckRam?.defender == faction { pendingWreckRam = nil }
+        if var phase = currentPhase, phase.pendingAttack?.defender == faction {
+            phase.pendingAttack = nil
+            stage = .moving(phase)
+        }
+        chariots[i].status = .flipped
+        events.append(.withdrew(faction))
+        switch stage {
+        case .awaitingStart(let f) where f == faction: endPhase(faction)
+        case .moving(let p) where p.faction == faction: endPhase(faction)
+        case .moving: finishIfDone()
+        default: break
+        }
+    }
+
+    /// Every square `ahead` steps along the lane from `from` takes `speed` without strain.
+    func isSafe(_ from: SquareID, at speed: Int, ahead: Int) -> Bool {
+        var id = from
+        for n in 0...max(ahead, 0) {
+            if n > 0 { id = track.square(id).next }
+            if let safe = safeSpeed(track.square(id)), safe < speed { return false }
+        }
+        return true
+    }
+
+    func strains(_ action: MoveAction) -> Bool {
+        var trial = self
+        guard (try? trial.perform(action)) != nil else { return true }
+        return trial.currentPhase?.pendingCheck != nil
+    }
+
+    /// The next choice the race waits on, and whose it is.
+    public var nextDecision: (Faction, BotDecision)? {
+        if let ram = pendingWreckRam { return (ram.defender, .defend) }
+        switch stage {
+        case .orders: return awaitingOrders.first.map { ($0, .orders) }
+        case .awaitingStart(let f): return (f, .start)
+        case .moving(let p):
+            if let attack = p.pendingAttack { return (attack.defender, .defend) }
+            return (p.faction, .move)
+        case .over: return nil
+        }
+    }
+
+    /// Plays every bot choice until a person is needed or the race ends. True if any bot acted.
+    @discardableResult
+    public mutating func play(bots: [Faction: any BotDriver], dice: inout some Dice, limit: Int = 5000) throws -> Bool {
+        var acted = false
+        for _ in 0..<limit {
+            if stage == .orders, pendingWreckRam == nil {
+                let waiting = awaitingOrders.filter { bots[$0] != nil }
+                for f in waiting {
+                    let (speed, strain) = bots[f]!.turnSpeed(self, for: f)
+                    try submitTurnSpeed(speed, for: f, by: chariot(f).owner, strain: strain)
+                    acted = true
+                }
+                startTurnIfReady(dice: &dice)
+                if stage == .orders, pendingWreckRam == nil { return acted }
+                continue
+            }
+            guard let (f, decision) = nextDecision, let bot = bots[f] else { return acted }
+            try decide(bot, f, decision, dice: &dice)
+            landFallingWrecks(dice: &dice)
+            acted = true
+        }
+        return acted
+    }
+
+    mutating func decide(_ bot: any BotDriver, _ f: Faction, _ decision: BotDecision, dice: inout some Dice) throws {
+        switch decision {
+        case .orders: return
+        case .start:
+            let (strain, boost) = bot.start(self, for: f)
+            do { try beginMove(strain: strain && !has(.voluntaryStraining), boost: boost, dice: &dice) }
+            catch { try beginMove(strain: false, boost: boost, dice: &dice) }
+        case .defend:
+            let d = bot.defend(self, for: f)
+            do { try defend(d, dice: &dice) } catch { try defend(.hold, dice: &dice) }
+        case .move:
+            switch bot.move(self, for: f) {
+            case .attack(let defender, let kind, let target, let approach):
+                if (try? attack(defender, kind: kind, target: target, approach: approach)) != nil { return }
+            case .weapon(let weapon, let defender, let target):
+                if (try? useWeapon(weapon, at: defender, target: target, dice: &dice)) != nil { return }
+            case .steps(let steps):
+                for step in steps where (try? commit([step], dice: &dice)) != nil { return }
+            }
+            let fallback = StyleBot(car: .normal, lane: nil).move(self, for: f)
+            if case .steps(let steps) = fallback {
+                for step in steps where (try? commit([step], dice: &dice)) != nil { return }
+            }
+            throw BotStuck(faction: f, decision: decision)
+        }
+    }
+}
