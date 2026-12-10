@@ -104,6 +104,7 @@ public struct Chariot: Codable, Sendable, Hashable {
     public var driver: Driver
     public var car: Car
     public var team: Team
+    public var name: String? = nil
 
     /// 4.0: Turn Speed may be up to team speed plus current driver modifier.
     public var maximumTurnSpeed: Int { max(team.speed + driver.currentModifier, 0) }

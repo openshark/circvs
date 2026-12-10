@@ -1,3 +1,5 @@
+import Foundation
+
 /// 3.6: Preparation Point spending, one level per category, costs 0–2 each
 /// (Performance Chart, docs/rulings.md).
 public struct Preparation: Codable, Sendable, Hashable {
@@ -7,12 +9,24 @@ public struct Preparation: Codable, Sendable, Hashable {
     public var car: CarType
     public var teamSpeed: Int
     public var endurance: Int
+    public var name: String?
 
-    public init(driver: Int, car: CarType, teamSpeed: Int, endurance: Int) {
+    public static let maxNameLength = 24
+
+    public init(driver: Int, car: CarType, teamSpeed: Int, endurance: Int, name: String? = nil) {
         self.driver = driver
         self.car = car
         self.teamSpeed = teamSpeed
         self.endurance = endurance
+        let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxNameLength)
+        self.name = trimmed.flatMap { $0.isEmpty ? nil : String($0) }
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(driver: c.decode(Int.self, forKey: .driver), car: c.decode(CarType.self, forKey: .car),
+                      teamSpeed: c.decode(Int.self, forKey: .teamSpeed), endurance: c.decode(Int.self, forKey: .endurance),
+                      name: c.decodeIfPresent(String.self, forKey: .name))
     }
 
     public var carCost: Int {
@@ -38,7 +52,8 @@ public struct Preparation: Codable, Sendable, Hashable {
             faction: faction,
             driver: Driver(modifier: driver, hits: hits),
             car: Car(type: car),
-            team: Team(speeds: speeds, endurance: stamina)
+            team: Team(speeds: speeds, endurance: stamina),
+            name: name
         )
     }
 }

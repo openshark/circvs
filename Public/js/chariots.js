@@ -6,6 +6,7 @@ import { brief } from "./events.js";
 import { badge } from "./emblems.js";
 
 const SVG = "http://www.w3.org/2000/svg";
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const art = () => (settings.counterStyle === "chits" ? chits : figures);
 const WHEEL_LIMIT = 10;
 
@@ -20,7 +21,7 @@ function details(e) {
   const { team, car, driver } = e.stats;
   const left = (h) => Math.max(h.speed - h.damage, 0);
   return [
-    `${e.faction} · ${e.ownerName ?? e.owner}`,
+    `${e.stats.name ? `${e.stats.name} · ` : ""}${e.faction} · ${e.ownerName ?? e.owner}`,
     `Endurance ${team.endurance} of ${team.startingEndurance}${team.fatigue ? `, ${team.fatigue} tired` : ""}`,
     `Driver ${driver.hits - driver.hitsTaken} of ${driver.hits} hits left, modifier ${driver.modifier}, CDM ${driver.currentModifier}`,
     `Horses ${team.horses.map((h) => `${left(h)}/${h.speed}`).join(" ")}`,
@@ -279,7 +280,7 @@ export function renderRoster(table, entrants) {
     const out = e.status !== "racing";
     const cells = [
       `<span title="Currently in lane ${e.lane}">${e.lane}</span>`,
-      `<span class="swatch" title="${e.faction}"></span>${e.ownerName ?? e.owner}`,
+      `<span class="swatch" title="${e.faction}"></span>${c?.name ? `<span class="chariot-name">${esc(c.name)}</span> ` : ""}${esc(e.ownerName ?? e.owner)}`,
       c ? driverCell(c.driver) : "–",
       c ? `<span class="car-type car-${c.car.type}" title="${c.car.type}">${CAR_LETTER[c.car.type]}</span>` : "–",
       c ? horsesCell(c.team) : "–",
