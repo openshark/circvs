@@ -41,6 +41,7 @@ struct RaceView: Content {
     var canStrain: Bool
     var options: [MoveOption]
     var attackOptions: [AttackOption]
+    var weaponOptions: [WeaponOption]
     var defenceOptions: [Defence]
     var markers: LapMarkers
     var finalTurn: Int?
@@ -90,6 +91,7 @@ struct RaceView: Content {
         if case .awaitingStart(let f) = race.stage { canStrain = race.canStrain(f) } else { canStrain = false }
         options = race.options()
         attackOptions = race.attackOptions()
+        weaponOptions = race.weaponOptions()
         defenceOptions = race.defenceOptions()
         markers = race.markers
         finalTurn = race.finalTurn
@@ -142,6 +144,12 @@ struct RouteResponse: Content {
 struct BeginRequest: Content {
     var strain: Bool
     var boost: Bool?
+}
+
+struct WeaponRequest: Content {
+    var weapon: Weapon
+    var defender: Faction
+    var target: AttackTarget
 }
 
 struct AttackRequest: Content {

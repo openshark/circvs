@@ -22,6 +22,18 @@ const CAUSE = {
   reared: "was flipped by its rearing horses",
   pulledOut: "lost its driver to the whip and flipped",
   wreck: "came to grief on a wreck and flipped",
+  thrownOut: "lost its driver to the dust; the team runs away with the car",
+  slain: "lost its driver to a blade; the team runs away with the car",
+};
+
+const WEAPON = { dust: "dust", knife: "a knife", smallKnife: "the small knife", spear: "the spear" };
+const WEAPON_RESULT = {
+  thrownOut: "falls out and is dragged", swerveInto: "swerves into the thrower, both cars damaged",
+  eyeWound: "eye wound, straight ahead for two turns", sideslip: "swerves away two lanes",
+  blinded: "blinded: two hits, Turn Speed held at half team speed until a 5 or 6",
+  blowback: "the wind blows it back: the thrower takes the eye wound",
+  killed: "driver killed", majorWound: "major wound, a die of hits", minorWound: "minor wound, one hit",
+  horseWound: "nearest horse takes a hit", majorHorseWound: "nearest horse takes a die of hits", horseKilled: "nearest horse killed",
 };
 
 const WRECK_LANDING = {
@@ -77,6 +89,11 @@ export function describe(event) {
     case "standingStart": return `${f}: standing start, −${p.roll}`;
     case "acceleration": return `${f}: first-turn acceleration (27.5), 2 dice ${p.roll} − modifier: −${p.lost}`;
     case "criticalHorseHit": return `${f}: critical horse hit (27.4) on horse ${p.horse}, rolled ${p.roll}: ${p.killed ? "horse killed" : p.extra ? `${p.extra} more hit${p.extra === 1 ? "" : "s"}` : "no more"}`;
+    case "weaponThrown": return `${f} uses ${WEAPON[p.weapon]} on ${p.at} (27.2), rolled ${p.roll}, total ${p.total}: ${p.hit ? "hit" : "miss"}`;
+    case "weaponHit": return `${f} rolls ${p.roll} against ${WEAPON[p.weapon]}: ${WEAPON_RESULT[p.result]}`;
+    case "spearSlip": return `${f} checks the spear (27.2.3), rolled ${p.roll}: ${p.hurt ? "hurt by it" : "safe"}`;
+    case "blindRecovery": return `${f} tries to clear the dust, rolled ${p.roll}: ${p.recovered ? "sees again" : "still blind"}`;
+    case "noKnife": return `${f} has no knife left to cut free with (27.2.2)`;
     case "weather": return `Weather (27.7), rolled ${p.roll}: ${p.mud ? `mud${p.raining ? " and rain" : ""}` : p.raining ? "rain" : "clear"}`;
     case "skid": return `${f} changes lane in the wet (27.8), rolled ${p.roll}: ${p.skidded ? "slides one more lane" : "holds the line"}`;
     case "carcass": return `${f}'s dead horse is left on the track, jumped like a wreck at −1 (27.3)`;

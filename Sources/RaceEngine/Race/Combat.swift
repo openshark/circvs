@@ -260,6 +260,12 @@ extension Race {
             return
         }
         defer { runawayDown(di) }
+        defer {
+            if attack.kind == .ram {
+                _ = spearSlip(ai, dice: &dice)
+                _ = spearSlip(di, dice: &dice)
+            }
+        }
         switch (attack.kind, attack.target) {
         case (.lash, .team) where attack.approach == .front: lashFront(ai, di, attack, dice: &dice)
         case (.lash, .team): lashTeam(ai, di, attack, dice: &dice)
@@ -268,7 +274,8 @@ extension Race {
             let horses = chariots[di].stats.team.horses
             let nearest = track.isLeft(attack.side, at: chariots[di].team) ? 0 : horses.count - 1
             let pick = horse.flatMap { attack.fromAhead && horses.indices.contains($0) ? $0 : nil }
-            injureHorse(di, horse: pick ?? nearest, modifier: chariots[ai].stats.car.type.opponentDamageModifier, critical: true, dice: &dice)
+            let blades = chariots[ai].stats.car.bladeBonus(left: track.isLeft(attack.side.opposite, at: chariots[ai].car))
+            injureHorse(di, horse: pick ?? nearest, modifier: chariots[ai].stats.car.type.opponentDamageModifier + blades, critical: true, dice: &dice)
         case (.ram, .car) where attack.approach == .rear: ramRear(ai, di, attack, pick: rearDamage, dice: &dice)
         case (.ram, .car): ramCar(ai, di, attack, dice: &dice)
         }
@@ -339,7 +346,10 @@ extension Race {
     mutating func lashDriver(_ ai: Int, _ di: Int, _ attack: Attack, dice: inout some Dice) {
         let at = roll(2, &dice) + attackModifier(ai, attack)
         let dt = roll(2, &dice) + defenceModifier(di)
-        resolveLash(ai, di, attack, factor: LashFactorChart.factor(attacker: at, defender: dt), at: at, dt: dt, dice: &dice)
+        let driver = chariots[ai].stats.driver
+        let reach = driver.hasWhip && driver.longWhip == true ? 2 : 0
+        let factor = min(LashFactorChart.factor(attacker: at, defender: dt) + reach, LashFactorChart.factors.upperBound)
+        resolveLash(ai, di, attack, factor: factor, at: at, dt: dt, dice: &dice)
     }
 
     mutating func resolveLash(_ ai: Int, _ di: Int, _ attack: Attack, factor: Int, at: Int, dt: Int, dice: inout some Dice) {
@@ -369,7 +379,10 @@ extension Race {
         case .whipGrabbed:
             chariots[ai].stats.driver.hasWhip = false
             let kept = !chariots[di].stats.driver.hasWhip
-            if kept { chariots[di].stats.driver.hasWhip = true }
+            if kept {
+                chariots[di].stats.driver.hasWhip = true
+                chariots[di].stats.driver.longWhip = chariots[ai].stats.driver.longWhip
+            }
             events.append(.whipGrabbed(chariots[ai].faction, keptBy: kept ? faction : nil))
         }
     }
@@ -439,22 +452,24 @@ extension Race {
         let total = roll(3, &dice) + attackModifier(ai, attack) - defenceModifier(di)
         let result = CarDamageTable.result(total: total)
         events.append(.carRam(chariots[ai].faction, total: total, result: result))
+        let defenderLeft = track.isLeft(attack.side, at: chariots[di].car)
+        let attackerLeft = track.isLeft(attack.side.opposite, at: chariots[ai].car)
         if result == .defender || result == .both {
-            damageWheel(di, left: track.isLeft(attack.side, at: chariots[di].car), opponent: ai, dice: &dice)
+            damageWheel(di, left: defenderLeft, opponent: ai, blades: chariots[ai].stats.car.bladeBonus(left: attackerLeft), dice: &dice)
         }
         if result == .attacker || result == .both {
-            damageWheel(ai, left: track.isLeft(attack.side.opposite, at: chariots[ai].car), opponent: di, dice: &dice)
+            damageWheel(ai, left: attackerLeft, opponent: di, blades: chariots[di].stats.car.bladeBonus(left: defenderLeft), dice: &dice)
         }
     }
 
-    mutating func damageWheel(_ i: Int, left: Bool, opponent: Int, dice: inout some Dice) {
+    mutating func damageWheel(_ i: Int, left: Bool, opponent: Int, blades: Int = 0, dice: inout some Dice) {
         guard chariots[i].status == .racing else { return }
-        let roll = roll(2, &dice) + chariots[opponent].stats.car.type.opponentDamageModifier
+        let roll = roll(2, &dice) + chariots[opponent].stats.car.type.opponentDamageModifier + blades
         let points = WheelDamageChart.points(roll: roll)
         if left { chariots[i].stats.car.leftWheelDamage += points } else { chariots[i].stats.car.rightWheelDamage += points }
         events.append(.wheelDamaged(chariots[i].faction, left: left, roll: roll, points: points))
         let damage = left ? chariots[i].stats.car.leftWheelDamage : chariots[i].stats.car.rightWheelDamage
-        if damage >= Car.wheelBoxes {
+        if damage >= chariots[i].stats.car.boxes(left: left) {
             flip(i, .wheel)
         } else if points >= 2 {
             // 7.4: two or more points in one ram call for an immediate check.

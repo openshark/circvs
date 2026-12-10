@@ -29,6 +29,13 @@ public struct Driver: Codable, Sendable, Hashable {
     public var armWound = false
     /// 13.1 eye wound: no evading attacks from this side of the car (true is the left).
     public var blindLeft: Bool?
+    /// 27.1.2b: lashes on the driver two columns right.
+    public var longWhip: Bool?
+    /// 27.2: nil is the small knife alone.
+    public var arms: Arms?
+    public var daze: Daze?
+
+    public var hasKnife: Bool { arms.map { $0.knife || $0.smallKnife } ?? true }
 
     public var hitsLeft: Int { hits - hitsTaken }
 
@@ -38,7 +45,7 @@ public struct Driver: Codable, Sendable, Hashable {
         self.hits = hits
     }
 
-    private enum CodingKeys: String, CodingKey { case modifier, currentModifier, hits, hitsTaken, hasWhip, armWound, blindLeft }
+    private enum CodingKeys: String, CodingKey { case modifier, currentModifier, hits, hitsTaken, hasWhip, armWound, blindLeft, longWhip, arms, daze }
 
     // Races saved before the Advanced Game keep loading.
     public init(from decoder: Decoder) throws {
@@ -50,6 +57,9 @@ public struct Driver: Codable, Sendable, Hashable {
         hasWhip = try c.decode(Bool.self, forKey: .hasWhip)
         armWound = try c.decodeIfPresent(Bool.self, forKey: .armWound) ?? false
         blindLeft = try c.decodeIfPresent(Bool.self, forKey: .blindLeft)
+        longWhip = try c.decodeIfPresent(Bool.self, forKey: .longWhip)
+        arms = try c.decodeIfPresent(Arms.self, forKey: .arms)
+        daze = try c.decodeIfPresent(Daze.self, forKey: .daze)
     }
 }
 
@@ -60,10 +70,28 @@ public struct Car: Codable, Sendable, Hashable {
     public var type: CarType
     public var leftWheelDamage = 0
     public var rightWheelDamage = 0
+    /// 27.1: bought per wheel; nil is the standard ten.
+    public var leftBoxes: Int?
+    public var rightBoxes: Int?
+    public var leftBlades: Blades?
+    public var rightBlades: Blades?
 
     public init(type: CarType) {
         self.type = type
     }
+
+    public func boxes(left: Bool) -> Int { (left ? leftBoxes : rightBoxes) ?? Self.wheelBoxes }
+    public func damage(left: Bool) -> Int { left ? leftWheelDamage : rightWheelDamage }
+    /// 27.1.2c: added to ram damage rolls made with that wheel.
+    public func bladeBonus(left: Bool) -> Int {
+        switch left ? leftBlades : rightBlades { case .regular: 2; case .long: 4; case nil: 0 }
+    }
+    /// 27.1.2c: blades on one wheel only, or different on each, unbalance the car.
+    public var lopsided: Bool { leftBlades != rightBlades }
+}
+
+public enum Blades: String, Codable, Sendable, CaseIterable {
+    case regular, long
 }
 
 public struct Horse: Codable, Sendable, Hashable {
@@ -110,4 +138,28 @@ public struct Chariot: Codable, Sendable, Hashable {
 
     /// 4.0: Turn Speed may be up to team speed plus current driver modifier.
     public var maximumTurnSpeed: Int { max(team.speed + driver.currentModifier, 0) }
+}
+
+public struct Arms: Codable, Sendable, Hashable {
+    public var dust = false
+    public var knife = false
+    public var spear = false
+    /// 27.2.2: everyone carries one for cutting free; without any knife, no cutting free.
+    public var smallKnife = true
+    public var spearTurn: Int?
+
+    public init(dust: Bool = false, knife: Bool = false, spear: Bool = false) {
+        self.dust = dust
+        self.knife = knife
+        self.spear = spear
+    }
+}
+
+/// 27.2.1 dust results that last.
+public struct Daze: Codable, Sendable, Hashable {
+    /// Straight ahead through this turn, swerving outside only to avoid chariots.
+    public var straightThrough: Int?
+    /// Turn Speed held at this until a 5 or 6.
+    public var blindSpeed: Int?
+    public var blindTurn: Int?
 }

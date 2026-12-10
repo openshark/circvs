@@ -24,6 +24,8 @@ export const OPTIONALS = {
   horseCarcasses: ["Horse carcasses", "A dead horse cut free stays on the track, jumped like a wreck at −1 (27.3)"],
   criticalHorseHits: ["Critical horse hits", "A ram on the horses may add up to 3 more hits, or kill the horse on 12 (27.4)"],
   firstTurnAcceleration: ["First-turn acceleration", "Turn 1 loses 2 dice less the driver modifier instead of 1 die (27.5)"],
+  detailedSpec: ["Detailed chariots", "Buy each chariot off the 32-point Specification Chart, with whips and scythe blades, instead of the 4-point roll (27.1)"],
+  specialWeapons: ["Special weapons", "Dust, a throwing knife and a spear, bought with Detailed chariots; everyone can throw the small knife but then can't cut free (27.2)"],
   weather: ["Weather", "Rolled before the start: rain slows teams, roughens corners and makes lane changes slide; long rain turns to mud (27.7–27.9)"],
   voluntaryStraining: ["Strain on the order", "Write an S with the Turn Speed to strain that turn; no S, no voluntary strain (27.6)"],
 };

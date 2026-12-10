@@ -141,3 +141,12 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Rain costs team speed 1 and mud 2, not both. In mud, the rain strain modifier gets +1 (light 4, normal 3, heavy 2).
 - Skids (27.8.4) apply to the mover's own lane changes, not to evading or forced moves. A skid stops the plotted path.
 - In mud, a dragged driver takes a third of the die and a driver on foot moves one square per three hits, both rounded up.
+- Detailed chariots (27.1): up to 32 points, and unspent points are lost. Every car is a normal car, since the chart has no car type. Nothing is rolled.
+- Mixed blades with one regular and one long cost 4 + 6. Blades add to damage rolls from the attacker's wheel facing the target in side rams on the car or team. Rear rams get no blade bonus.
+- A long whip adds 2 to the Lash Factor on lashes at the driver only. A grabbed long whip stays long.
+- Special weapons (27.2) are bought out of Detailed chariots' 32 points. Without Detailed chariots, only the small knife is in play.
+- Dust and the spear reach a driver or team the thrower's car is beside, as for attacks. A knife reaches up to 3 squares plus the thrower's modifier, counted forward, back or sideways.
+- Table rolls are clamped to 2–12. Knife and spear results apply as listed whether the driver or the team was the target. The wounded horse is the one nearest the thrower.
+- A driver thrown out by dust, or killed by a knife or spear, leaves the car with the team, so no wreck falls. A killed driver is cut loose at once.
+- Blinded (dust 11): the Turn Speed is half the team speed at the time, with no voluntary strain. The die to recover is rolled at the start of each later move.
+- The spear check runs before a corner strain roll and after each ram the carrier is in.

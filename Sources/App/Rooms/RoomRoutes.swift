@@ -144,6 +144,9 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     room.post("attack") { req in
         try await handle(req) { room, me in try await room.attack(try req.content.decode(AttackRequest.self), by: me) }
     }
+    room.post("weapon") { req in
+        try await handle(req) { room, me in try await room.weapon(try req.content.decode(WeaponRequest.self), by: me) }
+    }
     room.post("defend") { req in
         try await handle(req) { room, me in try await room.defend(try req.content.decode(DefendRequest.self), by: me) }
     }

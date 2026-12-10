@@ -126,7 +126,7 @@ extension Race {
                 let points = max(die - 3, 0)
                 if left { chariots[i].stats.car.leftWheelDamage += points } else { chariots[i].stats.car.rightWheelDamage += points }
                 events.append(.wheelDamaged(faction, left: left, roll: die, points: points))
-                if (left ? chariots[i].stats.car.leftWheelDamage : chariots[i].stats.car.rightWheelDamage) >= Car.wheelBoxes {
+                if chariots[i].stats.car.damage(left: left) >= chariots[i].stats.car.boxes(left: left) {
                     flip(i, .wheel)
                 }
             }
@@ -223,7 +223,9 @@ extension Race {
         guard let check = chariots[i].pendingDrag else { return }
         chariots[i].pendingDrag = nil
         guard chariots[i].dragging == true else { return }
-        if check.cutLoose {
+        if check.cutLoose, !chariots[i].stats.driver.hasKnife {
+            events.append(.noKnife(chariots[i].faction))
+        } else if check.cutLoose {
             let roll = roll(2, &dice)
             let total = roll - chariots[i].stats.driver.currentModifier
             let freed = total <= chariots[i].stats.driver.hitsLeft
