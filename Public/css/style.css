@@ -447,7 +447,6 @@ body.show-markers #board .marker { display: inline; }
 #settings .submenu summary::after { content: " ▸"; color: var(--muted); }
 #settings .submenu[open] summary::after { content: " ▾"; }
 #settings .submenu .sub { display: grid; gap: 0.4rem; padding: 0.4rem 0 0 0.8rem; }
-#user-menu .account-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 #board .wreck { opacity: 0.8; filter: grayscale(0.7); }
 #board .dragged { transform-box: fill-box; }
 #board .dragged svg, #board .dragged > * { opacity: 0.9; }
@@ -568,14 +567,34 @@ body.setup-phase #panel { grid-column: 1 / -1; }
 #user-menu > summary { cursor: pointer; list-style: none; color: var(--muted); max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #user-menu > summary::before { content: "👤 "; }
 #user-menu[open] > summary { color: var(--label); }
-#user-menu .menu { position: absolute; right: 0; top: 1.6rem; z-index: 5; width: min(22rem, 90vw); display: grid; gap: 0.5rem;
-  background: var(--bg); border: 1px solid var(--muted); border-radius: 4px; padding: 0.6rem 0.75rem; }
-#user-menu .menu h3 { margin: 0.2rem 0 0; font-size: 0.85rem; }
-#user-menu .menu p { margin: 0; }
-#user-menu .rename { display: flex; gap: 0.4rem; align-items: center; }
-#user-menu .rename label { display: flex; gap: 0.4rem; align-items: center; flex: 1; }
+#user-menu .menu { position: absolute; right: 0; top: 1.6rem; z-index: 5; width: min(18rem, 90vw); display: grid;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 0 1rem; box-shadow: 0 8px 24px #0008; }
+#user-menu .menu > * { padding: 0.9rem 0; }
+#user-menu .menu > * + * { border-top: 1px solid var(--line); }
+#user-menu .menu > .rename { border-top: 0; padding-top: 0; }
+#user-menu .menu h3 { margin: 0 0 0.5rem; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+#user-menu .menu p { margin: 0; line-height: 1.4; }
+#user-menu .menu .hint { color: var(--muted); }
+#user-menu .who { display: flex; gap: 0.7rem; align-items: center; }
+#user-menu .avatar { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%;
+  background: var(--label); color: var(--bg); font-weight: 700; text-transform: uppercase; }
+#user-menu .id { flex: 1; min-width: 0; display: grid; gap: 0.1rem; }
+#user-menu .id strong { font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#user-menu .id .hint { font-size: 0.75rem; }
+#user-menu .rename { display: flex; gap: 0.4rem; }
+#user-menu .rename[hidden] { display: none; }
 #user-menu .rename input { flex: 1; min-width: 0; }
-#user-menu .rename button, #user-menu .account button { width: auto; margin: 0; }
+#user-menu .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; margin: 0; }
+#user-menu .tiles div { display: grid; gap: 0.15rem; justify-items: center; padding: 0.45rem 0.2rem; border-radius: 6px; background: #ffffff0a; }
+#user-menu .tiles dt { order: 2; font-size: 0.65rem; color: var(--muted); white-space: nowrap; }
+#user-menu .tiles dd { margin: 0; font-size: 1.05rem; font-weight: 600; line-height: 1.2rem; }
+#user-menu .tiles .swatch { margin: 0; }
+#user-menu .logins .hint { margin-bottom: 0.7rem; }
+#user-menu .stack { display: grid; gap: 0.5rem; }
+#user-menu .stack button { width: 100%; margin: 0; padding: 0.45rem; }
+#user-menu .foot { font-size: 0.8rem; }
+#user-menu button.link { width: auto; margin: 0; padding: 0; border: 0; background: none; color: var(--label); cursor: pointer; font: inherit; }
+#user-menu button.link:hover { text-decoration: underline; }
 @media (max-width: 700px) {
   #user-menu { position: static; }
   #user-menu > summary { font-size: 0.78rem; }
