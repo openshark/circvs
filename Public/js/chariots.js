@@ -4,6 +4,7 @@ import * as chits from "./chits.js";
 import { settings } from "./settings.js";
 import { brief } from "./events.js";
 import { badge } from "./emblems.js";
+import { whoText } from "./names.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -127,7 +128,7 @@ function runaway(track, e) {
   const [cx, cy] = shapeCenter(track.squares[e.dragging ? e.car : behind].shape);
   const heading = (Math.atan2(ty - cy, tx - cx) * 180) / Math.PI;
   const g = el("g", { class: `chariot runaway faction-${e.faction}${e.active ? " active" : ""}` });
-  g.append(el("title", {}, `${e.faction} runaway team${e.dragging ? ", dragging its driver" : ""} · ${e.ownerName ?? e.owner}`));
+  g.append(el("title", {}, `${whoText(e.faction)} runaway team${e.dragging ? ", dragging its driver" : ""} · ${e.ownerName ?? e.owner}`));
   const horses = e.stats.team.horses.map((h) => health(h.speed - h.damage, h.speed));
   g.append(counter(art().team(horses, heading), tx, ty, heading, "team", e.team));
   if (e.dragging) {
@@ -148,7 +149,7 @@ export function drawWrecks(svg, track, wrecks = [], drivers = []) {
     const g = el("g", { class: `on-foot faction-${d.faction}`, transform: `translate(${x} ${y})` });
     g.dataset.id = d.square;
     g.innerHTML = badge(d.faction);
-    g.prepend(el("title", {}, `${d.faction}'s driver on foot, running for the wall (17); a chariot that runs him down loses a die of MFs`));
+    g.prepend(el("title", {}, `${whoText(d.faction)}'s driver on foot, running for the wall (17); a chariot that runs him down loses a die of MFs`));
     layer.append(g);
   }
   for (const w of wrecks) {
@@ -161,7 +162,7 @@ export function drawWrecks(svg, track, wrecks = [], drivers = []) {
       continue;
     }
     const g = counter(art().car(w.faction, ["", ""], ""), x, y, 35, `wreck faction-${w.faction}`, w.square);
-    g.prepend(el("title", {}, `${w.faction} wreck: a chariot crossing it pays a die of endurance and rolls on the wreck chart (14)`));
+    g.prepend(el("title", {}, `${whoText(w.faction)} wreck: a chariot crossing it pays a die of endurance and rolls on the wreck chart (14)`));
     layer.append(g);
   }
   const chariots = svg.querySelector(".chariots");

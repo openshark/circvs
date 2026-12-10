@@ -49,7 +49,7 @@ import VaporTesting
         let setup = try demoSetup(seed: 5)
         #expect(setup.phase == .ready)
         #expect(setup.entrants.allSatisfy { $0.chariot != nil })
-        #expect(setup.preparations(visibleTo: "Player 1").values.allSatisfy { $0.isValid })
+        #expect(setup.preparations(visibleTo: "P1").values.allSatisfy { $0.isValid })
     }
 }
 

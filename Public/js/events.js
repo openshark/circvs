@@ -1,5 +1,6 @@
 import { trayHTML } from "./dice.js";
 import { settings } from "./settings.js";
+import { who } from "./names.js";
 
 const expanded = () => settings.expandCharts ? " open" : "";
 
@@ -75,9 +76,9 @@ export const TARGET = { team: "horses", car: "car" };
 export const APPROACH = { rear: " from behind", front: " head-on" };
 
 export function attackLine(a) {
-  if (a.fromWreck) return `${a.attacker}'s falling wreck lands on ${a.defender}'s ${TARGET[a.target]} (12.4)`;
+  if (a.fromWreck) return `${who(a.attacker)}'s falling wreck lands on ${who(a.defender)}'s ${TARGET[a.target]} (12.4)`;
   const what = a.kind === "lash" && a.target === "car" ? "driver" : TARGET[a.target];
-  return `${a.attacker} ${a.involuntary ? "is forced into" : a.kind === "lash" ? "lashes" : "rams"} ${a.defender}'s ${what}${APPROACH[a.approach] ?? ""}`
+  return `${who(a.attacker)} ${a.involuntary ? "is forced into" : a.kind === "lash" ? "lashes" : "rams"} ${who(a.defender)}'s ${what}${APPROACH[a.approach] ?? ""}`
     + (a.involuntary ? ` (ram${a.modifierPenalty ? `, attacker CDM ${a.modifierPenalty}` : ""})` : "");
 }
 
@@ -86,74 +87,74 @@ export function describe(event) {
   const [kind, p] = Object.entries(event)[0];
   const f = p._0;
   switch (kind) {
-    case "standingStart": return `${f}: standing start, −${p.roll}`;
-    case "acceleration": return `${f}: first-turn acceleration (27.5), 2 dice ${p.roll} − modifier: −${p.lost}`;
-    case "criticalHorseHit": return `${f}: critical horse hit (27.4) on horse ${p.horse}, rolled ${p.roll}: ${p.killed ? "horse killed" : p.extra ? `${p.extra} more hit${p.extra === 1 ? "" : "s"}` : "no more"}`;
-    case "weaponThrown": return `${f} uses ${WEAPON[p.weapon]} on ${p.at} (27.2), rolled ${p.roll}, total ${p.total}: ${p.hit ? "hit" : "miss"}`;
-    case "weaponHit": return `${f} rolls ${p.roll} against ${WEAPON[p.weapon]}: ${WEAPON_RESULT[p.result]}`;
-    case "spearSlip": return `${f} checks the spear (27.2.3), rolled ${p.roll}: ${p.hurt ? "hurt by it" : "safe"}`;
-    case "blindRecovery": return `${f} tries to clear the dust, rolled ${p.roll}: ${p.recovered ? "sees again" : "still blind"}`;
-    case "noKnife": return `${f} has no knife left to cut free with (27.2.2)`;
+    case "standingStart": return `${who(f)}: standing start, −${p.roll}`;
+    case "acceleration": return `${who(f)}: first-turn acceleration (27.5), 2 dice ${p.roll} − modifier: −${p.lost}`;
+    case "criticalHorseHit": return `${who(f)}: critical horse hit (27.4) on horse ${p.horse}, rolled ${p.roll}: ${p.killed ? "horse killed" : p.extra ? `${p.extra} more hit${p.extra === 1 ? "" : "s"}` : "no more"}`;
+    case "weaponThrown": return `${who(f)} uses ${WEAPON[p.weapon]} on ${who(p.at)} (27.2), rolled ${p.roll}, total ${p.total}: ${p.hit ? "hit" : "miss"}`;
+    case "weaponHit": return `${who(f)} rolls ${p.roll} against ${WEAPON[p.weapon]}: ${WEAPON_RESULT[p.result]}`;
+    case "spearSlip": return `${who(f)} checks the spear (27.2.3), rolled ${p.roll}: ${p.hurt ? "hurt by it" : "safe"}`;
+    case "blindRecovery": return `${who(f)} tries to clear the dust, rolled ${p.roll}: ${p.recovered ? "sees again" : "still blind"}`;
+    case "noKnife": return `${who(f)} has no knife left to cut free with (27.2.2)`;
     case "weather": return `Weather (27.7), rolled ${p.roll}: ${p.mud ? `mud${p.raining ? " and rain" : ""}` : p.raining ? "rain" : "clear"}`;
-    case "skid": return `${f} changes lane in the wet (27.8), rolled ${p.roll}: ${p.skidded ? "slides one more lane" : "holds the line"}`;
-    case "carcass": return `${f}'s dead horse is left on the track, jumped like a wreck at −1 (27.3)`;
-    case "strained": return `${f}: whipped, rolled ${p.roll}, +${p.added} MF`;
+    case "skid": return `${who(f)} changes lane in the wet (27.8), rolled ${p.roll}: ${p.skidded ? "slides one more lane" : "holds the line"}`;
+    case "carcass": return `${who(f)}'s dead horse is left on the track, jumped like a wreck at −1 (27.3)`;
+    case "strained": return `${who(f)}: whipped, rolled ${p.roll}, +${p.added} MF`;
     case "cornerStrain":
       return p.roll == null ? null
-        : `${f}: corner strain, ${p.points} points, −${p.enduranceLost} endurance. Rolled ${p.roll}: ${RESULT[p.result]}`;
-    case "forcedSideslip": return `${f}: slid one lane out`;
-    case "jostled": return `${f}: driver modifier now ${p.modifier}`;
+        : `${who(f)}: corner strain, ${p.points} points, −${p.enduranceLost} endurance. Rolled ${p.roll}: ${RESULT[p.result]}`;
+    case "forcedSideslip": return `${who(f)}: slid one lane out`;
+    case "jostled": return `${who(f)}: driver modifier now ${p.modifier}`;
     case "horseInjured":
-      return `${f}: horse ${p.horse} rolled ${p.roll}, ${p.points} injury` + (p.dead ? `, dead (−${p.enduranceLost} endurance)` : "");
+      return `${who(f)}: horse ${p.horse} rolled ${p.roll}, ${p.points} injury` + (p.dead ? `, dead (−${p.enduranceLost} endurance)` : "");
     case "wheelCheck":
-      return `${f}: ${p.left ? "left" : "right"} wheel check (7.4.3), rolled ${p.roll} against damage ${p.damage}: `
+      return `${who(f)}: ${p.left ? "left" : "right"} wheel check (7.4.3), rolled ${p.roll} against damage ${p.damage}: `
         + (p.roll > p.damage ? "holds" : p.roll === p.damage ? "holds, +1 damage" : "wheel lost");
     case "attacked": return attackLine(p._0);
     case "defended":
-      return p._1 === "hold" ? `${f} holds`
-        : `${f} tries to ${p._1} out of the attack (9.3.2): 2 dice + CDM, ${p.defenderTotal} against the attacker's ${p.attackerTotal}: `
+      return p._1 === "hold" ? `${who(f)} holds`
+        : `${who(f)} tries to ${p._1} out of the attack (9.3.2): 2 dice + CDM, ${p.defenderTotal} against the attacker's ${p.attackerTotal}: `
           + `${p.succeeded ? "equal or higher, it works" : "lower, it fails and holds"}`;
-    case "braked": return `${f} brakes back a square (−2 endurance)`;
-    case "evaded": return `${f} evades a lane, paid next move`;
+    case "braked": return `${who(f)} brakes back a square (−2 endurance)`;
+    case "evaded": return `${who(f)} evades a lane, paid next move`;
     case "lashedTeam":
-      return p.enduranceLost === 0 && p.boost === 0 ? `${f}: lash on a spent team, no effect`
-        : `${f}'s horses lashed (${p.attackerTotal} against ${p.defenderTotal}): −${p.enduranceLost} endurance, `
+      return p.enduranceLost === 0 && p.boost === 0 ? `${who(f)}: lash on a spent team, no effect`
+        : `${who(f)}'s horses lashed (${p.attackerTotal} against ${p.defenderTotal}): −${p.enduranceLost} endurance, `
           + `${p.forced ? `must gain` : `may gain`} ${p.boost} MF next move`;
-    case "lashedDriver": return `${f}'s driver lashed, factor ${p.factor >= 0 ? "+" : ""}${p.factor}, rolled ${p.roll}: ${LASH[p.result]}`;
-    case "swerved": return `${f} swerves a lane`;
-    case "movementLoss": return `${f} loses ${p.roll} speed next move`;
-    case "wounded": return `${f}'s driver wounded, ${p.hitsLeft} hits left, modifier ${p.modifier}`;
-    case "criticalHit": return `${f}: critical hit (13.1), rolled ${p.roll}: ${CRITICAL[p.result]}`;
-    case "cutLoose": return `${f}'s driver tries to cut loose (16.2): 2 dice ${p.roll} − modifier = ${p.total}, ${p.freed ? "free of the team" : "still dragged"}`;
-    case "dragged": return `${f}'s driver is dragged (16.3): rolled ${p.roll}, ${p.hits} hit${p.hits === 1 ? "" : "s"}`;
-    case "driverKilled": return `${f}'s driver is killed${p.overWreck ? " dragged over a wreck (16.6)" : " by the dragging (16.3)"}`;
-    case "onFoot": return `${f}'s driver is on his feet and will run for cover (17)`;
-    case "ranForCover": return `${f}'s driver runs ${p.path.length} square${p.path.length === 1 ? "" : "s"} for the wall (17.2)`;
-    case "climbedWall": return `${f}'s driver tries the wall (17.3): rolled ${p.roll}, ${p.escaped ? "over and safe" : "falls back"}`;
-    case "ranDown": return `${f} runs down ${p.driver}'s driver, who is killed (17.4)`;
-    case "runDownLoss": return `${f} loses ${p.roll} MF hitting the driver${p.roll > p.now ? `, ${p.roll - p.now} of them off next turn's speed` : ""}`;
-    case "draggedRam": return `${f}'s dragged driver is rammed (16.5): rolled ${p.roll}, ${p.points} wheel damage taken as ${2 * p.points} hit${p.points === 0 ? "s" : ""}`;
-    case "teamDown": return `${f}'s runaway team is stopped by a dead horse and is a wreck now, jumped at +3 (15.2.5)`;
-    case "teamLeft": return `${f}'s runaway team leaves the track with no driver`;
-    case "wreckLanded": return `${f}'s wreck lands (12.2), rolled ${p.roll}: ${WRECK_LANDING[p.roll] ?? ""}${p.on ? `, on top of ${p.on}` : ""}`;
-    case "wreckJump": return `${f} runs over a wreck (14): −${p.enduranceLost} endurance of ${p.enduranceRoll}, `
+    case "lashedDriver": return `${who(f)}'s driver lashed, factor ${p.factor >= 0 ? "+" : ""}${p.factor}, rolled ${p.roll}: ${LASH[p.result]}`;
+    case "swerved": return `${who(f)} swerves a lane`;
+    case "movementLoss": return `${who(f)} loses ${p.roll} speed next move`;
+    case "wounded": return `${who(f)}'s driver wounded, ${p.hitsLeft} hits left, modifier ${p.modifier}`;
+    case "criticalHit": return `${who(f)}: critical hit (13.1), rolled ${p.roll}: ${CRITICAL[p.result]}`;
+    case "cutLoose": return `${who(f)}'s driver tries to cut loose (16.2): 2 dice ${p.roll} − modifier = ${p.total}, ${p.freed ? "free of the team" : "still dragged"}`;
+    case "dragged": return `${who(f)}'s driver is dragged (16.3): rolled ${p.roll}, ${p.hits} hit${p.hits === 1 ? "" : "s"}`;
+    case "driverKilled": return `${who(f)}'s driver is killed${p.overWreck ? " dragged over a wreck (16.6)" : " by the dragging (16.3)"}`;
+    case "onFoot": return `${who(f)}'s driver is on his feet and will run for cover (17)`;
+    case "ranForCover": return `${who(f)}'s driver runs ${p.path.length} square${p.path.length === 1 ? "" : "s"} for the wall (17.2)`;
+    case "climbedWall": return `${who(f)}'s driver tries the wall (17.3): rolled ${p.roll}, ${p.escaped ? "over and safe" : "falls back"}`;
+    case "ranDown": return `${who(f)} runs down ${who(p.driver)}'s driver, who is killed (17.4)`;
+    case "runDownLoss": return `${who(f)} loses ${p.roll} MF hitting the driver${p.roll > p.now ? `, ${p.roll - p.now} of them off next turn's speed` : ""}`;
+    case "draggedRam": return `${who(f)}'s dragged driver is rammed (16.5): rolled ${p.roll}, ${p.points} wheel damage taken as ${2 * p.points} hit${p.points === 0 ? "s" : ""}`;
+    case "teamDown": return `${who(f)}'s runaway team is stopped by a dead horse and is a wreck now, jumped at +3 (15.2.5)`;
+    case "teamLeft": return `${who(f)}'s runaway team leaves the track with no driver`;
+    case "wreckLanded": return `${who(f)}'s wreck lands (12.2), rolled ${p.roll}: ${WRECK_LANDING[p.roll] ?? ""}${p.on ? `, on top of ${who(p.on)}` : ""}`;
+    case "wreckJump": return `${who(f)} runs over a wreck (14): −${p.enduranceLost} endurance of ${p.enduranceRoll}, `
       + `3 dice ${p.roll} − CDM${p.enduranceRoll > p.enduranceLost ? ` + ${p.enduranceRoll - p.enduranceLost} unpaid` : ""} = ${p.total}: ${WRECK_JUMP[p.result]}`;
-    case "whipTangle": return `Whip tangle: 2 dice + driver hits left, ${f} ${p.attackerTotal} against ${p.defenderTotal}: `
-      + `${p.pulledOut ? `${p.pulledOut} is pulled out` : "a tie, nobody falls"}; ${f} loses the whip`;
-    case "whipGrabbed": return `${f} loses the whip${p.keptBy ? `, ${p.keptBy} keeps it` : ""}`;
-    case "carRam": return `${f} rams a car, total ${p.total}: ${CAR[p.result]}`;
-    case "wheelDamaged": return `${f}: ${p.left ? "left" : "right"} wheel takes ${p.points} (rolled ${p.roll})`;
-    case "driverHit": return `${f}: the driver takes the ram, ${p.points} hit${p.points > 1 ? "s" : ""} (rolled ${p.roll})`;
-    case "reared": return `${f}'s horses rear (28.3): 5 dice + CDM ${p.total} against ${p.speed} MFs: ${p.flipped ? "over it goes" : "the car stays up"}`;
+    case "whipTangle": return `Whip tangle: 2 dice + driver hits left, ${who(f)} ${p.attackerTotal} against ${p.defenderTotal}: `
+      + `${p.pulledOut ? `${who(p.pulledOut)} is pulled out` : "a tie, nobody falls"}; ${who(f)} loses the whip`;
+    case "whipGrabbed": return `${who(f)} loses the whip${p.keptBy ? `, ${who(p.keptBy)} keeps it` : ""}`;
+    case "carRam": return `${who(f)} rams a car, total ${p.total}: ${CAR[p.result]}`;
+    case "wheelDamaged": return `${who(f)}: ${p.left ? "left" : "right"} wheel takes ${p.points} (rolled ${p.roll})`;
+    case "driverHit": return `${who(f)}: the driver takes the ram, ${p.points} hit${p.points > 1 ? "s" : ""} (rolled ${p.roll})`;
+    case "reared": return `${who(f)}'s horses rear (28.3): 5 dice + CDM ${p.total} against ${p.speed} MFs: ${p.flipped ? "over it goes" : "the car stays up"}`;
     case "markerRemoved":
-      return `${f} first into the corner: ${p.egg ? "an egg" : "a dolphin"} comes down (${p.eggs} eggs, ${p.dolphins} dolphins left)`;
-    case "finalTurn": return `${f} completes the last stretch: this is the final turn`;
-    case "finished": return `${f} crosses the finish line with ${p.remaining} MF left`;
+      return `${who(f)} first into the corner: ${p.egg ? "an egg" : "a dolphin"} comes down (${p.eggs} eggs, ${p.dolphins} dolphins left)`;
+    case "finalTurn": return `${who(f)} completes the last stretch: this is the final turn`;
+    case "finished": return `${who(f)} crosses the finish line with ${p.remaining} MF left`;
     case "raceOver": return p.standings.length ? `Race over. Winner: ${p.standings[0]}` : "Race over, no finishers";
-    case "cutFree": return `${f} cuts a dead horse free, rolled ${p.roll}: ${p.success ? "free" : "failed, no move this turn"}`;
-    case "stuck": return `${f}: stuck, −${p.enduranceLost} endurance`;
-    case "exhausted": return `${f}: endurance gone, driver modifier −1`;
-    case "flipped": return `${f} ${CAUSE[p._1]}`;
+    case "cutFree": return `${who(f)} cuts a dead horse free, rolled ${p.roll}: ${p.success ? "free" : "failed, no move this turn"}`;
+    case "stuck": return `${who(f)}: stuck, −${p.enduranceLost} endurance`;
+    case "exhausted": return `${who(f)}: endurance gone, driver modifier −1`;
+    case "flipped": return `${who(f)} ${CAUSE[p._1]}`;
     default: return null;
   }
 }
@@ -164,29 +165,29 @@ export function brief(event) {
   const f = p._0;
   switch (kind) {
     case "defended":
-      return p._1 === "hold" ? `${f} holds`
-        : `${f} ${p._1}s ${p.defenderTotal}–${p.attackerTotal}: ${p.succeeded ? "escapes" : "fails"}`;
-    case "horseInjured": return `${f} horse ${p.horse}: ${p.dead ? "dead" : p.points ? `−${p.points}` : "unhurt"}`;
-    case "lashedTeam": return p.enduranceLost || p.boost ? `${f} team −${p.enduranceLost} end, +${p.boost} MF` : `${f} team: no effect`;
-    case "lashedDriver": return `${f} driver ${p.attackerTotal}–${p.defenderTotal}: ${LASH[p.result]}`;
-    case "wounded": return `${f} driver wounded, ${p.hitsLeft} hits left`;
-    case "criticalHit": return `${f} critical: ${CRITICAL[p.result].split(",")[0]}`;
-    case "wreckJump": return `${f} wreck jump: ${WRECK_JUMP[p.result]}`;
-    case "cutLoose": return `${f} driver ${p.freed ? "cut loose" : "still dragged"}`;
-    case "driverKilled": return `${f} driver killed`;
-    case "ranDown": return `${f} ran down ${p.driver}'s driver`;
-    case "climbedWall": return p.escaped ? `${f} driver over the wall` : `${f} driver fell back`;
-    case "whipTangle": return p.pulledOut ? `${p.pulledOut} pulled out` : "whip tangle: tie";
-    case "whipGrabbed": return `${f} loses the whip`;
+      return p._1 === "hold" ? `${who(f)} holds`
+        : `${who(f)} ${p._1}s ${p.defenderTotal}–${p.attackerTotal}: ${p.succeeded ? "escapes" : "fails"}`;
+    case "horseInjured": return `${who(f)} horse ${p.horse}: ${p.dead ? "dead" : p.points ? `−${p.points}` : "unhurt"}`;
+    case "lashedTeam": return p.enduranceLost || p.boost ? `${who(f)} team −${p.enduranceLost} end, +${p.boost} MF` : `${who(f)} team: no effect`;
+    case "lashedDriver": return `${who(f)} driver ${p.attackerTotal}–${p.defenderTotal}: ${LASH[p.result]}`;
+    case "wounded": return `${who(f)} driver wounded, ${p.hitsLeft} hits left`;
+    case "criticalHit": return `${who(f)} critical: ${CRITICAL[p.result].split(",")[0]}`;
+    case "wreckJump": return `${who(f)} wreck jump: ${WRECK_JUMP[p.result]}`;
+    case "cutLoose": return `${who(f)} driver ${p.freed ? "cut loose" : "still dragged"}`;
+    case "driverKilled": return `${who(f)} driver killed`;
+    case "ranDown": return `${who(f)} ran down ${who(p.driver)}'s driver`;
+    case "climbedWall": return p.escaped ? `${who(f)} driver over the wall` : `${who(f)} driver fell back`;
+    case "whipTangle": return p.pulledOut ? `${who(p.pulledOut)} pulled out` : "whip tangle: tie";
+    case "whipGrabbed": return `${who(f)} loses the whip`;
     case "carRam": return `cars: ${CAR[p.result]}`;
-    case "wheelDamaged": return `${f} ${p.left ? "left" : "right"} wheel −${p.points}`;
-    case "driverHit": return `${f} driver −${p.points}`;
-    case "reared": return `${f} horses rear: ${p.flipped ? "flips" : "stays up"}`;
-    case "movementLoss": return `${f} −${p.roll} MF next move`;
-    case "swerved": return `${f} swerves`;
-    case "braked": return `${f} brakes back`;
-    case "evaded": return `${f} evades a lane`;
-    case "flipped": return `${f} flips`;
+    case "wheelDamaged": return `${who(f)} ${p.left ? "left" : "right"} wheel −${p.points}`;
+    case "driverHit": return `${who(f)} driver −${p.points}`;
+    case "reared": return `${who(f)} horses rear: ${p.flipped ? "flips" : "stays up"}`;
+    case "movementLoss": return `${who(f)} −${p.roll} MF next move`;
+    case "swerved": return `${who(f)} swerves`;
+    case "braked": return `${who(f)} brakes back`;
+    case "evaded": return `${who(f)} evades a lane`;
+    case "flipped": return `${who(f)} flips`;
     default: return describe(event)?.replace(/<[^>]+>/g, "") ?? null;
   }
 }
@@ -244,7 +245,7 @@ function chart(event) {
 
 function lashChart(p, open = expanded()) {
   const col = p.factor == null ? -1 : Math.min(Math.max(p.factor, -4), 5) + 4;
-  const head = [-4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map((f, i) => `<th${i === col ? ' class="hit"' : ""}>${f > 0 ? "+" : ""}${f}</th>`).join("");
+  const head = [-4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map((f, i) => `<th${i === col ? ' class="hit"' : ""}>${f > 0 ? "+" : ""}${who(f)}</th>`).join("");
   const rows = tables.lash.map((row, r) => `<tr${r + 2 === p.roll ? ' class="hit-row"' : ""}><th>${r + 2}</th>${row.map((x, i) =>
     `<td${r + 2 === p.roll && i === col ? ' class="hit"' : ""}>${LASH_CODE[x]}</td>`).join("")}</tr>`).join("");
   return `<details class="chart lash"${open}><summary>Lash factor chart (9.4.2)</summary><table><tr><th>Roll</th>${head}</tr>${rows}</table>

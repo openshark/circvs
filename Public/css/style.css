@@ -333,8 +333,8 @@ button.attack { border-color: #ff6b5b; }
 #panel a.button { border: 1px solid var(--muted); border-radius: 4px; padding: 0.2rem 0.6rem; background: var(--lane-a); color: var(--text); text-decoration: none; }
 #panel .controls.wide { grid-column: 1 / -1; max-width: 40rem; }
 #panel .setup-forms { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
-#panel form#orders { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); }
-#panel form#orders label { display: grid; grid-template-columns: 1.1em 3.6em 3.25rem 2.4em auto; gap: 0.3rem; white-space: nowrap; }
+#panel form#orders { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+#panel form#orders label { display: grid; grid-template-columns: 1.1em 6.5em 3.25rem 2.4em auto; gap: 0.3rem; white-space: nowrap; }
 #panel form#orders input { width: 3.25rem; margin-left: 0; }
 #panel form#orders .max { color: var(--muted); font-variant-numeric: tabular-nums; }
 #panel .warn { color: var(--label); font-size: 0.8rem; border-left: 2px solid var(--label); padding-left: 0.4rem; }
@@ -560,3 +560,4 @@ body.setup-phase #panel { grid-column: 1 / -1; }
 #panel .spec-error { color: #ff6b5b; font-size: 0.8rem; margin: 0; min-height: 1em; }
 #panel form.prep:not(:has(.prep-charts)) { grid-template-columns: minmax(0, 40rem); }
 #panel fieldset.spec .spec-check { display: flex; gap: 0.3rem; align-items: center; font-size: 0.8rem; }
+#panel form#orders .name { overflow: hidden; text-overflow: ellipsis; }

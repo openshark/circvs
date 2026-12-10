@@ -6,7 +6,7 @@ extension RaceSetup: Content {}
 /// A rolled setup with random preparations, until real races exist (milestone 7).
 func demoSetup(seed: UInt64, track: Track = Tracks.oval) throws -> RaceSetup {
     var dice = SeededDice(seed: seed)
-    var setup = try RaceSetup(track: track, players: ["Player 1", "Player 2", "Player 3"], dice: &dice)
+    var setup = try RaceSetup(track: track, players: ["P1", "P2", "P3"], dice: &dice)
     for entrant in setup.entrants {
         let preparation = Preparation.allValid[dice.next(below: Preparation.allValid.count)]
         try setup.submit(preparation, for: entrant.faction, by: entrant.owner)

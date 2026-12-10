@@ -1,6 +1,7 @@
 import { api } from "./api.js";
 import { settings } from "./settings.js";
 import { APPROACH, TARGET } from "./events.js";
+import { who } from "./names.js";
 
 const LABEL = {
   forward: () => "Forward",
@@ -225,11 +226,11 @@ export class MovePlotter {
     const dragged = (o) => o.target === "car" && this.preview.chariots.find((c) => c.faction === o.defender)?.status === "runaway";
     const attackButtons = attacks.flatMap((o) => o.kinds.map((k) =>
       `<button type="button" class="attack" data-attack="${attacks.indexOf(o)}" data-kind="${k}">
-        ${k === "lash" ? "Lash" : "Ram"} ${o.defender}'s ${dragged(o) ? "dragged driver" : k === "lash" && o.target === "car" ? "driver" : TARGET[o.target]}${APPROACH[o.approach] ?? ""}</button>`)).join("");
+        ${k === "lash" ? "Lash" : "Ram"} ${who(o.defender)}'s ${dragged(o) ? "dragged driver" : k === "lash" && o.target === "car" ? "driver" : TARGET[o.target]}${APPROACH[o.approach] ?? ""}</button>`)).join("");
 
     const weapons = this.done ? [] : this.preview.weaponOptions ?? [];
     const ARM = { dust: "Throw dust at", knife: "Throw knife at", smallKnife: "Throw small knife at", spear: "Spear" };
-    const weaponButtons = weapons.map((o, i) => `<button type="button" class="attack" data-weapon="${i}">${ARM[o.weapon]} ${o.defender}'s ${o.target === "car" ? "driver" : "team"}${o.range ? ` (range ${o.range})` : ""} · ${o.weapon === "spear" ? 2 : 1} MF</button>`).join("");
+    const weaponButtons = weapons.map((o, i) => `<button type="button" class="attack" data-weapon="${i}">${ARM[o.weapon]} ${who(o.defender)}'s ${o.target === "car" ? "driver" : "team"}${o.range ? ` (range ${o.range})` : ""} · ${o.weapon === "spear" ? 2 : 1} MF</button>`).join("");
     const phase = this.preview.phase ?? this.start.phase;
     const left = this.done ? 0 : phase.remaining;
     const extras = this.done ? [] : this.preview.options.filter((o) => o.action.type === "sideslip" || same(o.action, { type: "brake", count: 1 }));
@@ -237,7 +238,7 @@ export class MovePlotter {
     const brakeAll = boxedIn && this.preview.options.find((o) => same(o.action, { type: "brake", count: left }));
     if (brakeAll && left > 1) extras.push(brakeAll);
     const f = this.faction;
-    this.panel.innerHTML = this.top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${f} moving</h2>
+    this.panel.innerHTML = this.top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${who(f)} moving</h2>
       <p class="mf"><strong>${left}</strong> of ${this.start.phase.turnSpeed + this.start.phase.strainAdded + this.start.phase.lashAdded} movement factors left</p>
       ${this.start.phase.lashAdded ? `<p class="hint">Lashed: +${this.start.phase.lashAdded}</p>` : ""}
       ${this.start.phase.standingStartRoll ? `<p class="hint">Standing start: −${this.start.phase.standingStartRoll}</p>` : ""}
