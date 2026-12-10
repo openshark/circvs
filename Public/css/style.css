@@ -298,3 +298,4 @@ button.attack { border-color: #ff6b5b; }
 #board .next-tag text { fill: #1b1206; font-size: 0.28px; font-weight: 700; text-anchor: middle; }
 #panel .written { margin: 0.25rem 0; }
 #panel .written strong { color: var(--label); font-size: 1.1rem; }
+#panel button.danger { border-color: #c0392b; color: #ff8a7a; }

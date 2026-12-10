@@ -14,6 +14,9 @@ final class RaceRecord: Model, @unchecked Sendable {
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     @OptionalField(key: "started_at") var startedAt: Date?
     @OptionalField(key: "ended_at") var endedAt: Date?
+    @OptionalField(key: "players") var players: [String]?
+    @OptionalField(key: "winner") var winner: String?
+    @OptionalField(key: "last_turn") var lastTurn: Int?
 
     init() {}
 }
@@ -69,6 +72,19 @@ struct CreateRaceRecords: AsyncMigration {
     }
 }
 
+struct AddRaceResults: AsyncMigration {
+    func prepare(on db: Database) async throws {
+        // SQLite adds one column per ALTER.
+        try await db.schema(RaceRecord.schema).field("players", .array(of: .string)).update()
+        try await db.schema(RaceRecord.schema).field("winner", .string).update()
+        try await db.schema(RaceRecord.schema).field("last_turn", .int).update()
+    }
+
+    func revert(on db: Database) async throws {
+        for field: FieldKey in ["players", "winner", "last_turn"] { try await db.schema(RaceRecord.schema).deleteField(field).update() }
+    }
+}
+
 struct RaceSummary: Content, Equatable {
     var code: String
     var host: String
@@ -78,6 +94,16 @@ struct RaceSummary: Content, Equatable {
     var status: Room.Status
     var turn: Int?
     var created: Date
+    var winner: String?
+}
+
+struct PastRace: Content {
+    var code: String
+    var players: [String]
+    var status: Room.Status
+    var winner: String?
+    var turn: Int?
+    var ended: Date?
 }
 
 struct LobbyView: Content {
@@ -85,6 +111,7 @@ struct LobbyView: Content {
     var yours: String?
     var open: [RaceSummary]
     var running: [RaceSummary]
+    var recent: [PastRace]
 }
 
 /// Lobby rows and race membership in the database; the saved snapshot stays the source of truth for play.
@@ -120,6 +147,23 @@ struct RaceDirectory: Sendable {
             .set(\.$active, to: false).set(\.$leftAt, to: Date()).update()
     }
 
+    func markStopped(race code: String) async throws {
+        try await RaceRecord.query(on: db).filter(\.$id == code)
+            .set(\.$status, to: Room.Status.stopped.rawValue).set(\.$endedAt, to: Date()).update()
+    }
+
+    func recent(limit: Int = 10) async throws -> [PastRace] {
+        let ended = [Room.Status.finished, .stopped].map(\.rawValue)
+        return try await RaceRecord.query(on: db).filter(\.$status ~~ ended).sort(\.$endedAt, .descending).limit(limit).all()
+            .map { PastRace(code: $0.id ?? "", players: $0.players ?? [], status: Room.Status(rawValue: $0.status) ?? .stopped,
+                            winner: $0.winner, turn: $0.lastTurn, ended: $0.endedAt) }
+    }
+
+    func stopped() async throws -> Set<String> {
+        let rows = try await RaceRecord.query(on: db).filter(\.$status == Room.Status.stopped.rawValue).all()
+        return Set(rows.compactMap(\.id))
+    }
+
     func record(_ summary: RaceSummary, host: PlayerID) async throws {
         guard let hostID = UUID(uuidString: host) else { return }
         let row = try await RaceRecord.find(summary.code, on: db) ?? RaceRecord()
@@ -128,6 +172,9 @@ struct RaceDirectory: Sendable {
         row.track = summary.track
         row.seats = summary.seats
         row.status = summary.status.rawValue
+        row.players = summary.players
+        row.winner = summary.winner
+        row.lastTurn = summary.turn
         if summary.status.started, row.startedAt == nil { row.startedAt = Date() }
         if summary.status.ended, row.endedAt == nil { row.endedAt = Date() }
         try await row.save(on: db)

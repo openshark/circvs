@@ -23,6 +23,7 @@ export const api = {
   join: () => call("POST", `${base}/join`, {}),
   leave: () => call("POST", `${base}/leave`, {}),
   cancel: () => call("POST", `${base}/cancel`, {}),
+  stopRace: (code) => call("POST", `/api/rooms/${code}/stop`, {}),
   start: () => call("POST", `${base}/start`, {}),
   prepare: (faction, preparation) => call("POST", `${base}/prepare`, { faction, preparation }),
   race: () => call("GET", base),

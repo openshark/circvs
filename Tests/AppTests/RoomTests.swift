@@ -132,6 +132,33 @@ struct Empty: Encodable {}
 }
 
 @Suite struct RestoreTests {
+    @Test func anEndedRaceKeepsItsSaveButIsNotReloaded() async throws {
+        let app = try await Application.make(.testing)
+        do {
+            try await configure(app)
+            let store = RaceStore(db: app.db), directory = RaceDirectory(db: app.db)
+            let players = [Player(name: "Ann"), Player(name: "Bo")]
+            for p in players { try await p.create(on: app.db) }
+            let ann = players[0].id!.uuidString, bo = players[1].id!.uuidString
+            let registry = RoomRegistry(store: store, directory: directory)
+            let room = try await registry.create(track: Tracks.oval, host: Member(id: ann, name: "Ann"), seats: 2)
+            try await registry.join(room, Member(id: bo, name: "Bo"))
+            try await room.start(by: ann)
+            try await registry.stop(room.code, by: bo)
+            await store.flush()
+
+            #expect(try await directory.current(ann) == nil)
+            #expect(try await directory.current(bo) == nil)
+            #expect(try await RaceRecord.find(room.code, on: app.db)?.status == "stopped")
+            #expect(try await store.load(.room).map(\.0) == [room.code])
+            #expect(try await RoomRegistry(store: store, directory: directory).restore() == 0)
+        } catch {
+            try await app.asyncShutdown()
+            throw error
+        }
+        try await app.asyncShutdown()
+    }
+
     @Test func roomsAndDemosSurviveARestart() async throws {
         let app = try await Application.make(.testing)
         do {
@@ -208,6 +235,14 @@ struct Empty: Encodable {}
             let after = try #require(try await ann.call(.GET, "api/lobby", as: LobbyView.self))
             #expect(after.open.isEmpty && after.running.map(\.code) == [other.code])
             #expect(after.running.first?.players.count == 2 && after.running.first?.status == .setup)
+
+            try await ann.call(.POST, "api/rooms/\(other.code)/stop", Empty(), as: String.self, status: .forbidden)
+            try await bo.call(.POST, "api/rooms/\(other.code)/stop", Empty(), as: String.self, status: .noContent)
+            #expect(try await cy.call(.GET, "api/me", as: MeResponse.self)?.race == nil)
+            let ended = try #require(try await ann.call(.GET, "api/lobby", as: LobbyView.self))
+            #expect(ended.running.isEmpty)
+            #expect(ended.recent.first?.code == other.code && ended.recent.first?.status == .stopped)
+            #expect(ended.recent.first?.players.count == 2)
         }
     }
 }
