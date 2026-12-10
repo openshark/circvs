@@ -137,6 +137,18 @@ export class MovePlotter {
     }
   }
 
+  async weapon(option) {
+    try {
+      if (this.path.length) {
+        const view = await api.commit(this.path);
+        if (view.outcome?.interrupted) return this.onCommitted(view);
+      }
+      this.onCommitted(await api.weapon(option.weapon, option.defender, option.target));
+    } catch (err) {
+      this.onError(err);
+    }
+  }
+
   async click(e) {
     let hit = e.target.closest("[data-id]");
     if (coarse.matches && !hit?.matches(".option, .path-head")) hit = nearestOption(this.board, e) ?? hit;
@@ -215,6 +227,9 @@ export class MovePlotter {
       `<button type="button" class="attack" data-attack="${attacks.indexOf(o)}" data-kind="${k}">
         ${k === "lash" ? "Lash" : "Ram"} ${o.defender}'s ${dragged(o) ? "dragged driver" : k === "lash" && o.target === "car" ? "driver" : TARGET[o.target]}${APPROACH[o.approach] ?? ""}</button>`)).join("");
 
+    const weapons = this.done ? [] : this.preview.weaponOptions ?? [];
+    const ARM = { dust: "Throw dust at", knife: "Throw knife at", smallKnife: "Throw small knife at", spear: "Spear" };
+    const weaponButtons = weapons.map((o, i) => `<button type="button" class="attack" data-weapon="${i}">${ARM[o.weapon]} ${o.defender}'s ${o.target === "car" ? "driver" : "team"}${o.range ? ` (range ${o.range})` : ""} · ${o.weapon === "spear" ? 2 : 1} MF</button>`).join("");
     const phase = this.preview.phase ?? this.start.phase;
     const left = this.done ? 0 : phase.remaining;
     const extras = this.done ? [] : this.preview.options.filter((o) => o.action.type === "sideslip" || same(o.action, { type: "brake", count: 1 }));
@@ -234,6 +249,7 @@ export class MovePlotter {
         : coarse.matches ? `<p class="hint">Tap a highlighted square. Tap your team to undo.</p>`
           : `<p class="hint">Click a highlighted square, or ↑ ← →. Click your team or Backspace to undo. Enter moves.</p>`}
       ${attackButtons ? `<div class="actions attacks"><span class="hint">Attack (1 MF):</span> ${attackButtons}</div>` : ""}
+      ${weaponButtons ? `<div class="actions attacks"><span class="hint">Weapons (27.2):</span> ${weaponButtons}</div>` : ""}
       <div class="actions">
         ${extras.map((o, i) => `<button type="button" data-extra="${i}">${LABEL[o.action.type](o.action)} (${cost(o.action)})</button>`).join("")}
         <button type="button" id="undo" ${this.canUndo ? "" : "disabled"}>Undo</button>
@@ -243,6 +259,8 @@ export class MovePlotter {
       b.addEventListener("click", () => this.serial(() => this.push(extras[Number(b.dataset.extra)].action))));
     this.panel.querySelectorAll("[data-attack]").forEach((b) =>
       b.addEventListener("click", () => this.serial(() => this.attack(attacks[Number(b.dataset.attack)], b.dataset.kind))));
+    this.panel.querySelectorAll("[data-weapon]").forEach((b) =>
+      b.addEventListener("click", () => this.serial(() => this.weapon(weapons[Number(b.dataset.weapon)]))));
     this.panel.querySelector("#undo").addEventListener("click", () => this.serial(() => this.undo()));
     const commit = this.panel.querySelector("#commit");
     commit.addEventListener("click", () => {

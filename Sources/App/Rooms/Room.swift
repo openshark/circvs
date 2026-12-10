@@ -21,6 +21,8 @@ struct SetupView: Content {
     /// String keys: Swift encodes enum-keyed dictionaries as flat arrays.
     var yours: [String: Preparation]
     var options: [Preparation]
+    var detailed: Bool
+    var weapons: Bool
 }
 
 /// Rules the host fixes when creating the race.
@@ -242,7 +244,9 @@ actor Room {
         guard player == host else { throw Abort(.forbidden, reason: "Only the host can start the race") }
         guard case .lobby = phase else { throw Abort(.conflict, reason: "Already started") }
         guard members.count >= 2 else { throw Abort(.conflict, reason: "Waiting for at least one more player") }
-        phase = .setup(try RaceSetup(track: track, players: members.map(\.id), share: rules.teams, dice: &dice))
+        phase = .setup(try RaceSetup(track: track, players: members.map(\.id), share: rules.teams,
+                                        detailed: rules.optionals.contains(.detailedSpec),
+                                        weapons: rules.optionals.isSuperset(of: [.detailedSpec, .specialWeapons]), dice: &dice))
         changed()
     }
 
@@ -382,6 +386,15 @@ actor Room {
         }
     }
 
+    func weapon(_ request: WeaponRequest, by player: PlayerID) throws -> RaceView {
+        let race = try race()
+        try requireOwner(mover, player, race)
+        return try act { race in
+            try race.useWeapon(request.weapon, at: request.defender, target: request.target, dice: &dice)
+            return nil
+        }
+    }
+
     func defend(_ request: DefendRequest, by player: PlayerID) throws -> RaceView {
         let race = try race()
         try requireOwner(race.currentPhase?.pendingAttack?.defender ?? race.pendingWreckRam?.defender, player, race)
@@ -434,7 +447,9 @@ actor Room {
                 },
                 waitingFor: setup.waitingFor,
                 yours: Dictionary(uniqueKeysWithValues: setup.preparations(visibleTo: player).map { ($0.key.rawValue, $0.value) }),
-                options: Preparation.allValid)
+                options: Preparation.allValid,
+                detailed: setup.detailed == true,
+                weapons: setup.weapons == true)
         case .racing(let race):
             view.phase = .racing
             view.race = RaceView(race, since: since)

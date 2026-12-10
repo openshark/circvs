@@ -3,6 +3,7 @@ import { renderHostSetup, TEAMS } from "./hostsetup.js";
 import { renderAccount } from "./account.js";
 import { setupCharts, setupRanges } from "./events.js";
 import { settings } from "./settings.js";
+import * as spec from "./spec.js";
 import * as figures from "./counters.js";
 import * as chits from "./chits.js";
 
@@ -111,6 +112,7 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
 
 const CAR_COST = { light: 0, normal: 1, heavy: 2 };
 const LAST_BUILD = "circvs.lastBuild";
+const LAST_SPEC = "circvs.lastSpec";
 const QUICK = {
   Balanced: { driver: 1, car: "normal", teamSpeed: 1, endurance: 1 },
   Fast: { driver: 1, car: "light", teamSpeed: 2, endurance: 1 },
@@ -151,34 +153,39 @@ export function renderSetup(panel, room, me, names, { onError, onChange }) {
   const mine = setup.entrants.filter((e) => e.owner === me.id).sort((a, b) => a.lane - b.lane);
   const pending = mine.filter((e) => !e.submitted);
   if (!pending.some((e) => e.faction === selected)) selected = pending[0]?.faction ?? null;
-  const last = (() => { try { return JSON.parse(localStorage.getItem(LAST_BUILD)); } catch { return null; } })();
+  const detailed = setup.detailed === true;
+  const stored = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+  const last = stored(LAST_BUILD);
+  const lastSpec = stored(LAST_SPEC);
   const quick = { ...QUICK, ...(last ? { "Last race": last } : {}) };
+  const basic = `<div class="quick">${Object.keys(quick).map((k) => `<button type="button" data-quick="${esc(k)}">${esc(k)}</button>`).join("")}</div>
+        ${CHOICES.map(([key, label, values, text, cost]) => `<fieldset class="choice" data-key="${key}"><legend>${label}</legend>
+          <div class="bubbles">${values.map((v) => `<label><input type="radio" name="${key}" value="${v}"${v === QUICK.Balanced[key] ? " checked" : ""}>
+            <span>${text(v)}<small>${cost(v)} pt${cost(v) === 1 ? "" : "s"}</small></span></label>`).join("")}</div>
+          <p class="means"></p></fieldset>`).join("")}`;
+  const body = detailed ? `${spec.fields(setup.weapons ? (lastSpec ?? spec.DEFAULT) : { ...spec.DEFAULT, ...lastSpec, dust: false, knife: false, spear: false }, setup.weapons)}<p class="spec-error" aria-live="polite"></p>` : basic;
   const cards = pending.map((e) => `<form class="prep faction-${e.faction}" data-faction="${e.faction}" role="tabpanel"${e.faction === selected ? "" : " hidden"}>
       <div class="prep-main">
         <header>${chariotArt(e.faction)}<div><h3><span class="swatch"></span>Lane ${e.lane}</h3>
           <input name="name" maxlength="24" placeholder="Name your chariot" autocomplete="off" aria-label="Chariot name"></div></header>
-        <div class="quick">${Object.keys(quick).map((k) => `<button type="button" data-quick="${esc(k)}">${esc(k)}</button>`).join("")}</div>
-        ${CHOICES.map(([key, label, values, text, cost]) => `<fieldset class="choice" data-key="${key}"><legend>${label}</legend>
-          <div class="bubbles">${values.map((v) => `<label><input type="radio" name="${key}" value="${v}"${v === QUICK.Balanced[key] ? " checked" : ""}>
-            <span>${text(v)}<small>${cost(v)} pt${cost(v) === 1 ? "" : "s"}</small></span></label>`).join("")}</div>
-          <p class="means"></p></fieldset>`).join("")}
+        ${body}
         <div class="pips" aria-live="polite"><span class="dots"></span><span class="count"></span></div>
         <button type="submit" class="ready">Ready</button>
       </div>
-      <div class="prep-charts"></div></form>`).join("");
+      ${detailed ? "" : `<div class="prep-charts"></div>`}</form>`).join("");
   const status = setup.entrants.map((e) => `<li class="faction-${e.faction}${e.submitted ? " done" : ""}"><span class="swatch"></span>
     ${esc(names[e.owner] ?? e.owner)} · lane ${e.lane}<span class="state">${e.submitted ? "ready" : "choosing"}</span></li>`).join("");
   const tabs = mine.map((e) => {
     const p = setup.yours?.[e.faction];
     return `<button type="button" role="tab" class="prep-tab faction-${e.faction}${e.submitted ? " done" : ""}" data-faction="${e.faction}"
       aria-selected="${e.faction === selected}"${e.submitted ? " disabled" : ""}>${chariotArt(e.faction)}
-      <span class="tab-text"><b class="tab-name">${p?.name ? esc(p.name) : `Lane ${e.lane}`}</b><span class="tab-build">${p ? buildLine(p) : ""}</span>
+      <span class="tab-text"><b class="tab-name">${p?.name ? esc(p.name) : `Lane ${e.lane}`}</b><span class="tab-build">${p ? (p.detail ? spec.line(p.detail) : buildLine(p)) : ""}</span>
       <span class="tab-state">${e.submitted ? "Ready" : ""}</span></span></button>`;
   }).join("");
   const others = setup.entrants.filter((e) => e.owner !== me.id);
   const waiting = [...new Set(others.filter((e) => !e.submitted).map((e) => esc(names[e.owner] ?? e.owner)))];
   panel.innerHTML = `<div class="controls wide setup"><h2>Prepare your chariots</h2>
-    <p class="hint">Spend exactly 4 points on each chariot (3.6). Others see your choices only once everyone is ready.
+    <p class="hint">${detailed ? "Spend up to 32 points on each chariot off the Specification Chart (27.1). Nothing is rolled: you race what you buy." : "Spend exactly 4 points on each chariot (3.6)."} Others see your choices only once everyone is ready.
       ${others.length ? (waiting.length ? `Still choosing: ${waiting.join(", ")}.` : "Everyone else is ready.") : ""}</p>
     <div class="prep-tabs" role="tablist">${tabs}</div>
     <div class="setup-cards">${cards}</div>
@@ -193,8 +200,32 @@ export function renderSetup(panel, room, me, names, { onError, onChange }) {
   const ranges = setupRanges();
   for (const form of panel.querySelectorAll("form.prep")) {
     for (const [key, value] of Object.entries(kept[form.dataset.faction] ?? {})) {
-      if (key === "name") form.elements.name.value = value;
-      else { const input = form.querySelector(`input[name="${key}"][value="${value}"]`); if (input) input.checked = true; }
+      if (form.elements[key]) form.elements[key].value = value;
+    }
+    const tab = panel.querySelector(`.prep-tab[data-faction="${form.dataset.faction}"]`);
+    const lane = mine.find((e) => e.faction === form.dataset.faction).lane;
+    if (detailed) {
+      const update = () => {
+        const s = spec.read(form);
+        const n = spec.cost(s);
+        const problem = spec.orderProblem(s.horses) ?? (n > spec.TOTAL ? `${n - spec.TOTAL} point${n - spec.TOTAL === 1 ? "" : "s"} too many.` : null);
+        form.querySelector(".count").textContent = `${n} of ${spec.TOTAL} points${n < spec.TOTAL ? `, ${spec.TOTAL - n} unspent` : ""}`;
+        form.querySelector(".spec-error").textContent = problem ?? "";
+        form.querySelector(".ready").disabled = !!problem;
+        tab.querySelector(".tab-name").textContent = form.elements.name.value.trim() || `Lane ${lane}`;
+        tab.querySelector(".tab-build").textContent = spec.line(s);
+        tab.querySelector(".tab-state").textContent = problem ? "fix" : `${n} of ${spec.TOTAL}`;
+      };
+      form.elements.name.addEventListener("input", update);
+      form.addEventListener("change", update);
+      update();
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const detail = spec.read(form);
+        localStorage.setItem(LAST_SPEC, JSON.stringify(detail));
+        api.prepare(form.dataset.faction, { detail, name: form.elements.name.value }).then(onChange).catch(onError);
+      });
+      continue;
     }
     const read = () => {
       const d = Object.fromEntries(new FormData(form));
@@ -217,8 +248,7 @@ export function renderSetup(panel, room, me, names, { onError, onChange }) {
       form.querySelector(".count").textContent = n === 4 ? "4 of 4 points" : n < 4 ? `${4 - n} point${4 - n === 1 ? "" : "s"} left` : `${n - 4} too many`;
       form.querySelector(".ready").disabled = n !== 4;
       form.querySelector(".prep-charts").innerHTML = setupCharts(p);
-      const tab = panel.querySelector(`.prep-tab[data-faction="${form.dataset.faction}"]`);
-      tab.querySelector(".tab-name").textContent = p.name?.trim() || `Lane ${mine.find((e) => e.faction === form.dataset.faction).lane}`;
+      tab.querySelector(".tab-name").textContent = p.name?.trim() || `Lane ${lane}`;
       tab.querySelector(".tab-build").textContent = buildLine(p);
       tab.querySelector(".tab-state").textContent = n === 4 ? "4 of 4" : n < 4 ? `${4 - n} left` : `${n - 4} over`;
     };

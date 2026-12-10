@@ -8,7 +8,9 @@ import { badge } from "./emblems.js";
 const SVG = "http://www.w3.org/2000/svg";
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const art = () => (settings.counterStyle === "chits" ? chits : figures);
-const WHEEL_LIMIT = 10;
+const boxes = (car, left) => (left ? car.leftBoxes : car.rightBoxes) ?? 10;
+const BLADES = { regular: "scythe blades", long: "long scythe blades" };
+const blades = (car) => [["left", car.leftBlades], ["right", car.rightBlades]].filter(([, b]) => b).map(([s, b]) => `${BLADES[b]} ${s}`);
 
 function el(name, attrs = {}, text) {
   const node = document.createElementNS(SVG, name);
@@ -25,8 +27,10 @@ function details(e) {
     `Endurance ${team.endurance} of ${team.startingEndurance}${team.fatigue ? `, ${team.fatigue} tired` : ""}`,
     `Driver ${driver.hits - driver.hitsTaken} of ${driver.hits} hits left, modifier ${driver.modifier}, CDM ${driver.currentModifier}`,
     `Horses ${team.horses.map((h) => `${left(h)}/${h.speed}`).join(" ")}`,
-    `Car ${car.type}, wheel damage ${car.leftWheelDamage} left, ${car.rightWheelDamage} right (of ${WHEEL_LIMIT})`,
-    `Whip ${driver.hasWhip ? "yes" : "lost"}`,
+    `Car ${car.type}, wheel damage ${car.leftWheelDamage} of ${boxes(car, true)} left, ${car.rightWheelDamage} of ${boxes(car, false)} right${blades(car).length ? `, ${blades(car).join(", ")}` : ""}`,
+    `Whip ${driver.hasWhip ? (driver.longWhip ? "long" : "yes") : "none"}`,
+    ...(driver.arms ? [`Arms: ${[driver.arms.dust && "dust", driver.arms.knife && "knife", driver.arms.spear && "spear", driver.arms.smallKnife && "small knife"].filter(Boolean).join(", ") || "none"}`] : []),
+    ...(driver.daze?.blindSpeed != null ? [`Blinded: Turn Speed held at ${driver.daze.blindSpeed}`] : []),
     `Lap ${lapOf(e)} of 3`,
   ].join("\n");
 }
@@ -85,7 +89,7 @@ export function drawChariots(svg, track, entrants) {
     const heading = (Math.atan2(ty - cy, tx - cx) * 180) / Math.PI;
     const { team, car, driver } = e.stats;
     const horses = team.horses.map((h) => health(h.speed - h.damage, h.speed));
-    const wheels = [car.leftWheelDamage, car.rightWheelDamage].map((d) => health(WHEEL_LIMIT - d, WHEEL_LIMIT));
+    const wheels = [true, false].map((l) => health(boxes(car, l) - (l ? car.leftWheelDamage : car.rightWheelDamage), boxes(car, l)));
     const hurt = health(driver.hits - driver.hitsTaken, driver.hits);
     g.append(counter(art().car(e.faction, wheels, hurt, heading), cx, cy, heading, "car", e.car), counter(art().team(horses, heading), tx, ty, heading, "team", e.team));
     const done = lapOf(e) - 1;
@@ -258,8 +262,8 @@ export function horsesCell(team) {
 }
 
 export function wheelsCell(car) {
-  const wheel = (d, side) => tag(d, WHEEL_LIMIT - d, WHEEL_LIMIT, `${side} wheel: ${d} damage of ${WHEEL_LIMIT}`);
-  return `${wheel(car.leftWheelDamage, "Left")}/${wheel(car.rightWheelDamage, "Right")}`;
+  const wheel = (d, left) => tag(d, boxes(car, left) - d, boxes(car, left), `${left ? "Left" : "Right"} wheel: ${d} damage of ${boxes(car, left)}`);
+  return `${wheel(car.leftWheelDamage, true)}/${wheel(car.rightWheelDamage, false)}`;
 }
 
 export const enduranceCell = (team) =>

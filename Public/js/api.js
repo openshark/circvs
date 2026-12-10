@@ -39,6 +39,7 @@ export const api = {
   newRace: () => call("POST", `${base}${location.search.includes("track=") ? `?track=${new URLSearchParams(location.search).get("track")}` : ""}`),
   orders: (speeds, strain = []) => call("POST", `${base}/orders`, { speeds, strain }),
   begin: (strain, boost = false) => call("POST", `${base}/begin`, { strain, boost }),
+  weapon: (weapon, defender, target) => call("POST", `${base}/weapon`, { weapon, defender, target }),
   attack: (defender, kind, target, approach) => call("POST", `${base}/attack`, { defender, kind, target, approach }),
   defend: (defence, horse, rearDamage) => call("POST", `${base}/defend`, { defence, horse, rearDamage }),
   preview: (path) => call("POST", `${base}/preview`, { path }),

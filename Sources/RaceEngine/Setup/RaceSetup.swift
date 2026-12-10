@@ -39,9 +39,16 @@ public struct RaceSetup: Codable, Sendable {
     public private(set) var phase = Phase.preparing
     /// Secret until every faction has submitted (3.6).
     public private(set) var preparations: [Faction: Preparation] = [:]
+    /// 27.1: every chariot is bought off the Specification Chart.
+    public private(set) var detailed: Bool?
+    /// 27.2: weapons bought out of the 32 points.
+    public private(set) var weapons: Bool?
 
     /// 3.2–3.3: draw factions, then place them randomly in the start lanes; undrawn lanes stay empty.
-    public init(track: Track, players: [PlayerID], share: TeamShare = .byTheBook, dice: inout some Dice) throws {
+    public init(track: Track, players: [PlayerID], share: TeamShare = .byTheBook, detailed: Bool = false, weapons: Bool = false,
+                dice: inout some Dice) throws {
+        self.detailed = detailed ? true : nil
+        self.weapons = weapons && detailed ? true : nil
         let owners = try FactionDraw.assign(players: players, share: share, dice: &dice)
         let starts = dice.shuffled(track.startPositions)
         trackID = track.id
@@ -62,7 +69,8 @@ public struct RaceSetup: Codable, Sendable {
     public mutating func submit(_ preparation: Preparation, for faction: Faction, by player: PlayerID) throws {
         guard phase == .preparing else { throw Failure.notPreparing }
         guard factions(of: player).contains(faction) else { throw Failure.notYourFaction(faction) }
-        guard preparation.isValid else { throw Failure.invalidPreparation }
+        guard preparation.isValid, (preparation.detail != nil) == (detailed == true),
+              preparation.detail?.armed != true || weapons == true else { throw Failure.invalidPreparation }
         guard preparations[faction] == nil else { throw Failure.alreadySubmitted(faction) }
         preparations[faction] = preparation
     }

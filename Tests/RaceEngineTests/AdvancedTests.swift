@@ -551,3 +551,153 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         #expect(r.strainWeather(r.chariot(.red)) == 3)
     }
 }
+
+@Suite struct DetailedSpecTests {
+    private let base = Spec(horses: [6, 5, 4, 5], driver: 1, hits: 6, whip: .regular, leftWheel: 8, rightWheel: 8, endurance: 25)
+
+    @Test func thirtyTwoPointsOffTheChart() {
+        #expect(base.pointsSpent == 32 && base.isValid)
+        var both = base
+        both.whip = .none
+        both.endurance = 20
+        both.horses = [3, 3, 3, 3]
+        both.leftBlades = .regular
+        both.rightBlades = .regular
+        #expect(both.bladeCost == 7)
+        both.rightBlades = .long
+        #expect(both.bladeCost == 10)
+    }
+
+    @Test func horseOrderAndBudgetAreEnforced() {
+        var s = base
+        s.horses = [5, 4, 4, 6]
+        #expect(!s.isValid)
+        s = base
+        s.endurance = 30
+        #expect(s.pointsSpent == 33 && !s.isValid)
+    }
+
+    @Test func theChariotIsBoughtNotRolled() {
+        var s = base
+        s.whip = .long
+        s.leftBlades = .long
+        s.endurance = 20
+        s.rightWheel = 2
+        s.leftWheel = 2
+        var none = ScriptedDice([])
+        let c = Preparation(detail: s).roll(for: .red, dice: &none)
+        #expect(c.team.horses.map(\.speed) == [6, 5, 4, 5] && c.team.endurance == 20)
+        #expect(c.driver.hits == 6 && c.driver.longWhip == true && c.car.boxes(left: true) == 2)
+        #expect(c.car.lopsided && c.car.bladeBonus(left: true) == 4)
+    }
+
+    @Test func setupTakesOnlyItsOwnKind() throws {
+        var dice = SeededDice(seed: 3)
+        var setup = try RaceSetup(track: oval, players: ["a", "b"], detailed: true, dice: &dice)
+        let entrant = setup.entrants[0]
+        #expect(throws: RaceSetup.Failure.invalidPreparation) {
+            try setup.submit(Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1), for: entrant.faction, by: entrant.owner)
+        }
+        try setup.submit(Preparation(detail: base), for: entrant.faction, by: entrant.owner)
+    }
+
+    @Test func bladesCutAndSmallWheelsBreak() {
+        var a = chariot(.red, lane: 4, at: 10)
+        a.stats.car.leftBlades = .long
+        var d = chariot(.blue, lane: 5, at: 10)
+        d.stats.car.rightBoxes = 4
+        var r = Race(track: oval, chariots: [a, d], turn: 2)
+        var dice = ScriptedDice([3, 3])
+        r.damageWheel(1, left: false, opponent: 0, blades: a.stats.car.bladeBonus(left: true), dice: &dice)
+        #expect(r.events.contains { if case .wheelDamaged(.blue, false, 10, _) = $0 { true } else { false } })
+        #expect(r.chariot(.blue).status != .racing)
+    }
+
+    @Test func lopsidedBladesHurtWheelChecks() {
+        var a = chariot(.red, lane: 4, at: 10)
+        a.stats.car.leftBlades = .regular
+        a.stats.car.leftWheelDamage = 6
+        var r = Race(track: oval, chariots: [a], turn: 2)
+        var dice = ScriptedDice([3, 3])
+        #expect(!r.wheelCheck(0, left: true, dice: &dice))
+    }
+}
+
+@Suite struct WeaponTests {
+    /// Red moving in lane 4 with blue parallel in lane 5.
+    private func race(arms: Arms?, speed: Int = 6) throws -> Race {
+        var red = chariot(.red, lane: 4, at: 10)
+        red.stats.driver.arms = arms
+        var r = Race(track: oval, chariots: [red, chariot(.blue, lane: 5, at: 10)], turn: 2)
+        r.ruleset = .advanced
+        r.optionals = [.specialWeapons]
+        try r.submitTurnSpeed(speed, for: .red, by: "p")
+        try r.submitTurnSpeed(0, for: .blue, by: "p")
+        var order = ScriptedDice(Array(repeating: 1, count: 20))
+        r.startTurnIfReady(dice: &order)
+        var none = ScriptedDice([])
+        while r.stage != .awaitingStart(.red) { try r.beginMove(strain: false, dice: &none) }
+        try r.beginMove(strain: false, dice: &none)
+        return r
+    }
+
+    @Test func everyoneMayThrowTheSmallKnife() throws {
+        let r = try race(arms: nil)
+        let weapons = Set(r.weaponOptions().map(\.weapon))
+        #expect(weapons == [.smallKnife])
+        #expect(r.weaponOptions().contains { $0.target == .car && $0.range == 1 })
+    }
+
+    @Test func dustInTheEyes() throws {
+        var r = try race(arms: Arms(dust: true))
+        var dice = ScriptedDice([5, 5, 3, 3])
+        try r.useWeapon(.dust, at: .blue, target: .car, dice: &dice)
+        #expect(r.events.contains(.weaponHit(.blue, weapon: .dust, roll: 6, result: .eyeWound)))
+        #expect(r.chariot(.blue).stats.driver.daze?.straightThrough == 4)
+        #expect(r.chariot(.red).stats.driver.arms?.dust == false)
+        #expect(r.currentPhase?.remaining == 5)
+        #expect(!r.weaponOptions().contains { $0.weapon == .dust })
+    }
+
+    @Test func aKnifeThatKills() throws {
+        var r = try race(arms: Arms(knife: true))
+        var dice = ScriptedDice([2, 1, 1])
+        try r.useWeapon(.knife, at: .blue, target: .car, dice: &dice)
+        #expect(r.chariot(.blue).status == .runaway)
+        #expect(r.fallingWrecks.isEmpty)
+        #expect(r.chariot(.red).stats.driver.arms == Arms())
+    }
+
+    @Test func withoutAKnifeNoCuttingFree() throws {
+        var r = try race(arms: nil)
+        var dice = ScriptedDice([6])
+        try r.useWeapon(.smallKnife, at: .blue, target: .car, dice: &dice)
+        #expect(r.events.contains(.weaponThrown(.red, weapon: .smallKnife, at: .blue, roll: 6, total: 7, hit: false)))
+        #expect(!r.chariot(.red).stats.driver.hasKnife)
+        #expect(r.weaponOptions().isEmpty)
+    }
+
+    @Test func theSpearCutsBothWays() throws {
+        var r = try race(arms: Arms(spear: true))
+        var dice = ScriptedDice([6, 6, 3, 4])
+        try r.useWeapon(.spear, at: .blue, target: .car, dice: &dice)
+        #expect(r.events.contains(.weaponHit(.blue, weapon: .spear, roll: 7, result: .minorWound)))
+        #expect(r.chariot(.blue).stats.driver.hitsTaken == 1)
+        #expect(!r.weaponOptions().contains { $0.weapon == .spear })
+    }
+
+    @Test func dazzledDriversGoStraight() throws {
+        var r = try race(arms: nil)
+        var red = r.chariots[0]
+        red.stats.driver.daze = Daze(straightThrough: 3)
+        r.chariots[0] = red
+        #expect(r.check(.laneChange(.inside)) == .mustGoStraight)
+        #expect(r.check(.forward) == nil)
+    }
+
+    @Test func weaponsCostPoints() {
+        var s = Spec(horses: [6, 5, 4, 5], driver: 1, hits: 6, whip: .regular, leftWheel: 8, rightWheel: 8, endurance: 25)
+        s.spear = true
+        #expect(s.pointsSpent == 36 && !s.isValid)
+    }
+}

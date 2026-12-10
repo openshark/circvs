@@ -72,7 +72,7 @@ public enum Ruleset: String, Codable, Sendable, CaseIterable {
 
 /// 27: the host's pick of optional rules, on top of the Advanced Game.
 public enum OptionalRule: String, Codable, Sendable, CaseIterable {
-    case horseCarcasses, criticalHorseHits, firstTurnAcceleration, voluntaryStraining, weather
+    case horseCarcasses, criticalHorseHits, firstTurnAcceleration, voluntaryStraining, weather, detailedSpec, specialWeapons
 }
 
 public enum FlipCause: String, Codable, Sendable {
@@ -83,6 +83,8 @@ public enum FlipCause: String, Codable, Sendable {
     case wreck
     /// 28.3: horses lashed from the front reared up.
     case reared
+    /// 27.2: dust or a blade took the driver out; the car stays with the team.
+    case thrownOut, slain
 }
 
 public enum MoveAction: Sendable, Hashable {
@@ -90,6 +92,13 @@ public enum MoveAction: Sendable, Hashable {
     case laneChange(Track.Side)
     case sideslip(Track.Side)
     case brake(Int)
+
+    var side: Track.Side? {
+        switch self {
+        case .laneChange(let s), .sideslip(let s): s
+        default: nil
+        }
+    }
 
     /// 6.3, 6.4, 6.6.1, 6.7.3.
     public var cost: Int {
@@ -183,6 +192,11 @@ public enum RaceEvent: Codable, Sendable, Hashable {
     case criticalHorseHit(Faction, horse: Int, roll: Int, extra: Int, killed: Bool)
     case carcass(Faction, square: SquareID)
     case weather(roll: Int, raining: Bool, mud: Bool)
+    case weaponThrown(Faction, weapon: Weapon, at: Faction, roll: Int, total: Int, hit: Bool)
+    case weaponHit(Faction, weapon: Weapon, roll: Int, result: WeaponResult)
+    case spearSlip(Faction, roll: Int, hurt: Bool)
+    case blindRecovery(Faction, roll: Int, recovered: Bool)
+    case noKnife(Faction)
     case skid(Faction, roll: Int, skidded: Bool)
     case strained(Faction, roll: Int, added: Int)
     case moved(Faction, MoveAction, team: SquareID, car: SquareID)
@@ -268,6 +282,7 @@ public struct Race: Codable, Sendable {
         case cannotAttack
         case notDefender
         case cannotDefend
+        case mustGoStraight
     }
 
     public let track: Track
@@ -472,8 +487,9 @@ public struct Race: Codable, Sendable {
             return
         }
         let cutting = chariots[i].stats.team.hasDeadHorse
+        let blind = stillBlind(i, dice: &dice)
         // 27.6: the S written with the Turn Speed decides; the button at the start of the move doesn't.
-        let strain = has(.voluntaryStraining) ? strainOrders.contains(faction) && !cutting && canStrain(faction) : strain
+        let strain = !blind && (has(.voluntaryStraining) ? strainOrders.contains(faction) && !cutting && canStrain(faction) : strain)
         if strain, cutting || !canStrain(faction) { throw Failure.cannotStrain }
         // 9.5.1, 9.4.3: injuries since the order was written cap it.
         let written = min(orders[faction]!, chariots[i].stats.maximumTurnSpeed)
@@ -483,6 +499,7 @@ public struct Race: Codable, Sendable {
         if next.speedLoss > 0 {
             phase.turnSpeed = min(phase.turnSpeed, max(chariots[i].stats.maximumTurnSpeed - next.speedLoss, 0))
         }
+        if blind, let fixed = chariots[i].stats.driver.daze?.blindSpeed { phase.turnSpeed = min(fixed, chariots[i].stats.maximumTurnSpeed) }
 
         // Ruling: the standing-start die comes off the written Turn Speed, not below zero.
         if turn == 1, has(.firstTurnAcceleration) {
@@ -524,6 +541,11 @@ public struct Race: Codable, Sendable {
     private mutating func cutFree(_ i: Int, phase: inout MovementPhase, dice: inout some Dice) {
         phase.cuttingFree = true
         chariots[i].cutFreeTurn = turn
+        guard chariots[i].stats.driver.hasKnife else {
+            events.append(.noKnife(chariots[i].faction))
+            phase.turnSpeed = 0
+            return
+        }
         let live = chariots[i].stats.team.horses.filter { !$0.isDead }.count
         let roll = roll(live, &dice)
         let left = phase.turnSpeed - (roll - chariots[i].stats.driver.currentModifier)
@@ -643,6 +665,11 @@ public struct Race: Codable, Sendable {
         if case .brake(let n) = action, c.stats.team.endurance < n || phase.cuttingFree { return .notEnoughEndurance }
         if action == .laneChange(.inside) || action == .sideslip(.inside), (c.noInsideThroughTurn ?? 0) >= turn {
             return .insideBanned
+        }
+        if (c.stats.driver.daze?.straightThrough ?? 0) >= turn, let side = action.side {
+            // 27.2.1 6-8: sideways only to avoid a chariot, and outside where possible.
+            if check(.forward) == nil { return .mustGoStraight }
+            if side == .inside, check(.laneChange(.outside)) == nil { return .mustGoStraight }
         }
         switch landing(action, for: c) {
         case .failure(let failure):
@@ -823,10 +850,12 @@ public struct Race: Codable, Sendable {
         let faction = chariots[i].faction
         // 7.4.1: a damaged wheel is also checked whenever the chariot strains in a corner.
         guard wheelChecks(i, dice: &dice) else { return .flip }
+        guard spearSlip(i, dice: &dice) else { return .flip }
 
         let roll = roll(3, &dice)
         let modifier = chariots[i].stats.driver.currentModifier
-        let column = CornerStrainChart.column(roll: roll + strainWeather(chariots[i]), modifier: modifier)
+        let lopsided = chariots[i].stats.car.lopsided ? 2 : 0
+        let column = CornerStrainChart.column(roll: roll + strainWeather(chariots[i]) + lopsided, modifier: modifier)
         let result = CornerStrainChart.result(points: check.points, column: column)
         events.append(.cornerStrain(faction, square: check.square, points: check.points,
                                     enduranceLost: check.enduranceLost, roll: roll, result: result, column: column))
@@ -958,7 +987,7 @@ public struct Race: Codable, Sendable {
     /// 7.4.3: two dice; over the damage is fine, equal adds one, under loses the wheel.
     mutating func wheelCheck(_ i: Int, left: Bool, dice: inout some Dice) -> Bool {
         let damage = left ? chariots[i].stats.car.leftWheelDamage : chariots[i].stats.car.rightWheelDamage
-        let roll = roll(2, &dice)
+        let roll = roll(2, &dice) - (chariots[i].stats.car.lopsided ? 1 : 0)
         events.append(.wheelCheck(chariots[i].faction, left: left, roll: roll, damage: damage))
         if roll == damage {
             if left { chariots[i].stats.car.leftWheelDamage += 1 } else { chariots[i].stats.car.rightWheelDamage += 1 }
