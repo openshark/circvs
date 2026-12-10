@@ -1,6 +1,6 @@
 import { api } from "./api.js";
 import { drawTrack, setStartPhase } from "./track.js";
-import { drawChariots, drawCombat, drawHistory, drawLapMarkers, renderRoster, ordinal, nextTags, speedBreakdown } from "./chariots.js";
+import { drawChariots, drawWrecks, drawCombat, drawHistory, drawLapMarkers, renderRoster, ordinal, nextTags, speedBreakdown } from "./chariots.js";
 import { MovePlotter } from "./plotter.js";
 import { resultCard, attackLine, loadTables, allCharts } from "./events.js";
 import { raceLog } from "./racelog.js";
@@ -95,6 +95,7 @@ function show(view) {
   setStartPhase(board, inStart);
   drawLapMarkers(board, track, view.markers);
   drawChariots(board, track, view.chariots);
+  drawWrecks(board, track, view.wrecks, view.footDrivers);
   drawHistory(board, track, view.trails, view.clashes);
   drawCombat(board, track, view.phase?.pendingAttack, view.chariots);
   renderRoster(roster, view.chariots.map((c) => ({
@@ -152,6 +153,7 @@ function renderAwaitingStart(view) {
   const f = view.stage.faction;
   if (!mine(view, f)) return waiting(view, f, "to move");
   const c = view.chariots.find((x) => x.faction === f);
+  if (c.status === "runaway") return renderRunawayStart(view, c);
   const n = c.next;
   const dead = c.stats.team.horses.some((h) => h.damage >= h.speed);
   const notes = [
@@ -170,6 +172,19 @@ function renderAwaitingStart(view) {
   const begin = (strain) => api.begin(strain, panel.querySelector("#boost")?.checked ?? false).then(refresh).catch(fail);
   panel.querySelector("#go").addEventListener("click", () => begin(false));
   panel.querySelector("#whip").addEventListener("click", () => begin(true));
+}
+
+/// 15.2: nothing to choose; the team runs at full speed and swerves round what is in its way.
+function renderRunawayStart(view, c) {
+  const f = c.faction;
+  const speed = c.stats.team.horses.reduce((t, h) => t + Math.max(h.speed - h.damage, 0), 0) - (c.stats.team.fatigue ?? 0);
+  const driver = c.dragging ? "Your driver is dragged behind it and takes half a die of hits for the move (16.3)."
+    : "No driver is with it, so it cannot place.";
+  panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${f} runaway team</h2>
+    <p class="hint">Turn ${view.turn} · drawn so far: ${view.order.join(", ")}</p>
+    <p class="hint">The team runs at its full speed of ${Math.max(speed, 0)} MF, swerving only round chariots and wrecks (15.2). ${driver}</p>
+    <button id="go" type="button">Let it run</button></div>`;
+  panel.querySelector("#go").addEventListener("click", () => api.begin(false, false).then(refresh).catch(fail));
 }
 
 function renderDefence(view) {
@@ -214,13 +229,13 @@ function progress(c) {
 function finishingOrder(view) {
   const finishers = view.standings.map((f) => view.chariots.find((c) => c.faction === f));
   const rest = view.chariots.filter((c) => c.status !== "finished")
-    .sort((a, b) => (a.status === "flipped") - (b.status === "flipped") || progress(b) - progress(a));
+    .sort((a, b) => (a.status !== "racing") - (b.status !== "racing") || progress(b) - progress(a));
   return [...finishers, ...rest];
 }
 
 function renderOver(view) {
   const rows = finishingOrder(view).map((c, i) => {
-    const note = c.status === "finished" ? `${c.finishRemaining} MF left` : c.status === "flipped" ? "flipped" : "did not finish";
+    const note = c.status === "finished" ? `${c.finishRemaining} MF left` : c.status === "flipped" ? "flipped" : c.status === "runaway" ? "flipped, team running" : "did not finish";
     return `<li class="faction-${c.faction} ${c.status}"><span class="place">${ordinal(i + 1)}</span>
       <span class="swatch" title="${c.faction}"></span>${c.ownerName}<span class="note">${note}</span></li>`;
   }).join("");
@@ -299,10 +314,11 @@ const isCorner = (id) => track.segments.find((s) => s.id === track.squares[id].s
 function showStep() {
   const { view, steps, i } = rewind;
   const s = steps[i];
-  const { at, trails, clashes } = replay(view.lineUp, view.events, s.from, s.to, isCorner);
+  const { at, trails, clashes, wrecks, drivers } = replay(view.lineUp, view.events, s.from, s.to, isCorner);
   const chariots = view.chariots.map((c) => ({ ...c, ...at[c.faction], next: {}, active: c.faction === s.faction,
     ownerName: names[c.owner] ?? c.owner }));
   drawChariots(board, track, chariots);
+  drawWrecks(board, track, wrecks, Object.values(drivers));
   drawHistory(board, track, trails, clashes);
   drawCombat(board, track, null, chariots);
   for (const row of roster.querySelectorAll("tr")) row.classList.toggle("active", row.classList.contains(`faction-${s.faction}`));

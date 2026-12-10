@@ -11,7 +11,7 @@ export function raceInfo(track, room, names) {
   return `<table class="info">
     ${room ? row("Race", room.code, `hosted by ${esc(host)} · ${room.members.length} of ${room.seats} players`) : row("Race", "Hot-seat demo")}
     ${row("Track", esc(track.name))}
-    ${rules.ruleset === "advanced" ? row("Ruleset", "Advanced Game", "rules 1–10, plus critical injuries (13); wrecks, runaways and drivers on foot are still being built")
+    ${rules.ruleset === "advanced" ? row("Ruleset", "Advanced Game", "rules 1–10, plus wrecks (12, 14), critical injuries (13), runaway teams, dragged drivers and drivers on foot (15–17)")
       : row("Ruleset", "Standard Game", "rules 1–10")}
     ${row("Teams", teams, teamsWhat)}
     ${room ? row("Undo", rules.undo ? "Allowed" : "Off", rules.undo
@@ -20,7 +20,7 @@ export function raceInfo(track, room, names) {
   </table>
   <h3>Not in play</h3>
   <ul class="off">
-    ${rules.ruleset === "advanced" ? `<li>Advanced Game rules not built yet: turn timers (11), wrecks (12, 14), runaways and dragged drivers (15, 16), drivers on foot (17), enlarged field (18)</li>`
+    ${rules.ruleset === "advanced" ? `<li>Advanced Game rules not built yet: turn timers (11), a wreck ramming the chariot it lands on (12.4), enlarged field (18)</li>`
       : `<li>Advanced Game (rules 11–18): turn timers, wrecks, injuries, runaways</li>`}
     <li>Optional rules (27)</li>
     <li>Wreckus Maximus (28)</li>

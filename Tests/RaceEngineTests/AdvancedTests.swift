@@ -69,7 +69,7 @@ private func wounded(_ ruleset: Ruleset, critical: [Int]) throws -> Race {
 
     @Test func pulledOutFlipsTheDefenderAndCostsTheWhip() throws {
         let race = try wounded(.advanced, critical: [1, 1])
-        #expect(race.chariot(.blue).status == .flipped)
+        #expect(race.chariot(.blue).status == .runaway)
         #expect(race.events.contains(.flipped(.blue, .pulledOut)))
         #expect(!race.chariot(.red).stats.driver.hasWhip)
     }
@@ -78,7 +78,7 @@ private func wounded(_ ruleset: Ruleset, critical: [Int]) throws -> Race {
         // Red 12 + 7 hits against blue 2 + 6 hits.
         let race = try wounded(.advanced, critical: [6, 6, 6, 6, 1, 1])
         #expect(race.events.contains(.whipTangle(.red, attackerTotal: 19, defenderTotal: 8, pulledOut: .blue)))
-        #expect(race.chariot(.blue).status == .flipped && !race.chariot(.red).stats.driver.hasWhip)
+        #expect(race.chariot(.blue).status == .runaway && !race.chariot(.red).stats.driver.hasWhip)
     }
 
     @Test func entangledTiePullsNobody() throws {
@@ -86,5 +86,297 @@ private func wounded(_ ruleset: Ruleset, critical: [Int]) throws -> Race {
         let race = try wounded(.advanced, critical: [6, 6, 1, 1, 2, 1])
         #expect(race.events.contains(.whipTangle(.red, attackerTotal: 9, defenderTotal: 9, pulledOut: nil)))
         #expect(race.chariot(.blue).status == .racing && race.chariot(.red).status == .racing)
+    }
+}
+
+private func sq(_ lane: Int, _ index: Int) -> SquareID { oval.squares(lane: lane, segment: "home")[index].id }
+
+/// Red alone in lane 4 at square 10, moving at `speed`, with wrecks already down.
+private func movingPast(_ wrecks: [SquareID], speed: Int, ruleset: Ruleset = .advanced, others: [RaceChariot] = []) throws -> Race {
+    let chariots = [chariot(.red, lane: 4, at: 10)] + others
+    var race = Race(track: oval, chariots: chariots, turn: 2)
+    race.ruleset = ruleset
+    race.wrecks = wrecks.map { Wreck(faction: .black, square: $0) }
+    for c in chariots { try race.submitTurnSpeed(c.faction == .red ? speed : 0, for: c.faction, by: "p") }
+    var order = ScriptedDice(Array(repeating: 1, count: 20))
+    race.startTurnIfReady(dice: &order)
+    var none = ScriptedDice([])
+    while race.stage != .awaitingStart(.red) { try race.beginMove(strain: false, dice: &none) }
+    try race.beginMove(strain: false, dice: &none)
+    return race
+}
+
+@Suite struct WreckTests {
+    @Test func locationChart() {
+        #expect(WreckLocationChart.offset(roll: 4) == (0, 0))
+        #expect(WreckLocationChart.offset(roll: 11) == (4, 6))
+        #expect(WreckLocationChart.offset(roll: 12) == (-3, 4))
+    }
+
+    @Test func landingShiftsLanesThenTravelsForward() {
+        let race = Race(track: oval, chariots: [chariot(.red, lane: 4, at: 2)], turn: 2)
+        // On the home straight the driver's right is the outside.
+        #expect(oval.square(race.wreckLanding(from: sq(4, 10), (1, 3))).lane == 5)
+        #expect(race.wreckLanding(from: sq(4, 10), (0, 2)) == sq(4, 12))
+        #expect(race.wreckLanding(from: sq(4, 10), (-1, 1)) == sq(3, 11))
+    }
+
+    @Test func aWreckPastTheWallStaysInTheEdgeLane() {
+        let race = Race(track: oval, chariots: [chariot(.red, lane: 4, at: 2)], turn: 2)
+        let landed = oval.square(race.wreckLanding(from: sq(6, 10), (4, 6)))
+        #expect(landed.lane == 8)
+    }
+
+    @Test func clearingAWreckRollsTheJump() throws {
+        var race = try movingPast([sq(4, 12)], speed: 4)
+        // Endurance die 3 paid in full; 3 dice of 6 against CDM 0: no effect.
+        var dice = ScriptedDice([3, 2, 2, 2])
+        try race.commit([.forward, .forward, .forward], dice: &dice)
+        #expect(race.events.contains(.wreckJump(.red, enduranceRoll: 3, enduranceLost: 3, roll: 6, total: 6, result: .none)))
+        #expect(race.chariot(.red).stats.team.endurance == 37)
+    }
+
+    @Test func aBadJumpFlipsAndInterruptsThePath() throws {
+        var race = try movingPast([sq(4, 12)], speed: 4)
+        var dice = ScriptedDice([1, 6, 6, 6])
+        let outcome = try race.commit([.forward, .forward, .forward, .forward], dice: &dice)
+        #expect(outcome.applied == 3)
+        #expect(race.chariot(.red).status == .runaway)
+        #expect(race.events.contains(.flipped(.red, .wreck)))
+    }
+
+    @Test func stoppingOnAWreckFlips() throws {
+        var race = try movingPast([sq(4, 12)], speed: 2)
+        var none = ScriptedDice([])
+        try race.commit([.forward, .forward], dice: &none)
+        #expect(race.events.contains(.flipped(.red, .wreck)))
+    }
+
+    @Test func aFlipLeavesAWreckThatLandsBeforeTheNextRoll() throws {
+        var race = try movingPast([sq(4, 12)], speed: 2, others: [chariot(.blue, lane: 6, at: 5)])
+        var none = ScriptedDice([])
+        try race.commit([.forward, .forward], dice: &none)
+        #expect(race.wrecks.count == 1)
+        try race.submitTurnSpeed(0, for: .blue, by: "p")
+        // The driver fails to cut loose (12 against 7 hits), then the wreck rolls 6.
+        var dice = ScriptedDice([6, 6, 3, 3] + Array(repeating: 1, count: 10))
+        race.startTurnIfReady(dice: &dice)
+        #expect(race.events.contains(.cutLoose(.red, roll: 12, total: 12, freed: false)))
+        // Roll 6: same lane, one square forward of the car.
+        #expect(race.wrecks.count == 2)
+        #expect(race.wrecks.last == Wreck(faction: .red, square: oval.square(sq(4, 11)).next))
+    }
+
+    @Test func theStandardGameLeavesNoWrecks() throws {
+        var race = try movingPast([], speed: 2, ruleset: .standard)
+        race.flip(0, .wall)
+        #expect(race.fallingWrecks.isEmpty)
+    }
+}
+
+/// Red flips on a wreck at once: speed 1 into a wreck one square ahead.
+private func flippedRed(others: [RaceChariot] = []) throws -> Race {
+    var race = try movingPast([sq(4, 11)], speed: 1, others: others)
+    var none = ScriptedDice([])
+    try race.commit([.forward], dice: &none)
+    return race
+}
+
+@Suite struct RunawayTests {
+    @Test func aFlippedChariotRunsOnAsATeamDraggingItsDriver() throws {
+        let race = try flippedRed()
+        let red = race.chariot(.red)
+        #expect(red.status == .runaway && red.dragging == true)
+        #expect(race.onTrack.map(\.faction).contains(.red))
+        #expect(race.awaitingOrders == [])
+    }
+
+    @Test func theTeamCompletesTheMoveItFlippedIn() throws {
+        var race = try movingPast([sq(4, 12)], speed: 4)
+        var dice = ScriptedDice([1, 6, 6, 6])
+        try race.commit([.forward, .forward, .forward, .forward], dice: &dice)
+        // Flipped after 3 MFs on clearing the wreck; the team runs the 4th.
+        #expect(race.chariot(.red).team == sq(4, 14))
+        #expect(race.chariot(.red).pendingDrag == DragCheck(cutLoose: true, moved: true, turn: 2, trail: [sq(4, 13)]))
+    }
+
+    @Test func aDriverWhoCutsLooseLeavesTheBoard() throws {
+        var race = try flippedRed()
+        // 2 + 2 − 0 is within 7 hits.
+        var dice = ScriptedDice([2, 2, 2, 2])
+        race.landFallingWrecks(dice: &dice)
+        #expect(race.events.contains(.cutLoose(.red, roll: 4, total: 4, freed: true)))
+        #expect(race.chariot(.red).dragging == false && race.chariot(.red).car == race.chariot(.red).team)
+    }
+
+    @Test func theRunawayMovesAtTeamSpeedAndTheDriverIsHurt() throws {
+        var race = try flippedRed()
+        var settle = ScriptedDice([6, 6, 2, 2])
+        race.landFallingWrecks(dice: &settle)
+        race.wrecks.removeFirst()
+        var order = ScriptedDice(Array(repeating: 1, count: 20))
+        race.startTurnIfReady(dice: &order)
+        #expect(race.stage == .awaitingStart(.red))
+        let start = race.chariot(.red).team
+        var dice = ScriptedDice([5])
+        try race.beginMove(strain: false, dice: &dice)
+        #expect(race.events.contains(.dragged(.red, roll: 5, hits: 3)))
+        #expect(race.chariot(.red).stats.driver.hitsLeft == 4)
+        var square = start
+        for _ in 0..<18 { square = oval.square(square).next }
+        #expect(race.chariot(.red).team == square)
+    }
+
+    @Test func theRunawaySwervesRoundAWreck() throws {
+        var race = try flippedRed()
+        var settle = ScriptedDice([6, 6, 2, 2])
+        race.landFallingWrecks(dice: &settle)
+        let ahead = oval.square(race.chariot(.red).team).next
+        race.wrecks.append(Wreck(faction: .black, square: ahead))
+        var order = ScriptedDice(Array(repeating: 1, count: 20))
+        race.startTurnIfReady(dice: &order)
+        var dice = ScriptedDice([1])
+        try race.beginMove(strain: false, dice: &dice)
+        #expect(race.events.contains { if case .moved(.red, .laneChange(.outside), _, _) = $0 { true } else { false } })
+    }
+
+    @Test func draggingADriverOverAWreckKillsHim() throws {
+        var race = try flippedRed()
+        var settle = ScriptedDice([6, 6, 2, 2])
+        race.landFallingWrecks(dice: &settle)
+        let team = race.chariot(.red).team
+        let blocked = [oval.square(team).next] + [Track.Side.outside, .inside].compactMap { oval.laneChangeTarget(from: team, side: $0)?.id }
+        race.wrecks += blocked.map { Wreck(faction: .black, square: $0) }
+        var order = ScriptedDice(Array(repeating: 1, count: 20))
+        race.startTurnIfReady(dice: &order)
+        try race.beginMove(strain: false, dice: &order)
+        #expect(race.events.contains(.driverKilled(.red, overWreck: true)))
+        #expect(race.chariot(.red).dragging == false && race.chariot(.red).stats.driver.hitsLeft == 0)
+    }
+
+    @Test func aTeamWithNoDriverEndsTheRaceForNobody() throws {
+        var race = try flippedRed(others: [chariot(.blue, lane: 6, at: 5)])
+        race.chariots[0].dragging = false
+        race.chariots[0].pendingDrag = nil
+        race.flip(1, .wall)
+        var order = ScriptedDice(Array(repeating: 1, count: 20))
+        race.landFallingWrecks(dice: &order)
+        #expect(race.contenders.isEmpty)
+    }
+}
+
+@Suite struct DriverOnFootTests {
+    /// Red flipped with the team running on 3 MFs; the driver cuts loose with `roll`.
+    private func freed(roll: [Int]) throws -> Race {
+        var race = try movingPast([sq(4, 12)], speed: 6)
+        var dice = ScriptedDice([1, 6, 6, 6])
+        try race.commit([.forward, .forward, .forward, .forward], dice: &dice)
+        var settle = ScriptedDice(roll + [2, 2])
+        race.landFallingWrecks(dice: &settle)
+        return race
+    }
+
+    @Test func aDriverWhoCutsLooseIsDraggedAsFarAsHisRoll() throws {
+        // 1 + 1 = 2 is within 7 hits: dragged 2 of the team's 3 squares.
+        let race = try freed(roll: [1, 1])
+        #expect(race.footDrivers.count == 1)
+        let d = race.footDrivers[0]
+        #expect(d.square == sq(4, 14) && d.movesFrom == 3)
+        #expect(race.events.contains(.onFoot(.red, square: sq(4, 14))))
+    }
+
+    @Test func heRunsForTheNearerWallAndClimbsOnAnEvenRoll() {
+        var race = Race(track: oval, chariots: [chariot(.red, lane: 4, at: 2)], turn: 3)
+        race.footDrivers = [FootDriver(faction: .red, square: sq(2, 10), movesFrom: 3)]
+        // 7 hits: 4 squares. Lane 2 → lane 1, then along the wall: odd, then even.
+        var dice = ScriptedDice([3, 4])
+        race.runForCover(endOfTurn: 3, dice: &dice)
+        #expect(race.events.contains(.climbedWall(.red, roll: 4, escaped: true)))
+        #expect(race.footDrivers.isEmpty)
+    }
+
+    @Test func heWaitsOutTheTurnHeCameFreeIn() {
+        var race = Race(track: oval, chariots: [chariot(.red, lane: 4, at: 2)], turn: 3)
+        race.footDrivers = [FootDriver(faction: .red, square: sq(2, 10), movesFrom: 4)]
+        var dice = ScriptedDice([])
+        race.runForCover(endOfTurn: 3, dice: &dice)
+        #expect(race.footDrivers[0].square == sq(2, 10))
+    }
+
+    @Test func aChariotRunningHimDownLosesADieOfMFs() throws {
+        var race = try movingPast([], speed: 5)
+        race.footDrivers = [FootDriver(faction: .black, square: sq(4, 12), movesFrom: 9)]
+        var dice = ScriptedDice([2])
+        let outcome = try race.commit([.forward, .forward, .forward, .forward, .forward], dice: &dice)
+        #expect(outcome.interrupted && outcome.applied == 2)
+        #expect(race.events.contains(.ranDown(.red, driver: .black)))
+        #expect(race.currentPhase?.remaining == 1)
+        #expect(race.footDrivers.isEmpty)
+    }
+
+    @Test func aLossBeyondThisMoveComesOffTheNext() throws {
+        var race = try movingPast([], speed: 3)
+        race.footDrivers = [FootDriver(faction: .black, square: sq(4, 12), movesFrom: 9)]
+        var dice = ScriptedDice([6])
+        try race.commit([.forward, .forward], dice: &dice)
+        #expect(race.events.contains(.runDownLoss(.red, roll: 6, now: 1)))
+        #expect(race.chariot(.red).next.speedLoss == 5)
+    }
+}
+
+@Suite struct AttackingRunawaysTests {
+    /// Blue, a runaway dragging its driver, sits alongside red's car; red moves at `speed`.
+    private func alongside(dragging: Bool = true) throws -> Race {
+        var race = try movingPast([], speed: 4, others: [chariot(.blue, lane: 5, at: 9)])
+        let b = race.chariots.firstIndex { $0.faction == .blue }!
+        race.chariots[b].status = .runaway
+        race.chariots[b].dragging = dragging
+        if !dragging { race.chariots[b].car = race.chariots[b].team }
+        return race
+    }
+
+    @Test func aRunawayCanOnlyBeAttackedAtTheTeam() throws {
+        let race = try alongside()
+        let options = race.attackOptions().filter { $0.defender == .blue }
+        #expect(options.map(\.target) == [.team])
+        #expect(options[0].kinds == [.lash, .ram])
+    }
+
+    @Test func aRunawayIsNeverBraked() throws {
+        var race = try alongside()
+        try race.attack(.blue, kind: .ram, target: .team)
+        #expect(!race.defenceOptions().contains(.brake))
+    }
+
+    @Test func aDeadHorseStopsTheRunawayAsAWreck() throws {
+        var race = try alongside()
+        try race.attack(.blue, kind: .ram, target: .team)
+        let b = race.chariots.firstIndex { $0.faction == .blue }!
+        for h in race.chariots[b].stats.team.horses.indices { race.chariots[b].stats.team.horses[h].damage = race.chariots[b].stats.team.horses[h].speed - 1 }
+        var dice = ScriptedDice([6, 6])
+        try race.defend(.hold, dice: &dice)
+        #expect(race.chariot(.blue).status == .flipped)
+        #expect(race.events.contains(.teamDown(.blue)))
+        #expect(race.wrecks.last == Wreck(faction: .blue, square: race.chariot(.blue).team, jumpModifier: 3))
+        #expect(race.footDrivers.map(\.faction) == [.blue])
+    }
+
+    @Test func aTeamOnTheDraggedDriversSquareRamsHim() throws {
+        var race = try movingPast([], speed: 4, others: [chariot(.blue, lane: 4, at: 14)])
+        let b = race.chariots.firstIndex { $0.faction == .blue }!
+        race.chariots[b].status = .runaway
+        race.chariots[b].dragging = true
+        // Blue's driver is at square 13; red's team gets there in 3.
+        var none = ScriptedDice([])
+        try race.commit([.forward, .forward, .forward], dice: &none)
+        #expect(race.chariot(.red).team == race.chariot(.blue).car)
+        #expect(race.attackOptions().contains(AttackOption(defender: .blue, target: .car, side: .outside, kinds: [.ram])))
+        try race.attack(.blue, kind: .ram, target: .car)
+        #expect(race.defenceOptions() == [.hold])
+        var dice = ScriptedDice([5, 5])
+        try race.defend(.hold, dice: &dice)
+        let points = WheelDamageChart.points(roll: 10)
+        #expect(race.events.contains(.draggedRam(.blue, roll: 10, points: points)))
+        #expect(race.chariot(.blue).stats.driver.hitsTaken == min(2 * points, 7))
     }
 }

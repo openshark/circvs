@@ -194,9 +194,10 @@ export class MovePlotter {
       const d = this.preview.chariots.find((c) => c.faction === o.defender);
       this.mark(o.target === "team" ? d.team : d.car, "attack-target");
     }
+    const dragged = (o) => o.target === "car" && this.preview.chariots.find((c) => c.faction === o.defender)?.status === "runaway";
     const attackButtons = attacks.flatMap((o) => o.kinds.map((k) =>
       `<button type="button" class="attack" data-attack="${attacks.indexOf(o)}" data-kind="${k}">
-        ${k === "lash" ? "Lash" : "Ram"} ${o.defender}'s ${k === "lash" && o.target === "car" ? "driver" : TARGET[o.target]}${APPROACH[o.approach] ?? ""}</button>`)).join("");
+        ${k === "lash" ? "Lash" : "Ram"} ${o.defender}'s ${dragged(o) ? "dragged driver" : k === "lash" && o.target === "car" ? "driver" : TARGET[o.target]}${APPROACH[o.approach] ?? ""}</button>`)).join("");
 
     const phase = this.preview.phase ?? this.start.phase;
     const left = this.done ? 0 : phase.remaining;

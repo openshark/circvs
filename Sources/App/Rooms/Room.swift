@@ -297,6 +297,7 @@ actor Room {
         var race = try race()
         let before = race.events.count
         let outcome = try body(&race)
+        race.landFallingWrecks(dice: &dice)
         undoable = []
         phase = .racing(race)
         changed()

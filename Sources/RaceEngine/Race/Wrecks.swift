@@ -1,0 +1,356 @@
+/// A flipped car left on the track (12).
+public struct Wreck: Codable, Sendable, Hashable {
+    public var faction: Faction
+    public var square: SquareID
+    /// 15.2.5: a runaway team stopped by a dead horse is jumped at +3.
+    public var jumpModifier: Int?
+
+    public init(faction: Faction, square: SquareID, jumpModifier: Int? = nil) {
+        self.faction = faction
+        self.square = square
+        self.jumpModifier = jumpModifier
+    }
+}
+
+public enum WreckJumpResult: String, Codable, Sendable {
+    case none, jostle, carDamaged, flip
+}
+
+/// 12.2: lanes to the driver's left (negative) or right, then squares forward.
+public enum WreckLocationChart {
+    public static func offset(roll: Int) -> (lanes: Int, forward: Int) {
+        switch roll {
+        case ...2: (-1, 3)
+        case 3: (2, 5)
+        case 4: (0, 0)
+        case 5: (0, 2)
+        case 6: (0, 1)
+        case 7: (1, 3)
+        case 8: (-1, 1)
+        case 9: (1, 4)
+        case 10: (3, 2)
+        case 11: (4, 6)
+        default: (-3, 4)
+        }
+    }
+}
+
+/// 14.3: three dice minus CDM, plus any endurance not paid.
+public enum RunningOverWrecksChart {
+    public static func result(total: Int) -> WreckJumpResult {
+        switch total {
+        case ...8: .none
+        case 9...10: .jostle
+        case 11...16: .carDamaged
+        default: .flip
+        }
+    }
+}
+
+extension Race {
+    func wreck(at id: SquareID) -> Wreck? {
+        let cell = track.cell(id)
+        return wrecks.first { track.cell($0.square) == cell }
+    }
+
+    /// 12.1: the car lands once the current mover's phase is over; here, before the next roll that needs it.
+    public mutating func landFallingWrecks(dice: inout some Dice) {
+        if case .moving = stage { return }
+        for i in chariots.indices where chariots[i].pendingDrag != nil { settleDrag(i, dice: &dice) }
+        if let due = footMovesDue {
+            footMovesDue = nil
+            runForCover(endOfTurn: due, dice: &dice)
+        }
+        while !fallingWrecks.isEmpty {
+            let falling = fallingWrecks.removeFirst()
+            let roll = roll(2, &dice)
+            let square = wreckLanding(from: falling.square, WreckLocationChart.offset(roll: roll))
+            wrecks.append(Wreck(faction: falling.faction, square: square))
+            let hit = occupant(square, ignoring: falling.faction)
+            if let hit { landedOn.insert(hit) }
+            events.append(.wreckLanded(falling.faction, roll: roll, square: square, on: hit))
+        }
+    }
+
+    /// 12.3: a lane shift past the wall stops in the edge lane; the forward travel still happens.
+    func wreckLanding(from start: SquareID, _ offset: (lanes: Int, forward: Int)) -> SquareID {
+        var id = start
+        let rightSide: Track.Side = track.isLeft(.inside, at: start) ? .outside : .inside
+        let side = offset.lanes < 0 ? rightSide.opposite : rightSide
+        for _ in 0..<abs(offset.lanes) {
+            let here = track.square(id)
+            let beside = track.beside(id, side: side)
+            guard let next = beside.first(where: { $0.span.contains(here.span.mid) }) ?? beside.first else { break }
+            id = next.id
+        }
+        for _ in 0..<offset.forward { id = track.square(id).next }
+        return id
+    }
+
+    /// 14.2, 14.3. Endurance is paid as far as it goes; the shortfall is added to the roll.
+    @discardableResult
+    mutating func runOverWreck(_ i: Int, extra: Int = 0, dice: inout some Dice) -> WreckJumpResult {
+        let faction = chariots[i].faction
+        let enduranceRoll = roll(1, &dice)
+        let paid = min(enduranceRoll, max(chariots[i].stats.team.endurance, 0))
+        loseEndurance(i, paid)
+        let roll = roll(3, &dice)
+        let total = roll - chariots[i].stats.driver.currentModifier + (enduranceRoll - paid) + extra
+        let result = RunningOverWrecksChart.result(total: total)
+        events.append(.wreckJump(faction, enduranceRoll: enduranceRoll, enduranceLost: paid, roll: roll, total: total, result: result))
+        switch result {
+        case .none:
+            break
+        case .jostle:
+            chariots[i].stats.driver.currentModifier -= 3
+            chariots[i].noStrainThroughTurn = turn
+            events.append(.jostled(faction, modifier: chariots[i].stats.driver.currentModifier))
+            capSpeed(i, to: chariots[i].stats.maximumTurnSpeed)
+        case .carDamaged:
+            for left in [true, false] where chariots[i].status == .racing {
+                let die = self.roll(1, &dice)
+                let points = max(die - 3, 0)
+                if left { chariots[i].stats.car.leftWheelDamage += points } else { chariots[i].stats.car.rightWheelDamage += points }
+                events.append(.wheelDamaged(faction, left: left, roll: die, points: points))
+                if (left ? chariots[i].stats.car.leftWheelDamage : chariots[i].stats.car.rightWheelDamage) >= Car.wheelBoxes {
+                    flip(i, .wheel)
+                }
+            }
+        case .flip:
+            flip(i, .wreck)
+        }
+        return result
+    }
+
+    /// The jump waiting after the team left a wreck square this step.
+    @discardableResult
+    public mutating func resolveWreckJump(dice: inout some Dice) -> WreckJumpResult {
+        guard var phase = currentPhase, let square = phase.pendingJump else { return .none }
+        phase.pendingJump = nil
+        stage = .moving(phase)
+        let result = runOverWreck(index(of: phase.faction), extra: wreck(at: square)?.jumpModifier ?? 0, dice: &dice)
+        if currentPhase?.faction == phase.faction { finishIfDone() }
+        return result
+    }
+}
+
+extension Race {
+    /// 15.1, 16.1. A team held by a dead horse stays where it is, out of the race.
+    mutating func becomeRunaway(_ i: Int) {
+        guard !chariots[i].stats.team.hasDeadHorse else { return }
+        let dragging = chariots[i].stats.driver.hitsLeft > 0
+        chariots[i].status = .runaway
+        chariots[i].dragging = dragging
+        chariots[i].pendingDrag = DragCheck(cutLoose: dragging, moved: false, turn: turn, trail: [])
+        if !dragging { chariots[i].car = chariots[i].team }
+    }
+
+    /// 15.2.2: always at full team speed, with no driver to add a modifier.
+    public func runawaySpeed(_ faction: Faction) -> Int { chariot(faction).stats.team.speed }
+
+    /// 15.2: drawn like a chariot and moved at once; the owner only starts it.
+    mutating func runawayPhase(_ i: Int, dice: inout some Dice) {
+        let faction = chariots[i].faction
+        landedOn.remove(faction)
+        let moved = runaway(i, mfs: runawaySpeed(faction))
+        if moved > 0, chariots[i].dragging == true { dragDamage(i, dice: &dice) }
+        if chariots[i].status == .finished, chariots[i].dragging != true {
+            chariots[i].status = .flipped
+            chariots[i].finishRemaining = nil
+        }
+        endPhase(faction)
+    }
+
+    /// 15.2.1: straight on, swerving only round what is in the way. Ruling: with no swerve, a team
+    /// runs over a wreck (there is no car to flip) but stops behind a chariot. Returns the MFs used.
+    @discardableResult
+    mutating func runaway(_ i: Int, mfs: Int) -> Int {
+        let faction = chariots[i].faction
+        var left = mfs
+        while left > 0, chariots[i].status == .runaway {
+            guard let (action, team) = runawayStep(i, budget: left) else { break }
+            left -= action.cost
+            let car = chariots[i].dragging == true
+                ? (carSquare(behind: track.square(team), from: chariots[i]) ?? chariots[i].team) : team
+            chariots[i].team = team
+            chariots[i].car = car
+            chariots[i].pendingDrag?.trail?.append(car)
+            events.append(.moved(faction, action, team: team, car: car))
+            _ = runDown(at: team, by: faction)
+            if chariots[i].dragging == true, wreck(at: car) != nil {
+                // 16.6
+                killDriver(i, overWreck: true)
+            }
+            passedMarker(i)
+        }
+        if chariots[i].status == .finished { chariots[i].finishRemaining = left }
+        return mfs - left
+    }
+
+    private func runawayStep(_ i: Int, budget: Int) -> (MoveAction, SquareID)? {
+        let c = chariots[i]
+        let clear = { (id: SquareID) in !self.isOccupied(id, ignoring: c.faction) && self.wreck(at: id) == nil }
+        let ahead = track.square(c.team).next
+        if clear(ahead) { return (.forward, ahead) }
+        let chariotAhead = isOccupied(ahead, ignoring: c.faction)
+        for side in [Track.Side.outside, .inside] {
+            let action: MoveAction = chariotAhead ? .sideslip(side) : .laneChange(side)
+            guard action.cost <= budget else { continue }
+            let target = chariotAhead ? sideslipTarget(from: c.team, side: side) : track.laneChangeTarget(from: c.team, side: side)
+            guard let target, clear(target.id) else { continue }
+            if c.dragging == true, let car = carSquare(behind: target, from: c), isOccupied(car, ignoring: c.faction) { continue }
+            return (action, target.id)
+        }
+        return chariotAhead ? nil : (.forward, ahead)
+    }
+
+    /// 16.2, then 16.3 for the phase the chariot flipped in.
+    mutating func settleDrag(_ i: Int, dice: inout some Dice) {
+        guard let check = chariots[i].pendingDrag else { return }
+        chariots[i].pendingDrag = nil
+        guard chariots[i].dragging == true else { return }
+        if check.cutLoose {
+            let roll = roll(2, &dice)
+            let total = roll - chariots[i].stats.driver.currentModifier
+            let freed = total <= chariots[i].stats.driver.hitsLeft
+            events.append(.cutLoose(chariots[i].faction, roll: roll, total: total, freed: freed))
+            if freed {
+                // 16.2: dragged as far as the adjusted roll, but no further than the team went.
+                let trail = check.trail ?? []
+                let square = min(total, trail.count) > 0 ? trail[min(total, trail.count) - 1] : chariots[i].car
+                release(i)
+                if chariots[i].stats.driver.hitsLeft > 0 {
+                    footDrivers.append(FootDriver(faction: chariots[i].faction, square: square, movesFrom: (check.turn ?? turn) + 1))
+                    events.append(.onFoot(chariots[i].faction, square: square))
+                }
+                return
+            }
+        }
+        if check.moved { dragDamage(i, dice: &dice) }
+    }
+
+    /// 16.3: half a die of hits, rounded up.
+    mutating func dragDamage(_ i: Int, dice: inout some Dice) {
+        let roll = roll(1, &dice)
+        let hits = (roll + 1) / 2
+        events.append(.dragged(chariots[i].faction, roll: roll, hits: hits))
+        for _ in 0..<hits where chariots[i].dragging == true {
+            _ = wound(i)
+            if chariots[i].stats.driver.hitsLeft <= 0 { killDriver(i, overWreck: false) }
+        }
+    }
+
+    mutating func killDriver(_ i: Int, overWreck: Bool) {
+        if overWreck { chariots[i].stats.driver.hitsTaken = chariots[i].stats.driver.hits }
+        events.append(.driverKilled(chariots[i].faction, overWreck: overWreck))
+        release(i)
+        if chariots[i].status == .finished {
+            // 16.4: a driver must live through the turn he finishes in to place.
+            chariots[i].status = .flipped
+            chariots[i].finishRemaining = nil
+        }
+    }
+
+    private mutating func release(_ i: Int) {
+        chariots[i].dragging = false
+        chariots[i].car = chariots[i].team
+    }
+}
+
+extension Race {
+    /// 17.4: every driver on foot in the square the team enters is killed. Returns true if any was.
+    mutating func runDown(at square: SquareID, by faction: Faction) -> Bool {
+        let cell = track.cell(square)
+        let hit = footDrivers.filter { track.cell($0.square) == cell }
+        guard !hit.isEmpty else { return false }
+        footDrivers.removeAll { track.cell($0.square) == cell }
+        for d in hit {
+            if let i = chariots.firstIndex(where: { $0.faction == d.faction }) {
+                chariots[i].stats.driver.hitsTaken = chariots[i].stats.driver.hits
+            }
+            events.append(.ranDown(faction, driver: d.faction))
+        }
+        return true
+    }
+
+    /// 17.4: a die of MFs lost this phase; what can't come off now comes off the next turn's speed.
+    mutating func resolveRunDown(dice: inout some Dice) {
+        guard var phase = currentPhase, phase.pendingRunDown == true else { return }
+        phase.pendingRunDown = nil
+        let roll = roll(1, &dice)
+        let now = min(roll, phase.remaining)
+        phase.remaining -= now
+        stage = .moving(phase)
+        chariots[index(of: phase.faction)].next.speedLoss += roll - now
+        events.append(.runDownLoss(phase.faction, roll: roll, now: now))
+        finishIfDone()
+    }
+
+    /// 17.2, 17.3. Ruling: a driver on foot always runs for the nearer wall, then on along it
+    /// (never back), trying to climb at each wall square he reaches.
+    mutating func runForCover(endOfTurn: Int, dice: inout some Dice) {
+        var still: [FootDriver] = []
+        for var d in footDrivers {
+            guard endOfTurn >= d.movesFrom else {
+                still.append(d)
+                continue
+            }
+            var steps = (chariots[index(of: d.faction)].stats.driver.hitsLeft + 1) / 2
+            var path: [SquareID] = []
+            var climbs: [RaceEvent] = []
+            var escaped = false
+            let lane = track.square(d.square).lane
+            let side: Track.Side = lane - 1 <= track.laneCount - lane ? .inside : .outside
+            while steps > 0, !escaped {
+                steps -= 1
+                if isWall(track.square(d.square), side) {
+                    d.square = track.square(d.square).next
+                    path.append(d.square)
+                    let roll = roll(1, &dice)
+                    escaped = roll % 2 == 0
+                    climbs.append(.climbedWall(d.faction, roll: roll, escaped: escaped))
+                } else {
+                    let here = track.square(d.square)
+                    let beside = track.beside(d.square, side: side)
+                    guard let next = beside.first(where: { $0.span.contains(here.span.mid) }) ?? beside.first else { break }
+                    d.square = next.id
+                    path.append(d.square)
+                }
+            }
+            if !path.isEmpty { events.append(.ranForCover(d.faction, path: path)) }
+            events += climbs
+            if !escaped { still.append(d) }
+        }
+        footDrivers = still
+    }
+}
+
+extension Race {
+    /// 16.5: a team on the dragged driver's square rams him; wheel damage comes off him doubled.
+    mutating func ramDraggedDriver(_ ai: Int, _ di: Int, dice: inout some Dice) {
+        let roll = roll(2, &dice)
+        let points = WheelDamageChart.points(roll: roll)
+        events.append(.draggedRam(chariots[di].faction, roll: roll, points: points))
+        for _ in 0..<(2 * points) where chariots[di].dragging == true {
+            _ = wound(di)
+            if chariots[di].stats.driver.hitsLeft <= 0 { killDriver(di, overWreck: false) }
+        }
+    }
+
+    /// 15.2.5: a runaway team with a dead horse stops for good and is a wreck from then on.
+    /// Ruling: a driver still tied to it is cut free and left on foot.
+    mutating func runawayDown(_ i: Int) {
+        guard chariots[i].status == .runaway, chariots[i].stats.team.hasDeadHorse else { return }
+        let faction = chariots[i].faction
+        chariots[i].status = .flipped
+        wrecks.append(Wreck(faction: faction, square: chariots[i].team, jumpModifier: 3))
+        events.append(.teamDown(faction))
+        if chariots[i].dragging == true {
+            let square = chariots[i].car
+            chariots[i].dragging = false
+            chariots[i].car = chariots[i].team
+            footDrivers.append(FootDriver(faction: faction, square: square, movesFrom: turn + 1))
+            events.append(.onFoot(faction, square: square))
+        }
+    }
+}

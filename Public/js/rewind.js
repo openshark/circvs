@@ -23,6 +23,8 @@ export function replay(lineUp, events, from, to, isCorner = () => false) {
   const at = Object.fromEntries(Object.entries(lineUp).map(([f, p]) => [f, { ...p, status: "racing", cornersEntered: 0 }]));
   const paths = {};
   const clashes = [];
+  const wrecks = [];
+  const drivers = {};
   let open = false;
   events.slice(0, to).forEach((e, i) => {
     const [kind, p] = Object.entries(e)[0];
@@ -31,13 +33,29 @@ export function replay(lineUp, events, from, to, isCorner = () => false) {
     else if (open && live) clashes.at(-1).outcome.push(e);
     if (PLACED.includes(kind)) {
       const f = p._0;
+      if (at[f].status === "flipped") at[f].status = "runaway";
       if (live) {
         paths[f] ??= [at[f].team];
         if (paths[f].at(-1) !== p.team) paths[f].push(p.team);
       }
       if (isCorner(p.team) && !isCorner(at[f].team)) at[f].cornersEntered += 1;
       at[f] = { ...at[f], team: p.team, car: p.car };
+    } else if (kind === "onFoot") {
+      drivers[p._0] = { faction: p._0, square: p.square };
+    } else if (kind === "ranForCover") {
+      if (drivers[p._0]) drivers[p._0].square = p.path.at(-1);
+    } else if (kind === "climbedWall" && p.escaped) {
+      delete drivers[p._0];
+    } else if (kind === "ranDown") {
+      delete drivers[p.driver];
+    } else if (kind === "wreckLanded") {
+      wrecks.push({ faction: p._0, square: p.square });
     } else if (kind === "flipped") {
+      at[p._0].status = "flipped";
+      at[p._0].dragging = true;
+    } else if (kind === "cutLoose" && p.freed || kind === "driverKilled") {
+      at[p._0].dragging = false;
+    } else if (kind === "teamLeft") {
       at[p._0].status = "flipped";
     } else if (kind === "finished") {
       at[p._0].status = "finished";
@@ -49,5 +67,5 @@ export function replay(lineUp, events, from, to, isCorner = () => false) {
     }
   });
   const trails = Object.entries(paths).filter(([, s]) => s.length > 1).map(([faction, squares]) => ({ faction, squares }));
-  return { at, trails, clashes };
+  return { at, trails, clashes, wrecks, drivers };
 }

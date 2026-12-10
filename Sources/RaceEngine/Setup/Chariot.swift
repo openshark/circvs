@@ -37,6 +37,20 @@ public struct Driver: Codable, Sendable, Hashable {
         currentModifier = modifier
         self.hits = hits
     }
+
+    private enum CodingKeys: String, CodingKey { case modifier, currentModifier, hits, hitsTaken, hasWhip, armWound, blindLeft }
+
+    // Races saved before the Advanced Game keep loading.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        modifier = try c.decode(Int.self, forKey: .modifier)
+        currentModifier = try c.decode(Int.self, forKey: .currentModifier)
+        hits = try c.decode(Int.self, forKey: .hits)
+        hitsTaken = try c.decode(Int.self, forKey: .hitsTaken)
+        hasWhip = try c.decode(Bool.self, forKey: .hasWhip)
+        armWound = try c.decodeIfPresent(Bool.self, forKey: .armWound) ?? false
+        blindLeft = try c.decodeIfPresent(Bool.self, forKey: .blindLeft)
+    }
 }
 
 public struct Car: Codable, Sendable, Hashable {
