@@ -168,6 +168,19 @@ struct Empty: Encodable {}
         }
     }
 
+    @Test func theHostPicksTheRuleset() async throws {
+        try await withApp { app in
+            let ann = Client(app), bo = Client(app)
+            let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 2, ruleset: .advanced)))
+            #expect(room.rules.ruleset == .advanced)
+            let base = "api/rooms/\(room.code)"
+            try await bo.call(.POST, "\(base)/join", Empty())
+            try await ann.call(.POST, "\(base)/start", Empty())
+            #expect(try await ann.call(.GET, base)?.rules.ruleset == .advanced)
+            #expect(try #require(try await Client(app).call(.POST, "api/rooms", CreateRoomRequest(seats: 2))).rules.ruleset == .standard)
+        }
+    }
+
     @Test func unknownRoomIsNotFound() async throws {
         try await withApp { app in
             try await Client(app).call(.GET, "api/rooms/NOPE00", status: .notFound)

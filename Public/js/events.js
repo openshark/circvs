@@ -20,6 +20,18 @@ const CAUSE = {
   wheel: "lost a wheel and flipped",
   driverDown: "lost its driver and flipped",
   reared: "was flipped by its rearing horses",
+  pulledOut: "lost its driver to the whip and flipped",
+};
+
+const CRITICAL = {
+  pulledOut: "pulled out of the car by the whip; the attacker loses the whip",
+  severeWound: "severe wound, driver modifier −1",
+  armWound: "arm wound, voluntary strain rolls halved for the race",
+  eyeWound: "eye wound, can't evade from that side for the race",
+  surprise: "taken by surprise, the lash repeats one factor lower",
+  deepWound: "deep wound, one more hit",
+  none: "no further effect",
+  entangled: "entangled in the whip",
 };
 
 const LASH = {
@@ -79,6 +91,9 @@ export function describe(event) {
     case "swerved": return `${f} swerves a lane`;
     case "movementLoss": return `${f} loses ${p.roll} speed next move`;
     case "wounded": return `${f}'s driver wounded, ${p.hitsLeft} hits left, modifier ${p.modifier}`;
+    case "criticalHit": return `${f}: critical hit (13.1), rolled ${p.roll}: ${CRITICAL[p.result]}`;
+    case "whipTangle": return `Whip tangle: 2 dice + driver hits left, ${f} ${p.attackerTotal} against ${p.defenderTotal}: `
+      + `${p.pulledOut ? `${p.pulledOut} is pulled out` : "a tie, nobody falls"}; ${f} loses the whip`;
     case "whipGrabbed": return `${f} loses the whip${p.keptBy ? `, ${p.keptBy} keeps it` : ""}`;
     case "carRam": return `${f} rams a car, total ${p.total}: ${CAR[p.result]}`;
     case "wheelDamaged": return `${f}: ${p.left ? "left" : "right"} wheel takes ${p.points} (rolled ${p.roll})`;
@@ -109,6 +124,8 @@ export function brief(event) {
     case "lashedTeam": return p.enduranceLost || p.boost ? `${f} team −${p.enduranceLost} end, +${p.boost} MF` : `${f} team: no effect`;
     case "lashedDriver": return `${f} driver ${p.attackerTotal}–${p.defenderTotal}: ${LASH[p.result]}`;
     case "wounded": return `${f} driver wounded, ${p.hitsLeft} hits left`;
+    case "criticalHit": return `${f} critical: ${CRITICAL[p.result].split(",")[0]}`;
+    case "whipTangle": return p.pulledOut ? `${p.pulledOut} pulled out` : "whip tangle: tie";
     case "whipGrabbed": return `${f} loses the whip`;
     case "carRam": return `cars: ${CAR[p.result]}`;
     case "wheelDamaged": return `${f} ${p.left ? "left" : "right"} wheel −${p.points}`;
@@ -209,7 +226,7 @@ function tray(event, groups, attacker) {
 }
 
 /// What a roll did to a chariot, as opposed to the roll itself.
-const OUTCOMES = new Set(["braked", "evaded", "swerved", "movementLoss", "wounded", "whipGrabbed", "flipped",
+const OUTCOMES = new Set(["braked", "evaded", "swerved", "movementLoss", "wounded", "whipGrabbed", "flipped", "whipTangle",
   "forcedSideslip", "jostled", "exhausted", "stuck", "finished", "finalTurn", "raceOver"]);
 
 /// A rolled line's result is the text after its last colon.

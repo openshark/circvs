@@ -18,7 +18,7 @@ export const api = {
   tracks: () => call("GET", "/api/tracks"),
   me: () => call("GET", "/api/me"),
   rename: (name) => call("PATCH", "/api/me", { name }),
-  createRoom: ({ seats, track, undo, teams }) => call("POST", "/api/rooms", { seats, track, undo, teams }),
+  createRoom: ({ seats, track, ruleset, undo, teams }) => call("POST", "/api/rooms", { seats, track, ruleset, undo, teams }),
   room: (since) => call("GET", since == null ? base : `${base}?since=${since}`),
   lobby: () => call("GET", "/api/lobby"),
   join: () => call("POST", `${base}/join`, {}),

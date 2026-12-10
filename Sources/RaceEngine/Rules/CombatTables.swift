@@ -43,6 +43,26 @@ public enum LashFactorChart {
     }
 }
 
+/// 13.1: a driver wound in the Advanced Game also rolls two dice here.
+public enum CriticalHit: String, Codable, Sendable, CaseIterable {
+    case pulledOut, severeWound, armWound, eyeWound, surprise, deepWound, none, entangled
+}
+
+public enum CriticalHitTable {
+    public static func result(roll: Int) -> CriticalHit {
+        switch roll {
+        case ...2: .pulledOut
+        case 3: .severeWound
+        case 4: .armWound
+        case 5: .eyeWound
+        case 6: .surprise
+        case 7: .deepWound
+        case 8...11: .none
+        default: .entangled
+        }
+    }
+}
+
 public enum CarDamage: String, Codable, Sendable {
     case attacker, both, none, defender
 }

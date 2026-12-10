@@ -107,3 +107,12 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Front attack (28.3, 28.5): the attacker's car is on the square directly ahead of the defender's team. Evasion tries the outside first, then the inside.
 - Front lash: one die each plus CDM. A miss does nothing. A hit is not a strain; the defender then rolls 5d6 + CDM and flips unless it beats the MFs for this turn (the speed used if it has already moved, otherwise the written speed).
 - Bolting (28.4) waits for runaway teams (15, Advanced Game).
+
+## Advanced Game
+
+- One switch, chosen by the host at creation. Rules join it as they are built; Race info lists what is in play.
+- Critical hits (13.1) follow any W from a driver lash, including a forced brake that could not be taken.
+- Pulled out of the car (13.1 rolls 2 and 12): the chariot flips until runaway teams and dragged drivers (15, 16) are built.
+- Whip tangle (13.1 roll 12): a tie pulls nobody out. The attacker loses the whip either way.
+- Surprise (13.1 roll 6): the repeat keeps the original lash factor less one and rolls the chart again. It costs no MF and can crit again.
+- Eye wound (13.1 roll 5): the blind side is the side of the car the lash came from, fixed for the race.

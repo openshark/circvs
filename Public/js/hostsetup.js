@@ -25,7 +25,8 @@ export function renderHostSetup(host, { onError }) {
     <fieldset><legend>Race</legend>
       <label>Players <select name="seats">${[2, 3, 4, 5, 6, 7, 8].map((n) => `<option>${n}</option>`).join("")}</select></label>
       <label>Track <select name="track"><option value="oval">Oval</option></select></label>
-      <label title="The Advanced and Campaign games come later">Rules <select name="ruleset" disabled><option>Standard game</option></select></label>
+      <label title="Advanced adds the rules from 11 on as they are built; see Race info in a race">Rules <select name="ruleset">
+        <option value="standard">Standard game</option><option value="advanced">Advanced game</option></select></label>
     </fieldset>
     <fieldset><legend>House options</legend>
       <label>Teams <select name="teams">${Object.entries(TEAMS).map(([k, [name, what]]) =>
@@ -39,16 +40,18 @@ export function renderHostSetup(host, { onError }) {
 
   const read = () => {
     const d = new FormData(form);
-    return { seats: Number(d.get("seats")), track: d.get("track"), teams: d.get("teams"), undo: d.get("undo") === "on" };
+    return { seats: Number(d.get("seats")), track: d.get("track"), ruleset: d.get("ruleset"), teams: d.get("teams"), undo: d.get("undo") === "on" };
   };
   const fill = (p) => {
     form.seats.value = String(p.seats);
     if ([...form.track.options].some((o) => o.value === p.track)) form.track.value = p.track;
     form.teams.value = p.teams;
     form.undo.checked = p.undo;
+    form.ruleset.value = p.ruleset ?? "standard";
     sync();
   };
-  const same = (a, b) => a.seats === b.seats && a.track === b.track && a.teams === b.teams && a.undo === b.undo;
+  const same = (a, b) => a.seats === b.seats && a.track === b.track && (a.ruleset ?? "standard") === (b.ruleset ?? "standard")
+    && a.teams === b.teams && a.undo === b.undo;
   const sync = () => {
     const now = read();
     form.querySelector(".teams-hint").textContent = `Teams: ${TEAMS[now.teams][1]}.`;
@@ -58,7 +61,7 @@ export function renderHostSetup(host, { onError }) {
     const mine = saved();
     form.querySelector(".preset-list").innerHTML = [...BUILT_IN.map((p) => [p, false]), ...mine.map((p) => [p, true])]
       .map(([p, own]) => `<span class="preset-item"><button type="button" class="preset" data-preset='${esc(JSON.stringify(p))}'
-        title="${p.seats} players · ${TEAMS[p.teams][0]} · undo ${p.undo ? "on" : "off"}">${esc(p.name)}</button>${own
+        title="${p.seats} players · ${p.ruleset === "advanced" ? "Advanced" : "Standard"} · ${TEAMS[p.teams][0]} · undo ${p.undo ? "on" : "off"}">${esc(p.name)}</button>${own
         ? `<button type="button" class="drop" data-name="${esc(p.name)}" title="Delete this preset" aria-label="Delete preset ${esc(p.name)}">×</button>` : ""}</span>`)
       .join("");
     sync();
