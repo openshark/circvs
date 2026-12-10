@@ -308,3 +308,13 @@ button.attack { border-color: #ff6b5b; }
 #board .laps-done { pointer-events: none; }
 #board .laps-done circle { fill: var(--faction); stroke: #1b1206; stroke-width: 0.03; }
 .calc { cursor: help; text-decoration: underline dotted var(--muted); text-underline-offset: 2px; }
+#board .history { pointer-events: none; }
+#board .trail polyline { fill: none; stroke: var(--faction); stroke-width: 0.16; stroke-opacity: 0.55; stroke-linecap: round; stroke-linejoin: round; }
+#board .trail circle { fill: var(--faction); fill-opacity: 0.7; }
+#board .clash line { stroke: #ff6b5b; stroke-width: 0.06; stroke-opacity: 0.7; }
+#board .clash .badge { fill: #ff6b5b; stroke: #3d2614; stroke-width: 0.03; }
+#board .clash.lash .badge { fill: #f2c14e; }
+#board .clash.forced .badge { stroke: #ff6b5b; stroke-width: 0.08; fill: #ffd2cc; }
+#board .clash .stroke { fill: none; stroke: #1b1206; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+#board .clash .stroke.handle { stroke-width: 3.2; }
+#board .clash .stroke.thin { stroke-width: 2; }
