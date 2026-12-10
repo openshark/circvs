@@ -55,11 +55,13 @@ export function speedBreakdown(stats) {
   const lines = team.horses.map((h, i) => `Horse ${i + 1}: ${h.speed}${h.damage ? ` − ${h.damage} injured = ${Math.max(h.speed - h.damage, 0)}` : ""}`);
   const horses = team.horses.reduce((t, h) => t + Math.max(h.speed - h.damage, 0), 0);
   const tired = team.fatigue ?? 0;
-  const speed = Math.max(horses - tired, 0);
+  const wet = team.weather ?? 0;
+  const speed = Math.max(horses - tired - wet, 0);
   const mod = driver.currentModifier ?? driver.modifier;
   const max = Math.max(speed + mod, 0);
   lines.push(`Horses total ${horses}`);
   if (tired) lines.push(`Tired (endurance gone): −${tired}`);
+  if (wet) lines.push(`${wet > 1 ? "Mud" : "Rain"}: −${wet}`);
   lines.push(`Team speed ${speed}`, `Driver modifier ${signed(mod)}`, `Maximum Turn Speed ${max}`);
   return { speed, max, title: lines.join("\n") };
 }

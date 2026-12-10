@@ -308,11 +308,11 @@ actor Room {
         return RaceView(race, since: before, outcome: outcome)
     }
 
-    func orders(_ speeds: [String: Int], by player: PlayerID) throws -> RaceView {
+    func orders(_ speeds: [String: Int], strain: [String] = [], by player: PlayerID) throws -> RaceView {
         try act { race in
             for (name, speed) in speeds {
                 guard let faction = Faction(rawValue: name) else { throw Abort(.badRequest, reason: "Unknown faction \(name)") }
-                try race.submitTurnSpeed(speed, for: faction, by: player)
+                try race.submitTurnSpeed(speed, for: faction, by: player, strain: strain.contains(name))
             }
             race.startTurnIfReady(dice: &dice)
             return nil

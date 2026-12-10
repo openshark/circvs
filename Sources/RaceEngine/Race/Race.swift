@@ -72,7 +72,7 @@ public enum Ruleset: String, Codable, Sendable, CaseIterable {
 
 /// 27: the host's pick of optional rules, on top of the Advanced Game.
 public enum OptionalRule: String, Codable, Sendable, CaseIterable {
-    case horseCarcasses, criticalHorseHits, firstTurnAcceleration
+    case horseCarcasses, criticalHorseHits, firstTurnAcceleration, voluntaryStraining, weather
 }
 
 public enum FlipCause: String, Codable, Sendable {
@@ -163,6 +163,8 @@ public struct MovementPhase: Codable, Sendable, Hashable {
     public var pendingJump: SquareID?
     /// 17.4: ran down a driver on foot; the MFs lost are rolled before the next step.
     public var pendingRunDown: Bool?
+    /// 27.8.4: a wet lane change waiting for its skid die.
+    public var pendingSkid: Track.Side?
 
     /// MFs this phase will actually use: the strain chart compares this with the safe speed.
     public var speed: Int { used + remaining }
@@ -180,6 +182,8 @@ public enum RaceEvent: Codable, Sendable, Hashable {
     case acceleration(Faction, roll: Int, lost: Int)
     case criticalHorseHit(Faction, horse: Int, roll: Int, extra: Int, killed: Bool)
     case carcass(Faction, square: SquareID)
+    case weather(roll: Int, raining: Bool, mud: Bool)
+    case skid(Faction, roll: Int, skidded: Bool)
     case strained(Faction, roll: Int, added: Int)
     case moved(Faction, MoveAction, team: SquareID, car: SquareID)
     case stuck(Faction, enduranceLost: Int)
@@ -276,6 +280,9 @@ public struct Race: Codable, Sendable {
     var landedOn: Set<Faction> = []
     public internal(set) var footDrivers: [FootDriver] = []
     public var optionals: Set<OptionalRule> = []
+    /// 27.6: Turn Speeds written with an S this turn.
+    public internal(set) var strainOrders: Set<Faction> = []
+    public internal(set) var weather: Weather?
     /// 12.4: a falling wreck's ram, waiting on the defence between movement phases.
     public internal(set) var pendingWreckRam: Attack?
     /// 17.6: drivers on foot move once this turn's chariots have all moved.
@@ -317,7 +324,7 @@ public struct Race: Codable, Sendable {
 
     // Saved races name their track instead of embedding it.
     private enum CodingKeys: String, CodingKey {
-        case trackID, ruleset, chariots, wrecks, fallingWrecks, landedOn, footDrivers, footMovesDue, pendingWreckRam, optionals, turn, stage, order, markers, events, eventDice, pendingDice, finalTurn, orders, turnStart, lineUp
+        case trackID, ruleset, chariots, wrecks, fallingWrecks, landedOn, footDrivers, footMovesDue, pendingWreckRam, optionals, strainOrders, weather, turn, stage, order, markers, events, eventDice, pendingDice, finalTurn, orders, turnStart, lineUp
     }
 
     public enum DecodingFailure: Error { case unknownTrack(String) }
@@ -336,6 +343,8 @@ public struct Race: Codable, Sendable {
         footMovesDue = try c.decodeIfPresent(Int.self, forKey: .footMovesDue)
         pendingWreckRam = try c.decodeIfPresent(Attack.self, forKey: .pendingWreckRam)
         optionals = try c.decodeIfPresent(Set<OptionalRule>.self, forKey: .optionals) ?? []
+        strainOrders = try c.decodeIfPresent(Set<Faction>.self, forKey: .strainOrders) ?? []
+        weather = try c.decodeIfPresent(Weather.self, forKey: .weather)
         turn = try c.decode(Int.self, forKey: .turn)
         stage = try c.decode(Stage.self, forKey: .stage)
         order = try c.decode([Faction].self, forKey: .order)
@@ -361,6 +370,8 @@ public struct Race: Codable, Sendable {
         try c.encodeIfPresent(footMovesDue, forKey: .footMovesDue)
         try c.encodeIfPresent(pendingWreckRam, forKey: .pendingWreckRam)
         try c.encode(optionals, forKey: .optionals)
+        try c.encode(strainOrders, forKey: .strainOrders)
+        try c.encodeIfPresent(weather, forKey: .weather)
         try c.encode(turn, forKey: .turn)
         try c.encode(stage, forKey: .stage)
         try c.encode(order, forKey: .order)
@@ -411,7 +422,7 @@ public struct Race: Codable, Sendable {
         return orders.filter { chariot($0.key).owner == player }
     }
 
-    public mutating func submitTurnSpeed(_ speed: Int, for faction: Faction, by player: PlayerID) throws {
+    public mutating func submitTurnSpeed(_ speed: Int, for faction: Faction, by player: PlayerID, strain: Bool = false) throws {
         guard stage == .orders else { throw Failure.wrongStage }
         let c = chariot(faction)
         guard c.owner == player else { throw Failure.notYourFaction(faction) }
@@ -419,6 +430,7 @@ public struct Race: Codable, Sendable {
         let max = c.stats.maximumTurnSpeed
         guard (0...max).contains(speed) else { throw Failure.speedOutOfRange(max: max) }
         orders[faction] = speed
+        if strain, has(.voluntaryStraining) { strainOrders.insert(faction) }
     }
 
     /// 5.2: once every Turn Speed is in, draw the movement order from the cup.
@@ -426,6 +438,7 @@ public struct Race: Codable, Sendable {
         guard stage == .orders, awaitingOrders.isEmpty else { return }
         landFallingWrecks(dice: &dice)
         guard pendingWreckRam == nil else { return }
+        checkWeather(dice: &dice)
         order = dice.shuffled(onTrack.map(\.faction))
         turnStart = Dictionary(uniqueKeysWithValues: onTrack.map { ($0.faction, $0.team) })
         events.append(.turnStarted(turn: turn, order: order))
@@ -459,6 +472,8 @@ public struct Race: Codable, Sendable {
             return
         }
         let cutting = chariots[i].stats.team.hasDeadHorse
+        // 27.6: the S written with the Turn Speed decides; the button at the start of the move doesn't.
+        let strain = has(.voluntaryStraining) ? strainOrders.contains(faction) && !cutting && canStrain(faction) : strain
         if strain, cutting || !canStrain(faction) { throw Failure.cannotStrain }
         // 9.5.1, 9.4.3: injuries since the order was written cap it.
         let written = min(orders[faction]!, chariots[i].stats.maximumTurnSpeed)
@@ -612,7 +627,7 @@ public struct Race: Codable, Sendable {
     /// The corner square (team's or car's) that would need a new strain check (6.3.2, 7.2).
     func strainTrigger(team: SquareID, car: SquareID, phase: MovementPhase) -> (square: Square, safe: Int)? {
         let corner = [team, car].map(track.square).filter { $0.safeSpeed != nil }
-        guard let square = corner.min(by: { $0.safeSpeed! < $1.safeSpeed! }), let safe = square.safeSpeed,
+        guard let square = corner.min(by: { $0.safeSpeed! < $1.safeSpeed! }), let safe = safeSpeed(square),
               phase.speed > safe, safe < (phase.checkedSafeSpeed ?? .max)
         else { return nil }
         return (square, safe)
@@ -621,7 +636,7 @@ public struct Race: Codable, Sendable {
     public func check(_ action: MoveAction) -> Failure? {
         guard let phase = currentPhase else { return .wrongStage }
         if phase.pendingCheck != nil { return .strainCheckPending }
-        if phase.pendingJump != nil || phase.pendingRunDown == true { return .wreckJumpPending }
+        if phase.pendingJump != nil || phase.pendingRunDown == true || phase.pendingSkid != nil { return .wreckJumpPending }
         if phase.pendingAttack != nil { return .attackPending }
         guard action.cost > 0, action.cost <= phase.remaining else { return .notEnoughMovement }
         let c = chariot(phase.faction)
@@ -704,6 +719,10 @@ public struct Race: Codable, Sendable {
                 self = trial
                 return CommitOutcome(applied: n + 1, interrupted: true)
             }
+            if trial.currentPhase?.pendingSkid != nil, trial.resolveSkid(dice: &dice), n < path.count - 1 {
+                self = trial
+                return CommitOutcome(applied: n + 1, interrupted: true)
+            }
             if trial.currentPhase?.pendingRunDown == true {
                 trial.resolveRunDown(dice: &dice)
                 if n < path.count - 1 {
@@ -734,6 +753,7 @@ public struct Race: Codable, Sendable {
         }
         if let wreck = wreck(at: team), track.cell(team) != track.cell(chariots[i].team) { phase.wreckUnder = wreck.square }
         if runDown(at: team, by: phase.faction) { phase.pendingRunDown = true }
+        if case .laneChange(let side) = action, skidFaces(chariots[i]) != nil { phase.pendingSkid = side }
         chariots[i].team = team
         chariots[i].car = car
         phase.remaining -= action.cost
@@ -771,9 +791,10 @@ public struct Race: Codable, Sendable {
 
     /// Preview only: record the check without rolling, as if it came up "no effect".
     public mutating func skipPendingCheck() {
-        if var phase = currentPhase, phase.pendingJump != nil || phase.pendingRunDown == true {
+        if var phase = currentPhase, phase.pendingJump != nil || phase.pendingRunDown == true || phase.pendingSkid != nil {
             phase.pendingJump = nil
             phase.pendingRunDown = nil
+            phase.pendingSkid = nil
             stage = .moving(phase)
             finishIfDone()
         }
@@ -805,7 +826,7 @@ public struct Race: Codable, Sendable {
 
         let roll = roll(3, &dice)
         let modifier = chariots[i].stats.driver.currentModifier
-        let column = CornerStrainChart.column(roll: roll, modifier: modifier)
+        let column = CornerStrainChart.column(roll: roll + strainWeather(chariots[i]), modifier: modifier)
         let result = CornerStrainChart.result(points: check.points, column: column)
         events.append(.cornerStrain(faction, square: check.square, points: check.points,
                                     enduranceLost: check.enduranceLost, roll: roll, result: result, column: column))
@@ -983,6 +1004,7 @@ public struct Race: Codable, Sendable {
     /// its remaining endurance and, if blocked, takes an involuntary ram from the chariot ahead.
     mutating func finishIfDone() {
         guard var phase = currentPhase, phase.pendingCheck == nil, phase.pendingJump == nil, phase.pendingRunDown != true,
+              phase.pendingSkid == nil,
               phase.pendingAttack == nil else { return }
         if phase.remaining > 0 {
             guard legalActions().isEmpty else { return }
@@ -1079,6 +1101,7 @@ public struct Race: Codable, Sendable {
         if !footDrivers.isEmpty { footMovesDue = turn }
         turn += 1
         orders = [:]
+        strainOrders = []
         order = []
         stage = .orders
         for i in chariots.indices where chariots[i].status == .racing {
