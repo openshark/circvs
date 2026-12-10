@@ -43,6 +43,21 @@ export function nextTags(next) {
   ].filter(Boolean);
 }
 
+/// Team speed and maximum Turn Speed, term by term (6.1.2, 8.4.3).
+export function speedBreakdown(stats) {
+  const { team, driver } = stats;
+  const lines = team.horses.map((h, i) => `Horse ${i + 1}: ${h.speed}${h.damage ? ` − ${h.damage} injured = ${Math.max(h.speed - h.damage, 0)}` : ""}`);
+  const horses = team.horses.reduce((t, h) => t + Math.max(h.speed - h.damage, 0), 0);
+  const tired = team.fatigue ?? 0;
+  const speed = Math.max(horses - tired, 0);
+  const mod = driver.currentModifier ?? driver.modifier;
+  const max = Math.max(speed + mod, 0);
+  lines.push(`Horses total ${horses}`);
+  if (tired) lines.push(`Tired (endurance gone): −${tired}`);
+  lines.push(`Team speed ${speed}`, `Driver modifier ${signed(mod)}`, `Maximum Turn Speed ${max}`);
+  return { speed, max, title: lines.join("\n") };
+}
+
 // 10.1: six half laps, so a lap is two corners entered.
 const lapOf = (c) => Math.min(Math.floor((c.cornersEntered ?? 0) / 2) + 1, 3);
 
@@ -176,7 +191,7 @@ export function renderRoster(table, entrants) {
       c ? driverCell(c.driver) : "–",
       c ? `<span class="car-type car-${c.car.type}" title="${c.car.type}">${CAR_LETTER[c.car.type]}</span>` : "–",
       c ? horsesCell(c.team) : "–",
-      c ? Math.max(c.team.horses.reduce((t, h) => t + Math.max(h.speed - h.damage, 0), 0) - (c.team.fatigue ?? 0), 0) : "–",
+      c ? (({ speed, title }) => `<span class="calc" title="${title}">${speed}</span>`)(speedBreakdown(c)) : "–",
       e.written ?? "",
       c ? enduranceCell(c.team) : "–",
       c ? wheelsCell(c.car) : "–",
