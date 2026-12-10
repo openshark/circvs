@@ -10,6 +10,7 @@ import { replaySteps, replay } from "./rewind.js";
 import { initSettings } from "./settings.js";
 import { zoomable } from "./zoom.js";
 import { announce } from "./alerts.js";
+import { raceInfo } from "./raceinfo.js";
 
 initSettings(document.getElementById("settings"));
 
@@ -258,6 +259,7 @@ async function refresh(view) {
   plotter = null;
   takeNewEvents(view);
   if (!chartsPanel.hidden) showCharts(true);
+  if (!info.el.hidden) info.show(true);
   show(view);
   status.textContent = `${room ? `Race ${room.code} · ` : ""}${track.name} · turn ${view.turn} · ${raceState(view)}`;
   if (view.stage.kind === "over") renderOver(view);
@@ -316,18 +318,34 @@ rewindBar.addEventListener("click", (e) => {
   if (dir) step(dir === "live" ? "live" : Number(dir)).catch(fail);
 });
 
-const chartsPanel = document.getElementById("charts");
-const chartsButton = document.getElementById("charts-button");
+/// Side drawers share the right edge, so opening one closes the other.
+const drawers = [];
 
-function showCharts(open) {
-  chartsPanel.hidden = !open;
-  chartsButton.setAttribute("aria-expanded", String(open));
-  if (open && track) chartsPanel.querySelector(".body").innerHTML = allCharts(track);
+function drawer(id, buttonId, fill) {
+  const el = document.getElementById(id);
+  const button = document.getElementById(buttonId);
+  const d = {
+    el, button,
+    show(open) {
+      if (open) for (const other of drawers) if (other !== d) other.show(false);
+      el.hidden = !open;
+      button.setAttribute("aria-expanded", String(open));
+      if (open && track) el.querySelector(".body").innerHTML = fill();
+    },
+  };
+  button.addEventListener("click", () => d.show(el.hidden));
+  el.querySelector("[data-close]").addEventListener("click", () => d.show(false));
+  drawers.push(d);
+  return d;
 }
 
-chartsButton.addEventListener("click", () => showCharts(chartsPanel.hidden));
-document.getElementById("charts-close").addEventListener("click", () => showCharts(false));
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !chartsPanel.hidden) showCharts(false); });
+const charts = drawer("charts", "charts-button", () => allCharts(track));
+const info = drawer("race-info", "info-button", () => raceInfo(track, room, names));
+const showCharts = charts.show;
+const chartsPanel = charts.el;
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") for (const d of drawers) if (!d.el.hidden) d.show(false);
+});
 
 const handlers = { onError: fail, onChange: () => loadRoom() };
 
@@ -335,6 +353,7 @@ async function loadRoom() {
   const fresh = await api.room(seen ?? undefined);
   room = fresh;
   names = Object.fromEntries(fresh.members.map((m) => [m.id, m.name]));
+  info.button.hidden = false;
   if (fresh.phase !== "racing") status.textContent = `Race ${fresh.code} · ${fresh.phase}`;
   if (fresh.phase === "lobby") return renderLobby(panel, fresh, me, handlers);
   if (fresh.phase === "setup") return renderSetup(panel, fresh, me, names, handlers);
@@ -365,6 +384,7 @@ try {
       seen = null;
       api.newRace().then(refresh).catch(fail);
     });
+    info.button.hidden = false;
     await refresh();
   } else {
     newRace.textContent = code ? "Lobby" : "Hot-seat demo";
