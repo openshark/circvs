@@ -4,9 +4,9 @@ import Vapor
 extension RaceSetup: Content {}
 
 /// A rolled setup with random preparations, until real races exist (milestone 7).
-func demoSetup(seed: UInt64) throws -> RaceSetup {
+func demoSetup(seed: UInt64, track: Track = Tracks.oval) throws -> RaceSetup {
     var dice = SeededDice(seed: seed)
-    var setup = try RaceSetup(track: Tracks.oval, players: ["Player 1", "Player 2", "Player 3"], dice: &dice)
+    var setup = try RaceSetup(track: track, players: ["Player 1", "Player 2", "Player 3"], dice: &dice)
     for entrant in setup.entrants {
         let preparation = Preparation.allValid[dice.next(below: Preparation.allValid.count)]
         try setup.submit(preparation, for: entrant.faction, by: entrant.owner)
@@ -28,6 +28,7 @@ struct RaceView: Content {
         var faction: Faction?
     }
 
+    var trackID: String
     var turn: Int
     var stage: Stage
     var order: [Faction]
@@ -57,6 +58,7 @@ struct RaceView: Content {
 
     /// `since`: events from that index; a preview's strain checks become forecasts.
     init(_ race: Race, since: Int? = nil, outcome: CommitOutcome? = nil) {
+        trackID = race.track.id
         turn = race.turn
         switch race.stage {
         case .orders: stage = Stage(kind: "orders")
@@ -131,11 +133,13 @@ struct AttackRequest: Content {
     var defender: Faction
     var kind: AttackKind
     var target: AttackTarget
+    var approach: Approach?
 }
 
 struct DefendRequest: Content {
     var defence: Defence
     var horse: Int?
+    var rearDamage: RearDamage?
 }
 
 actor DemoRace {
@@ -171,9 +175,9 @@ actor DemoRace {
         store?.save(id, kind: .demo, version: version, state: Snapshot(race: race, dice: dice))
     }
 
-    func reset(seed: UInt64) throws {
+    func reset(seed: UInt64, track: Track = Tracks.oval) throws {
         dice = SeededDice(seed: seed &* 31)
-        race = Race(setup: try demoSetup(seed: seed), track: Tracks.oval)
+        race = Race(setup: try demoSetup(seed: seed, track: track), track: track)
     }
 
     var view: RaceView { RaceView(race) }
@@ -197,13 +201,13 @@ actor DemoRace {
 
     func attack(_ request: AttackRequest) throws -> RaceView {
         let before = race.events.count
-        try race.attack(request.defender, kind: request.kind, target: request.target)
+        try race.attack(request.defender, kind: request.kind, target: request.target, approach: request.approach)
         return RaceView(race, since: before)
     }
 
     func defend(_ request: DefendRequest) throws -> RaceView {
         let before = race.events.count
-        try race.defend(request.defence, horse: request.horse, dice: &dice)
+        try race.defend(request.defence, horse: request.horse, rearDamage: request.rearDamage, dice: &dice)
         return RaceView(race, since: before)
     }
 
@@ -265,7 +269,8 @@ func demoRaceRoutes(_ app: Application, demos: DemoRaces) {
     r.post { req -> RaceView in
         let seed = req.query[UInt64.self, at: "seed"] ?? UInt64.random(in: 1...UInt64(UInt32.max))
         let race = try await demo(req)
-        try await race.reset(seed: seed)
+        let track = req.query[String.self, at: "track"].flatMap(Tracks.track(id:)) ?? Tracks.oval
+        try await race.reset(seed: seed, track: track)
         return await race.view
     }
     r.post("orders") { req in try await demo(req).orders(try req.content.decode(OrdersRequest.self).speeds) }

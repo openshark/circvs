@@ -45,6 +45,8 @@ public struct StrainCheck: Codable, Sendable, Hashable {
 
 public enum FlipCause: String, Codable, Sendable {
     case cornerStrain, wall, exhaustedInCorner, wheel, driverDown
+    /// 28.3: horses lashed from the front reared up.
+    case reared
 }
 
 public enum MoveAction: Sendable, Hashable {
@@ -155,6 +157,10 @@ public enum RaceEvent: Codable, Sendable, Hashable {
     case whipGrabbed(Faction, keptBy: Faction?)
     case carRam(Faction, total: Int, result: CarDamage)
     case wheelDamaged(Faction, left: Bool, roll: Int, points: Int)
+    /// 28.3.2: 5 dice + CDM against this turn's MFs.
+    case reared(Faction, total: Int, speed: Int, flipped: Bool)
+    /// 28.2: ram damage the defender took on the driver, as hits.
+    case driverHit(Faction, roll: Int, points: Int)
     case cutFree(Faction, roll: Int, success: Bool)
     case markerRemoved(Faction, egg: Bool, eggs: Int, dolphins: Int)
     case finalTurn(Faction, turn: Int)
@@ -219,7 +225,7 @@ public struct Race: Codable, Sendable {
     private var pendingDice: [[Int]] = []
     /// 10.2: set by the first chariot to complete the last stretch.
     public private(set) var finalTurn: Int?
-    private var orders: [Faction: Int] = [:]
+    var orders: [Faction: Int] = [:]
     /// Team squares when the movement order was drawn, so this turn's trails have a first square.
     private var turnStart: [Faction: SquareID] = [:]
     /// Where every chariot lined up, so the event log can be replayed from the start.
@@ -418,7 +424,8 @@ public struct Race: Codable, Sendable {
     }
 
     func occupant(_ id: SquareID, ignoring faction: Faction? = nil) -> Faction? {
-        racing.first { $0.faction != faction && ($0.team == id || $0.car == id) }?.faction
+        let cell = track.cell(id)
+        return racing.first { $0.faction != faction && (track.cell($0.team) == cell || track.cell($0.car) == cell) }?.faction
     }
 
     func isOccupied(_ id: SquareID, ignoring faction: Faction? = nil) -> Bool {
@@ -441,7 +448,7 @@ public struct Race: Codable, Sendable {
         case .laneChange(let side):
             if isBlocked(c.faction) { return .failure(.blocked) }
             guard let target = track.laneChangeTarget(from: c.team, side: side) else {
-                return .failure(isWall(team, side) ? .wall : .noSquare)
+                return .failure(isWall(track.square(team.next), side) ? .wall : .noSquare)
             }
             return pair(target, for: c)
         case .sideslip(let side):
@@ -707,7 +714,7 @@ public struct Race: Codable, Sendable {
                     // 9.6.2: our car into their team or car; 7.3.4 doubles the penalty if no lane was slipped.
                     let penalty = lanes == 2 && lane == 1 ? -6 : -3
                     announceInvoluntary(Attack(attacker: faction, defender: blocker, kind: .ram,
-                                               target: b.team == car ? .team : .car, side: side.opposite,
+                                               target: track.cell(b.team) == track.cell(car) ? .team : .car, side: side.opposite,
                                                involuntary: true, modifierPenalty: penalty))
                 } else {
                     // 9.6.1: our team into them, as if their car rammed our horses.

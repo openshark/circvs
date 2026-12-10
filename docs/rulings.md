@@ -96,3 +96,14 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Finishing (10.2, 10.3): a chariot that has entered five corners finishes when its team leaves the back straight. That removes the last egg if it is still up, so the first finisher makes the current turn the final turn. Nothing else is needed: the corner after it is not taken, and no strain check is due on that step.
 - MFs left are counted after paying for the crossing step. A defensive or forced move over the line finishes with 0 left.
 - The race ends when the final turn ends, or when no chariot is still racing. Finishers are placed by MFs left, then by draw order in that turn (10.4, 10.5). Every other chariot is unplaced.
+
+## Figure 8 track (28)
+
+- Layout adapted from a reference board: two end turns like the oval, a 45° bend into each side of the crossing, and diagonal legs that share an 8×8 crossing. Bend safe speeds and squares were read off the reference image and are approximate.
+- Lanes are numbered from the spina being raced round, so lane 1 becomes lane 8 halfway through the crossing. Every lane is the same length per lap, so the start is level.
+- Only the two end turns count for laps (10.1). Bends need strain checks but drop no markers.
+- The ribbon edges on the crossing legs are walls.
+- Rear attack (28.1, 28.2): the attacker's car is on the square directly behind the defender's car, across the crossing. Ram only; the defender cannot brake and evades at −2. The defender picks a wheel or the driver for the damage; the default is the less damaged wheel.
+- Front attack (28.3, 28.5): the attacker's car is on the square directly ahead of the defender's team. Evasion tries the outside first, then the inside.
+- Front lash: one die each plus CDM. A miss does nothing. A hit is not a strain; the defender then rolls 5d6 + CDM and flips unless it beats the MFs for this turn (the speed used if it has already moved, otherwise the written speed).
+- Bolting (28.4) waits for runaway teams (15, Advanced Game).

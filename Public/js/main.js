@@ -178,7 +178,10 @@ function renderDefence(view) {
   const d = view.chariots.find((x) => x.faction === a.defender);
   const pick = a.fromAhead
     ? `<label class="hint">Horse to take it <select id="horse">${d.stats.team.horses.map((h, i) =>
-        `<option value="${i}">${i + 1} (${Math.max(h.speed - h.damage, 0)} left)</option>`).join("")}</select></label>` : "";
+        `<option value="${i}">${i + 1} (${Math.max(h.speed - h.damage, 0)} left)</option>`).join("")}</select></label>`
+    : a.approach === "rear" && a.kind === "ram"
+      ? `<label class="hint">Damage goes to <select id="rear"><option value="leftWheel">left wheel (${d.stats.car.leftWheelDamage} so far)</option>
+        <option value="rightWheel">right wheel (${d.stats.car.rightWheelDamage} so far)</option><option value="driver">driver</option></select></label>` : "";
   const help = {
     hold: "take the attack",
     brake: "back one square, −2 endurance",
@@ -186,13 +189,13 @@ function renderDefence(view) {
   };
   panel.innerHTML = top(view, a.defender) + `<div class="controls"><h2 class="faction-${a.defender}"><span class="swatch"></span>${a.defender} defends</h2>
     <p>${attackLine(a)}.</p>
-    <p class="hint">Brake or evade needs 2 dice + CDM at least equal to the attacker's (9.3.2).</p>
+    <p class="hint">Brake or evade needs 2 dice + CDM at least equal to the attacker's (9.3.2).${a.approach === "rear" ? " From behind: no braking, and evading rolls at −2 (28.1)." : ""}</p>
     ${pick}
     <div class="actions">${view.defenceOptions.map((o) =>
       `<button type="button" data-defence="${o}" title="${help[o]}">${o[0].toUpperCase() + o.slice(1)}</button>`).join("")}</div></div>`;
   panel.querySelectorAll("[data-defence]").forEach((b) => b.addEventListener("click", () => {
     const horse = panel.querySelector("#horse");
-    api.defend(b.dataset.defence, horse ? Number(horse.value) : undefined).then(refresh).catch(fail);
+    api.defend(b.dataset.defence, horse ? Number(horse.value) : undefined, panel.querySelector("#rear")?.value).then(refresh).catch(fail);
   }));
 }
 
@@ -256,8 +259,16 @@ function waitingOnMe(view) {
   return [null];
 }
 
+async function useTrack(id) {
+  if (!id || track?.id === id) return;
+  track = await api.track(id);
+  drawTrack(board, track);
+  zoom.reset();
+}
+
 async function refresh(view) {
   view ??= await api.race();
+  await useTrack(view.trackID);
   latest = view;
   if (online()) announce(...waitingOnMe(view));
   rewindBar.hidden = !online();
@@ -367,6 +378,7 @@ const handlers = { onError: fail, onChange: () => loadRoom() };
 async function loadRoom() {
   const fresh = await api.room(seen ?? undefined);
   room = fresh;
+  await useTrack(fresh.trackID);
   names = Object.fromEntries(fresh.members.map((m) => [m.id, m.name]));
   info.button.hidden = false;
   if (fresh.phase !== "racing") status.textContent = `Race ${fresh.code} · ${fresh.phase}`;

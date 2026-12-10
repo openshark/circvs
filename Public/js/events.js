@@ -19,6 +19,7 @@ const CAUSE = {
   exhaustedInCorner: "took a corner too fast with no endurance and flipped",
   wheel: "lost a wheel and flipped",
   driverDown: "lost its driver and flipped",
+  reared: "was flipped by its rearing horses",
 };
 
 const LASH = {
@@ -38,10 +39,11 @@ const CAR = {
 };
 
 export const TARGET = { team: "horses", car: "car" };
+export const APPROACH = { rear: " from behind", front: " head-on" };
 
 export function attackLine(a) {
   const what = a.kind === "lash" && a.target === "car" ? "driver" : TARGET[a.target];
-  return `${a.attacker} ${a.involuntary ? "is forced into" : a.kind === "lash" ? "lashes" : "rams"} ${a.defender}'s ${what}`
+  return `${a.attacker} ${a.involuntary ? "is forced into" : a.kind === "lash" ? "lashes" : "rams"} ${a.defender}'s ${what}${APPROACH[a.approach] ?? ""}`
     + (a.involuntary ? ` (ram${a.modifierPenalty ? `, attacker CDM ${a.modifierPenalty}` : ""})` : "");
 }
 
@@ -80,6 +82,8 @@ export function describe(event) {
     case "whipGrabbed": return `${f} loses the whip${p.keptBy ? `, ${p.keptBy} keeps it` : ""}`;
     case "carRam": return `${f} rams a car, total ${p.total}: ${CAR[p.result]}`;
     case "wheelDamaged": return `${f}: ${p.left ? "left" : "right"} wheel takes ${p.points} (rolled ${p.roll})`;
+    case "driverHit": return `${f}: the driver takes the ram, ${p.points} hit${p.points > 1 ? "s" : ""} (rolled ${p.roll})`;
+    case "reared": return `${f}'s horses rear (28.3): 5 dice + CDM ${p.total} against ${p.speed} MFs: ${p.flipped ? "over it goes" : "the car stays up"}`;
     case "markerRemoved":
       return `${f} first into the corner: ${p.egg ? "an egg" : "a dolphin"} comes down (${p.eggs} eggs, ${p.dolphins} dolphins left)`;
     case "finalTurn": return `${f} completes the last stretch: this is the final turn`;
@@ -108,6 +112,8 @@ export function brief(event) {
     case "whipGrabbed": return `${f} loses the whip`;
     case "carRam": return `cars: ${CAR[p.result]}`;
     case "wheelDamaged": return `${f} ${p.left ? "left" : "right"} wheel −${p.points}`;
+    case "driverHit": return `${f} driver −${p.points}`;
+    case "reared": return `${f} horses rear: ${p.flipped ? "flips" : "stays up"}`;
     case "movementLoss": return `${f} −${p.roll} MF next move`;
     case "swerved": return `${f} swerves`;
     case "braked": return `${f} brakes back`;
