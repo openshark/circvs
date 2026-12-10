@@ -1,6 +1,6 @@
 import { api } from "./api.js";
 import { settings } from "./settings.js";
-import { TARGET } from "./events.js";
+import { APPROACH, TARGET } from "./events.js";
 
 const LABEL = {
   forward: () => "Forward",
@@ -117,7 +117,7 @@ export class MovePlotter {
         const view = await api.commit(this.path);
         if (view.outcome?.interrupted) return this.onCommitted(view);
       }
-      this.onCommitted(await api.attack(option.defender, kind, option.target));
+      this.onCommitted(await api.attack(option.defender, kind, option.target, option.approach));
     } catch (err) {
       this.onError(err);
     }
@@ -196,7 +196,7 @@ export class MovePlotter {
     }
     const attackButtons = attacks.flatMap((o) => o.kinds.map((k) =>
       `<button type="button" class="attack" data-attack="${attacks.indexOf(o)}" data-kind="${k}">
-        ${k === "lash" ? "Lash" : "Ram"} ${o.defender}'s ${k === "lash" && o.target === "car" ? "driver" : TARGET[o.target]}</button>`)).join("");
+        ${k === "lash" ? "Lash" : "Ram"} ${o.defender}'s ${k === "lash" && o.target === "car" ? "driver" : TARGET[o.target]}${APPROACH[o.approach] ?? ""}</button>`)).join("");
 
     const phase = this.preview.phase ?? this.start.phase;
     const left = this.done ? 0 : phase.remaining;

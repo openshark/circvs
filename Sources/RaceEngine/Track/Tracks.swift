@@ -13,7 +13,23 @@ public enum Tracks {
 
     public static let oval = OvalTrackBuilder.build(ovalSpec)
 
-    public static let all: [Track] = [oval]
+    /// End turns as the oval's; every lane is the same length round a lap, so the start is level.
+    public static let figureEightSpec = FigureEightTrackSpec(
+        id: "figure8",
+        name: "Figure 8",
+        laneCount: 8,
+        straightLength: 14,
+        innerRadius: 2,
+        safeSpeeds: ovalSpec.safeSpeeds,
+        cornerSquaresPerLane: ovalSpec.cornerSquaresPerLane!,
+        bendSafeSpeeds: [8, 12, 16, 20, 23, 27, 30, 32],
+        bendSquaresPerLane: [2, 3, 3, 4, 5, 6, 6, 7],
+        startBoxes: 9
+    )
+
+    public static let figureEight = FigureEightTrackBuilder.build(figureEightSpec)
+
+    public static let all: [Track] = [oval, figureEight]
 
     public static func track(id: String) -> Track? { all.first { $0.id == id } }
 }

@@ -11,6 +11,17 @@ public enum Defence: String, Codable, Sendable {
     case hold, brake, evade
 }
 
+/// Where the course crosses itself, a chariot on the other way can be directly behind the
+/// defender's car or directly ahead of its team (28).
+public enum Approach: String, Codable, Sendable {
+    case rear, front
+}
+
+/// 28.2: the defender of a ram to the rear picks where its damage lands.
+public enum RearDamage: String, Codable, Sendable {
+    case leftWheel, rightWheel, driver
+}
+
 public struct Attack: Codable, Sendable, Hashable {
     public var attacker: Faction
     public var defender: Faction
@@ -24,6 +35,7 @@ public struct Attack: Codable, Sendable, Hashable {
     public var modifierPenalty = 0
     /// 6.7.4, 9.6.1: from the chariot directly ahead, so the defender picks the horse.
     public var fromAhead = false
+    public var approach: Approach? = nil
 }
 
 public struct AttackOption: Codable, Sendable, Hashable {
@@ -31,6 +43,7 @@ public struct AttackOption: Codable, Sendable, Hashable {
     public var target: AttackTarget
     public var side: Track.Side
     public var kinds: [AttackKind]
+    public var approach: Approach? = nil
 }
 
 extension Track.Side {
@@ -58,20 +71,28 @@ extension Race {
                 if target == .team, fallenSides(d).contains(side) { continue }
                 options.append(AttackOption(defender: d.faction, target: target, side: side, kinds: kinds))
             }
+            guard let twin = track.square(a.car).coincident else { continue }
+            if twin == track.square(d.car).previous {
+                options.append(AttackOption(defender: d.faction, target: .car, side: .outside, kinds: [.ram], approach: .rear))
+            }
+            if twin == track.square(d.team).next {
+                options.append(AttackOption(defender: d.faction, target: .team, side: .outside, kinds: kinds, approach: .front))
+            }
         }
         return options
     }
 
-    public mutating func attack(_ defender: Faction, kind: AttackKind, target: AttackTarget) throws {
+    public mutating func attack(_ defender: Faction, kind: AttackKind, target: AttackTarget, approach: Approach? = nil) throws {
         guard var phase = currentPhase else { throw Failure.wrongStage }
         if phase.pendingAttack != nil { throw Failure.attackPending }
-        guard let option = attackOptions().first(where: { $0.defender == defender && $0.target == target }),
+        guard let option = attackOptions().first(where: { $0.defender == defender && $0.target == target && $0.approach == approach }),
               option.kinds.contains(kind) else { throw Failure.cannotAttack }
         let a = chariot(phase.faction)
         phase.remaining -= 1
         phase.used += 1
         phase.attackedFrom.append(a.car)
-        let attack = Attack(attacker: a.faction, defender: defender, kind: kind, target: target, side: option.side)
+        let attack = Attack(attacker: a.faction, defender: defender, kind: kind, target: target, side: option.side,
+                            fromAhead: approach == .front, approach: approach)
         phase.pendingAttack = attack
         stage = .moving(phase)
         events.append(.attacked(attack))
@@ -80,7 +101,7 @@ extension Race {
     /// 9.6: a forced move into another chariot becomes a ram attack.
     mutating func announceInvoluntary(_ attack: Attack) {
         guard var phase = currentPhase else { return }
-        if attack.target == .team, fallenSides(chariot(attack.defender)).contains(attack.side) { return }
+        if attack.target == .team, fallenSides(chariot(attack.defender)).contains(attack.side), attack.approach == nil { return }
         phase.pendingAttack = attack
         stage = .moving(phase)
         events.append(.attacked(attack))
@@ -90,8 +111,10 @@ extension Race {
     func fallenSides(_ c: RaceChariot) -> Set<Track.Side> {
         let horses = c.stats.team.horses
         var sides = Set<Track.Side>()
-        if horses.first?.isDead == true { sides.insert(.inside) }
-        if horses.last?.isDead == true { sides.insert(.outside) }
+        for side in [Track.Side.inside, .outside] {
+            let horse = track.isLeft(side, at: c.team) ? horses.first : horses.last
+            if horse?.isDead == true { sides.insert(side) }
+        }
         return sides
     }
 
@@ -103,9 +126,16 @@ extension Race {
         let d = chariot(attack.defender)
         guard d.cutFreeTurn != turn, !d.stats.team.hasDeadHorse else { return [.hold] }
         var options: [Defence] = [.hold]
-        if brakeLanding(d) != nil { options.append(.brake) }
-        if evadeLanding(d, side: attack.side.opposite) != nil { options.append(.evade) }
+        // 28.1: no braking back into a chariot behind.
+        if attack.approach != .rear, brakeLanding(d) != nil { options.append(.brake) }
+        if evadeSide(d, attack) != nil { options.append(.evade) }
         return options
+    }
+
+    /// Away from a side attacker; from a crossing attack either way, outside first as it is cheaper.
+    func evadeSide(_ c: RaceChariot, _ attack: Attack) -> Track.Side? {
+        let sides: [Track.Side] = attack.approach == nil ? [attack.side.opposite] : [.outside, .inside]
+        return sides.first { evadeLanding(c, side: $0) != nil }
     }
 
     /// 6.6.2: back one square for two endurance, if nothing is directly behind (8.4.2).
@@ -135,8 +165,8 @@ extension Race {
         return c.lastSpeed
     }
 
-    /// `horse`: the defender's pick when rammed from directly ahead (9.6.1).
-    public mutating func defend(_ defence: Defence, horse: Int? = nil, dice: inout some Dice) throws {
+    /// `horse`: the defender's pick when rammed from directly ahead (9.6.1, 28.5).
+    public mutating func defend(_ defence: Defence, horse: Int? = nil, rearDamage: RearDamage? = nil, dice: inout some Dice) throws {
         guard var phase = currentPhase, let attack = phase.pendingAttack else { throw Failure.wrongStage }
         guard defenceOptions().contains(defence) else { throw Failure.cannotDefend }
         phase.pendingAttack = nil
@@ -149,14 +179,20 @@ extension Race {
         } else {
             // 9.3.2: the defender's total must at least equal the attacker's.
             let at = roll(2, &dice) + attackModifier(ai, attack)
-            let dt = roll(2, &dice) + defenceModifier(di)
+            // 28.1.1: evading an attack from behind is harder; the other rolls are not.
+            let rearEvade = defence == .evade && attack.approach == .rear ? -2 : 0
+            let dt = roll(2, &dice) + defenceModifier(di) + rearEvade
             avoided = dt >= at
             events.append(.defended(attack.defender, defence, attackerTotal: at, defenderTotal: dt, succeeded: avoided))
             if avoided {
-                if defence == .brake { brakeBack(di) } else { evade(di, side: attack.side.opposite, dice: &dice) }
+                if defence == .brake {
+                    brakeBack(di)
+                } else if let side = evadeSide(chariots[di], attack) {
+                    evade(di, side: side, dice: &dice)
+                }
             }
         }
-        if !avoided { resolve(attack, horse: horse, dice: &dice) }
+        if !avoided { resolve(attack, horse: horse, rearDamage: rearDamage, dice: &dice) }
         if currentPhase?.faction == phase.faction { finishIfDone() }
     }
 
@@ -190,17 +226,64 @@ extension Race {
 
     // MARK: Resolving
 
-    mutating func resolve(_ attack: Attack, horse: Int?, dice: inout some Dice) {
+    mutating func resolve(_ attack: Attack, horse: Int?, rearDamage: RearDamage? = nil, dice: inout some Dice) {
         let ai = index(of: attack.attacker), di = index(of: attack.defender)
         switch (attack.kind, attack.target) {
+        case (.lash, .team) where attack.approach == .front: lashFront(ai, di, attack, dice: &dice)
         case (.lash, .team): lashTeam(ai, di, attack, dice: &dice)
         case (.lash, .car): lashDriver(ai, di, attack, dice: &dice)
         case (.ram, .team):
             let horses = chariots[di].stats.team.horses
-            let nearest = attack.side == .inside ? 0 : horses.count - 1
+            let nearest = track.isLeft(attack.side, at: chariots[di].team) ? 0 : horses.count - 1
             let pick = horse.flatMap { attack.fromAhead && horses.indices.contains($0) ? $0 : nil }
             injureHorse(di, horse: pick ?? nearest, modifier: chariots[ai].stats.car.type.opponentDamageModifier, dice: &dice)
+        case (.ram, .car) where attack.approach == .rear: ramRear(ai, di, attack, pick: rearDamage, dice: &dice)
         case (.ram, .car): ramCar(ai, di, attack, dice: &dice)
+        }
+    }
+
+    /// 28.3: a lash in the horses' faces is no strain; if it lands, they rear, and the driver
+    /// keeps the car upright only with 5 dice + CDM over this turn's MFs.
+    mutating func lashFront(_ ai: Int, _ di: Int, _ attack: Attack, dice: inout some Dice) {
+        let at = roll(1, &dice) + attackModifier(ai, attack)
+        let dt = roll(1, &dice) + defenceModifier(di)
+        let faction = chariots[di].faction
+        events.append(.lashedTeam(faction, attackerTotal: at, defenderTotal: dt, enduranceLost: 0, boost: 0, forced: false))
+        guard at > dt else { return }
+        let speed = turnMovement(chariots[di])
+        let total = roll(5, &dice) + chariots[di].stats.driver.currentModifier
+        let upright = total > speed
+        events.append(.reared(faction, total: total, speed: speed, flipped: !upright))
+        if !upright { flip(di, .reared) }
+    }
+
+    /// The defender's MFs for this turn: its move if made, else what it wrote.
+    func turnMovement(_ c: RaceChariot) -> Int {
+        let moved = (order.firstIndex(of: c.faction) ?? .max) < (order.firstIndex(of: currentPhase?.faction ?? c.faction) ?? 0)
+        return moved ? c.lastSpeed : orders[c.faction] ?? c.lastSpeed
+    }
+
+    /// 28.2: a car ram from behind; the defender puts its damage on either wheel or the driver.
+    mutating func ramRear(_ ai: Int, _ di: Int, _ attack: Attack, pick: RearDamage?, dice: inout some Dice) {
+        let total = roll(3, &dice) + attackModifier(ai, attack) - defenceModifier(di)
+        let result = CarDamageTable.result(total: total)
+        events.append(.carRam(chariots[ai].faction, total: total, result: result))
+        if result == .attacker || result == .both {
+            // The attacker's side facing the defender's car, across the attacker's own lanes.
+            let ahead = track.square(chariots[di].car).coincident.map(track.square)
+            let side: Track.Side = (ahead?.lane ?? 0) < track.square(chariots[ai].car).lane ? .inside : .outside
+            damageWheel(ai, left: track.isLeft(side, at: chariots[ai].car), opponent: di, dice: &dice)
+        }
+        guard result == .defender || result == .both else { return }
+        let car = chariots[di].stats.car
+        switch pick ?? (car.leftWheelDamage <= car.rightWheelDamage ? .leftWheel : .rightWheel) {
+        case .leftWheel: damageWheel(di, left: true, opponent: ai, dice: &dice)
+        case .rightWheel: damageWheel(di, left: false, opponent: ai, dice: &dice)
+        case .driver:
+            let roll = roll(2, &dice) + chariots[ai].stats.car.type.opponentDamageModifier
+            let points = WheelDamageChart.points(roll: roll)
+            events.append(.driverHit(chariots[di].faction, roll: roll, points: points))
+            for _ in 0..<points where chariots[di].status == .racing { _ = wound(di) }
         }
     }
 
@@ -287,10 +370,10 @@ extension Race {
         let result = CarDamageTable.result(total: total)
         events.append(.carRam(chariots[ai].faction, total: total, result: result))
         if result == .defender || result == .both {
-            damageWheel(di, left: attack.side == .inside, opponent: ai, dice: &dice)
+            damageWheel(di, left: track.isLeft(attack.side, at: chariots[di].car), opponent: ai, dice: &dice)
         }
         if result == .attacker || result == .both {
-            damageWheel(ai, left: attack.side == .outside, opponent: di, dice: &dice)
+            damageWheel(ai, left: track.isLeft(attack.side.opposite, at: chariots[ai].car), opponent: di, dice: &dice)
         }
     }
 

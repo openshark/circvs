@@ -17,33 +17,36 @@ public enum TrackValidator {
             problems.append("finish segment \(track.finishSegment) does not exist")
         }
 
-        for lane in lanes {
-            let laneSquares = track.squares.filter { $0.lane == lane && !$0.isStart }
-            guard let first = laneSquares.first else {
-                problems.append("lane \(lane) has no squares")
-                continue
-            }
-            var visited = Set<SquareID>()
-            var id = first.id
+        var looped = Set<SquareID>()
+        for start in track.squares where !start.isStart && !looped.contains(start.id) {
+            var id = start.id
             repeat {
-                guard visited.insert(id).inserted else { break }
+                guard looped.insert(id).inserted else {
+                    problems.append("square \(id) is reached twice going forward")
+                    break
+                }
                 let square = track.square(id)
                 let next = track.square(square.next)
-                if next.lane != lane { problems.append("square \(id) leaves lane \(lane) going forward") }
+                if next.isStart { problems.append("square \(id) runs back into the start boxes") }
                 if next.previous != id { problems.append("square \(next.id) does not point back to \(id)") }
+                if next.lane != square.lane {
+                    let flips = track.segment(next.segment)?.insideOnLeft != track.segment(square.segment)?.insideOnLeft
+                    if !flips || next.lane != track.laneCount + 1 - square.lane {
+                        problems.append("square \(id) leaves lane \(square.lane) going forward")
+                    }
+                }
                 id = square.next
-            } while id != first.id
-            if visited.count != laneSquares.count {
-                problems.append("lane \(lane) is not a single loop")
-            }
+            } while id != start.id && problems.count < 50
+        }
 
+        for lane in lanes {
             for segment in track.segments {
                 let run = track.squares(lane: lane, segment: segment.id)
                 if run.isEmpty { problems.append("lane \(lane) has no squares in \(segment.id)") }
                 for (a, b) in zip(run, run.dropFirst()) where abs(a.span.upper - b.span.lower) > 1e-9 {
                     problems.append("lane \(lane) has a gap or overlap in \(segment.id) at index \(b.index)")
                 }
-                if segment.kind == .corner {
+                if segment.kind.isCurved {
                     let speeds = Set(run.map(\.safeSpeed))
                     if speeds.count != 1 || speeds.first! == nil {
                         problems.append("lane \(lane) in \(segment.id) needs one safe speed on every square")
@@ -54,7 +57,7 @@ public enum TrackValidator {
             }
         }
 
-        for segment in track.segments where segment.kind == .corner {
+        for segment in track.segments where segment.kind.isCurved {
             let speeds = lanes.compactMap { track.squares(lane: $0, segment: segment.id).first?.safeSpeed }
             if speeds != speeds.sorted() {
                 problems.append("safe speeds in \(segment.id) must not fall from inside to outside")
@@ -62,11 +65,19 @@ public enum TrackValidator {
         }
 
         for square in track.squares {
-            if square.lane > 1, track.laneChangeTarget(from: square.id, side: .inside) == nil {
+            // Sides are those of the square stepped into first (6.4.1).
+            let lane = track.square(square.next).lane
+            if lane > 1, track.laneChangeTarget(from: square.id, side: .inside) == nil {
                 problems.append("square \(square.id) has no inside lane change target")
             }
-            if square.lane < track.laneCount, track.laneChangeTarget(from: square.id, side: .outside) == nil {
+            if lane < track.laneCount, track.laneChangeTarget(from: square.id, side: .outside) == nil {
                 problems.append("square \(square.id) has no outside lane change target")
+            }
+        }
+
+        for square in track.squares {
+            if let twin = square.coincident, track.square(twin).coincident != square.id {
+                problems.append("square \(square.id) and \(twin) must coincide both ways")
             }
         }
 
@@ -87,4 +98,8 @@ public enum TrackValidator {
 
         return problems
     }
+}
+
+extension SegmentKind {
+    public var isCurved: Bool { self == .corner || self == .bend }
 }

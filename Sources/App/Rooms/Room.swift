@@ -343,7 +343,7 @@ actor Room {
         let race = try race()
         try requireOwner(mover, player, race)
         return try act { race in
-            try race.attack(request.defender, kind: request.kind, target: request.target)
+            try race.attack(request.defender, kind: request.kind, target: request.target, approach: request.approach)
             return nil
         }
     }
@@ -352,7 +352,7 @@ actor Room {
         let race = try race()
         try requireOwner(race.currentPhase?.pendingAttack?.defender, player, race)
         return try act { race in
-            try race.defend(request.defence, horse: request.horse, dice: &dice)
+            try race.defend(request.defence, horse: request.horse, rearDamage: request.rearDamage, dice: &dice)
             return nil
         }
     }

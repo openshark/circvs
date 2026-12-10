@@ -12,6 +12,7 @@ function polar(c, r, a) {
 }
 
 export function shapePath(shape) {
+  if (shape.polygon) return `M${shape.polygon.points.map((p) => `${p.x} ${p.y}`).join("L")}Z`;
   if (shape.rect) {
     const { origin: o, width: w, height: h } = shape.rect;
     return `M${o.x} ${o.y}h${w}v${h}h${-w}Z`;
@@ -31,6 +32,10 @@ export function shapePath(shape) {
 }
 
 export function shapeCenter(shape) {
+  if (shape.polygon) {
+    const pts = shape.polygon.points;
+    return [pts.reduce((t, p) => t + p.x, 0) / pts.length, pts.reduce((t, p) => t + p.y, 0) / pts.length];
+  }
   if (shape.rect) {
     const { origin: o, width: w, height: h } = shape.rect;
     return [o.x + w / 2, o.y + h / 2];
@@ -42,7 +47,7 @@ export function shapeCenter(shape) {
 function bounds(shapes) {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const s of shapes) {
-    const pts = s.rect
+    const pts = s.polygon ? s.polygon.points.map((p) => [p.x, p.y]) : s.rect
       ? [[s.rect.origin.x, s.rect.origin.y], [s.rect.origin.x + s.rect.width, s.rect.origin.y + s.rect.height]]
       : [polar(s.sector.center, s.sector.outerRadius, 0), polar(s.sector.center, s.sector.outerRadius, Math.PI),
          polar(s.sector.center, s.sector.outerRadius, Math.PI / 2), polar(s.sector.center, s.sector.outerRadius, -Math.PI / 2)];

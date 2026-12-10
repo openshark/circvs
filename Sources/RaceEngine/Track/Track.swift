@@ -5,17 +5,23 @@ public enum SegmentKind: String, Codable, Sendable {
     case corner
     /// Gray start boxes behind the start line; left behind once the race is under way (3.8).
     case start
+    /// Curved like a corner, with safe speeds, but no lap marker (10.1).
+    case bend
 }
 
 public struct Segment: Codable, Sendable, Hashable {
     public var id: String
     public var kind: SegmentKind
     public var next: String
+    /// Lane 1 is on the driver's left. False where the course loops the other way round a
+    /// second spina, so wheels and horses keep their physical side.
+    public var insideOnLeft: Bool
 
-    public init(id: String, kind: SegmentKind, next: String) {
+    public init(id: String, kind: SegmentKind, next: String, insideOnLeft: Bool = true) {
         self.id = id
         self.kind = kind
         self.next = next
+        self.insideOnLeft = insideOnLeft
     }
 }
 
@@ -63,6 +69,7 @@ public enum Shape: Codable, Sendable, Hashable {
     case rect(origin: Point, width: Double, height: Double)
     /// Annular sector, angles in radians, SVG orientation (y down).
     case sector(center: Point, innerRadius: Double, outerRadius: Double, startAngle: Double, endAngle: Double)
+    case polygon(points: [Point])
 }
 
 public struct Square: Codable, Sendable, Identifiable, Hashable {
@@ -80,6 +87,8 @@ public struct Square: Codable, Sendable, Identifiable, Hashable {
     /// Gray start square (3.8).
     public var isStart: Bool
     public var shape: Shape
+    /// The other way's square on the same ground where the course crosses itself (28).
+    public var coincident: SquareID? = nil
 }
 
 public struct StartPosition: Codable, Sendable, Hashable {
@@ -107,6 +116,13 @@ public struct Track: Codable, Sendable {
     }
 
     public func segment(_ id: String) -> Segment? { segments.first { $0.id == id } }
+
+    /// One id per patch of ground: a crossing square and its coincident twin share it.
+    public func cell(_ id: SquareID) -> SquareID { min(id, square(id).coincident ?? id) }
+
+    public func isLeft(_ side: Side, at id: SquareID) -> Bool {
+        (side == .inside) == (segment(square(id).segment)?.insideOnLeft ?? true)
+    }
 
     public func squares(lane: Int, segment: String) -> [Square] {
         squares.filter { $0.lane == lane && $0.segment == segment }.sorted { $0.index < $1.index }
