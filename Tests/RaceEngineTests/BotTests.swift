@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import RaceEngine
 
@@ -37,6 +38,18 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         #expect(race.stage == .over)
     }
 
+    @Test func snapshotsMatchTheTableAfterEachMove() throws {
+        let race = try botRace(Tracks.oval, kinds: BotKind.presets + BotKind.presets, seed: 11)
+        let ends = race.events.indices.filter { if case .phaseEnded = race.events[$0] { true } else { false } }.map { $0 + 1 }
+        #expect(race.snapshots.first?.at == 0)
+        #expect(race.snapshots.dropFirst().allSatisfy { ends.contains($0.at) })
+        var table: [Faction: RosterRow] = [:]
+        for row in race.snapshots.flatMap(\.rows) { table[row.faction] = row }
+        #expect(race.chariots.allSatisfy { table[$0.faction] == RosterRow($0) })
+        let saved = try JSONEncoder().encode(race)
+        #expect(try JSONDecoder().decode(Race.self, from: saved).snapshots == race.snapshots)
+    }
+
     @Test(arguments: [UInt64(9), 10])
     func figureEightFinishes(seed: UInt64) throws {
         let race = try botRace(Tracks.figureEight, kinds: BotKind.presets + BotKind.presets, ruleset: .advanced, seed: seed)
@@ -52,6 +65,12 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
             flipped += devils.filter { $0.status != .racing && $0.status != .finished }.count
         }
         #expect(flipped * 4 <= entered)
+    }
+
+    @Test func presetBuildsAreLegal() {
+        for kind in BotKind.presets {
+            #expect((kind.driver as? StyleBot)?.spec.isValid == true, "\(kind)")
+        }
     }
 
     @Test func steadyNeverStrains() throws {

@@ -77,12 +77,19 @@ public struct StyleBot: BotDriver {
     var speed = Speed.fast
     /// False holds against every attack (no contest).
     var contest = true
+    /// The 27.1 build when the race uses detailed specifications. Measured: faster, flimsier builds wrecked more bots.
+    var spec = Spec(horses: [6, 5, 4, 5], driver: 1, hits: 6, whip: .regular, leftWheel: 8, rightWheel: 8, endurance: 25)
+
+    /// Below this endurance, whipping and corner risk stop: 8.4.1 flips an exhausted team in any corner over safe speed.
+    static let reserve = 8
+
+    func risk(_ race: Race, _ faction: Faction) -> Int? {
+        guard let risk else { return nil }
+        return race.chariot(faction).stats.team.endurance < Self.reserve ? 0 : risk
+    }
 
     public func prepare(_ setup: RaceSetup, for faction: Faction) -> Preparation {
-        if setup.detailed == true {
-            return Preparation(detail: Spec(horses: [6, 5, 4, 5], driver: 1, hits: 6, whip: .regular,
-                                            leftWheel: 8, rightWheel: 8, endurance: 25))
-        }
+        if setup.detailed == true { return Preparation(detail: spec) }
         switch car {
         case .light: return Preparation(driver: 1, car: .light, teamSpeed: 2, endurance: 1)
         case .heavy: return Preparation(driver: 1, car: .heavy, teamSpeed: 1, endurance: 0)
@@ -100,7 +107,7 @@ public struct StyleBot: BotDriver {
         case .coast: wanted = max(c.lastSpeed - 2, 2)
         }
         var s = min(wanted, top)
-        if let risk { while s > 0, !race.isSafe(c.team, at: s - risk, ahead: s) { s -= 1 } }
+        if let risk = risk(race, faction) { while s > 0, !race.isSafe(c.team, at: s - risk, ahead: s) { s -= 1 } }
         return (s, wantsWhip(race, faction, speed: s))
     }
 
@@ -110,12 +117,12 @@ public struct StyleBot: BotDriver {
     }
 
     func wantsWhip(_ race: Race, _ faction: Faction, speed: Int) -> Bool {
-        guard race.canStrain(faction) else { return false }
+        guard race.canStrain(faction), race.chariot(faction).stats.team.endurance >= Self.reserve else { return false }
         switch whip {
         case .never: return false
         case .always:
             // A whip adds up to six, which must stay within the risk at every corner it could reach.
-            guard let risk else { return true }
+            guard let risk = risk(race, faction) else { return true }
             return race.isSafe(race.chariot(faction).team, at: speed + 6 - risk, ahead: speed + 6)
         // A whip adds up to six; only when no corner can come of it.
         case .straights: return race.isSafe(race.chariot(faction).team, at: 99, ahead: speed + 6)
@@ -136,7 +143,7 @@ public struct StyleBot: BotDriver {
         let remaining = race.currentPhase?.remaining ?? 0
         let brakes = (0..<max(remaining, 0)).map { MoveAction.brake($0 + 1) }
         let legal = (prefer + brakes).filter { race.check($0) == nil }
-        guard let risk else { return .steps(legal) }
+        guard let risk = risk(race, faction) else { return .steps(legal) }
         let calm = legal.filter { race.strainPoints($0) <= risk }
         return .steps(calm + legal.filter { !calm.contains($0) })
     }

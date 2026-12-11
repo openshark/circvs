@@ -3,7 +3,7 @@ const KEY = "circvs.settings";
 const DEFAULTS = {
   expandCharts: true, showPaths: true, showClashes: true, allowUndo: true, showMarkers: false, turnAlerts: false,
   winnerScene: true, buildReveal: true,
-  diceStyle: "bone", arena: "sand", counterStyle: "figures", diceMotion: "cube", motion: "auto", onTimeout: "book", playback: "highlights",
+  diceStyle: "bone", arena: "sand", counterStyle: "figures", diceMotion: "cube", motion: "auto", onTimeout: "book", playback: "highlights", moveDelay: "2",
 };
 
 let saved = {};
