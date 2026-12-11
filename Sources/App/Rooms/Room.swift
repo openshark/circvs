@@ -179,7 +179,9 @@ actor Room {
     private let store: RaceStore?
     private var lastSummary: RaceSummary?
     private var onSummary: (@Sendable (RaceSummary, Int) -> Void)?
-    private var timer: (key: String, deadline: Date)?
+    /// The running timer. Each start gets its own id, so a sleep left over from an earlier start of the same
+    /// decision (after an undo or "I'm back") can't cut the new one short.
+    private var timer: (key: String, id: UUID, deadline: Date)?
 
     init(code: String, track: Track, host: Member, seats: Int, rules: RaceRules = RaceRules(), seed: UInt64, store: RaceStore?) {
         self.code = code
@@ -372,6 +374,13 @@ actor Room {
         members[i].away = nil
     }
 
+    /// Plotting a move is activity too: the player gets a fresh timer for the decision they are working on.
+    private func plotting(_ player: PlayerID) {
+        present(player)
+        timer = nil
+        changed()
+    }
+
     /// The decision the timer runs on, and the people it waits for. A new step in a move restarts it (11.6).
     private func timedDecision() -> (key: String, players: Set<PlayerID>)? {
         guard case .racing(let race) = phase, let (faction, decision) = race.nextDecision else { return nil }
@@ -393,10 +402,11 @@ actor Room {
     private func scheduleTimer() {
         guard let seconds = rules.turnTimer, seconds > 0, let (key, _) = timedDecision() else { timer = nil; return }
         if timer?.key == key { return }
-        timer = (key, Date().addingTimeInterval(Double(seconds)))
+        let id = UUID()
+        timer = (key, id, Date().addingTimeInterval(Double(seconds)))
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
-            await self?.expire(key)
+            await self?.expire(id)
         }
     }
 
@@ -411,8 +421,8 @@ actor Room {
         (rules.byTheBook ? .book : m.onTimeout ?? .book).driver
     }
 
-    private func expire(_ key: String) {
-        guard timer?.key == key, case .racing(var race) = phase, let (_, players) = timedDecision() else { return }
+    private func expire(_ id: UUID) {
+        guard timer?.id == id, case .racing(var race) = phase, let (_, players) = timedDecision() else { return }
         timer = nil
         let late = members.filter { players.contains($0.id) }
         for m in late {
@@ -594,7 +604,9 @@ actor Room {
         try forbidPlotting()
         let race = try race()
         try requireOwner(mover, player, race)
-        return RaceView(try race.preview(path), since: race.events.count)
+        let view = RaceView(try race.preview(path), since: race.events.count)
+        plotting(player)
+        return view
     }
 
     func route(from path: [MoveAction], to square: SquareID, by player: PlayerID) throws -> RouteResponse {
@@ -604,6 +616,7 @@ actor Room {
         guard let extra = try race.preview(path).route(to: square) else {
             throw Abort(.unprocessableEntity, reason: "No route there this move")
         }
+        plotting(player)
         return RouteResponse(path: path + extra)
     }
 
@@ -636,8 +649,10 @@ actor Room {
         try requireOwner(mover, player, race)
         guard rules.undo else { throw Abort(.forbidden, reason: "Undo is off for this race") }
         guard let last = undoable.popLast() else { throw Abort(.conflict, reason: "Nothing to undo") }
+        present(player)
         phase = .racing(last.race)
         dice = last.dice
+        timer = nil
         changed()
         var view = RaceView(last.race, since: last.race.events.count)
         view.canUndo = !undoable.isEmpty
