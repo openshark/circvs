@@ -11,6 +11,7 @@ struct CreateRoomRequest: Content {
     var walkAway: WalkAway?
     var fillLanes: Bool?
     var turnTimer: Int?
+    var byTheBook: Bool?
 }
 
 struct BotRequest: Content {
@@ -80,7 +81,8 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
         let room = try await registry.create(track: track, host: me, seats: seats, rules: RaceRules(undo: body.undo ?? true, teams: body.teams ?? .byTheBook, ruleset: body.ruleset ?? .standard,
                                                                                                          optionals: Set(body.optionals ?? []), walkAway: body.walkAway ?? .bot,
                                                                                                          fillLanes: body.fillLanes ?? false,
-                                                                                                         turnTimer: (body.turnTimer ?? 0) > 0 ? body.turnTimer : nil))
+                                                                                                         turnTimer: (body.turnTimer ?? 0) > 0 ? body.turnTimer : nil,
+                                                                                                         byTheBook: body.byTheBook ?? false))
         return await room.view(for: me.id, since: nil)
     }
 

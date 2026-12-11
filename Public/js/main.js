@@ -416,7 +416,7 @@ async function refresh(view, instant = false) {
   else if (view.phase.pendingAttack) renderDefence(view, view.phase.pendingAttack);
   else if (!mine(view, view.stage.faction)) waiting(view, view.stage.faction, "moving");
   else {
-    plotter = new MovePlotter({ board, panel, track, view, show, top, onCommitted: refresh, onError: fail });
+    plotter = new MovePlotter({ board, panel, track, view, show, top, onCommitted: refresh, onError: fail, strict: !!room?.rules?.byTheBook });
     // Squares are a few pixels wide on a phone's whole-track view: too small to tap.
     if (phone.matches) zoom.follow(3);
   }

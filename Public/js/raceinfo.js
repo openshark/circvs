@@ -16,10 +16,12 @@ export function raceInfo(track, room, names, me) {
       : row("Ruleset", "Standard Game", "rules 1–10")}
     ${(rules.optionals ?? []).length ? row("Optional rules", rules.optionals.map((k) => OPTIONALS[k]?.[0] ?? k).join(", "),
       rules.optionals.map((k) => OPTIONALS[k]?.[1]).filter(Boolean).join("; ")) : ""}
+    ${rules.byTheBook ? row("Play", "By the book", "5 s countdowns with the book's penalties (11.3, 11.6, 11.7), no limit on defences (11.5); steps are final (11.2) and moves can't be plotted ahead (11.4)") : ""}
     ${row("Teams", teams, teamsWhat)}
     ${room && rules.fillLanes ? row("Empty lanes", "Filled with bots", "a random preset in each lane the teams left empty") : ""}
     ${room ? row("Turn timer (11)", rules.turnTimer ? (TIMERS[rules.turnTimer] ?? `${rules.turnTimer} s`) : "Off", rules.turnTimer
-      ? "for each Turn Speed, start, step and defence; then the player's chosen behaviour decides (Settings). Two in a row marks the player away, and their decisions are made at once" : "") : ""}
+      ? rules.byTheBook ? "for each Turn Speed, start and step; a missed Turn Speed repeats the last one (11.7), a missed move runs straight ahead with no attacks (11.3). Two in a row marks the player away"
+        : "for each Turn Speed, start, step and defence; then the player's chosen behaviour decides (Settings). Two in a row marks the player away, and their decisions are made at once" : "") : ""}
     ${room ? row("If a player leaves", (WALK_AWAY[rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[0], (WALK_AWAY[rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[1]) : ""}
     ${room ? row("Undo", rules.undo ? "Allowed" : "Off", rules.undo
       ? "the mover may take back steps that rolled no dice, until their move ends"
@@ -28,7 +30,7 @@ export function raceInfo(track, room, names, me) {
   ${room ? players(room, me) : ""}
   <h3>Not in play</h3>
   <ul class="off">
-    ${rules.ruleset === "advanced" ? `<li>Advanced Game rules not built yet: turn timers (11), enlarged field (18)</li>`
+    ${rules.ruleset === "advanced" ? `<li>Advanced Game rules not built yet: enlarged field (18)</li>`
       : `<li>Advanced Game (rules 11–18): turn timers, wrecks, injuries, runaways</li>`}
     ${(rules.optionals ?? []).length ? "" : "<li>Optional rules (27)</li>"}
     <li>Wreckus Maximus (28)</li>

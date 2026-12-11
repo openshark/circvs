@@ -48,9 +48,10 @@ function nearestOption(board, e) {
 }
 
 /// Builds a path one step at a time against server previews, then commits it (plan: Move input).
+/// Strict (by the book): each step commits as it is taken (11.2), with no previews (11.4).
 export class MovePlotter {
-  constructor({ board, panel, track, view, show, top, onCommitted, onError }) {
-    Object.assign(this, { board, panel, track, show, top, onCommitted, onError });
+  constructor({ board, panel, track, view, show, top, onCommitted, onError, strict = false }) {
+    Object.assign(this, { board, panel, track, show, top, onCommitted, onError, strict });
     this.faction = view.stage.faction;
     this.start = view;
     this.preview = view;
@@ -93,12 +94,17 @@ export class MovePlotter {
     this.render();
   }
 
-  push(action) {
-    return this.setPath([...this.path, action]);
+  async push(action) {
+    if (!this.strict) return this.setPath([...this.path, action]);
+    try {
+      this.onCommitted(await api.commit([action]));
+    } catch (err) {
+      this.onError(err);
+    }
   }
 
   get canUndo() {
-    return this.path.length > 0 || this.committedUndo;
+    return !this.strict && (this.path.length > 0 || this.committedUndo);
   }
 
   get committedUndo() {
@@ -107,6 +113,7 @@ export class MovePlotter {
 
   /// Past the plotted path, takes back the last committed steps that only moved the chariot.
   async undo() {
+    if (this.strict) return;
     if (this.path.length) return this.setPath(this.path.slice(0, -1));
     if (!this.committedUndo) return;
     try {
@@ -158,7 +165,7 @@ export class MovePlotter {
     if (id === this.head) return this.undo();
     const option = this.preview.options.find((o) => o.team === id && o.action.type !== "brake");
     if (option) return this.push(option.action);
-    if (this.done) return;
+    if (this.done || this.strict) return;
     try {
       const { path } = await api.route(this.path, id);
       await this.setPath(path);
@@ -246,15 +253,17 @@ export class MovePlotter {
       <ol class="steps">${runs(this.path).map(({ action, n }) =>
         `<li>${LABEL[action.type](action)}${n > 1 ? ` ×${n}` : ""} <span class="cost">${cost(action) * n}</span></li>`).join("")}</ol>
       ${risk ? `<ul class="risk">${risk}</ul>` : ""}
+      ${this.strict ? `<p class="hint">By the book: each step is final (11.2) and there is no plotting ahead (11.4). Out of time, the team runs straight ahead at its Turn Speed (11.3).</p>` : ""}
       ${boxedIn ? `<p class="warn">Boxed in: no free square ahead or beside you. Every MF must be spent (6.2.2), so brake the rest at 1 endurance each${attacks.length ? ", or attack" : ""}.</p>`
+        : this.strict ? `<p class="hint">${coarse.matches ? "Tap a highlighted square." : "Click a highlighted square, or ↑ ← →."} <a href="/rules#controls" target="_blank" rel="noopener">Controls</a></p>`
         : coarse.matches ? `<p class="hint">Tap a highlighted square. Tap your team to undo. <a href="/rules#controls" target="_blank" rel="noopener">Controls</a></p>`
           : `<p class="hint">Click a highlighted square, or ↑ ← →. Click your team or Backspace to undo. Enter moves. <a href="/rules#controls" target="_blank" rel="noopener">Controls</a></p>`}
       ${attackButtons ? `<div class="actions attacks"><span class="hint">Attack (1 MF):</span> ${attackButtons}</div>` : ""}
       ${weaponButtons ? `<div class="actions attacks"><span class="hint">Weapons (27.2):</span> ${weaponButtons}</div>` : ""}
       <div class="actions">
         ${extras.map((o, i) => `<button type="button" data-extra="${i}">${LABEL[o.action.type](o.action)} (${cost(o.action)})</button>`).join("")}
-        <button type="button" id="undo" ${this.canUndo ? "" : "disabled"}>Undo</button>
-        <button type="button" id="commit" ${this.done || this.path.length ? "" : "disabled"}>${this.done ? "End move" : "Move so far"}</button>
+        <button type="button" id="undo" ${this.canUndo ? "" : "disabled"}${this.strict ? " hidden" : ""}>Undo</button>
+        <button type="button" id="commit" ${this.done || this.path.length ? "" : "disabled"}${this.strict ? " hidden" : ""}>${this.done ? "End move" : "Move so far"}</button>
       </div></div>`;
     this.panel.querySelectorAll("[data-extra]").forEach((b) =>
       b.addEventListener("click", () => this.serial(() => this.push(extras[Number(b.dataset.extra)].action))));

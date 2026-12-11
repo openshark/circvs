@@ -281,6 +281,34 @@ struct Empty: Encodable {}
         }
     }
 
+    @Test func byTheBookFixesTheHouseOptionsAndAllowsNoPlotting() async throws {
+        try await withApp { app in
+            let ann = Client(app), bo = Client(app)
+            let asked = CreateRoomRequest(seats: 2, undo: true, teams: .oneEach, walkAway: .bot, fillLanes: true, turnTimer: 45, byTheBook: true)
+            let room = try #require(try await ann.call(.POST, "api/rooms", asked))
+            #expect(room.rules == RaceRules(undo: false, teams: .byTheBook, walkAway: .book, turnTimer: 5, byTheBook: true))
+            let base = "api/rooms/\(room.code)"
+            try await bo.call(.POST, "\(base)/join", Empty())
+            let setup = try #require(try await ann.call(.POST, "\(base)/start", Empty())?.setup)
+            let prep = Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1)
+            for e in setup.entrants {
+                try await (e.owner == room.host ? ann : bo).call(.POST, "\(base)/prepare", PrepareRequest(faction: e.faction, preparation: prep))
+            }
+            for client in [ann, bo] {
+                let mine = setup.entrants.filter { ($0.owner == room.host) == (client === ann) }
+                try await client.call(.POST, "\(base)/orders", OrdersRequest(speeds: Dictionary(uniqueKeysWithValues: mine.map { ($0.faction.rawValue, 12) })), as: RaceView.self)
+            }
+            let start = try #require(try await ann.call(.GET, base)?.race)
+            let mover = try #require(start.stage.faction)
+            let owner = setup.entrants.first { $0.faction == mover }!.owner == room.host ? ann : bo
+            try await owner.call(.POST, "\(base)/begin", BeginRequest(strain: false), as: RaceView.self)
+            try await owner.call(.POST, "\(base)/preview", PathRequest(path: [.forward]), as: RaceView.self, status: .forbidden)
+            try await owner.call(.POST, "\(base)/commit", PathRequest(path: [.forward, .forward]), as: RaceView.self, status: .forbidden)
+            let one = try #require(try await owner.call(.POST, "\(base)/commit", PathRequest(path: [.forward]), as: RaceView.self))
+            #expect(!one.canUndo)
+        }
+    }
+
     @Test func clientErrorsAreLoggedWithinABudget() async throws {
         try await withApp { app in
             let ann = Client(app)
