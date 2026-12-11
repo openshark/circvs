@@ -46,10 +46,12 @@ export function renderHostSetup(host, { onError }) {
   host.innerHTML = `<form id="create" class="host-setup">
     <div class="games" role="radiogroup" aria-label="Game">${Object.entries(GAMES).map(([k, [name, what]]) =>
       `<label class="game"><input type="radio" name="game" value="${k}"><b>${name}<i class="custom"></i></b><span>${what}</span></label>`).join("")}</div>
+    <label class="book-switch quick-switch"><input type="checkbox" name="quick" role="switch"><span class="switch" aria-hidden="true"></span>
+      <span><b>Quick race</b><small>One team per player and bots in every other lane. No player count to set: start whenever you like, even alone.</small></span></label>
     <label class="book-switch"><input type="checkbox" name="byTheBook" role="switch"><span class="switch" aria-hidden="true"></span>
       <span><b>By the book</b><small class="book-what"></small></span></label>
     <fieldset><legend>Race</legend>
-      <label>Players <select name="seats">${[2, 3, 4, 5, 6, 7, 8].map((n) => `<option>${n}</option>`).join("")}</select></label>
+      <label class="seats">Players <select name="seats">${[2, 3, 4, 5, 6, 7, 8].map((n) => `<option>${n}</option>`).join("")}</select></label>
       <span class="chips">${FIELDS.map(([name, n]) => `<button type="button" class="chip" data-seats="${n}">${name} ${n}</button>`).join("")}</span>
       <label>Track <select name="track"><option value="oval">Oval</option></select></label>
     </fieldset>
@@ -74,6 +76,8 @@ export function renderHostSetup(host, { onError }) {
   const house = ["teams", "undo", "fillLanes", "walkAway"];
   // The host's own house options, put back when By the book is switched off.
   let own = null;
+  // The host's own team share, put back when Quick race is switched off.
+  let ownTeams = null;
 
   const houseValues = () => ({ teams: form.teams.value, undo: form.undo.checked, fillLanes: form.fillLanes.checked,
     turnTimer: Number(form.turnTimer.value), walkAway: form.walkAway.value });
@@ -88,7 +92,7 @@ export function renderHostSetup(host, { onError }) {
     const game = form.game.value;
     const h = houseValues();
     return { seats: Number(form.seats.value), track: form.track.value, ruleset: game === "basic" ? "standard" : "advanced",
-      ...h, fillLanes: h.teams !== "byTheBook" && h.fillLanes, byTheBook: form.byTheBook.checked,
+      ...h, fillLanes: h.teams !== "byTheBook" && h.fillLanes, byTheBook: form.byTheBook.checked, quick: form.quick.checked,
       optionals: game === "basic" ? [] : [...form.querySelectorAll("[name=optional]:checked")].map((b) => b.value) };
   };
   const setBook = (on) => {
@@ -96,21 +100,33 @@ export function renderHostSetup(host, { onError }) {
     if (!on && own) { setHouse(own); own = null; }
     form.byTheBook.checked = on;
   };
+  const setQuick = (on) => {
+    if (on && !ownTeams) ownTeams = { teams: form.teams.value, fillLanes: form.fillLanes.checked };
+    if (!on && ownTeams) { form.teams.value = ownTeams.teams; form.fillLanes.checked = ownTeams.fillLanes; ownTeams = null; }
+    form.quick.checked = on;
+  };
   const fill = (p) => {
     form.seats.value = String(p.seats);
+    ownTeams = null;
+    form.quick.checked = false;
     if ([...form.track.options].some((o) => o.value === p.track)) form.track.value = p.track;
     own = null;
     setHouse(p);
     setBook(!!p.byTheBook);
     if (p.byTheBook) form.turnTimer.value = String(p.turnTimer ?? BOOK.turnTimer);
+    setQuick(!!p.quick);
     form.game.value = gameOf(p);
     for (const box of form.querySelectorAll("[name=optional]")) box.checked = (p.optionals ?? []).includes(box.value);
     sync();
   };
   const same = (a, b) => JSON.stringify(normal(a)) === JSON.stringify(normal(b));
   const normal = (p) => ({ ...(p.byTheBook ? { ...p, ...BOOK, turnTimer: p.turnTimer ?? BOOK.turnTimer } : p), name: undefined, optionals: [...(p.optionals ?? [])].sort(),
-    walkAway: p.walkAway ?? "bot", turnTimer: p.turnTimer ?? DEFAULT_TIMER, fillLanes: !!p.fillLanes, byTheBook: !!p.byTheBook });
+    walkAway: p.walkAway ?? "bot", turnTimer: p.turnTimer ?? DEFAULT_TIMER, fillLanes: !!p.fillLanes, byTheBook: !!p.byTheBook,
+    quick: !!p.quick, ...(p.quick ? { seats: undefined, teams: "oneEach", fillLanes: true } : {}) });
   const sync = () => {
+    const quick = form.quick.checked;
+    // Quick race fixes the share: one team each, bots in the rest.
+    if (quick) { form.teams.value = "oneEach"; form.fillLanes.checked = true; }
     const now = read();
     const game = gameOf(now);
     const custom = now.ruleset === "advanced" && game === "advanced" && now.optionals.length > 0;
@@ -129,14 +145,18 @@ export function renderHostSetup(host, { onError }) {
       ? `${TIMERS[now.turnTimer]} to write a Turn Speed, start a move or take each step (the book says 5 s; pick the pace below); time out and the book decides (11.3–11.7). Steps are final (11.2). No plotting ahead (11.4). Other house options follow the book.`
       : "Exact rule timing and penalties. No undo, no plotting ahead.";
     form.turnTimer.querySelector('[value="0"]').hidden = book;
-    for (const name of house) form[name].disabled = book;
-    for (const label of form.querySelectorAll(".lockable")) label.classList.toggle("locked", book);
+    for (const name of house) form[name].disabled = book || (quick && (name === "teams" || name === "fillLanes"));
+    for (const label of form.querySelectorAll(".lockable")) label.classList.toggle("locked", book || (quick && label.querySelector("[name=teams],[name=fillLanes]") !== null));
+    form.querySelector(".quick-switch").classList.toggle("on", quick);
+    form.querySelector(".seats").hidden = quick;
+    form.querySelector(".chips").hidden = quick;
     const opt = form.walkAway.querySelector('[value="book"]');
     opt.hidden = !book;
     form.querySelector(".house summary").textContent = `House options · ${book ? `by the book · ${TIMERS[now.turnTimer]} timer` : [TEAMS[now.teams][0].toLowerCase(),
       now.turnTimer ? `${TIMERS[now.turnTimer] ?? `${now.turnTimer} s`} timer` : "no timer", now.undo ? "undo" : "no undo"].join(" · ")}`;
-    form.querySelector(".teams-hint").textContent = `Teams: ${TEAMS[now.teams][1]}.`;
-    form.querySelector(".fill-lanes").hidden = now.teams === "byTheBook";
+    form.querySelector(".teams-hint").textContent = quick ? "Teams: quick race, one team each with bots in the other lanes."
+      : `Teams: ${TEAMS[now.teams][1]}.`;
+    form.querySelector(".fill-lanes").hidden = !quick && now.teams === "byTheBook";
     for (const c of form.querySelectorAll(".chip")) c.classList.toggle("on", Number(c.dataset.seats) === now.seats);
     for (const b of form.querySelectorAll(".preset-list .preset")) b.classList.toggle("on", same(JSON.parse(b.dataset.preset), now));
   };
@@ -145,7 +165,7 @@ export function renderHostSetup(host, { onError }) {
     form.querySelector(".presets").hidden = !mine.length;
     form.querySelector(".preset-list").innerHTML = mine
       .map((p) => `<span class="preset-item"><button type="button" class="preset" data-preset='${esc(JSON.stringify(p))}'
-        title="${p.seats} players · ${GAMES[gameOf(p)][0]}${p.byTheBook ? " · by the book" : ` · ${TEAMS[p.teams][0]} · undo ${p.undo ? "on" : "off"}`}">${esc(p.name)}</button><button type="button" class="drop" data-name="${esc(p.name)}" title="Delete this preset" aria-label="Delete preset ${esc(p.name)}">×</button></span>`)
+        title="${p.quick ? "Quick race" : `${p.seats} players`} · ${GAMES[gameOf(p)][0]}${p.byTheBook ? " · by the book" : ` · ${TEAMS[p.teams][0]} · undo ${p.undo ? "on" : "off"}`}">${esc(p.name)}</button><button type="button" class="drop" data-name="${esc(p.name)}" title="Delete this preset" aria-label="Delete preset ${esc(p.name)}">×</button></span>`)
       .join("");
     sync();
   };
@@ -157,6 +177,7 @@ export function renderHostSetup(host, { onError }) {
     }
     if (e.target.name === "optional") form.game.value = gameOf(read());
     if (e.target.name === "byTheBook") setBook(e.target.checked);
+    if (e.target.name === "quick") setQuick(e.target.checked);
     sync();
   });
   form.querySelector(".chips").addEventListener("click", (e) => {

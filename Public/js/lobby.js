@@ -69,7 +69,7 @@ export function renderHome(panel, me, { onError }) {
     });
     panel.querySelector("#host").hidden = Boolean(yours);
     panel.querySelector("#open").innerHTML = lobby.open.map((r) => `<li>
-      <span><strong>${esc(r.host)}</strong> · ${r.players.length} of ${r.seats} players · ${esc(r.track)}${r.rules?.teams && r.rules.teams !== "byTheBook" ? ` · ${TEAMS[r.rules.teams][0].toLowerCase()}` : ""}${r.rules?.ruleset === "advanced" ? " · advanced" : ""}${r.rules?.byTheBook ? " · by the book" : r.rules?.undo === false ? " · no undo" : ""} · ${ago(r.created)}</span>
+      <span><strong>${esc(r.host)}</strong> · ${r.rules?.quick ? `quick race · ${r.players.length} in` : `${r.players.length} of ${r.seats} players`} · ${esc(r.track)}${r.rules?.teams && r.rules.teams !== "byTheBook" && !r.rules.quick ? ` · ${TEAMS[r.rules.teams][0].toLowerCase()}` : ""}${r.rules?.ruleset === "advanced" ? " · advanced" : ""}${r.rules?.byTheBook ? " · by the book" : r.rules?.undo === false ? " · no undo" : ""} · ${ago(r.created)}</span>
       ${r.code === yours ? `<a href="/r/${r.code}">Return</a>`
         : yours || r.players.length >= r.seats ? "" : `<a class="button" href="/r/${r.code}">Join</a>`}</li>`).join("")
       || `<li class="hint">None yet.</li>`;
@@ -111,6 +111,11 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
   const link = `${location.origin}/r/${room.code}`;
   const joined = room.members.some((m) => m.id === me.id);
   const isHost = room.host === me.id;
+  const quick = room.rules.quick;
+  // With bots filling the empty lanes, the host may start alone.
+  const fewest = room.rules.fillLanes && room.rules.teams !== "byTheBook" ? 1 : 2;
+  const teams = quick ? "Quick race: one team each, and bots take every other lane at the start. "
+    : `Teams: ${TEAMS[room.rules.teams][0]}, ${TEAMS[room.rules.teams][1]}. `;
   panel.innerHTML = `<div class="controls wide"><h2>Race ${room.code}</h2>
     <p class="hint">Share this link: <a href="${link}">${link}</a> <button type="button" id="copy">Copy</button></p>
     <ol class="members">${room.members.map((m) =>
@@ -120,9 +125,9 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
     ${isHost && room.members.length < room.seats ? `<form id="add-bot" class="add-bot"><label>Fill a seat with <select name="kind">${PRESET_BOTS.map((k) =>
       `<option value="${k}" title="${esc(BOTS[k][1])}">${BOTS[k][0]}</option>`).join("")}</select></label> <button type="submit">Add a bot</button>
       <span class="hint bot-what"></span></form>` : ""}
-    <p class="hint">${room.members.length} of ${room.seats} players. ${room.rules.byTheBook ? "By the book. " : ""}${room.rules.ruleset === "advanced" ? `Advanced game${room.rules.optionals?.length ? ` with ${room.rules.optionals.length} optional rule${room.rules.optionals.length === 1 ? "" : "s"}` : ""}` : "Standard game"}. Teams: ${TEAMS[room.rules.teams][0]}, ${TEAMS[room.rules.teams][1]}. Undo is ${room.rules.undo ? "allowed" : "off"}. ${room.rules.fillLanes ? "Empty lanes fill with bots. " : ""}${room.rules.turnTimer ? `Turn timer: ${TIMERS[room.rules.turnTimer] ?? `${room.rules.turnTimer} s`}. ` : ""}If a player leaves: ${(WALK_AWAY[room.rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[0].toLowerCase()}.</p>
+    <p class="hint">${quick ? `${room.members.length} in, room for ${room.seats - room.members.length} more.` : `${room.members.length} of ${room.seats} players.`} ${room.rules.byTheBook ? "By the book. " : ""}${room.rules.ruleset === "advanced" ? `Advanced game${room.rules.optionals?.length ? ` with ${room.rules.optionals.length} optional rule${room.rules.optionals.length === 1 ? "" : "s"}` : ""}` : "Standard game"}. ${teams}Undo is ${room.rules.undo ? "allowed" : "off"}. ${room.rules.fillLanes && !quick ? "Empty lanes fill with bots. " : ""}${room.rules.turnTimer ? `Turn timer: ${TIMERS[room.rules.turnTimer] ?? `${room.rules.turnTimer} s`}. ` : ""}If a player leaves: ${(WALK_AWAY[room.rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[0].toLowerCase()}.</p>
     ${joined ? nameForm(me) : `<button type="button" id="join">Join this race</button>`}
-    ${isHost ? `<button type="button" id="start" ${room.members.length >= 2 ? "" : "disabled"}>Start the race</button>
+    ${isHost ? `<button type="button" id="start" ${room.members.length >= fewest ? "" : "disabled"}>Start the race</button>
       <button type="button" id="cancel">Cancel the race</button>`
       : joined ? `<p class="hint">Waiting for the host to start.</p><button type="button" id="leave">Leave</button>` : ""}</div>`;
   panel.querySelector("#copy").addEventListener("click", () => navigator.clipboard?.writeText(link));

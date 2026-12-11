@@ -72,11 +72,13 @@ struct RaceRules: Content, Equatable {
     var turnTimer: Int?
     /// Strict play: the house options are fixed to the rulebook, steps are final (11.2) and there is no plotting ahead (11.4).
     var byTheBook = false
+    /// Quick race: one team per player, no set field size, and bots of random presets take every other lane at the start.
+    var quick = false
 
     static let bookSeconds = 5
 
     init(undo: Bool = true, teams: TeamShare = .byTheBook, ruleset: Ruleset = .standard, optionals: Set<OptionalRule> = [],
-         walkAway: WalkAway = .bot, fillLanes: Bool = false, turnTimer: Int? = nil, byTheBook: Bool = false) {
+         walkAway: WalkAway = .bot, fillLanes: Bool = false, turnTimer: Int? = nil, byTheBook: Bool = false, quick: Bool = false) {
         self.fillLanes = fillLanes
         self.turnTimer = turnTimer
         self.undo = undo
@@ -93,7 +95,16 @@ struct RaceRules: Content, Equatable {
             // The rulebook's 5 s, unless the host sets another pace for online play.
             self.turnTimer = turnTimer ?? Self.bookSeconds
         }
+        // Quick race keeps its own team share; by the book still fixes the timing, undo and walk-away.
+        self.quick = quick
+        if quick {
+            self.teams = .oneEach
+            self.fillLanes = true
+        }
     }
+
+    /// Players needed before the host can start: with lanes filled by bots, the host alone will do.
+    var fewestPlayers: Int { fillLanes && teams != .byTheBook ? 1 : 2 }
 
     // Saves from before the ruleset existed are Standard games.
     init(from decoder: Decoder) throws {
@@ -106,6 +117,7 @@ struct RaceRules: Content, Equatable {
         fillLanes = try c.decodeIfPresent(Bool.self, forKey: .fillLanes) ?? false
         turnTimer = try c.decodeIfPresent(Int.self, forKey: .turnTimer)
         byTheBook = try c.decodeIfPresent(Bool.self, forKey: .byTheBook) ?? false
+        quick = try c.decodeIfPresent(Bool.self, forKey: .quick) ?? false
     }
 }
 
@@ -494,11 +506,11 @@ actor Room {
         return members.map(\.id)
     }
 
-    /// 3.2–3.4: the host starts once at least two players are in.
+    /// 3.2–3.4: the host starts once at least two players are in, or alone when bots fill the empty lanes.
     func start(by player: PlayerID) throws {
         guard player == host else { throw Abort(.forbidden, reason: "Only the host can start the race") }
         guard case .lobby = phase else { throw Abort(.conflict, reason: "Already started") }
-        guard members.count >= 2 else { throw Abort(.conflict, reason: "Waiting for at least one more player") }
+        guard members.count >= rules.fewestPlayers else { throw Abort(.conflict, reason: "Waiting for at least one more player") }
         var setup = try RaceSetup(track: track, players: members.map(\.id), share: rules.teams,
                                   detailed: rules.optionals.contains(.detailedSpec),
                                   weapons: rules.optionals.isSuperset(of: [.detailedSpec, .specialWeapons]), dice: &dice)

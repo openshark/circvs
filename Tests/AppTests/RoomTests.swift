@@ -248,6 +248,31 @@ struct Empty: Encodable {}
         }
     }
 
+    @Test func quickRaceStartsWithAnyNumberOfPlayersAndBotsTakeTheRest() async throws {
+        try await withApp { app in
+            let ann = Client(app), bo = Client(app)
+            let asked = CreateRoomRequest(seats: 2, teams: .equal, fillLanes: false, quick: true)
+            let room = try #require(try await ann.call(.POST, "api/rooms", asked))
+            #expect(room.seats == 8 && room.rules.quick && room.rules.teams == .oneEach && room.rules.fillLanes)
+            let base = "api/rooms/\(room.code)"
+            let boID = try #require(try await bo.call(.POST, "\(base)/join", Empty())).you
+            try await bo.call(.POST, "\(base)/leave", Empty(), as: String.self, status: .noContent)
+            let started = try #require(try await ann.call(.POST, "\(base)/start", Empty()))
+            let setup = try #require(started.setup)
+            #expect(setup.entrants.count == 8 && setup.entrants.filter { $0.owner == room.host }.count == 1)
+            #expect(!setup.entrants.contains { $0.owner == boID })
+            #expect(started.members.filter { $0.filler == true }.count == 7)
+        }
+    }
+
+    @Test func withoutBotsFillingLanesTheHostCannotStartAlone() async throws {
+        try await withApp { app in
+            let ann = Client(app)
+            let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 2, teams: .oneEach)))
+            try await ann.call(.POST, "api/rooms/\(room.code)/start", Empty(), status: .conflict)
+        }
+    }
+
     @Test(arguments: [WalkAway.bot, .retire])
     func aPlayerWhoLeavesMidRaceIsHandledByTheHostsChoice(walkAway: WalkAway) async throws {
         try await withApp { app in
