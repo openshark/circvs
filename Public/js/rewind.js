@@ -1,6 +1,6 @@
 /// Replays a race's event log from its line-up, one chariot's move at a time.
 
-const PLACED = ["moved", "forcedSideslip", "braked", "evaded", "swerved"];
+export const PLACED = ["moved", "forcedSideslip", "braked", "evaded", "swerved"];
 
 /// A step ends with each chariot's phase; the last step is the move still in progress.
 export function replaySteps(events) {

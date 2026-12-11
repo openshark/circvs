@@ -49,6 +49,9 @@ export function trayHTML(faces, total, faction) {
 
 const played = new Set();
 
+/// A card whose dice already rolled elsewhere (a playback frame) appears settled.
+export const markPlayed = (id) => played.add(String(id));
+
 /// Rolls the dice of each result card the first time it appears; re-renders show it settled.
 export function playDice(root) {
   for (const card of root.querySelectorAll(".result-card[data-card]")) {
