@@ -5,6 +5,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const KEY = "circvs.presets";
 
 export const TIMERS = { 0: "Off", 120: "2 min", 45: "45 s", 15: "15 s" };
+const DEFAULT_TIMER = 45;
 
 export const TEAMS = {
   byTheBook: ["By the book", "every lane filled; a roll-off decides who gets extra teams (3.3, 3.4)"],
@@ -49,7 +50,7 @@ export function renderHostSetup(host, { onError }) {
       <label>Teams <select name="teams">${Object.entries(TEAMS).map(([k, [name, what]]) =>
         `<option value="${k}" title="${what}">${name}</option>`).join("")}</select></label>
       <label title="Rule 11: time to write a Turn Speed, start a move, take each step or defend; then the player's chosen behaviour decides">Turn timer <select name="turnTimer">
-        ${Object.entries(TIMERS).map(([k, name]) => `<option value="${k}">${name}</option>`).join("")}</select></label>
+        ${Object.entries(TIMERS).map(([k, name]) => `<option value="${k}"${Number(k) === DEFAULT_TIMER ? " selected" : ""}>${name}</option>`).join("")}</select></label>
       <label class="fill-lanes" title="Each lane the teams leave empty gets a bot of a random preset"><input type="checkbox" name="fillLanes"> Fill empty lanes with bots</label>
       <label title="Players may take back steps that only moved their own chariot"><input type="checkbox" name="undo"> Allow undo</label>
       <label>If a player leaves <select name="walkAway">${Object.entries(WALK_AWAY).map(([k, [name, what]]) =>
@@ -73,13 +74,13 @@ export function renderHostSetup(host, { onError }) {
     form.undo.checked = p.undo;
     form.walkAway.value = p.walkAway ?? "bot";
     form.fillLanes.checked = !!p.fillLanes;
-    form.turnTimer.value = String(p.turnTimer ?? 0);
+    form.turnTimer.value = String(p.turnTimer ?? DEFAULT_TIMER);
     form.ruleset.value = p.ruleset ?? "standard";
     for (const box of form.querySelectorAll("[name=optional]")) box.checked = (p.optionals ?? []).includes(box.value);
     sync();
   };
   const same = (a, b) => a.seats === b.seats && a.track === b.track && (a.ruleset ?? "standard") === (b.ruleset ?? "standard")
-    && a.teams === b.teams && a.undo === b.undo && (a.walkAway ?? "bot") === (b.walkAway ?? "bot") && !!a.fillLanes === !!b.fillLanes && (a.turnTimer ?? 0) === (b.turnTimer ?? 0) && [...(a.optionals ?? [])].sort().join() === [...(b.optionals ?? [])].sort().join();
+    && a.teams === b.teams && a.undo === b.undo && (a.walkAway ?? "bot") === (b.walkAway ?? "bot") && !!a.fillLanes === !!b.fillLanes && (a.turnTimer ?? DEFAULT_TIMER) === (b.turnTimer ?? DEFAULT_TIMER) && [...(a.optionals ?? [])].sort().join() === [...(b.optionals ?? [])].sort().join();
   const sync = () => {
     const now = read();
     form.querySelector(".teams-hint").textContent = `Teams: ${TEAMS[now.teams][1]}.`;
