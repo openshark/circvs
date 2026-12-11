@@ -156,6 +156,70 @@ struct Empty: Encodable {}
         }
     }
 
+    /// Every action gives a fresh timer: an undo or a plotted step restarts it, and a sleep left from an
+    /// earlier start of the same decision does not cut the new one short.
+    @Test func undoAndPlottingRestartTheTimer() async throws {
+        try await withApp { app in
+            let ann = Client(app), bo = Client(app)
+            let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 2, undo: true, teams: .oneEach, turnTimer: 2)))
+            let base = "api/rooms/\(room.code)"
+            let boID = try #require(try await bo.call(.POST, "\(base)/join", Empty())).you
+            let setup = try #require(try await ann.call(.POST, "\(base)/start", Empty())?.setup)
+            let prep = Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1)
+            for e in setup.entrants {
+                try await (e.owner == boID ? bo : ann).call(.POST, "\(base)/prepare", PrepareRequest(faction: e.faction, preparation: prep))
+            }
+            for e in setup.entrants {
+                try await (e.owner == boID ? bo : ann).call(.POST, "\(base)/orders", OrdersRequest(speeds: [e.faction.rawValue: 12]), as: RaceView.self)
+            }
+            let mover = try #require(try await ann.call(.GET, base)?.race?.stage.faction)
+            let ownerID = setup.entrants.first { $0.faction == mover }!.owner
+            let owner = ownerID == boID ? bo : ann
+            let moving = { (v: RoomView) in v.race?.stage.kind == "moving" && v.race?.stage.faction == mover }
+            let timeouts = { (v: RoomView) in v.members.first { $0.id == ownerID }?.timeouts }
+
+            try await owner.call(.POST, "\(base)/begin", BeginRequest(strain: false), as: RaceView.self)
+            try await owner.call(.POST, "\(base)/commit", PathRequest(path: [.forward]), as: RaceView.self)
+            try await Task.sleep(for: .milliseconds(1200))
+            // Back to the decision the first timer ran on; that timer's sleep ends at 2s and must not count.
+            try await owner.call(.POST, "\(base)/undo", Empty(), as: RaceView.self)
+            try await Task.sleep(for: .milliseconds(1300))
+            let undone = try #require(try await ann.call(.GET, base))
+            #expect(moving(undone) && timeouts(undone) == nil)
+
+            // Plotting a step is activity: the timer starts over.
+            try await owner.call(.POST, "\(base)/preview", PathRequest(path: [.forward]), as: RaceView.self)
+            #expect(try #require(try await ann.call(.GET, base)?.timerLeft) > 1.5)
+            try await Task.sleep(for: .milliseconds(1200))
+            let plotted = try #require(try await ann.call(.GET, base))
+            #expect(moving(plotted) && timeouts(plotted) == nil)
+
+            try await Task.sleep(for: .milliseconds(1300))
+            let late = try #require(try await ann.call(.GET, base))
+            #expect(!moving(late) && timeouts(late) == 1)
+        }
+    }
+
+    /// "I'm back" starts the decision's timer afresh, without the old one firing early.
+    @Test func comingBackGivesAFullTimer() async throws {
+        let ann = Member(id: "p1", name: "P1")
+        let room = Room(code: "BACK01", track: Tracks.oval, host: ann, seats: 2,
+                        rules: RaceRules(teams: .oneEach, turnTimer: 2), seed: 1, store: nil)
+        try await room.join(Member(id: "p2", name: "P2"))
+        try await room.start(by: "p1")
+        let prep = Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1)
+        for e in try #require(await room.view(for: "p1", since: nil).setup).entrants {
+            try await room.prepare(prep, for: e.faction, by: e.owner)
+        }
+        #expect(await room.view(for: "p1", since: nil).race?.stage.kind == "orders")
+        try await Task.sleep(for: .milliseconds(1200))
+        try await room.back("p1")
+        try await Task.sleep(for: .milliseconds(1300))
+        let view = await room.view(for: "p1", since: nil)
+        #expect(view.race?.stage.kind == "orders")
+        #expect(view.members.allSatisfy { $0.timeouts == nil })
+    }
+
     @Test func aRematchStartsWithNobodyAway() async throws {
         let away = Member(id: "p1", name: "P1", onTimeout: .steady, timeouts: 2, away: true)
         let room = Room(code: "AWAY01", track: Tracks.oval, host: away, seats: 2, rules: RaceRules(), seed: 1, store: nil)
