@@ -317,6 +317,21 @@ button.attack { border-color: #ff6b5b; }
 .standings .note { margin-left: auto; padding-left: 1rem; color: var(--muted); font-size: 0.85em; }
 .standings li:not(.finished) { color: var(--muted); }
 .standings li.finished:first-child { font-size: 1.1em; }
+/* Race summary (#49) */
+.recap { margin: 0.9rem 0; padding-top: 0.7rem; border-top: 1px solid var(--line); }
+.recap h3 { margin: 0 0 0.3rem; font-size: 1rem; color: var(--label); }
+.recap h4 { margin: 0.7rem 0 0.2rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.recap .headline { margin: 0 0 0.5rem; line-height: 1.45; }
+.recap .swatch { flex: none; margin-right: 0.3em; vertical-align: -0.15em; }
+.lead-strip { display: flex; gap: 2px; height: 0.8rem; }
+.lead-strip i { flex: 1; background: var(--faction); border-radius: 2px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18); }
+.lead-strip i.change { box-shadow: -3px 0 0 -1px var(--label); }
+.lead-turns { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--muted); margin-top: 0.15rem; }
+.moments { list-style: none; padding: 0; margin: 0; }
+.moments li { display: flex; align-items: baseline; gap: 0.5rem; padding: 0.15rem 0; }
+.moments .turn { min-width: 2.2em; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+#panel .moments button.link { margin-left: auto; padding: 0; border: 0; background: none; color: var(--label); cursor: pointer; font: inherit; font-size: 0.85rem; }
+#panel .moments button.link:hover { text-decoration: underline; }
 #roster tr.home td { color: var(--muted); }
 #roster tr.home td:last-child { color: #6fcf8a; font-weight: 600; }
 

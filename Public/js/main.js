@@ -16,6 +16,7 @@ import { raceInfo } from "./raceinfo.js";
 import { report, reportContext } from "./report.js";
 import { setChariotNames, who } from "./names.js";
 import { revealBuilds, winnerScene } from "./scenes.js";
+import { recapHTML } from "./recap.js";
 
 initSettings(document.getElementById("settings"));
 initDicePreview(document.getElementById("settings"));
@@ -369,6 +370,7 @@ function renderOver(view) {
   panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Race over</h2>
     <ol class="standings">${rows}</ol>
     <p class="hint">Finishers by MFs left at the line, then draw order (10.4, 10.5); the rest by distance covered.</p>
+    ${recapHTML(view.recap, view.standings[0], { replay: online() })}
     ${online() ? rematchControls() : ""}</div>`;
   panel.querySelector("#rematch")?.addEventListener("click", () =>
     api.rematch().then((next) => { location.href = `/r/${next.code}`; }).catch(fail));
@@ -497,16 +499,25 @@ async function step(dir) {
     const steps = replaySteps(view.events);
     const last = steps.at(-1)?.faction ? steps.length - 1 : steps.length - 2;
     if (last < 0) return;
-    rewind = { view, steps, i: dir === "start" ? 0 : last };
+    const at = dir?.at >= 0 ? steps.findIndex((s) => dir.at < s.to) : -1;
+    rewind = { view, steps, i: at >= 0 ? Math.min(at, last) : dir === "start" ? 0 : last };
     rewindBar.classList.add("looking");
     return showStep();
   }
-  const i = dir === "start" ? 0 : rewind.i + dir;
+  const jump = dir?.at >= 0 ? rewind.steps.findIndex((s) => dir.at < s.to) : -1;
+  const i = jump >= 0 ? jump : dir === "start" ? 0 : rewind.i + dir;
   if (i < 0) return;
   if (i >= rewind.steps.length || (i === rewind.steps.length - 1 && !rewind.steps[i].faction)) return step("live");
   rewind.i = i;
   showStep();
 }
+
+panel.addEventListener("click", (e) => {
+  const at = e.target.closest("[data-watch]")?.dataset.watch;
+  if (at == null) return;
+  document.getElementById("board-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
+  step({ at: Number(at) }).catch(fail);
+});
 
 rewindBar.addEventListener("click", (e) => {
   const dir = e.target.closest("[data-step]")?.dataset.step;
