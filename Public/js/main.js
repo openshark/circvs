@@ -88,6 +88,7 @@ function playbackFrames(before, view, { events, dice }) {
   if (settings.playback === "instant" || !before || !events.length) return [];
   const base = view.eventCount - events.length;
   const rolled = (i) => dice[i]?.length > 0;
+  const pause = Number(settings.moveDelay) * 1000;
   const frames = [];
   let from = 0, turn = before.turn;
   events.forEach((e, i) => {
@@ -104,8 +105,9 @@ function playbackFrames(before, view, { events, dice }) {
           if (rolled(j)) cardFrom = j;
           if (moved || rolled(j)) frames.push({ from, to: j + 1, cardFrom, card: `pb${base + cardFrom}`, faction: f, turn, hold: rolled(j) ? 1300 : 250 });
         }
+        if (frames.length) frames.at(-1).hold += pause;
       } else {
-        frames.push({ from, to, cardFrom: from, card: `pb${base + from}`, faction: f, turn, hold: rolls ? 2000 : 1100 });
+        frames.push({ from, to, cardFrom: from, card: `pb${base + from}`, faction: f, turn, hold: pause + (rolls && pause ? 800 : 0) });
       }
     }
     from = to;
@@ -113,8 +115,24 @@ function playbackFrames(before, view, { events, dice }) {
   return frames;
 }
 
+/// The table rows after the first `to` events: snapshots past `since` in order over `base`, placed where `at` says.
+function chariotsAt(view, to, base, at, since = -1) {
+  const snaps = (view.snapshots ?? []).filter((s) => s.at > since && s.at <= to);
+  const snap = snaps[0];
+  const rows = new Map(snaps.flatMap((s) => s.rows).map((r) => [r.faction, r]));
+  const chariots = base.map((c) => ({ ...c, ...rows.get(c.faction), team: at[c.faction].team }));
+  const finished = (f) => chariots.find((c) => c.faction === f)?.status === "finished";
+  return { chariots, standings: view.standings.filter(finished), exact: snap?.at === 0 || base !== view.chariots };
+}
+
+function rosterAt(view, { chariots, standings }, active) {
+  const ranks = raceRanks({ chariots, standings });
+  renderRoster(roster, chariots.map((c) => ({ ...c, ownerName: names[c.owner] ?? c.owner, active: c.faction === active,
+    lane: track.squares[c.team].lane, chariot: c.stats, place: standings.indexOf(c.faction) + 1 || null,
+    drawn: view.order.indexOf(c.faction) + 1 || null, rank: ranks.get(c.faction) })));
+}
+
 function drawFrame(before, view, { events, dice }, fr) {
-  const ranks = raceRanks(view);
   const lineUp = Object.fromEntries(before.chariots.map((c) => [c.faction, { team: c.team, car: c.car }]));
   // Trails cover the whole game turn, as the live board's do: carry the earlier ones unless a new turn began.
   const turnAt = events.slice(0, fr.to).findLastIndex((e) => e.turnStarted);
@@ -131,9 +149,8 @@ function drawFrame(before, view, { events, dice }, fr) {
   drawChariots(board, track, chariots);
   drawHistory(board, track, trails, clashes);
   drawCombat(board, track, null, chariots);
-  renderRoster(roster, view.chariots.map((c) => ({ ...c, ownerName: names[c.owner] ?? c.owner, active: c.faction === fr.faction,
-    lane: track.squares[at[c.faction].team].lane, chariot: c.stats, place: view.standings.indexOf(c.faction) + 1 || null,
-    drawn: view.order.indexOf(c.faction) + 1 || null, rank: ranks.get(c.faction) })));
+  const start = view.eventCount - events.length;
+  rosterAt(view, chariotsAt(view, start + fr.to, before.chariots, at, start), fr.faction);
   const shown = resultCard(events.slice(fr.cardFrom, fr.to), fr.card, dice.slice(fr.cardFrom, fr.to), { acked: true });
   panel.innerHTML = `<div class="live-info">${shown}</div><div class="controls"><h2 class="faction-${fr.faction}"><span class="swatch"></span>${who(fr.faction)} moves</h2>
     <p class="hint">Turn ${fr.turn} · ${esc(nameOf(view, fr.faction))}</p>
@@ -452,10 +469,13 @@ function showStep() {
   drawWrecks(board, track, wrecks, Object.values(drivers));
   drawHistory(board, track, trails, clashes);
   drawCombat(board, track, null, chariots);
-  for (const row of roster.querySelectorAll("tr")) row.classList.toggle("active", row.classList.contains(`faction-${s.faction}`));
+  const table = chariotsAt(view, s.to, view.chariots, at);
+  for (const c of table.chariots) c.cornersEntered = at[c.faction].cornersEntered;
+  rosterAt({ ...view, order: [] }, table, s.faction);
   const past = resultCard(view.events.slice(s.from, s.to), 100000 + i, view.dice.slice(s.from, s.to), { acked: true });
   panel.innerHTML = `<div class="live-info">${past}</div><div class="controls"><h2>Looking back: turn ${s.turn}, ${s.faction ? who(s.faction) : "move in progress"}</h2>
-    <p class="hint">The board and results are as they were after this move. The table shows the chariots as they are now.</p></div>`;
+    <p class="hint">${table.exact ? "The board, table and results are as they were after this move."
+      : "The board and results are as they were after this move. The table shows the chariots as they are now."}</p></div>`;
   rewindBar.querySelector(".where").textContent = `${i + 1} / ${steps.length}`;
 }
 
