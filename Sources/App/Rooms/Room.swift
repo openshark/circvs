@@ -14,6 +14,14 @@ struct Member: Content, Hashable {
     var timeouts: Int?
     /// Two timeouts in a row: decisions are made at once until the player is back.
     var away: Bool?
+
+    /// A rematch copies members; a run of timeouts belongs to the race it happened in.
+    var joining: Member {
+        var m = self
+        m.timeouts = nil
+        m.away = nil
+        return m
+    }
 }
 
 /// Issue 45: what drives the chariots of a player who leaves mid-race.
@@ -162,7 +170,7 @@ actor Room {
         self.host = host.id
         self.seats = seats
         self.rules = rules
-        members = [host]
+        members = [host.joining]
         dice = SeededDice(seed: seed)
         created = Date()
         updated = created
@@ -267,7 +275,7 @@ actor Room {
         }
         guard case .lobby = phase else { throw Abort(.conflict, reason: "This race has already started") }
         guard members.count < seats else { throw Abort(.conflict, reason: "This race is full") }
-        members.append(member)
+        members.append(member.joining)
         changed()
     }
 
