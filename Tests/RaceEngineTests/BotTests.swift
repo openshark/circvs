@@ -63,7 +63,6 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         #expect(recap.fastest.map { $0.mfs > 0 } ?? false)
         let saved = try JSONEncoder().encode(recap)
         #expect(try JSONDecoder().decode(RaceRecap.self, from: saved) == recap)
-        print("recap", seed, recap.leaders.map { "\($0.turn):\($0.leader)" }, recap.leadChanges, recap.wrecks.map { "\($0.faction) \($0.cause) by \($0.by.map(\.rawValue) ?? "-")" }, recap.hits.map { "\($0.attacker)>\($0.defender) \($0.kind) \($0.score) \($0.effects)" }, recap.fastest as Any, recap.margin as Any)
     }
 
     @Test(arguments: [UInt64(9), 10])
