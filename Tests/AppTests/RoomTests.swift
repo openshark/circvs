@@ -156,6 +156,16 @@ struct Empty: Encodable {}
         }
     }
 
+    @Test func aRematchStartsWithNobodyAway() async throws {
+        let away = Member(id: "p1", name: "P1", onTimeout: .steady, timeouts: 2, away: true)
+        let room = Room(code: "AWAY01", track: Tracks.oval, host: away, seats: 2, rules: RaceRules(), seed: 1, store: nil)
+        try await room.join(Member(id: "p2", name: "P2", timeouts: 3, away: true))
+        for m in await room.members {
+            #expect(m.away == nil && m.timeouts == nil)
+        }
+        #expect(await room.members.first?.onTimeout == .steady)
+    }
+
     @Test func emptyLanesFillWithRandomBots() async throws {
         try await withApp { app in
             let ann = Client(app), bo = Client(app)
