@@ -9,6 +9,11 @@ struct Member: Content, Hashable {
     var left: Bool?
     /// Took an empty lane at the start rather than a seat.
     var filler: Bool?
+    /// Rule 11 timer: who takes a timed-out decision (nil is by the book), and the run of timeouts.
+    var onTimeout: BotKind?
+    var timeouts: Int?
+    /// Two timeouts in a row: decisions are made at once until the player is back.
+    var away: Bool?
 }
 
 /// Issue 45: what drives the chariots of a player who leaves mid-race.
@@ -52,10 +57,13 @@ struct RaceRules: Content, Equatable {
     var walkAway: WalkAway = .bot
     /// Bots of random presets take the lanes the team share leaves empty.
     var fillLanes = false
+    /// Rule 11 seconds per decision; nil is off.
+    var turnTimer: Int?
 
     init(undo: Bool = true, teams: TeamShare = .byTheBook, ruleset: Ruleset = .standard, optionals: Set<OptionalRule> = [],
-         walkAway: WalkAway = .bot, fillLanes: Bool = false) {
+         walkAway: WalkAway = .bot, fillLanes: Bool = false, turnTimer: Int? = nil) {
         self.fillLanes = fillLanes
+        self.turnTimer = turnTimer
         self.undo = undo
         self.teams = teams
         self.ruleset = ruleset
@@ -72,6 +80,7 @@ struct RaceRules: Content, Equatable {
         optionals = try c.decodeIfPresent(Set<OptionalRule>.self, forKey: .optionals) ?? []
         walkAway = try c.decodeIfPresent(WalkAway.self, forKey: .walkAway) ?? .bot
         fillLanes = try c.decodeIfPresent(Bool.self, forKey: .fillLanes) ?? false
+        turnTimer = try c.decodeIfPresent(Int.self, forKey: .turnTimer)
     }
 }
 
@@ -89,6 +98,8 @@ struct RoomView: Content {
     var you: PlayerID
     var members: [Member]
     var version: Int
+    /// Seconds left on the rule 11 timer for whoever the race waits on.
+    var timerLeft: Double?
     var setup: SetupView?
     var race: RaceView?
     var rematch: String?
@@ -143,6 +154,7 @@ actor Room {
     private let store: RaceStore?
     private var lastSummary: RaceSummary?
     private var onSummary: (@Sendable (RaceSummary, Int) -> Void)?
+    private var timer: (key: String, deadline: Date)?
 
     init(code: String, track: Track, host: Member, seats: Int, rules: RaceRules = RaceRules(), seed: UInt64, store: RaceStore?) {
         self.code = code
@@ -228,6 +240,7 @@ actor Room {
     }
 
     private func changed() {
+        scheduleTimer()
         version += 1
         updated = Date()
         store?.save(code, kind: .room, version: version, state: snapshot)
@@ -311,6 +324,91 @@ actor Room {
         changed()
     }
 
+    // MARK: Turn timer (rule 11)
+
+    func setOnTimeout(_ kind: BotKind?, by player: PlayerID) throws {
+        guard kind == nil || kind == .book || BotKind.presets.contains(kind!) else { throw Abort(.badRequest, reason: "Unknown behaviour") }
+        guard let i = members.firstIndex(where: { $0.id == player && $0.bot == nil }) else { throw Abort(.notFound, reason: "Not a player in this race") }
+        members[i].onTimeout = kind == .book ? nil : kind
+        changed()
+    }
+
+    /// "I'm back": the player decides again, with a fresh timer.
+    func back(_ player: PlayerID) throws {
+        guard members.contains(where: { $0.id == player && $0.bot == nil }) else { throw Abort(.notFound, reason: "Not a player in this race") }
+        present(player)
+        timer = nil
+        changed()
+    }
+
+    private func present(_ player: PlayerID) {
+        guard let i = members.firstIndex(where: { $0.id == player }) else { return }
+        members[i].timeouts = nil
+        members[i].away = nil
+    }
+
+    /// The decision the timer runs on, and the people it waits for. A new step in a move restarts it (11.6).
+    private func timedDecision() -> (key: String, players: Set<PlayerID>)? {
+        guard case .racing(let race) = phase, let (faction, decision) = race.nextDecision else { return nil }
+        let people = Set(members.filter { $0.bot == nil && $0.away != true }.map(\.id))
+        switch decision {
+        case .orders:
+            let waiting = Set(race.chariots.filter { race.awaitingOrders.contains($0.faction) }.map(\.owner)).intersection(people)
+            return waiting.isEmpty ? nil : ("orders-\(race.turn)", waiting)
+        default:
+            let owner = race.chariot(faction).owner
+            guard people.contains(owner) else { return nil }
+            return ("\(decision)-\(race.turn)-\(faction.rawValue)-\(race.events.count)", [owner])
+        }
+    }
+
+    private func scheduleTimer() {
+        guard let seconds = rules.turnTimer, seconds > 0, let (key, _) = timedDecision() else { timer = nil; return }
+        if timer?.key == key { return }
+        timer = (key, Date().addingTimeInterval(Double(seconds)))
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            await self?.expire(key)
+        }
+    }
+
+    /// Restarts the timer after a server restart.
+    func resumeTimer() {
+        timer = nil
+        scheduleTimer()
+    }
+
+    private func expire(_ key: String) {
+        guard timer?.key == key, case .racing(var race) = phase, let (_, players) = timedDecision() else { return }
+        timer = nil
+        let late = members.filter { players.contains($0.id) }
+        for m in late {
+            let i = members.firstIndex(of: m)!
+            members[i].timeouts = (m.timeouts ?? 0) + 1
+            if members[i].timeouts! >= 2 { members[i].away = true }
+        }
+        let drivers = Dictionary(uniqueKeysWithValues: late.map { ($0.id, ($0.onTimeout ?? .book).driver) })
+        let bots = Dictionary(uniqueKeysWithValues: race.chariots.compactMap { c in drivers[c.owner].map { (c.faction, $0) } })
+        do {
+            // 11.3: a missed start or move forfeits the whole movement phase; orders and defences are one decision.
+            if let (f, decision) = race.nextDecision, decision == .start || decision == .move {
+                let turn = race.turn
+                while let (g, d) = race.nextDecision, g == f, d == .start || d == .move, race.turn == turn {
+                    try race.play(bots: bots, dice: &dice, limit: 1)
+                }
+            } else {
+                try race.play(bots: bots, dice: &dice, limit: 1)
+            }
+        } catch {
+            Logger(label: "circvs.timer").error("Room \(code): \(error)")
+        }
+        race.landFallingWrecks(dice: &dice)
+        playBots(&race)
+        undoable = []
+        phase = .racing(race)
+        changed()
+    }
+
     // MARK: Bots
 
     private func prepareBots(_ setup: inout RaceSetup) {
@@ -335,7 +433,9 @@ actor Room {
                 for c in race.chariots where c.owner == m.id { race.withdraw(c.faction) }
             }
         }
-        let drivers = Dictionary(uniqueKeysWithValues: members.compactMap { m in m.bot.map { (m.id, $0.driver) } })
+        let drivers = Dictionary(uniqueKeysWithValues: members.compactMap { m in
+            m.bot.map { (m.id, $0.driver) } ?? (m.away == true ? (m.id, (m.onTimeout ?? .book).driver) : nil)
+        })
         let bots = Dictionary(uniqueKeysWithValues: race.chariots.compactMap { c in drivers[c.owner].map { (c.faction, $0) } })
         guard !bots.isEmpty else { return }
         do {
@@ -436,7 +536,8 @@ actor Room {
     }
 
     func orders(_ speeds: [String: Int], strain: [String] = [], by player: PlayerID) throws -> RaceView {
-        try act { race in
+        present(player)
+        return try act { race in
             for (name, speed) in speeds {
                 guard let faction = Faction(rawValue: name) else { throw Abort(.badRequest, reason: "Unknown faction \(name)") }
                 try race.submitTurnSpeed(speed, for: faction, by: player, strain: strain.contains(name))
@@ -447,6 +548,7 @@ actor Room {
     }
 
     func begin(strain: Bool, boost: Bool, by player: PlayerID) throws -> RaceView {
+        present(player)
         let race = try race()
         try requireOwner(mover, player, race)
         return try act { race in
@@ -471,6 +573,7 @@ actor Room {
     }
 
     func commit(_ path: [MoveAction], by player: PlayerID) throws -> RaceView {
+        present(player)
         let before = try race()
         let faction = mover
         try requireOwner(faction, player, before)
@@ -501,6 +604,7 @@ actor Room {
     }
 
     func attack(_ request: AttackRequest, by player: PlayerID) throws -> RaceView {
+        present(player)
         let race = try race()
         try requireOwner(mover, player, race)
         return try act { race in
@@ -510,6 +614,7 @@ actor Room {
     }
 
     func weapon(_ request: WeaponRequest, by player: PlayerID) throws -> RaceView {
+        present(player)
         let race = try race()
         try requireOwner(mover, player, race)
         return try act { race in
@@ -519,6 +624,7 @@ actor Room {
     }
 
     func defend(_ request: DefendRequest, by player: PlayerID) throws -> RaceView {
+        present(player)
         let race = try race()
         try requireOwner(race.currentPhase?.pendingAttack?.defender ?? race.pendingWreckRam?.defender, player, race)
         return try act { race in
@@ -558,6 +664,7 @@ actor Room {
     func view(for player: PlayerID, since: Int?) -> RoomView {
         var view = RoomView(code: code, trackID: track.id, phase: .lobby, seats: seats, rules: rules, host: host, you: player,
                             members: members, version: version, rematch: rematch)
+        view.timerLeft = timer.map { max($0.deadline.timeIntervalSinceNow, 0) }
         switch phase {
         case .lobby:
             break
@@ -605,7 +712,9 @@ actor RoomRegistry {
         let stopped = try await directory?.stopped() ?? []
         for (code, data) in try await store.load(.room) where !stopped.contains(code) {
             guard let saved = try? JSONDecoder().decode(Room.Snapshot.self, from: data) else { continue }
-            await track(try Room(saved, store: store), host: saved.host)
+            let room = try Room(saved, store: store)
+            await room.resumeTimer()
+            await track(room, host: saved.host)
         }
         return rooms.count
     }

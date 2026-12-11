@@ -8,7 +8,7 @@ import { playDice, initDicePreview } from "./dice.js";
 import { renderHome, renderLobby, renderSetup, esc } from "./lobby.js";
 import { renderUserMenu } from "./account.js";
 import { replaySteps, replay } from "./rewind.js";
-import { initSettings } from "./settings.js";
+import { initSettings, settings } from "./settings.js";
 import { zoomable, phone } from "./zoom.js";
 import { initTabs } from "./tabs.js";
 import { announce } from "./alerts.js";
@@ -423,9 +423,32 @@ reportContext(() => ({ race: room?.code, version: room?.version }));
 
 const handlers = { onError: fail, onChange: () => loadRoom() };
 
+/// Rule 11 countdown for whoever the race waits on, and the way back for a player marked away.
+const turnTimer = document.getElementById("turn-timer");
+let timerEnds = null;
+setInterval(() => drawTimer(), 1000);
+function drawTimer() {
+  const over = room?.race?.stage?.kind === "over";
+  const mine = over ? null : room?.members.find((m) => m.id === me?.id);
+  const left = timerEnds == null ? null : Math.max(0, Math.ceil((timerEnds - Date.now()) / 1000));
+  turnTimer.hidden = left == null && !mine?.away;
+  turnTimer.querySelector(".left").textContent = mine?.away ? "You're away: decisions are made for you" : left == null ? "" : `⏱ ${left}s`;
+  turnTimer.classList.toggle("urgent", left != null && left <= 10);
+  turnTimer.querySelector(".back").hidden = !mine?.away;
+}
+turnTimer.querySelector(".back").addEventListener("click", () => api.back().then(() => loadRoom()).catch(fail));
+const syncOnTimeout = () => {
+  const mine = room?.members.find((m) => m.id === me?.id && !m.bot);
+  if (mine && room.phase !== "lobby" && (mine.onTimeout ?? "book") !== settings.onTimeout) api.onTimeout(settings.onTimeout).catch(() => {});
+};
+document.addEventListener("ontimeout", syncOnTimeout);
+
 async function loadRoom() {
   const fresh = await api.room(seen ?? undefined);
   room = fresh;
+  timerEnds = fresh.timerLeft == null ? null : Date.now() + fresh.timerLeft * 1000;
+  drawTimer();
+  syncOnTimeout();
   await useTrack(fresh.trackID);
   names = Object.fromEntries(fresh.members.map((m) => [m.id, m.name]));
   info.button.hidden = false;

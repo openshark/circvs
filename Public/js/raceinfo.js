@@ -1,4 +1,4 @@
-import { TEAMS, OPTIONALS } from "./hostsetup.js";
+import { TEAMS, OPTIONALS, TIMERS } from "./hostsetup.js";
 import { esc } from "./lobby.js";
 import { BOTS, WALK_AWAY } from "./bots.js";
 
@@ -18,6 +18,8 @@ export function raceInfo(track, room, names, me) {
       rules.optionals.map((k) => OPTIONALS[k]?.[1]).filter(Boolean).join("; ")) : ""}
     ${row("Teams", teams, teamsWhat)}
     ${room && rules.fillLanes ? row("Empty lanes", "Filled with bots", "a random preset in each lane the teams left empty") : ""}
+    ${room ? row("Turn timer (11)", rules.turnTimer ? (TIMERS[rules.turnTimer] ?? `${rules.turnTimer} s`) : "Off", rules.turnTimer
+      ? "for each Turn Speed, start, step and defence; then the player's chosen behaviour decides (Settings). Two in a row marks the player away, and their decisions are made at once" : "") : ""}
     ${room ? row("If a player leaves", (WALK_AWAY[rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[0], (WALK_AWAY[rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[1]) : ""}
     ${room ? row("Undo", rules.undo ? "Allowed" : "Off", rules.undo
       ? "the mover may take back steps that rolled no dice, until their move ends"
@@ -39,7 +41,7 @@ function players(room, me) {
   const inRace = room.members.some((m) => m.id === me?.id && !m.left);
   const live = room.phase !== "lobby";
   const line = (m) => {
-    const what = m.left ? `left · ${(BOTS[m.bot]?.[0] ?? "").toLowerCase()}` : m.bot ? "bot" : m.id === room.host ? "host" : "";
+    const what = m.away ? "away" : m.left ? `left · ${(BOTS[m.bot]?.[0] ?? "").toLowerCase()}` : m.bot ? "bot" : m.id === room.host ? "host" : "";
     const hand = live && isHost && !m.bot && m.id !== room.host
       ? ` <button type="button" data-hand-over="${esc(m.id)}" title="${esc((WALK_AWAY[room.rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[1])}">Hand over</button>` : "";
     return `<li>${esc(m.name)}${what ? ` <span class="hint">${esc(what)}</span>` : ""}${m.id === me?.id ? " · you" : ""}${hand}</li>`;
