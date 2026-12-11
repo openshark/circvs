@@ -399,7 +399,7 @@ details.result-card[open] { opacity: 1; }
 #rewind[hidden] { display: none; }
 #rewind button { padding: 0.1rem 0.45rem; }
 #rewind .where { min-width: 4.5em; text-align: center; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
-#rewind:not(.looking) [data-step="live"], #rewind:not(.looking) [data-step="1"] { display: none; }
+#rewind:not(.looking):not(.playing) [data-step="live"], #rewind:not(.looking) [data-step="1"] { display: none; }
 #rewind.looking [data-step="live"] { border-color: var(--label); color: var(--label); }
 #rewind.behind [data-step="live"]::after { content: " •"; color: #ff6b5b; }
 #settings { position: relative; margin-left: auto; font-size: 0.85rem; }

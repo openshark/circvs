@@ -154,7 +154,7 @@ function drawFrame(before, view, { events, dice }, fr) {
   const shown = resultCard(events.slice(fr.cardFrom, fr.to), fr.card, dice.slice(fr.cardFrom, fr.to), { acked: true });
   panel.innerHTML = `<div class="live-info">${shown}</div><div class="controls"><h2 class="faction-${fr.faction}"><span class="swatch"></span>${who(fr.faction)} moves</h2>
     <p class="hint">Turn ${fr.turn} · ${esc(nameOf(view, fr.faction))}</p>
-    <button type="button" data-skip>Skip to now</button> <span class="hint">or Esc</span></div>`;
+</div>`;
 }
 
 /// Your own decision with under this long on the clock cuts playback short.
@@ -162,6 +162,7 @@ const URGENT_MS = 10000;
 
 async function play(frames, draw) {
   const run = playback = { skip: false, wake: null };
+  rewindBar.classList.add("playing");
   for (const fr of frames) {
     if (run.skip || rewind) break;
     if (timerEnds != null && timerEnds - Date.now() < URGENT_MS && waitingOnMe(latest)[0]) break;
@@ -169,6 +170,7 @@ async function play(frames, draw) {
     await new Promise((resolve) => { run.wake = resolve; setTimeout(resolve, fr.hold); });
   }
   playback = null;
+  rewindBar.classList.remove("playing");
   return run.skip;
 }
 
@@ -188,7 +190,6 @@ function renderStack() {
 }
 
 panel.addEventListener("click", (e) => {
-  if (e.target.closest("[data-skip]")) skipPlayback();
   const id = e.target.closest?.("[data-ack]")?.dataset.ack;
   if (!id) return;
   acked.add(Number(id));
@@ -481,6 +482,7 @@ function showStep() {
 }
 
 async function step(dir) {
+  if (dir === "live" && !rewind && skipPlayback()) return;
   if (dir === "live") {
     rewind = null;
     rewindBar.classList.remove("looking", "behind");
