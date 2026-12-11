@@ -15,6 +15,7 @@ import { announce } from "./alerts.js";
 import { raceInfo } from "./raceinfo.js";
 import { report, reportContext } from "./report.js";
 import { setChariotNames, who } from "./names.js";
+import { revealBuilds, winnerScene } from "./scenes.js";
 
 initSettings(document.getElementById("settings"));
 initDicePreview(document.getElementById("settings"));
@@ -42,6 +43,8 @@ let latest = null;
 let me = null;
 let room = null;
 let names = {};
+/// Hot-seat races have no code, so scenes key off this instead.
+let demoRace = 0;
 
 const online = () => room != null;
 const ownerOf = (view, f) => view.chariots.find((c) => c.faction === f)?.owner;
@@ -327,6 +330,9 @@ async function refresh(view) {
     // Squares are a few pixels wide on a phone's whole-track view: too small to tap.
     if (phone.matches) zoom.follow(3);
   }
+  const key = room?.code ?? `demo${demoRace}`;
+  if (view.stage.kind === "over") winnerScene(view, key, view.standings.map((f) => view.chariots.find((c) => c.faction === f)));
+  else if (view.turn === 1 && view.stage.kind === "orders") revealBuilds(view, key, (c) => track.squares[c.team].lane);
 }
 
 const isCorner = (id) => track.segments.find((s) => s.id === track.squares[id].segment)?.kind === "corner";
@@ -481,6 +487,7 @@ try {
   if (path === "/demo") {
     newRace.addEventListener("click", () => {
       seen = null;
+      demoRace += 1;
       api.newRace().then(refresh).catch(fail);
     });
     info.button.hidden = false;
