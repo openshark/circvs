@@ -4,7 +4,7 @@ import { WALK_AWAY } from "./bots.js";
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const KEY = "circvs.presets";
 
-export const TIMERS = { 0: "Off", 120: "2 min", 45: "45 s", 15: "15 s" };
+export const TIMERS = { 0: "Off", 120: "2 min", 45: "45 s", 30: "30 s", 20: "20 s", 15: "15 s", 10: "10 s", 5: "5 s" };
 const DEFAULT_TIMER = 45;
 
 export const TEAMS = {
@@ -13,11 +13,16 @@ export const TEAMS = {
   equal: ["Equal teams", "the same number per player; spare lanes stay empty"],
 };
 
-const BUILT_IN = [
-  { name: "Duel", seats: 2, track: "oval", teams: "oneEach", undo: true },
-  { name: "Full field", seats: 8, track: "oval", teams: "byTheBook", undo: true },
-  { name: "Club night", seats: 4, track: "oval", teams: "equal", undo: false },
-];
+export const GAMES = {
+  basic: ["Basic", "Rules 1–10. A chariot that flips is out; no wrecks or runaways."],
+  advanced: ["Advanced", "Adds 12–17: wrecks, runaways, dragged drivers, critical injuries."],
+  all: ["Advanced + optionals", "Advanced with every optional rule (27): detailed chariots, weapons, weather and more."],
+};
+
+/// Rule 11 and the house options as the rulebook has them.
+const BOOK = { teams: "byTheBook", undo: false, fillLanes: false, turnTimer: 5, walkAway: "book" };
+
+const FIELDS = [["Duel", 2], ["Club", 4], ["Full field", 8]];
 
 // Presets live in this browser only until players have accounts.
 const saved = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? []; } catch { return []; } };
@@ -34,71 +39,132 @@ export const OPTIONALS = {
   voluntaryStraining: ["Strain on the order", "Write an S with the Turn Speed to strain that turn; no S, no voluntary strain (27.6)"],
 };
 
+export const gameOf = (r) => r.ruleset !== "advanced" ? "basic"
+  : (r.optionals ?? []).length === Object.keys(OPTIONALS).length ? "all" : "advanced";
+
 export function renderHostSetup(host, { onError }) {
   host.innerHTML = `<form id="create" class="host-setup">
-    <fieldset class="presets"><legend>Presets</legend><div class="preset-list"></div></fieldset>
+    <div class="games" role="radiogroup" aria-label="Game">${Object.entries(GAMES).map(([k, [name, what]]) =>
+      `<label class="game"><input type="radio" name="game" value="${k}"><b>${name}<i class="custom"></i></b><span>${what}</span></label>`).join("")}</div>
+    <label class="book-switch"><input type="checkbox" name="byTheBook" role="switch"><span class="switch" aria-hidden="true"></span>
+      <span><b>By the book</b><small class="book-what"></small></span></label>
     <fieldset><legend>Race</legend>
       <label>Players <select name="seats">${[2, 3, 4, 5, 6, 7, 8].map((n) => `<option>${n}</option>`).join("")}</select></label>
+      <span class="chips">${FIELDS.map(([name, n]) => `<button type="button" class="chip" data-seats="${n}">${name} ${n}</button>`).join("")}</span>
       <label>Track <select name="track"><option value="oval">Oval</option></select></label>
-      <label title="Advanced adds the rules from 11 on as they are built; see Race info in a race">Rules <select name="ruleset">
-        <option value="standard">Standard game</option><option value="advanced">Advanced game</option></select></label>
     </fieldset>
-    <fieldset class="optionals"><legend>Optional rules (27)</legend>
+    <details class="optionals" open><summary></summary><div class="row">
       ${Object.entries(OPTIONALS).map(([k, [name, what]]) => `<label title="${what}"><input type="checkbox" name="optional" value="${k}"> ${name}</label>`).join("")}
-    </fieldset>
-    <fieldset><legend>House options</legend>
-      <label>Teams <select name="teams">${Object.entries(TEAMS).map(([k, [name, what]]) =>
+    </div></details>
+    <details class="house"><summary></summary><div class="row">
+      <label class="lockable">Teams <select name="teams">${Object.entries(TEAMS).map(([k, [name, what]]) =>
         `<option value="${k}" title="${what}">${name}</option>`).join("")}</select></label>
-      <label title="Rule 11: time to write a Turn Speed, start a move, take each step or defend; then the player's chosen behaviour decides">Turn timer <select name="turnTimer">
+      <label class="timer" title="Rule 11: time to write a Turn Speed, start a move, take each step or defend; then the player's chosen behaviour decides">Turn timer <select name="turnTimer">
         ${Object.entries(TIMERS).map(([k, name]) => `<option value="${k}"${Number(k) === DEFAULT_TIMER ? " selected" : ""}>${name}</option>`).join("")}</select></label>
-      <label class="fill-lanes" title="Each lane the teams leave empty gets a bot of a random preset"><input type="checkbox" name="fillLanes"> Fill empty lanes with bots</label>
-      <label title="Players may take back steps that only moved their own chariot"><input type="checkbox" name="undo"> Allow undo</label>
-      <label>If a player leaves <select name="walkAway">${Object.entries(WALK_AWAY).map(([k, [name, what]]) =>
-        `<option value="${k}" title="${what}">${name}</option>`).join("")}</select></label>
+      <label class="lockable fill-lanes" title="Each lane the teams leave empty gets a bot of a random preset"><input type="checkbox" name="fillLanes"> Fill empty lanes with bots</label>
+      <label class="lockable" title="Players may take back steps that only moved their own chariot"><input type="checkbox" name="undo"> Allow undo</label>
+      <label class="lockable">If a player leaves <select name="walkAway">${Object.entries(WALK_AWAY).map(([k, [name, what]]) =>
+        `<option value="${k}" title="${what}"${k === "book" ? " hidden" : ""}>${name}</option>`).join("")}</select></label>
       <p class="hint teams-hint"></p>
-    </fieldset>
+    </div></details>
     <div class="actions"><button type="submit">Host a race</button>
-      <button type="button" class="save-preset">Save as preset</button></div></form>`;
+      <button type="button" class="save-preset">Save as preset</button></div>
+    <fieldset class="presets" hidden><legend>My presets</legend><div class="preset-list"></div></fieldset></form>`;
   const form = host.querySelector("#create");
+  const house = ["teams", "undo", "fillLanes", "walkAway"];
+  // The host's own house options, put back when By the book is switched off.
+  let own = null;
 
+  const houseValues = () => ({ teams: form.teams.value, undo: form.undo.checked, fillLanes: form.fillLanes.checked,
+    turnTimer: Number(form.turnTimer.value), walkAway: form.walkAway.value });
+  const setHouse = (h) => {
+    form.teams.value = h.teams;
+    form.undo.checked = h.undo;
+    form.fillLanes.checked = !!h.fillLanes;
+    form.turnTimer.value = String(h.turnTimer ?? DEFAULT_TIMER);
+    form.walkAway.value = h.walkAway ?? "bot";
+  };
   const read = () => {
-    const d = new FormData(form);
-    const ruleset = d.get("ruleset");
-    return { seats: Number(d.get("seats")), track: d.get("track"), ruleset, teams: d.get("teams"), undo: d.get("undo") === "on", walkAway: d.get("walkAway"), fillLanes: d.get("teams") !== "byTheBook" && d.get("fillLanes") === "on", turnTimer: Number(d.get("turnTimer")),
-      optionals: ruleset === "advanced" ? d.getAll("optional") : [] };
+    const game = form.game.value;
+    const h = houseValues();
+    return { seats: Number(form.seats.value), track: form.track.value, ruleset: game === "basic" ? "standard" : "advanced",
+      ...h, fillLanes: h.teams !== "byTheBook" && h.fillLanes, byTheBook: form.byTheBook.checked,
+      optionals: game === "basic" ? [] : [...form.querySelectorAll("[name=optional]:checked")].map((b) => b.value) };
+  };
+  const setBook = (on) => {
+    if (on && !own) { own = houseValues(); setHouse(BOOK); }
+    if (!on && own) { setHouse(own); own = null; }
+    form.byTheBook.checked = on;
   };
   const fill = (p) => {
     form.seats.value = String(p.seats);
     if ([...form.track.options].some((o) => o.value === p.track)) form.track.value = p.track;
-    form.teams.value = p.teams;
-    form.undo.checked = p.undo;
-    form.walkAway.value = p.walkAway ?? "bot";
-    form.fillLanes.checked = !!p.fillLanes;
-    form.turnTimer.value = String(p.turnTimer ?? DEFAULT_TIMER);
-    form.ruleset.value = p.ruleset ?? "standard";
+    own = null;
+    setHouse(p);
+    setBook(!!p.byTheBook);
+    if (p.byTheBook) form.turnTimer.value = String(p.turnTimer ?? BOOK.turnTimer);
+    form.game.value = gameOf(p);
     for (const box of form.querySelectorAll("[name=optional]")) box.checked = (p.optionals ?? []).includes(box.value);
     sync();
   };
-  const same = (a, b) => a.seats === b.seats && a.track === b.track && (a.ruleset ?? "standard") === (b.ruleset ?? "standard")
-    && a.teams === b.teams && a.undo === b.undo && (a.walkAway ?? "bot") === (b.walkAway ?? "bot") && !!a.fillLanes === !!b.fillLanes && (a.turnTimer ?? DEFAULT_TIMER) === (b.turnTimer ?? DEFAULT_TIMER) && [...(a.optionals ?? [])].sort().join() === [...(b.optionals ?? [])].sort().join();
+  const same = (a, b) => JSON.stringify(normal(a)) === JSON.stringify(normal(b));
+  const normal = (p) => ({ ...(p.byTheBook ? { ...p, ...BOOK, turnTimer: p.turnTimer ?? BOOK.turnTimer } : p), name: undefined, optionals: [...(p.optionals ?? [])].sort(),
+    walkAway: p.walkAway ?? "bot", turnTimer: p.turnTimer ?? DEFAULT_TIMER, fillLanes: !!p.fillLanes, byTheBook: !!p.byTheBook });
   const sync = () => {
     const now = read();
+    const game = gameOf(now);
+    const custom = now.ruleset === "advanced" && game === "advanced" && now.optionals.length > 0;
+    for (const card of form.querySelectorAll(".game")) {
+      const radio = card.querySelector("input");
+      card.classList.toggle("on", radio.checked);
+      card.querySelector(".custom").textContent = radio.checked && custom ? " (custom)" : "";
+    }
+    const optionals = form.querySelector(".optionals");
+    optionals.hidden = now.ruleset !== "advanced";
+    optionals.querySelector("summary").textContent = `Optional rules (27) · ${now.optionals.length === 0 ? "none"
+      : now.optionals.length === Object.keys(OPTIONALS).length ? `all ${now.optionals.length}` : `${now.optionals.length} of ${Object.keys(OPTIONALS).length}`}`;
+    const book = now.byTheBook;
+    form.querySelector(".book-switch").classList.toggle("on", book);
+    form.querySelector(".book-what").textContent = book
+      ? `${TIMERS[now.turnTimer]} to write a Turn Speed, start a move or take each step (the book says 5 s; pick the pace below); time out and the book decides (11.3–11.7). Steps are final (11.2). No plotting ahead (11.4). Other house options follow the book.`
+      : "Exact rule timing and penalties. No undo, no plotting ahead.";
+    form.turnTimer.querySelector('[value="0"]').hidden = book;
+    for (const name of house) form[name].disabled = book;
+    for (const label of form.querySelectorAll(".lockable")) label.classList.toggle("locked", book);
+    const opt = form.walkAway.querySelector('[value="book"]');
+    opt.hidden = !book;
+    form.querySelector(".house summary").textContent = `House options · ${book ? `by the book · ${TIMERS[now.turnTimer]} timer` : [TEAMS[now.teams][0].toLowerCase(),
+      now.turnTimer ? `${TIMERS[now.turnTimer] ?? `${now.turnTimer} s`} timer` : "no timer", now.undo ? "undo" : "no undo"].join(" · ")}`;
     form.querySelector(".teams-hint").textContent = `Teams: ${TEAMS[now.teams][1]}.`;
-    form.querySelector(".optionals").hidden = now.ruleset !== "advanced";
     form.querySelector(".fill-lanes").hidden = now.teams === "byTheBook";
+    for (const c of form.querySelectorAll(".chip")) c.classList.toggle("on", Number(c.dataset.seats) === now.seats);
     for (const b of form.querySelectorAll(".preset-list .preset")) b.classList.toggle("on", same(JSON.parse(b.dataset.preset), now));
   };
   const drawPresets = () => {
     const mine = saved();
-    form.querySelector(".preset-list").innerHTML = [...BUILT_IN.map((p) => [p, false]), ...mine.map((p) => [p, true])]
-      .map(([p, own]) => `<span class="preset-item"><button type="button" class="preset" data-preset='${esc(JSON.stringify(p))}'
-        title="${p.seats} players · ${p.ruleset === "advanced" ? "Advanced" : "Standard"} · ${TEAMS[p.teams][0]} · undo ${p.undo ? "on" : "off"}">${esc(p.name)}</button>${own
-        ? `<button type="button" class="drop" data-name="${esc(p.name)}" title="Delete this preset" aria-label="Delete preset ${esc(p.name)}">×</button>` : ""}</span>`)
+    form.querySelector(".presets").hidden = !mine.length;
+    form.querySelector(".preset-list").innerHTML = mine
+      .map((p) => `<span class="preset-item"><button type="button" class="preset" data-preset='${esc(JSON.stringify(p))}'
+        title="${p.seats} players · ${GAMES[gameOf(p)][0]}${p.byTheBook ? " · by the book" : ` · ${TEAMS[p.teams][0]} · undo ${p.undo ? "on" : "off"}`}">${esc(p.name)}</button><button type="button" class="drop" data-name="${esc(p.name)}" title="Delete this preset" aria-label="Delete preset ${esc(p.name)}">×</button></span>`)
       .join("");
     sync();
   };
 
-  form.addEventListener("change", sync);
+  form.addEventListener("change", (e) => {
+    if (e.target.name === "game") {
+      const all = e.target.value === "all";
+      for (const box of form.querySelectorAll("[name=optional]")) box.checked = all;
+    }
+    if (e.target.name === "optional") form.game.value = gameOf(read());
+    if (e.target.name === "byTheBook") setBook(e.target.checked);
+    sync();
+  });
+  form.querySelector(".chips").addEventListener("click", (e) => {
+    const chip = e.target.closest(".chip");
+    if (!chip) return;
+    form.seats.value = chip.dataset.seats;
+    sync();
+  });
   form.querySelector(".preset-list").addEventListener("click", (e) => {
     const drop = e.target.closest(".drop");
     if (drop) { store(saved().filter((p) => p.name !== drop.dataset.name)); drawPresets(); return; }
@@ -108,7 +174,6 @@ export function renderHostSetup(host, { onError }) {
   form.querySelector(".save-preset").addEventListener("click", () => {
     const name = prompt("Name this preset")?.trim().slice(0, 24);
     if (!name) return;
-    if (BUILT_IN.some((p) => p.name === name)) { alert("That name is taken by a built-in preset."); return; }
     store([...saved().filter((p) => p.name !== name), { name, ...read() }]);
     drawPresets();
   });
@@ -120,7 +185,7 @@ export function renderHostSetup(host, { onError }) {
     } catch (err) { onError(err); }
   });
 
-  fill(saved()[0] ?? BUILT_IN[0]);
+  fill(saved()[0] ?? { seats: 2, track: "oval", ruleset: "standard", teams: "oneEach", undo: true });
   drawPresets();
   api.tracks().then((tracks) => {
     const keep = form.track.value;

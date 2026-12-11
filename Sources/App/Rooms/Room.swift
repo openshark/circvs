@@ -27,12 +27,15 @@ struct Member: Content, Hashable {
 /// Issue 45: what drives the chariots of a player who leaves mid-race.
 enum WalkAway: String, Content, CaseIterable {
     case bot, hold, coast, retire
+    /// 11.3, 11.7: the leaver misses every countdown.
+    case book
 
     var stand: BotKind {
         switch self {
         case .bot: .steady
         case .coast: .coasting
         case .hold, .retire: .holding
+        case .book: .book
         }
     }
 }
@@ -67,9 +70,13 @@ struct RaceRules: Content, Equatable {
     var fillLanes = false
     /// Rule 11 seconds per decision; nil is off.
     var turnTimer: Int?
+    /// Strict play: the house options are fixed to the rulebook, steps are final (11.2) and there is no plotting ahead (11.4).
+    var byTheBook = false
+
+    static let bookSeconds = 5
 
     init(undo: Bool = true, teams: TeamShare = .byTheBook, ruleset: Ruleset = .standard, optionals: Set<OptionalRule> = [],
-         walkAway: WalkAway = .bot, fillLanes: Bool = false, turnTimer: Int? = nil) {
+         walkAway: WalkAway = .bot, fillLanes: Bool = false, turnTimer: Int? = nil, byTheBook: Bool = false) {
         self.fillLanes = fillLanes
         self.turnTimer = turnTimer
         self.undo = undo
@@ -77,6 +84,15 @@ struct RaceRules: Content, Equatable {
         self.ruleset = ruleset
         self.optionals = ruleset == .advanced ? optionals : []
         self.walkAway = walkAway
+        self.byTheBook = byTheBook
+        if byTheBook {
+            self.undo = false
+            self.teams = .byTheBook
+            self.fillLanes = false
+            self.walkAway = .book
+            // The rulebook's 5 s, unless the host sets another pace for online play.
+            self.turnTimer = turnTimer ?? Self.bookSeconds
+        }
     }
 
     // Saves from before the ruleset existed are Standard games.
@@ -89,6 +105,7 @@ struct RaceRules: Content, Equatable {
         walkAway = try c.decodeIfPresent(WalkAway.self, forKey: .walkAway) ?? .bot
         fillLanes = try c.decodeIfPresent(Bool.self, forKey: .fillLanes) ?? false
         turnTimer = try c.decodeIfPresent(Int.self, forKey: .turnTimer)
+        byTheBook = try c.decodeIfPresent(Bool.self, forKey: .byTheBook) ?? false
     }
 }
 
@@ -360,6 +377,9 @@ actor Room {
         guard case .racing(let race) = phase, let (faction, decision) = race.nextDecision else { return nil }
         let people = Set(members.filter { $0.bot == nil && $0.away != true }.map(\.id))
         switch decision {
+        case .defend where rules.byTheBook:
+            // 11.5: no time limit on attacks and chart checks.
+            return nil
         case .orders:
             let waiting = Set(race.chariots.filter { race.awaitingOrders.contains($0.faction) }.map(\.owner)).intersection(people)
             return waiting.isEmpty ? nil : ("orders-\(race.turn)", waiting)
@@ -386,6 +406,11 @@ actor Room {
         scheduleTimer()
     }
 
+    /// By the book, a player's own timeout choice gives way to the 11.3 and 11.7 penalties.
+    private func timeoutDriver(_ m: Member) -> any BotDriver {
+        (rules.byTheBook ? .book : m.onTimeout ?? .book).driver
+    }
+
     private func expire(_ key: String) {
         guard timer?.key == key, case .racing(var race) = phase, let (_, players) = timedDecision() else { return }
         timer = nil
@@ -395,7 +420,7 @@ actor Room {
             members[i].timeouts = (m.timeouts ?? 0) + 1
             if members[i].timeouts! >= 2 { members[i].away = true }
         }
-        let drivers = Dictionary(uniqueKeysWithValues: late.map { ($0.id, ($0.onTimeout ?? .book).driver) })
+        let drivers = Dictionary(uniqueKeysWithValues: late.map { ($0.id, timeoutDriver($0)) })
         let bots = Dictionary(uniqueKeysWithValues: race.chariots.compactMap { c in drivers[c.owner].map { (c.faction, $0) } })
         do {
             // 11.3: a missed start or move forfeits the whole movement phase; orders and defences are one decision.
@@ -442,7 +467,7 @@ actor Room {
             }
         }
         let drivers = Dictionary(uniqueKeysWithValues: members.compactMap { m in
-            m.bot.map { (m.id, $0.driver) } ?? (m.away == true ? (m.id, (m.onTimeout ?? .book).driver) : nil)
+            m.bot.map { (m.id, $0.driver) } ?? (m.away == true ? (m.id, timeoutDriver(m)) : nil)
         })
         let bots = Dictionary(uniqueKeysWithValues: race.chariots.compactMap { c in drivers[c.owner].map { (c.faction, $0) } })
         guard !bots.isEmpty else { return }
@@ -566,12 +591,14 @@ actor Room {
     }
 
     func preview(_ path: [MoveAction], by player: PlayerID) throws -> RaceView {
+        try forbidPlotting()
         let race = try race()
         try requireOwner(mover, player, race)
         return RaceView(try race.preview(path), since: race.events.count)
     }
 
     func route(from path: [MoveAction], to square: SquareID, by player: PlayerID) throws -> RouteResponse {
+        try forbidPlotting()
         let race = try race()
         try requireOwner(mover, player, race)
         guard let extra = try race.preview(path).route(to: square) else {
@@ -580,7 +607,13 @@ actor Room {
         return RouteResponse(path: path + extra)
     }
 
+    /// 11.4: no counting squares ahead of the move.
+    private func forbidPlotting() throws {
+        if rules.byTheBook { throw Abort(.forbidden, reason: "By the book: no plotting ahead (11.4)") }
+    }
+
     func commit(_ path: [MoveAction], by player: PlayerID) throws -> RaceView {
+        if rules.byTheBook, path.count > 1 { throw Abort(.forbidden, reason: "By the book: one step at a time (11.2)") }
         present(player)
         let before = try race()
         let faction = mover
