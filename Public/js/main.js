@@ -116,7 +116,16 @@ function playbackFrames(before, view, { events, dice }) {
 function drawFrame(before, view, { events, dice }, fr) {
   const ranks = raceRanks(view);
   const lineUp = Object.fromEntries(before.chariots.map((c) => [c.faction, { team: c.team, car: c.car }]));
-  const { at, trails, clashes } = replay(lineUp, events, fr.from, fr.to);
+  // Trails cover the whole game turn, as the live board's do: carry the earlier ones unless a new turn began.
+  const turnAt = events.slice(0, fr.to).findLastIndex((e) => e.turnStarted);
+  const { at, trails: fresh, clashes: newClashes } = replay(lineUp, events, turnAt + 1, fr.to);
+  const carried = turnAt < 0 ? before.trails ?? [] : [];
+  const trails = [...carried.filter((t) => !fresh.some((x) => x.faction === t.faction)),
+    ...fresh.map((t) => {
+      const old = carried.find((x) => x.faction === t.faction)?.squares ?? [];
+      return { faction: t.faction, squares: old.at(-1) === t.squares[0] ? [...old, ...t.squares.slice(1)] : t.squares };
+    })];
+  const clashes = [...(turnAt < 0 ? before.clashes ?? [] : []), ...newClashes];
   const chariots = before.chariots.map((c) => ({ ...c, team: at[c.faction].team, car: at[c.faction].car,
     status: c.status === "racing" ? at[c.faction].status : c.status, active: c.faction === fr.faction }));
   drawChariots(board, track, chariots);
