@@ -4,7 +4,7 @@ import { WALK_AWAY } from "./bots.js";
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const KEY = "circvs.presets";
 
-export const TIMERS = { 0: "Off", 120: "2 min", 45: "45 s", 15: "15 s", 5: "5 s" };
+export const TIMERS = { 0: "Off", 120: "2 min", 45: "45 s", 30: "30 s", 20: "20 s", 15: "15 s", 10: "10 s", 5: "5 s" };
 const DEFAULT_TIMER = 45;
 
 export const TEAMS = {
@@ -59,7 +59,7 @@ export function renderHostSetup(host, { onError }) {
     <details class="house"><summary></summary><div class="row">
       <label class="lockable">Teams <select name="teams">${Object.entries(TEAMS).map(([k, [name, what]]) =>
         `<option value="${k}" title="${what}">${name}</option>`).join("")}</select></label>
-      <label class="lockable" title="Rule 11: time to write a Turn Speed, start a move, take each step or defend; then the player's chosen behaviour decides">Turn timer <select name="turnTimer">
+      <label class="timer" title="Rule 11: time to write a Turn Speed, start a move, take each step or defend; then the player's chosen behaviour decides">Turn timer <select name="turnTimer">
         ${Object.entries(TIMERS).map(([k, name]) => `<option value="${k}"${Number(k) === DEFAULT_TIMER ? " selected" : ""}>${name}</option>`).join("")}</select></label>
       <label class="lockable fill-lanes" title="Each lane the teams leave empty gets a bot of a random preset"><input type="checkbox" name="fillLanes"> Fill empty lanes with bots</label>
       <label class="lockable" title="Players may take back steps that only moved their own chariot"><input type="checkbox" name="undo"> Allow undo</label>
@@ -71,7 +71,7 @@ export function renderHostSetup(host, { onError }) {
       <button type="button" class="save-preset">Save as preset</button></div>
     <fieldset class="presets" hidden><legend>My presets</legend><div class="preset-list"></div></fieldset></form>`;
   const form = host.querySelector("#create");
-  const house = ["teams", "undo", "fillLanes", "turnTimer", "walkAway"];
+  const house = ["teams", "undo", "fillLanes", "walkAway"];
   // The host's own house options, put back when By the book is switched off.
   let own = null;
 
@@ -102,12 +102,13 @@ export function renderHostSetup(host, { onError }) {
     own = null;
     setHouse(p);
     setBook(!!p.byTheBook);
+    if (p.byTheBook) form.turnTimer.value = String(p.turnTimer ?? BOOK.turnTimer);
     form.game.value = gameOf(p);
     for (const box of form.querySelectorAll("[name=optional]")) box.checked = (p.optionals ?? []).includes(box.value);
     sync();
   };
   const same = (a, b) => JSON.stringify(normal(a)) === JSON.stringify(normal(b));
-  const normal = (p) => ({ ...(p.byTheBook ? { ...p, ...BOOK } : p), name: undefined, optionals: [...(p.optionals ?? [])].sort(),
+  const normal = (p) => ({ ...(p.byTheBook ? { ...p, ...BOOK, turnTimer: p.turnTimer ?? BOOK.turnTimer } : p), name: undefined, optionals: [...(p.optionals ?? [])].sort(),
     walkAway: p.walkAway ?? "bot", turnTimer: p.turnTimer ?? DEFAULT_TIMER, fillLanes: !!p.fillLanes, byTheBook: !!p.byTheBook });
   const sync = () => {
     const now = read();
@@ -125,13 +126,14 @@ export function renderHostSetup(host, { onError }) {
     const book = now.byTheBook;
     form.querySelector(".book-switch").classList.toggle("on", book);
     form.querySelector(".book-what").textContent = book
-      ? "5 s to write a Turn Speed, start a move or take each step; time out and the book decides (11.3–11.7). Steps are final (11.2). No plotting ahead (11.4). House options follow the book."
+      ? `${TIMERS[now.turnTimer]} to write a Turn Speed, start a move or take each step (the book says 5 s; pick the pace below); time out and the book decides (11.3–11.7). Steps are final (11.2). No plotting ahead (11.4). Other house options follow the book.`
       : "Exact rule timing and penalties. No undo, no plotting ahead.";
+    form.turnTimer.querySelector('[value="0"]').hidden = book;
     for (const name of house) form[name].disabled = book;
     for (const label of form.querySelectorAll(".lockable")) label.classList.toggle("locked", book);
     const opt = form.walkAway.querySelector('[value="book"]');
     opt.hidden = !book;
-    form.querySelector(".house summary").textContent = `House options · ${book ? "by the book" : [TEAMS[now.teams][0].toLowerCase(),
+    form.querySelector(".house summary").textContent = `House options · ${book ? `by the book · ${TIMERS[now.turnTimer]} timer` : [TEAMS[now.teams][0].toLowerCase(),
       now.turnTimer ? `${TIMERS[now.turnTimer] ?? `${now.turnTimer} s`} timer` : "no timer", now.undo ? "undo" : "no undo"].join(" · ")}`;
     form.querySelector(".teams-hint").textContent = `Teams: ${TEAMS[now.teams][1]}.`;
     form.querySelector(".fill-lanes").hidden = now.teams === "byTheBook";

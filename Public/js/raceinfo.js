@@ -16,7 +16,7 @@ export function raceInfo(track, room, names, me) {
       : row("Ruleset", "Standard Game", "rules 1–10")}
     ${(rules.optionals ?? []).length ? row("Optional rules", rules.optionals.map((k) => OPTIONALS[k]?.[0] ?? k).join(", "),
       rules.optionals.map((k) => OPTIONALS[k]?.[1]).filter(Boolean).join("; ")) : ""}
-    ${rules.byTheBook ? row("Play", "By the book", "5 s countdowns with the book's penalties (11.3, 11.6, 11.7), no limit on defences (11.5); steps are final (11.2) and moves can't be plotted ahead (11.4)") : ""}
+    ${rules.byTheBook ? row("Play", "By the book", "countdowns (the turn timer below; the book says 5 s) with the book's penalties (11.3, 11.6, 11.7), no limit on defences (11.5); steps are final (11.2) and moves can't be plotted ahead (11.4)") : ""}
     ${row("Teams", teams, teamsWhat)}
     ${room && rules.fillLanes ? row("Empty lanes", "Filled with bots", "a random preset in each lane the teams left empty") : ""}
     ${room ? row("Turn timer (11)", rules.turnTimer ? (TIMERS[rules.turnTimer] ?? `${rules.turnTimer} s`) : "Off", rules.turnTimer

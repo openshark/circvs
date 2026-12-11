@@ -90,7 +90,8 @@ struct RaceRules: Content, Equatable {
             self.teams = .byTheBook
             self.fillLanes = false
             self.walkAway = .book
-            self.turnTimer = Self.bookSeconds
+            // The rulebook's 5 s, unless the host sets another pace for online play.
+            self.turnTimer = turnTimer ?? Self.bookSeconds
         }
     }
 

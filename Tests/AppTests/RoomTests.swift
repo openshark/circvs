@@ -286,7 +286,9 @@ struct Empty: Encodable {}
             let ann = Client(app), bo = Client(app)
             let asked = CreateRoomRequest(seats: 2, undo: true, teams: .oneEach, walkAway: .bot, fillLanes: true, turnTimer: 45, byTheBook: true)
             let room = try #require(try await ann.call(.POST, "api/rooms", asked))
-            #expect(room.rules == RaceRules(undo: false, teams: .byTheBook, walkAway: .book, turnTimer: 5, byTheBook: true))
+            #expect(room.rules == RaceRules(undo: false, teams: .byTheBook, walkAway: .book, turnTimer: 45, byTheBook: true))
+            let paced = try #require(try await Client(app).call(.POST, "api/rooms", CreateRoomRequest(seats: 2, byTheBook: true)))
+            #expect(paced.rules.turnTimer == 5)
             let base = "api/rooms/\(room.code)"
             try await bo.call(.POST, "\(base)/join", Empty())
             let setup = try #require(try await ann.call(.POST, "\(base)/start", Empty())?.setup)
