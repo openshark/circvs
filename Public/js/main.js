@@ -4,10 +4,10 @@ import { drawChariots, drawWrecks, drawCombat, drawHistory, drawLapMarkers, rend
 import { MovePlotter } from "./plotter.js";
 import { resultCard, attackLine, loadTables, allCharts } from "./events.js";
 import { raceLog } from "./racelog.js";
-import { playDice, initDicePreview } from "./dice.js";
+import { playDice, initDicePreview, markPlayed } from "./dice.js";
 import { renderHome, renderLobby, renderSetup, esc } from "./lobby.js";
 import { renderUserMenu } from "./account.js";
-import { replaySteps, replay } from "./rewind.js";
+import { replaySteps, replay, PLACED } from "./rewind.js";
 import { initSettings, settings } from "./settings.js";
 import { zoomable, phone } from "./zoom.js";
 import { initTabs } from "./tabs.js";
@@ -40,6 +40,10 @@ const acked = new Set();
 /// Set while looking back: the full log, its steps and the one on the board.
 let rewind = null;
 let latest = null;
+/// The view the board last showed in full: where playback starts from.
+let drawn = null;
+/// Set while other chariots' moves play back; Skip or Esc ends it.
+let playback = null;
 let me = null;
 let room = null;
 let names = {};
@@ -74,6 +78,76 @@ function takeNewEvents(view) {
     stack.push({ id: ++cards, events: fresh, dice: view.dice.slice(from) });
   }
   card = renderStack();
+  return { events: fresh, dice: view.dice.slice(from), id: cards };
+}
+
+const placedBy = (events) => events.map((e) => Object.entries(e)[0]).find(([k]) => PLACED.includes(k))?.[1]._0;
+
+/// Frames for other people's moves in `fresh`: one per mover, or one per step and roll.
+function playbackFrames(before, view, { events, dice }) {
+  if (settings.playback === "instant" || !before || !events.length) return [];
+  const base = view.eventCount - events.length;
+  const rolled = (i) => dice[i]?.length > 0;
+  const frames = [];
+  let from = 0, turn = before.turn;
+  events.forEach((e, i) => {
+    if (e.turnStarted) turn = e.turnStarted.turn;
+    if (!e.phaseEnded && i < events.length - 1) return;
+    const to = i + 1, segment = events.slice(from, to);
+    const f = e.phaseEnded?._0 ?? placedBy(segment);
+    const rolls = segment.some((_, j) => rolled(from + j));
+    if (f && !mine(view, f) && (placedBy(segment) || rolls)) {
+      if (settings.playback === "steps") {
+        let cardFrom = from;
+        for (let j = from; j < to; j++) {
+          const moved = PLACED.includes(Object.keys(events[j])[0]);
+          if (rolled(j)) cardFrom = j;
+          if (moved || rolled(j)) frames.push({ from, to: j + 1, cardFrom, card: `pb${base + cardFrom}`, faction: f, turn, hold: rolled(j) ? 1300 : 250 });
+        }
+      } else {
+        frames.push({ from, to, cardFrom: from, card: `pb${base + from}`, faction: f, turn, hold: rolls ? 2000 : 1100 });
+      }
+    }
+    from = to;
+  });
+  return frames;
+}
+
+function drawFrame(before, view, { events, dice }, fr) {
+  const lineUp = Object.fromEntries(before.chariots.map((c) => [c.faction, { team: c.team, car: c.car }]));
+  const { at, trails, clashes } = replay(lineUp, events, fr.from, fr.to);
+  const chariots = before.chariots.map((c) => ({ ...c, team: at[c.faction].team, car: at[c.faction].car,
+    status: c.status === "racing" ? at[c.faction].status : c.status, active: c.faction === fr.faction }));
+  drawChariots(board, track, chariots);
+  drawHistory(board, track, trails, clashes);
+  drawCombat(board, track, null, chariots);
+  for (const row of roster.querySelectorAll("tr")) row.classList.toggle("active", row.classList.contains(`faction-${fr.faction}`));
+  const shown = resultCard(events.slice(fr.cardFrom, fr.to), fr.card, dice.slice(fr.cardFrom, fr.to), { acked: true });
+  panel.innerHTML = `<div class="live-info">${shown}</div><div class="controls"><h2 class="faction-${fr.faction}"><span class="swatch"></span>${who(fr.faction)} moves</h2>
+    <p class="hint">Turn ${fr.turn} · ${esc(nameOf(view, fr.faction))}</p>
+    <button type="button" data-skip>Skip to now</button> <span class="hint">or Esc</span></div>`;
+}
+
+/// Your own decision with under this long on the clock cuts playback short.
+const URGENT_MS = 10000;
+
+async function play(frames, draw) {
+  const run = playback = { skip: false, wake: null };
+  for (const fr of frames) {
+    if (run.skip || rewind) break;
+    if (timerEnds != null && timerEnds - Date.now() < URGENT_MS && waitingOnMe(latest)[0]) break;
+    draw(fr);
+    await new Promise((resolve) => { run.wake = resolve; setTimeout(resolve, fr.hold); });
+  }
+  playback = null;
+  return run.skip;
+}
+
+function skipPlayback() {
+  if (!playback) return false;
+  playback.skip = true;
+  playback.wake?.();
+  return true;
 }
 
 /// Newest card with something to show stays open; older ones collapse.
@@ -85,6 +159,7 @@ function renderStack() {
 }
 
 panel.addEventListener("click", (e) => {
+  if (e.target.closest("[data-skip]")) skipPlayback();
   const id = e.target.closest?.("[data-ack]")?.dataset.ack;
   if (!id) return;
   acked.add(Number(id));
@@ -297,7 +372,7 @@ async function useTrack(id) {
   zoom.reset();
 }
 
-async function refresh(view) {
+async function refresh(view, instant = false) {
   view ??= await api.race();
   setChariotNames(view.chariots, names);
   await useTrack(view.trackID);
@@ -311,9 +386,22 @@ async function refresh(view) {
     rewindBar.classList.add("behind");
     return;
   }
+  if (playback) return;
   plotter?.stop();
   plotter = null;
-  takeNewEvents(view);
+  const fresh = takeNewEvents(view);
+  const frames = instant ? [] : playbackFrames(drawn, view, fresh);
+  if (frames.length) {
+    const before = drawn;
+    const skipped = await play(frames, (fr) => drawFrame(before, view, fresh, fr));
+    markPlayed(fresh.id);
+    if (rewind) return;
+    if (latest !== view) {
+      drawn = view;
+      return refresh(latest, skipped);
+    }
+  }
+  drawn = view;
   if (!chartsPanel.hidden) showCharts(true);
   if (!info.el.hidden) info.show(true);
   show(view);
@@ -359,20 +447,21 @@ async function step(dir) {
     rewind = null;
     rewindBar.classList.remove("looking", "behind");
     rewindBar.querySelector(".where").textContent = "";
-    return refresh(latest ?? undefined);
+    return refresh(latest ?? undefined, true);
   }
   if (!rewind) {
-    if (dir > 0) return;
+    if (dir !== "start" && dir > 0) return;
+    skipPlayback();
     const view = (await api.room(0)).race;
     if (!Object.keys(view.lineUp ?? {}).length) return fail(new Error("This race started before looking back was added."));
     const steps = replaySteps(view.events);
     const last = steps.at(-1)?.faction ? steps.length - 1 : steps.length - 2;
     if (last < 0) return;
-    rewind = { view, steps, i: last };
+    rewind = { view, steps, i: dir === "start" ? 0 : last };
     rewindBar.classList.add("looking");
     return showStep();
   }
-  const i = rewind.i + dir;
+  const i = dir === "start" ? 0 : rewind.i + dir;
   if (i < 0) return;
   if (i >= rewind.steps.length || (i === rewind.steps.length - 1 && !rewind.steps[i].faction)) return step("live");
   rewind.i = i;
@@ -381,7 +470,7 @@ async function step(dir) {
 
 rewindBar.addEventListener("click", (e) => {
   const dir = e.target.closest("[data-step]")?.dataset.step;
-  if (dir) step(dir === "live" ? "live" : Number(dir)).catch(fail);
+  if (dir) step(["live", "start"].includes(dir) ? dir : Number(dir)).catch(fail);
 });
 
 /// Side drawers share the right edge, so opening one closes the other.
@@ -422,6 +511,7 @@ info.el.addEventListener("click", async (e) => {
 const showCharts = charts.show;
 const chartsPanel = charts.el;
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && skipPlayback()) return;
   if (e.key === "Escape") for (const d of drawers) if (!d.el.hidden) d.show(false);
 });
 
