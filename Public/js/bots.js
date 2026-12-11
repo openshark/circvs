@@ -1,8 +1,8 @@
 export const BOTS = {
-  steady: ["Steady", "Keeps to corner safe speeds and its lane. Never whips or attacks."],
-  brawler: ["Brawler", "Heavy car. Safe speeds, and attacks anyone it draws level with."],
-  veteran: ["Veteran", "Whips on the straights, rams horses on the straights and lashes drivers in the corners."],
-  daredevil: ["Daredevil", "Flat out in a straight line, whipping every turn."],
+  steady: ["Steady", "Light car, keeps to corner safe speeds and its lane. Never whips or attacks."],
+  brawler: ["Brawler", "Heavy car, keeps to safe speeds and its lane, and attacks anyone it draws level with."],
+  veteran: ["Veteran", "Light car, whips and takes corners up to 2 over the safe speed. Rams horses on the straights and lashes drivers in the corners."],
+  daredevil: ["Daredevil", "Light car, flat out and whipping, and takes corners up to 3 over the safe speed."],
   holding: ["Holding speed", "Repeats its last Turn Speed in its lane."],
   coasting: ["Coasting", "Slows each turn and stays in its lane."],
 };

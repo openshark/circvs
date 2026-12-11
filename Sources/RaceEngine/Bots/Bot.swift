@@ -38,10 +38,10 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
 
     public var summary: String {
         switch self {
-        case .steady: "Keeps to corner safe speeds and its lane. Never whips or attacks."
-        case .brawler: "Heavy car. Safe speeds, and attacks anyone it draws level with."
-        case .veteran: "Whips on the straights, rams horses on the straights and lashes drivers in the corners."
-        case .daredevil: "Flat out in a straight line, whipping every turn. Corners are someone else's problem."
+        case .steady: "Light car, keeps to corner safe speeds and its lane. Never whips or attacks."
+        case .brawler: "Heavy car, keeps to safe speeds and its lane, and attacks anyone it draws level with."
+        case .veteran: "Light car, whips and takes corners up to 2 over the safe speed. Rams horses on the straights and lashes drivers in the corners."
+        case .daredevil: "Light car, flat out and whipping, and takes corners up to 3 over the safe speed."
         case .holding: "Repeats its last Turn Speed in its lane."
         case .coasting: "Slows each turn and stays in its lane."
         case .book: "Repeats the last Turn Speed and drives straight ahead with no attacks; defences go uncontested."
@@ -50,13 +50,13 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
 
     public var driver: any BotDriver {
         switch self {
-        case .steady: StyleBot(car: .normal, lane: 2)
-        case .brawler: StyleBot(car: .heavy, lane: 2, attacks: .any)
-        case .veteran: StyleBot(car: .normal, lane: 2, whip: .straights, attacks: .tactical)
-        case .daredevil: StyleBot(car: .light, lane: nil, whip: .always, corners: false)
+        case .steady: StyleBot(car: .light, lane: nil)
+        case .brawler: StyleBot(car: .heavy, lane: nil, attacks: .any)
+        case .veteran: StyleBot(car: .light, lane: nil, whip: .always, attacks: .tactical, risk: 2)
+        case .daredevil: StyleBot(car: .light, lane: nil, whip: .always, risk: 3)
         case .holding: StyleBot(car: .normal, lane: nil, speed: .hold)
         case .coasting: StyleBot(car: .normal, lane: nil, speed: .coast)
-        case .book: StyleBot(car: .normal, lane: nil, corners: false, speed: .hold, contest: false)
+        case .book: StyleBot(car: .normal, lane: nil, risk: nil, speed: .hold, contest: false)
         }
     }
 }
@@ -72,8 +72,8 @@ public struct StyleBot: BotDriver {
     var lane: Int?
     var whip = Whip.never
     var attacks = Attacks.never
-    /// Keep to corner safe speeds.
-    var corners = true
+    /// Corner strain points it accepts over the safe speed; nil takes any.
+    var risk: Int? = 0
     var speed = Speed.fast
     /// False holds against every attack (no contest).
     var contest = true
@@ -100,7 +100,7 @@ public struct StyleBot: BotDriver {
         case .coast: wanted = max(c.lastSpeed - 2, 2)
         }
         var s = min(wanted, top)
-        if corners { while s > 0, !race.isSafe(c.team, at: s, ahead: s) { s -= 1 } }
+        if let risk { while s > 0, !race.isSafe(c.team, at: s - risk, ahead: s) { s -= 1 } }
         return (s, wantsWhip(race, faction, speed: s))
     }
 
@@ -113,7 +113,10 @@ public struct StyleBot: BotDriver {
         guard race.canStrain(faction) else { return false }
         switch whip {
         case .never: return false
-        case .always: return true
+        case .always:
+            // A whip adds up to six, which must stay within the risk at every corner it could reach.
+            guard let risk else { return true }
+            return race.isSafe(race.chariot(faction).team, at: speed + 6 - risk, ahead: speed + 6)
         // A whip adds up to six; only when no corner can come of it.
         case .straights: return race.isSafe(race.chariot(faction).team, at: 99, ahead: speed + 6)
         }
@@ -133,8 +136,8 @@ public struct StyleBot: BotDriver {
         let remaining = race.currentPhase?.remaining ?? 0
         let brakes = (0..<max(remaining, 0)).map { MoveAction.brake($0 + 1) }
         let legal = (prefer + brakes).filter { race.check($0) == nil }
-        guard corners else { return .steps(legal) }
-        let calm = legal.filter { !race.strains($0) }
+        guard let risk else { return .steps(legal) }
+        let calm = legal.filter { race.strainPoints($0) <= risk }
         return .steps(calm + legal.filter { !calm.contains($0) })
     }
 
@@ -203,10 +206,11 @@ extension Race {
         return true
     }
 
-    func strains(_ action: MoveAction) -> Bool {
+    /// Corner strain points the step would cost; an illegal step counts as the worst.
+    func strainPoints(_ action: MoveAction) -> Int {
         var trial = self
-        guard (try? trial.perform(action)) != nil else { return true }
-        return trial.currentPhase?.pendingCheck != nil
+        guard (try? trial.perform(action)) != nil else { return .max }
+        return trial.currentPhase?.pendingCheck?.points ?? 0
     }
 
     /// The next choice the race waits on, and whose it is.
