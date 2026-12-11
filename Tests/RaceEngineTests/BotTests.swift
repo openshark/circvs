@@ -43,6 +43,17 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         #expect(race.stage == .over)
     }
 
+    @Test func daredevilsMostlySurvive() throws {
+        var flipped = 0, entered = 0
+        for seed in UInt64(100)..<104 {
+            let race = try botRace(Tracks.oval, kinds: BotKind.presets + BotKind.presets, seed: seed)
+            let devils = race.chariots.filter { ["bot3", "bot7"].contains($0.owner) }
+            entered += devils.count
+            flipped += devils.filter { $0.status != .racing && $0.status != .finished }.count
+        }
+        #expect(flipped * 4 <= entered)
+    }
+
     @Test func steadyNeverStrains() throws {
         let race = try botRace(Tracks.oval, kinds: Array(repeating: .steady, count: 4), seed: 11)
         #expect(race.stage == .over)
