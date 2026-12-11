@@ -59,6 +59,7 @@ struct RaceView: Content {
     /// Faction name → starting squares; empty for races begun before this was recorded.
     var lineUp: [String: Placement]
     var clashes: [Clash]
+    var snapshots: [RosterSnapshot]
     var outcome: CommitOutcome?
     /// The mover may take back committed steps of this move.
     var canUndo = false
@@ -103,6 +104,7 @@ struct RaceView: Content {
             return .turnStarted(turn: turn, order: [])
         }
         dice = Array(race.eventDice[from...])
+        snapshots = race.snapshots.filter { $0.at >= from }
         eventCount = race.events.count
         self.outcome = outcome
         forecasts = events.compactMap { event in

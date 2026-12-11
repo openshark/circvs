@@ -36,6 +36,26 @@ public struct RaceChariot: Codable, Sendable, Hashable {
     public var pendingDrag: DragCheck?
 }
 
+/// A chariot's status-table data after a move, so looking back can show the table as it was.
+public struct RosterRow: Codable, Sendable, Hashable {
+    public var faction: Faction
+    public var stats: Chariot
+    public var status: RaceChariot.Status
+    public var next: NextPhase
+    public var cornersEntered: Int
+    public var finishRemaining: Int?
+
+    init(_ c: RaceChariot) {
+        (faction, stats, status, next, cornersEntered, finishRemaining) = (c.faction, c.stats, c.status, c.next, c.cornersEntered, c.finishRemaining)
+    }
+}
+
+/// The rows that changed by the first `at` events; the first snapshot holds every row.
+public struct RosterSnapshot: Codable, Sendable, Hashable {
+    public var at: Int
+    public var rows: [RosterRow]
+}
+
 public struct DragCheck: Codable, Sendable, Hashable {
     public var cutLoose: Bool
     public var moved: Bool
@@ -330,6 +350,7 @@ public struct Race: Codable, Sendable {
     private var turnStart: [Faction: SquareID] = [:]
     /// Where every chariot lined up, so the event log can be replayed from the start.
     public private(set) var lineUp: [Faction: Placement] = [:]
+    public private(set) var snapshots: [RosterSnapshot] = []
 
     public init(setup: RaceSetup, track: Track) {
         precondition(setup.phase == .ready && setup.trackID == track.id)
@@ -339,11 +360,19 @@ public struct Race: Codable, Sendable {
             RaceChariot(faction: $0.faction, owner: $0.owner, stats: $0.chariot!, team: $0.team, car: $0.car)
         }
         lineUp = Dictionary(uniqueKeysWithValues: chariots.map { ($0.faction, Placement(team: $0.team, car: $0.car)) })
+        snapshot()
+    }
+
+    mutating func snapshot() {
+        var table: [Faction: RosterRow] = [:]
+        for row in snapshots.flatMap(\.rows) { table[row.faction] = row }
+        let changed = chariots.map(RosterRow.init).filter { table[$0.faction] != $0 }
+        if !changed.isEmpty { snapshots.append(RosterSnapshot(at: events.count, rows: changed)) }
     }
 
     // Saved races name their track instead of embedding it.
     private enum CodingKeys: String, CodingKey {
-        case trackID, ruleset, chariots, wrecks, fallingWrecks, landedOn, footDrivers, footMovesDue, pendingWreckRam, optionals, strainOrders, weather, turn, stage, order, markers, events, eventDice, pendingDice, finalTurn, orders, turnStart, lineUp
+        case trackID, ruleset, chariots, wrecks, fallingWrecks, landedOn, footDrivers, footMovesDue, pendingWreckRam, optionals, strainOrders, weather, turn, stage, order, markers, events, eventDice, pendingDice, finalTurn, orders, turnStart, lineUp, snapshots
     }
 
     public enum DecodingFailure: Error { case unknownTrack(String) }
@@ -375,6 +404,7 @@ public struct Race: Codable, Sendable {
         orders = try c.decode([Faction: Int].self, forKey: .orders)
         turnStart = try c.decodeIfPresent([Faction: SquareID].self, forKey: .turnStart) ?? [:]
         lineUp = try c.decodeIfPresent([Faction: Placement].self, forKey: .lineUp) ?? [:]
+        snapshots = try c.decodeIfPresent([RosterSnapshot].self, forKey: .snapshots) ?? []
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -402,6 +432,7 @@ public struct Race: Codable, Sendable {
         try c.encode(orders, forKey: .orders)
         try c.encode(turnStart, forKey: .turnStart)
         try c.encode(lineUp, forKey: .lineUp)
+        try c.encode(snapshots, forKey: .snapshots)
     }
 
     /// Mid-race positions, for tests and scenarios.
@@ -1124,6 +1155,7 @@ public struct Race: Codable, Sendable {
     mutating func endPhase(_ faction: Faction) {
         if let phase = currentPhase, phase.faction == faction { chariots[index(of: faction)].lastSpeed = phase.used }
         events.append(.phaseEnded(faction))
+        snapshot()
         let next = (order.firstIndex(of: faction) ?? order.count) + 1
         if let mover = order.dropFirst(next).first(where: { [.racing, .runaway].contains(chariot($0).status) }) {
             stage = .awaitingStart(mover)
