@@ -272,18 +272,20 @@ export function drawHistory(svg, track, trails = [], clashes = [], speeds = []) 
   chariots ? svg.insertBefore(layer, chariots) : svg.append(layer);
 }
 
-// 3.7: eggs at the start/finish end of the spina, dolphins at the far end.
+// 3.7: eggs at the start/finish end of the spina, dolphins at the far end, by turn 1, where
+// they come down (10.1). On a track with two spinas (Figure 8) that end is on the second one.
 export function drawLapMarkers(svg, track, markers) {
   svg.querySelector(".lap-markers")?.remove();
-  const rect = track.spina.find((s) => s.rect)?.rect;
-  if (!rect) return;
+  const rects = track.spina.filter((s) => s.rect).map((s) => s.rect);
+  if (!rects.length) return;
+  const [home, far] = [rects[0], rects.at(-1)];
   const layer = el("g", { class: "lap-markers" });
-  const y = rect.origin.y + rect.height / 2;
-  const row = (count, x0, dir, draw, cls) => {
+  const row = (count, rect, x0, dir, draw, cls) => {
+    const y = rect.origin.y + rect.height / 2;
     for (let i = 0; i < count; i++) layer.append(counter(draw(), x0 + dir * i * 0.9, y, 0, cls));
   };
-  row(markers.eggs, rect.origin.x + 1, 1, art().egg, "egg");
-  row(markers.dolphins, rect.origin.x + rect.width - 1, -1, art().dolphin, "dolphin");
+  row(markers.eggs, home, home.origin.x + 1, 1, art().egg, "egg");
+  row(markers.dolphins, far, far.origin.x + far.width - 1, -1, art().dolphin, "dolphin");
   svg.append(layer);
 }
 

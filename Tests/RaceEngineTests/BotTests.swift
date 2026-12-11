@@ -71,6 +71,28 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         #expect(race.stage == .over)
     }
 
+    /// 10.1, 10.2: dolphin, egg, dolphin, egg, dolphin, then the last egg with the final turn,
+    /// and nothing left on the spina at the end.
+    @Test(arguments: [(UInt64(1), false), (2, false), (3, false), (4, false), (5, false), (9, true), (10, true)])
+    func lapMarkersComeDownInOrder(seed: UInt64, figureEight: Bool) throws {
+        let track = figureEight ? Tracks.figureEight : Tracks.oval
+        let race = try botRace(track, kinds: BotKind.presets + BotKind.presets, ruleset: figureEight ? .advanced : .standard, seed: seed)
+        var removed: [(faction: Faction, egg: Bool, eggs: Int, dolphins: Int)] = []
+        var finalTurnAt: Int?
+        for (i, e) in race.events.enumerated() {
+            if case let .markerRemoved(f, egg, eggs, dolphins) = e { removed.append((f, egg, eggs, dolphins)) }
+            if case .finalTurn = e { finalTurnAt = i }
+        }
+        #expect(removed.map(\.egg) == [false, true, false, true, false, true])
+        #expect(removed.map(\.eggs) == [3, 2, 2, 1, 1, 0])
+        #expect(removed.map(\.dolphins) == [2, 2, 1, 1, 0, 0])
+        #expect(race.markers.eggs == 0 && race.markers.dolphins == 0)
+        #expect(finalTurnAt != nil && race.finalTurn != nil)
+        // The last egg goes to the first finisher (10.2).
+        #expect(removed.last.map { race.standings.contains($0.faction) } == true)
+        #expect(race.chariots.allSatisfy { $0.cornersEntered <= LapMarkers.total })
+    }
+
     @Test func daredevilsMostlySurvive() throws {
         var flipped = 0, entered = 0
         for seed in UInt64(100)..<104 {
