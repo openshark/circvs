@@ -5,13 +5,21 @@ import Testing
 private let env = ProcessInfo.processInfo.environment
 
 /// A field of two of each preset, `races` times; per preset: wins, finishes, wrecks by cause.
+private final class Results: @unchecked Sendable {
+    private let lock = NSLock()
+    private var races: [Race?]
+    init(_ n: Int) { races = Array(repeating: nil, count: n) }
+    func set(_ i: Int, _ race: Race?) { lock.lock(); races[i] = race; lock.unlock() }
+    var all: [Race?] { lock.lock(); defer { lock.unlock() }; return races }
+}
+
 func probeField(_ name: String, ruleset: Ruleset, optionals: Set<OptionalRule>, races: Int, over: [BotKind: any BotDriver] = [:]) {
     let kinds = BotKind.presets + BotKind.presets
     var won: [BotKind: Int] = [:], finished: [BotKind: Int] = [:], wrecked: [BotKind: Int] = [:], laps: [BotKind: Int] = [:]
     var causes: [BotKind: [String: Int]] = [:]
     var stuck = 0, turns = 0, played = 0
     let start = Date()
-    let lock = NSLock()
+    let results = Results(races)
     DispatchQueue.concurrentPerform(iterations: races) { i in
         let seed = UInt64(1000 + i)
         var dice = SeededDice(seed: seed)
@@ -26,8 +34,11 @@ func probeField(_ name: String, ruleset: Ruleset, optionals: Set<OptionalRule>, 
         race.optionals = optionals
         let bots = Dictionary(uniqueKeysWithValues: race.chariots.map { ($0.faction, driver($0.owner)) })
         let ok = (try? race.play(bots: bots, dice: &dice, limit: 20_000)) != nil && race.stage == .over
-        lock.lock(); defer { lock.unlock() }
-        guard ok else { stuck += 1; return }
+        results.set(i, ok ? race : nil)
+    }
+    let kind = { (o: String) in kinds[Int(o.dropFirst())!] }
+    for race in results.all {
+        guard let race else { stuck += 1; continue }
         played += 1
         turns += race.turn
         var cause: [Faction: FlipCause] = [:]
