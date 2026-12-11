@@ -202,6 +202,7 @@ function show(view) {
     c.ownerName = names[c.owner] ?? c.owner;
     c.active = c.faction === active;
     c.written = view.written?.[c.faction];
+    c.place = view.standings.indexOf(c.faction) + 1 || null;
   }
   // 3.8: the gray boxes matter only in the first turn; a chariot left in one after that is on the dashed outline.
   const inStart = view.turn === 1 && view.chariots.some((c) => track.squares[c.team].isStart || track.squares[c.car].isStart);

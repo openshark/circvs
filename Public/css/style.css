@@ -168,6 +168,9 @@ body.arena-evening #board .chariot .body, body.arena-evening #board .chariot .yo
 #roster th { color: var(--muted); font-weight: 500; }
 
 .chariot:hover { filter: brightness(1.2); }
+#board .finisher .finish-glow { fill: rgb(242 193 78 / 0.22); stroke: var(--label); stroke-width: 0.07; filter: drop-shadow(0 0 0.2px var(--label)); }
+#board .finisher .finish-mf rect { fill: var(--label); stroke: #1b1206; stroke-width: 0.05; }
+#board .finisher .finish-mf text { fill: #1b1206; font-size: 0.42px; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
 .chariot.active { filter: drop-shadow(0 0 0.15px var(--label)) drop-shadow(0 0 0.35px var(--label)); }
 #board .combat { pointer-events: none; }
 #board .combat .strike { stroke: #ff6b5b; stroke-width: 0.09; stroke-dasharray: 0.22 0.14; stroke-linecap: round; }
