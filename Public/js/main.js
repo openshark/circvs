@@ -524,8 +524,9 @@ const handlers = { onError: fail, onChange: () => loadRoom() };
 /// Rule 11 countdown for whoever the race waits on, and the way back for a player marked away.
 const turnTimer = document.getElementById("turn-timer");
 let timerEnds = null;
-setInterval(() => drawTimer(), 1000);
+setInterval(() => drawTimer(), 250);
 function drawTimer() {
+  drawCountdown();
   const over = room?.race?.stage?.kind === "over";
   const mine = over ? null : room?.members.find((m) => m.id === me?.id);
   const left = timerEnds == null ? null : Math.max(0, Math.ceil((timerEnds - Date.now()) / 1000));
@@ -533,6 +534,26 @@ function drawTimer() {
   turnTimer.querySelector(".left").textContent = mine?.away ? "You're away: decisions are made for you" : left == null ? "" : `⏱ ${left}s`;
   turnTimer.classList.toggle("urgent", left != null && left <= 10);
   turnTimer.querySelector(".back").hidden = !mine?.away;
+}
+/// The same countdown beside the decision's buttons, when this browser has one to make.
+function drawCountdown() {
+  const controls = panel.querySelector(".controls");
+  const decides = controls?.querySelector("button:not([disabled]):not([hidden]), form#orders");
+  const left = timerEnds == null ? null : Math.max(0, (timerEnds - Date.now()) / 1000);
+  let bar = controls?.querySelector(".countdown");
+  if (left == null || !decides || watching()) { bar?.remove(); return; }
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.className = "countdown";
+    bar.setAttribute("role", "timer");
+    bar.innerHTML = `<b></b><span class="bar"><i></i></span>`;
+    const anchor = controls.querySelector(".actions:not(.attacks)") ?? controls.querySelector("form#orders button[type=submit], button:not([disabled]):not([hidden])");
+    anchor.before(bar);
+  }
+  const total = room?.rules?.turnTimer ?? left;
+  bar.querySelector("b").textContent = `${Math.ceil(left)}s`;
+  bar.querySelector("i").style.width = `${Math.min(100, (left / Math.max(total, 1)) * 100)}%`;
+  bar.classList.toggle("urgent", left <= Math.min(10, total / 3));
 }
 turnTimer.querySelector(".back").addEventListener("click", () => api.back().then(() => loadRoom()).catch(fail));
 const syncOnTimeout = () => {

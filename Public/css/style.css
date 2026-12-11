@@ -782,3 +782,11 @@ main.rules .corner-figure figcaption { color: var(--muted); font-size: 0.8rem; m
 }
 #panel .home .host-setup label.game, #panel .home .host-setup .book-switch { white-space: normal; }
 #panel .home .host-setup label.game { display: block; }
+#panel .countdown { display: flex; align-items: center; gap: 0.6rem; margin: 0.4rem 0; padding: 0.35rem 0.6rem; border: 1px solid var(--line); border-radius: 6px; font-variant-numeric: tabular-nums; }
+#panel .countdown b { min-width: 2.6em; font-size: 1.1rem; color: var(--label); }
+#panel .countdown .bar { flex: 1; height: 0.35rem; border-radius: 1rem; background: var(--line); overflow: hidden; }
+#panel .countdown .bar i { display: block; height: 100%; background: var(--label); transition: width 0.25s linear; }
+#panel .countdown.urgent { border-color: #e66; }
+#panel .countdown.urgent b { color: #e66; }
+#panel .countdown.urgent .bar i { background: #e66; }
+body.motion-low #panel .countdown .bar i { transition: none; }
