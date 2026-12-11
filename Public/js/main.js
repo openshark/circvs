@@ -121,7 +121,8 @@ function drawFrame(before, view, { events, dice }, fr) {
   drawChariots(board, track, chariots);
   drawHistory(board, track, trails, clashes);
   drawCombat(board, track, null, chariots);
-  for (const row of roster.querySelectorAll("tr")) row.classList.toggle("active", row.classList.contains(`faction-${fr.faction}`));
+  renderRoster(roster, view.chariots.map((c) => ({ ...c, ownerName: names[c.owner] ?? c.owner, active: c.faction === fr.faction,
+    lane: track.squares[at[c.faction].team].lane, chariot: c.stats, place: view.standings.indexOf(c.faction) + 1 || null })));
   const shown = resultCard(events.slice(fr.cardFrom, fr.to), fr.card, dice.slice(fr.cardFrom, fr.to), { acked: true });
   panel.innerHTML = `<div class="live-info">${shown}</div><div class="controls"><h2 class="faction-${fr.faction}"><span class="swatch"></span>${who(fr.faction)} moves</h2>
     <p class="hint">Turn ${fr.turn} · ${esc(nameOf(view, fr.faction))}</p>
@@ -174,7 +175,8 @@ function show(view) {
     c.active = c.faction === active;
     c.written = view.written?.[c.faction];
   }
-  const inStart = view.chariots.some((c) => track.squares[c.team].isStart || track.squares[c.car].isStart);
+  // 3.8: the gray boxes matter only in the first turn; a chariot left in one after that is on the dashed outline.
+  const inStart = view.turn === 1 && view.chariots.some((c) => track.squares[c.team].isStart || track.squares[c.car].isStart);
   setStartPhase(board, inStart);
   drawLapMarkers(board, track, view.markers);
   drawChariots(board, track, view.chariots);
@@ -224,7 +226,7 @@ function renderOrders(view) {
       const { max, title } = speedBreakdown(c.stats);
       const tags = nextTags(c.next).map((t) => `<span class="next-tag ${t.cls}" title="${t.title}">${t.text}</span>`).join(" ");
       const s = writeS ? `<label class="strain-s" title="Write an S: strain at the start of this move. Without it, no voluntary strain this turn (27.6)">
-        <input type="checkbox" data-strain="${c.faction}"> S</label>` : "";
+        <input type="checkbox" data-strain="${c.faction}"> Strain (S)</label>` : "";
       return `<label class="speed faction-${c.faction}"><span class="swatch"></span><span class="name" title="${who(c.faction)}">${who(c.faction)}</span>
         <input type="number" name="${c.faction}" min="0" max="${max}" value="${max}"><span class="max calc" title="${title}">/ ${max}</span>${s}<span class="tags">${tags}</span></label>`;
     }).join("")}<button type="submit">Set Turn Speeds</button></form></div>`;
