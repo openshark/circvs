@@ -136,6 +136,7 @@ export function describe(event) {
     case "runDownLoss": return `${who(f)} loses ${p.roll} MF hitting the driver${p.roll > p.now ? `, ${p.roll - p.now} of them off next turn's speed` : ""}`;
     case "draggedRam": return `${who(f)}'s dragged driver is rammed (16.5): rolled ${p.roll}, ${p.points} wheel damage taken as ${2 * p.points} hit${p.points === 0 ? "s" : ""}`;
     case "teamDown": return `${who(f)}'s runaway team is stopped by a dead horse and is a wreck now, jumped at +3 (15.2.5)`;
+    case "bolted": return `${who(f)}'s runaway team in the crossing (28.4): rolled ${p.roll}, ${p.left === true ? "bolts left" : p.left === false ? "bolts right" : "runs straight on"}`;
     case "teamLeft": return `${who(f)}'s runaway team leaves the track with no driver`;
     case "withdrew": return `${who(f)} leaves the race with its player`;
     case "wreckLanded": return `${who(f)}'s wreck lands (12.2), rolled ${p.roll}: ${WRECK_LANDING[p.roll] ?? ""}${p.on ? `, on top of ${who(p.on)}` : ""}`;
