@@ -166,7 +166,9 @@ extension Race {
     mutating func runawayPhase(_ i: Int, dice: inout some Dice) {
         let faction = chariots[i].faction
         landedOn.remove(faction)
-        let moved = runaway(i, mfs: runawaySpeed(faction))
+        var bolt = Optional(dice)
+        let moved = runaway(i, mfs: runawaySpeed(faction), dice: &bolt)
+        dice = bolt!
         if moved > 0, chariots[i].dragging == true { dragDamage(i, dice: &dice) }
         if chariots[i].status == .finished, chariots[i].dragging != true {
             chariots[i].status = .flipped
@@ -179,13 +181,19 @@ extension Race {
     /// runs over a wreck (there is no car to flip) but stops behind a chariot. Returns the MFs used.
     @discardableResult
     mutating func runaway(_ i: Int, mfs: Int) -> Int {
+        var none: SeededDice? = nil
+        return runaway(i, mfs: mfs, dice: &none)
+    }
+
+    @discardableResult
+    mutating func runaway<D: Dice>(_ i: Int, mfs: Int, dice: inout D?) -> Int {
         let faction = chariots[i].faction
         var left = mfs
+        bolt(i, dice: &dice)
         while left > 0, chariots[i].status == .runaway {
             guard let (action, team) = runawayStep(i, budget: left) else { break }
             left -= action.cost
-            let car = chariots[i].dragging == true
-                ? (carSquare(behind: track.square(team), from: chariots[i]) ?? chariots[i].team) : team
+            let car = chariots[i].dragging == true ? (runawayCar(behind: track.square(team), from: chariots[i]) ?? chariots[i].team) : team
             chariots[i].team = team
             chariots[i].car = car
             chariots[i].pendingDrag?.trail?.append(car)
@@ -195,7 +203,8 @@ extension Race {
                 // 16.6
                 killDriver(i, overWreck: true)
             }
-            passedMarker(i)
+            if chariots[i].wrongWay != true { passedMarker(i) }
+            bolt(i, dice: &dice)
         }
         if chariots[i].status == .finished { chariots[i].finishRemaining = left }
         return mfs - left
@@ -204,19 +213,57 @@ extension Race {
     private func runawayStep(_ i: Int, budget: Int) -> (MoveAction, SquareID)? {
         let c = chariots[i]
         let clear = { (id: SquareID) in !self.isOccupied(id, ignoring: c.faction) && self.wreck(at: id) == nil }
-        let ahead = track.square(c.team).next
+        let wrongWay = c.wrongWay == true
+        let ahead = wrongWay ? track.square(c.team).previous! : track.square(c.team).next
         if clear(ahead) { return (.forward, ahead) }
         let chariotAhead = isOccupied(ahead, ignoring: c.faction)
         for side in [Track.Side.outside, .inside] {
             let action: MoveAction = chariotAhead ? .sideslip(side) : .laneChange(side)
             guard action.cost <= budget else { continue }
-            let target = chariotAhead ? sideslipTarget(from: c.team, side: side) : track.laneChangeTarget(from: c.team, side: side)
+            let target = wrongWay
+                ? track.beside(chariotAhead ? c.team : ahead, side: side).first
+                : chariotAhead ? sideslipTarget(from: c.team, side: side) : track.laneChangeTarget(from: c.team, side: side)
             guard let target, clear(target.id) else { continue }
-            if c.dragging == true, let car = carSquare(behind: target, from: c), isOccupied(car, ignoring: c.faction) { continue }
+            if c.dragging == true, let car = runawayCar(behind: target, from: c), isOccupied(car, ignoring: c.faction) { continue }
             return (action, target.id)
         }
         return chariotAhead ? nil : (.forward, ahead)
     }
+
+    private func runawayCar(behind target: Square, from c: RaceChariot) -> SquareID? {
+        c.wrongWay == true ? target.next : carSquare(behind: target, from: c)
+    }
+
+    /// 28.4: rolled on entering the crossing, turning the team onto the other leg on a 1 (left)
+    /// or 6 (right). Ruling: a team that reaches it finishing a flipped chariot's move, with no
+    /// dice to hand, rolls at the start of its own next move.
+    mutating func bolt<D: Dice>(_ i: Int, dice: inout D?) {
+        let c = chariots[i]
+        guard c.status == .runaway, let twin = track.square(c.team).coincident else {
+            chariots[i].boltRolled = nil
+            return
+        }
+        guard c.boltRolled != true, dice != nil else { return }
+        chariots[i].boltRolled = true
+        let roll = roll(1, &dice!)
+        let left: Bool? = roll == 1 ? true : roll == 6 ? false : nil
+        if let left {
+            let here = Self.centre(track.square(c.team))
+            let ahead = Self.centre(track.square(c.wrongWay == true ? track.square(c.team).previous! : track.square(c.team).next))
+            let h = Point(ahead.x - here.x, ahead.y - here.y)
+            // Board y runs down the screen, so left of (x, y) is (y, −x).
+            let turn = left ? Point(h.y, -h.x) : Point(-h.y, h.x)
+            let along = Self.centre(track.square(track.square(twin).next))
+            let twinHere = Self.centre(track.square(twin))
+            let wrongWay = (along.x - twinHere.x) * turn.x + (along.y - twinHere.y) * turn.y < 0
+            chariots[i].team = twin
+            chariots[i].wrongWay = wrongWay ? true : nil
+            if c.dragging != true { chariots[i].car = twin }
+        }
+        events.append(.bolted(c.faction, roll: roll, left: left, team: chariots[i].team, car: chariots[i].car))
+    }
+
+    private static func centre(_ square: Square) -> Point { FigureEightTrackBuilder.centre(square.shape) }
 
     /// 16.2, then 16.3 for the phase the chariot flipped in.
     mutating func settleDrag(_ i: Int, dice: inout some Dice) {

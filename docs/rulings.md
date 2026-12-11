@@ -99,14 +99,15 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 
 ## Figure 8 track (28)
 
-- Layout adapted from a reference board: two end turns like the oval, a 45° bend into each side of the crossing, and diagonal legs that share an 8×8 crossing. Bend safe speeds and squares were read off the reference image and are approximate.
+- Layout adapted from a reference board: two end turns like the oval, a 45° bend into each side of the crossing, and diagonal legs that share an 8×8 crossing. Bend squares were read off the reference image and are approximate. Bend safe speeds are the end turn's safe speed in that lane + 3 (ttt, 2026-12-11; analysis in issue #43).
 - Lanes are numbered from the spina being raced round, so lane 1 becomes lane 8 halfway through the crossing. Every lane is the same length per lap, so the start is level.
 - Only the two end turns count for laps (10.1). Bends need strain checks but drop no markers.
 - The ribbon edges on the crossing legs are walls.
 - Rear attack (28.1, 28.2): the attacker's car is on the square directly behind the defender's car, across the crossing. Ram only; the defender cannot brake and evades at −2. The defender picks a wheel or the driver for the damage; the default is the less damaged wheel.
 - Front attack (28.3, 28.5): the attacker's car is on the square directly ahead of the defender's team. Evasion tries the outside first, then the inside.
 - Front lash: one die each plus CDM. A miss does nothing. A hit is not a strain; the defender then rolls 5d6 + CDM and flips unless it beats the MFs for this turn (the speed used if it has already moved, otherwise the written speed).
-- Bolting (28.4) waits for runaway teams (15, Advanced Game).
+- Bolting (28.4): a runaway rolls a die each time its team enters the crossing's shared squares. On a 1 or 6 it turns 90° left or right onto the other leg on the same square, at no MF cost, and runs on that way, against the race direction if that is where it points. A wrong-way team takes no lap markers.
+- A team that reaches the crossing while finishing its flipped chariot's move rolls at the start of its own next move, if it is still there.
 
 ## Advanced Game
 

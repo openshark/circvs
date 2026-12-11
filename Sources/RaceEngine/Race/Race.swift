@@ -34,6 +34,10 @@ public struct RaceChariot: Codable, Sendable, Hashable {
     public var dragging: Bool?
     /// 16.2, 16.3: rolled once the phase the chariot flipped in is over.
     public var pendingDrag: DragCheck?
+    /// 28.4.2: rolled for this stay in the crossing.
+    public var boltRolled: Bool?
+    /// 28.4.1: bolted onto the crossing leg against the race direction.
+    public var wrongWay: Bool?
 }
 
 /// A chariot's status-table data after a move, so looking back can show the table as it was.
@@ -273,6 +277,8 @@ public enum RaceEvent: Codable, Sendable, Hashable {
     case reared(Faction, total: Int, speed: Int, flipped: Bool)
     /// 28.2: ram damage the defender took on the driver, as hits.
     case driverHit(Faction, roll: Int, points: Int)
+    /// 28.4: `left` is nil when the team runs straight on.
+    case bolted(Faction, roll: Int, left: Bool?, team: SquareID, car: SquareID)
     case cutFree(Faction, roll: Int, success: Bool)
     case markerRemoved(Faction, egg: Bool, eggs: Int, dolphins: Int)
     case finalTurn(Faction, turn: Int)

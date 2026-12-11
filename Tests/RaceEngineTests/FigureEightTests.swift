@@ -65,7 +65,7 @@ private func crossing(_ step: (Square) -> SquareID, of blueSquare: (RaceChariot)
 
     @Test func onlyEndTurnsMarkLaps() {
         #expect(track.segments.filter { $0.kind == .corner }.map(\.id) == ["turn1", "turn2"])
-        #expect(track.squares(lane: 1, segment: "bend1").allSatisfy { $0.safeSpeed == 8 })
+        #expect(track.squares(lane: 1, segment: "bend1").allSatisfy { $0.safeSpeed == 11 })
     }
 }
 
@@ -134,5 +134,55 @@ private func crossing(_ step: (Square) -> SquareID, of blueSquare: (RaceChariot)
         var dice = ScriptedDice([3, 3])
         try race.defend(.hold, horse: 2, dice: &dice)
         #expect(race.chariot(.blue).stats.team.horses[2].damage == 1)
+    }
+}
+
+/// Red's runaway team in lane 4, one square short of the crossing.
+private func bolting(_ faces: [Int], mfs: Int) -> (Race, entry: Square) {
+    let entry = track.squares(lane: 4, segment: "cross1a").first { $0.coincident != nil }!
+    var red = chariot(.red, team: entry.previous!)
+    red.status = .runaway
+    red.car = red.team
+    var race = Race(track: track, chariots: [red], turn: 2)
+    race.ruleset = .advanced
+    var dice: ScriptedDice? = ScriptedDice(faces)
+    race.runaway(0, mfs: mfs, dice: &dice)
+    #expect(dice!.isExhausted)
+    return (race, entry)
+}
+
+private func bolts(_ race: Race) -> [Int] {
+    race.events.compactMap { if case .bolted(_, let roll, _, _, _) = $0 { roll } else { nil } }
+}
+
+@Suite struct BoltingTests {
+    @Test func runsStraightOnFromTwoToFiveAndRollsOncePerVisit() {
+        let (race, _) = bolting([3], mfs: 6)
+        #expect(bolts(race) == [3])
+        #expect(track.square(race.chariot(.red).team).segment.hasPrefix("cross1"))
+        #expect(race.chariot(.red).wrongWay == nil)
+    }
+
+    @Test func turnsLeftOntoTheOtherLegOnAOne() {
+        let (race, entry) = bolting([1], mfs: 1)
+        let red = race.chariot(.red)
+        #expect(race.events.contains(.bolted(.red, roll: 1, left: true, team: entry.coincident!, car: entry.coincident!)))
+        #expect(red.team == entry.coincident!)
+        // Heading up-right, a left turn runs with the other leg's race direction.
+        #expect(red.wrongWay == nil)
+    }
+
+    @Test func turnsRightAgainstTheOtherLegOnASix() {
+        let (race, entry) = bolting([6], mfs: 3)
+        let red = race.chariot(.red)
+        #expect(red.wrongWay == true)
+        let twin = track.square(entry.coincident!)
+        #expect(red.team == track.square(twin.previous!).previous!)
+    }
+
+    @Test func clearsTheRollOnLeaving() {
+        let (race, _) = bolting([3], mfs: 30)
+        #expect(bolts(race) == [3])
+        #expect(race.chariot(.red).boltRolled == nil)
     }
 }

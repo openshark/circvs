@@ -22,7 +22,8 @@ public enum Tracks {
         innerRadius: 2,
         safeSpeeds: ovalSpec.safeSpeeds,
         cornerSquaresPerLane: ovalSpec.cornerSquaresPerLane!,
-        bendSafeSpeeds: [8, 12, 16, 20, 23, 27, 30, 32],
+        // ttt, 2026-12-11: end-turn speed + 3 per lane; bot-race analysis in issue #43.
+        bendSafeSpeeds: ovalSpec.safeSpeeds.map { $0 + 3 },
         bendSquaresPerLane: [2, 3, 3, 4, 5, 6, 6, 7],
         startBoxes: 9
     )
