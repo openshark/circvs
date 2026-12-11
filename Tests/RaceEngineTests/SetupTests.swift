@@ -123,6 +123,11 @@ import Testing
             try FactionDraw.assign(players: (1...9).map { "p\($0)" }, dice: &dice)
         }
     }
+
+    @Test func aLonePlayerDrawsOneTeamWhenLanesAreLeftEmpty() throws {
+        var dice = SeededDice(seed: 1)
+        #expect(try FactionDraw.assign(players: ["a"], share: .oneEach, dice: &dice).count == 1)
+    }
 }
 
 @Suite struct RaceSetupTests {

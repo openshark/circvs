@@ -12,6 +12,7 @@ struct CreateRoomRequest: Content {
     var fillLanes: Bool?
     var turnTimer: Int?
     var byTheBook: Bool?
+    var quick: Bool?
 }
 
 struct BotRequest: Content {
@@ -73,16 +74,17 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     let rooms = api.grouped("rooms")
     rooms.post { req -> RoomView in
         let body = try req.content.decode(CreateRoomRequest.self)
-        let seats = body.seats ?? 8
-        guard (2...8).contains(seats) else { throw Abort(.badRequest, reason: "2 to 8 players") }
         guard let track = Tracks.track(id: body.track ?? "oval") else { throw Abort(.badRequest, reason: "Unknown track") }
         guard (body.turnTimer ?? 0) >= 0, (body.turnTimer ?? 0) <= 600 else { throw Abort(.badRequest, reason: "Turn timer is 0 to 600 seconds") }
+        let rules = RaceRules(undo: body.undo ?? true, teams: body.teams ?? .byTheBook, ruleset: body.ruleset ?? .standard,
+                              optionals: Set(body.optionals ?? []), walkAway: body.walkAway ?? .bot, fillLanes: body.fillLanes ?? false,
+                              turnTimer: (body.turnTimer ?? 0) > 0 ? body.turnTimer : nil, byTheBook: body.byTheBook ?? false,
+                              quick: body.quick ?? false)
+        // Quick race: no field size up front; players join until the host starts, up to one per lane.
+        let seats = rules.quick ? track.startPositions.count : body.seats ?? 8
+        guard (2...8).contains(seats) else { throw Abort(.badRequest, reason: "2 to 8 players") }
         let me = try req.player.member
-        let room = try await registry.create(track: track, host: me, seats: seats, rules: RaceRules(undo: body.undo ?? true, teams: body.teams ?? .byTheBook, ruleset: body.ruleset ?? .standard,
-                                                                                                         optionals: Set(body.optionals ?? []), walkAway: body.walkAway ?? .bot,
-                                                                                                         fillLanes: body.fillLanes ?? false,
-                                                                                                         turnTimer: (body.turnTimer ?? 0) > 0 ? body.turnTimer : nil,
-                                                                                                         byTheBook: body.byTheBook ?? false))
+        let room = try await registry.create(track: track, host: me, seats: seats, rules: rules)
         return await room.view(for: me.id, since: nil)
     }
 

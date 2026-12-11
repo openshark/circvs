@@ -15,9 +15,11 @@ public enum FactionDraw {
     /// until all colours are taken. Otherwise every player rolls 3 dice, ties re-roll, and
     /// the remaining colours are drawn in order of highest roll, cycling until all are taken.
     /// `oneEach` stops after the first draw; `equal` deals 8 ÷ players each and skips the roll-off.
+    /// Only `byTheBook` needs two players; the others accept one.
     public static func assign(players: [PlayerID], share: TeamShare = .byTheBook, dice: inout some Dice) throws -> [Faction: PlayerID] {
         let factions = Faction.allCases
-        guard (2...factions.count).contains(players.count) else { throw Failure.playerCount(players.count) }
+        // A lone player only makes sense when the draw leaves lanes for bots to fill.
+        guard ((share == .byTheBook ? 2 : 1)...factions.count).contains(players.count) else { throw Failure.playerCount(players.count) }
         guard Set(players).count == players.count else { throw Failure.duplicatePlayers }
 
         var cup = factions
