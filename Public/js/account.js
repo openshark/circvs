@@ -36,13 +36,13 @@ export function renderAccount(el, me, { onError }) {
   const logins = [me.google ? "Google" : null, me.passkeys === 1 ? "a passkey" : me.passkeys > 1 ? `${me.passkeys} passkeys` : null].filter(Boolean);
   const claimed = logins.length > 0;
   const passkeys = Boolean(window.PublicKeyCredential);
-  const google = me.googleClientID && !me.google;
+  const offerGoogle = me.googleClientID && !me.google;
   el.querySelector(".status").textContent = claimed ? `Signed in with ${logins.join(" and ")}` : "Guest in this browser";
   el.querySelector(".logins").innerHTML = `<h3>${claimed ? "Logins" : "Keep this player"}</h3>
     <p class="hint">${claimed
       ? `Use ${logins.length > 1 ? "either" : "it"} to play as ${esc(me.name)} on another device.`
       : "Add a login so a cleared browser or another device still plays as you."}</p>
-    <div class="stack">${google ? `<span id="google-button"></span>` : ""}
+    <div class="stack">${offerGoogle ? `<span id="google-button"></span>` : ""}
       ${passkeys ? `<button type="button" data-act="add">${me.passkeys ? "Add another passkey" : "Add a passkey"}</button>` : ""}</div>
 `;
   el.querySelector(".foot").innerHTML = claimed ? `<button type="button" class="link" data-act="signout">Sign out</button>
@@ -51,9 +51,9 @@ export function renderAccount(el, me, { onError }) {
   const slot = el.querySelector("#google-button");
   if (slot) {
     loadGoogle().then(() => {
-      google.accounts.id.initialize({ client_id: me.googleClientID, callback: ({ credential }) =>
+      window.google.accounts.id.initialize({ client_id: me.googleClientID, callback: ({ credential }) =>
         api.google(credential).then(() => location.reload()).catch(onError) });
-      google.accounts.id.renderButton(slot, { theme: "filled_black", size: "large", text: "continue_with", width: 256 });
+      window.google.accounts.id.renderButton(slot, { theme: "filled_black", size: "large", text: "continue_with", width: 256 });
     }).catch(onError);
   }
   api.stats().then((s) => {
