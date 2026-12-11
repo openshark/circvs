@@ -69,7 +69,9 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
 
     @Test func presetBuildsAreLegal() {
         for kind in BotKind.presets {
-            #expect((kind.driver as? StyleBot)?.spec.isValid == true, "\(kind)")
+            let bot = kind.driver as? StyleBot
+            #expect(bot?.spec.isValid == true, "\(kind)")
+            #expect(bot?.build.isValid == true, "\(kind)")
         }
     }
 

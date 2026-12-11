@@ -39,7 +39,7 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
     public var summary: String {
         switch self {
         case .steady: "Light car, keeps to corner safe speeds and its lane. Never whips or attacks."
-        case .brawler: "Heavy car, keeps to safe speeds and its lane, and attacks anyone it draws level with."
+        case .brawler: "Heavy car, keeps to safe speeds and its lane, whips only within them, and attacks anyone it draws level with."
         case .veteran: "Light car, whips and takes corners up to 2 over the safe speed. Rams horses on the straights and lashes drivers in the corners."
         case .daredevil: "Light car, flat out and whipping, and takes corners up to 3 over the safe speed."
         case .holding: "Repeats its last Turn Speed in its lane."
@@ -50,15 +50,25 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
 
     public var driver: any BotDriver {
         switch self {
-        case .steady: StyleBot(car: .light, lane: nil)
-        case .brawler: StyleBot(car: .heavy, lane: nil, attacks: .any)
-        case .veteran: StyleBot(car: .light, lane: nil, whip: .always, attacks: .tactical, risk: 2)
-        case .daredevil: StyleBot(car: .light, lane: nil, whip: .always, risk: 3)
-        case .holding: StyleBot(car: .normal, lane: nil, speed: .hold)
-        case .coasting: StyleBot(car: .normal, lane: nil, speed: .coast)
-        case .book: StyleBot(car: .normal, lane: nil, risk: nil, speed: .hold, contest: false)
+        // Measured in Advanced fields of two each: whippers on slower teams, and whip-free builds that spend the whip's points on horses, give every preset a share of wins.
+        case .steady:
+            StyleBot(build: Preparation(driver: 2, car: .light, teamSpeed: 2, endurance: 0), lane: nil,
+                     spec: Spec(horses: [6, 5, 5, 6], driver: 1, hits: 8, whip: .none, leftWheel: 8, rightWheel: 8, endurance: 20), wheelCaution: 4)
+        case .brawler:
+            StyleBot(build: Preparation(driver: 0, car: .heavy, teamSpeed: 2, endurance: 0), lane: nil, whip: .always, attacks: .any, risk: 0,
+                     spec: Spec(horses: [7, 5, 5, 6], driver: 1, hits: 6, whip: .none, leftWheel: 8, rightWheel: 8, endurance: 20), wheelCaution: 4)
+        case .veteran:
+            StyleBot(build: Preparation(driver: 2, car: .light, teamSpeed: 1, endurance: 1), lane: nil, whip: .always, attacks: .tactical, risk: 2, wheelCaution: 4)
+        case .daredevil: StyleBot(build: Preparation(driver: 1, car: .light, teamSpeed: 1, endurance: 2), lane: nil, whip: .always, risk: 3)
+        case .holding: StyleBot(build: .walkAway, lane: nil, speed: .hold)
+        case .coasting: StyleBot(build: .walkAway, lane: nil, speed: .coast)
+        case .book: StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .hold, contest: false)
         }
     }
+}
+
+extension Preparation {
+    static let walkAway = Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1)
 }
 
 /// The presets: a few dials on one simple driver.
@@ -67,7 +77,8 @@ public struct StyleBot: BotDriver {
     public enum Attacks: Sendable { case never, any, tactical }
     public enum Speed: Sendable { case fast, hold, coast }
 
-    var car: CarType
+    /// The Preparation Point spend when the race does not use detailed specifications.
+    var build: Preparation
     /// Preferred lane, 1 innermost; nil stays in the lane it is in.
     var lane: Int?
     var whip = Whip.never
@@ -77,11 +88,21 @@ public struct StyleBot: BotDriver {
     var speed = Speed.fast
     /// False holds against every attack (no contest).
     var contest = true
-    /// The 27.1 build when the race uses detailed specifications. Measured: faster, flimsier builds wrecked more bots.
+    /// The 27.1 build when the race uses detailed specifications. Measured: faster, flimsier builds wrecked more whipping bots.
     var spec = Spec(horses: [6, 5, 4, 5], driver: 1, hits: 6, whip: .regular, leftWheel: 8, rightWheel: 8, endurance: 25)
+
+    /// Wheel damage at which it stays under 14 MFs, the speed that calls for a wheel check (7.4.1); nil never.
+    var wheelCaution: Int?
 
     /// Below this endurance, whipping and corner risk stop: 8.4.1 flips an exhausted team in any corner over safe speed.
     static let reserve = 8
+    /// A roll of six plus the corner risk must not empty the team mid-phase.
+    var whipReserve: Int { max(Self.reserve, 7 + (risk ?? 0)) }
+
+    func nursing(_ c: RaceChariot) -> Bool {
+        guard let wheelCaution else { return false }
+        return max(c.stats.car.leftWheelDamage, c.stats.car.rightWheelDamage) >= wheelCaution
+    }
 
     func risk(_ race: Race, _ faction: Faction) -> Int? {
         guard let risk else { return nil }
@@ -89,12 +110,7 @@ public struct StyleBot: BotDriver {
     }
 
     public func prepare(_ setup: RaceSetup, for faction: Faction) -> Preparation {
-        if setup.detailed == true { return Preparation(detail: spec) }
-        switch car {
-        case .light: return Preparation(driver: 1, car: .light, teamSpeed: 2, endurance: 1)
-        case .heavy: return Preparation(driver: 1, car: .heavy, teamSpeed: 1, endurance: 0)
-        case .normal: return Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1)
-        }
+        setup.detailed == true ? Preparation(detail: spec) : build
     }
 
     public func turnSpeed(_ race: Race, for faction: Faction) -> (speed: Int, strain: Bool) {
@@ -107,6 +123,7 @@ public struct StyleBot: BotDriver {
         case .coast: wanted = max(c.lastSpeed - 2, 2)
         }
         var s = min(wanted, top)
+        if nursing(c) { s = min(s, 13) }
         if let risk = risk(race, faction) { while s > 0, !race.isSafe(c.team, at: s - risk, ahead: s) { s -= 1 } }
         return (s, wantsWhip(race, faction, speed: s))
     }
@@ -117,7 +134,8 @@ public struct StyleBot: BotDriver {
     }
 
     func wantsWhip(_ race: Race, _ faction: Faction, speed: Int) -> Bool {
-        guard race.canStrain(faction), race.chariot(faction).stats.team.endurance >= Self.reserve else { return false }
+        guard race.canStrain(faction), race.chariot(faction).stats.team.endurance >= whipReserve,
+              !nursing(race.chariot(faction)) else { return false }
         switch whip {
         case .never: return false
         case .always:
@@ -213,10 +231,11 @@ extension Race {
         return true
     }
 
-    /// Corner strain points the step would cost; an illegal step counts as the worst.
+    /// Corner strain points the step would cost; an illegal step, or one that flips the chariot, counts as the worst.
     func strainPoints(_ action: MoveAction) -> Int {
+        guard let mover = currentPhase?.faction else { return .max }
         var trial = self
-        guard (try? trial.perform(action)) != nil else { return .max }
+        guard (try? trial.perform(action)) != nil, trial.chariot(mover).status == .racing else { return .max }
         return trial.currentPhase?.pendingCheck?.points ?? 0
     }
 
@@ -276,7 +295,7 @@ extension Race {
             case .steps(let steps):
                 for step in steps where (try? commit([step], dice: &dice)) != nil { return }
             }
-            let fallback = StyleBot(car: .normal, lane: nil).move(self, for: f)
+            let fallback = StyleBot(build: .walkAway, lane: nil).move(self, for: f)
             if case .steps(let steps) = fallback {
                 for step in steps where (try? commit([step], dice: &dice)) != nil { return }
             }
