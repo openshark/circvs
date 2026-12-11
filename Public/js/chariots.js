@@ -271,6 +271,9 @@ export const enduranceCell = (team) =>
   tag(team.endurance, team.endurance, team.startingEndurance, `of ${team.startingEndurance}`);
 
 /// Modifier, then one pip per hit box: filled left, hollow taken.
+const NO_WHIP = `<span class="no-whip" role="img" aria-label="No whip" title="No whip: no whipping for speed, no lash attacks">
+  <svg viewBox="0 0 16 16" aria-hidden="true"><path class="lash" d="M3 13 L7 8 C9 5 12 4 13 6 C14 8 11 9 10 7"/><path class="slash" d="M2.5 2.5 L13.5 13.5"/></svg></span>`;
+
 export function driverCell(d) {
   const left = Math.max(d.hits - d.hitsTaken, 0);
   const now = d.currentModifier ?? d.modifier;
@@ -278,22 +281,23 @@ export function driverCell(d) {
   const mod = shift
     ? `<span class="mod-${shift}" title="Driver modifier ${signed(now)} now, ${signed(d.modifier)} at the start">${signed(now)}</span>`
     : `<span class="mod" title="Driver modifier, unchanged">${signed(now)}</span>`;
-  return `${mod} <span class="pips hp-${health(left, d.hits)}" title="${left} of ${d.hits} hits left">${"●".repeat(left)}${"○".repeat(d.hits - left)}</span>${d.hasWhip ? "" : `<span class="no-whip" title="Whip lost: no whipping for speed, no lash attacks">no whip</span>`}`;
+  return `<span class="whip-slot">${d.hasWhip ? "" : NO_WHIP}</span>${mod} <span class="pips hp-${health(left, d.hits)}" title="${left} of ${d.hits} hits left">${"●".repeat(left)}${"○".repeat(d.hits - left)}</span>`;
 }
 
 export const ordinal = (n) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : Math.min(n % 10, 4) % 4] ?? "th"}`;
 
 export const CAR_LETTER = { light: "L", normal: "N", heavy: "H" };
 
-// Ln, Spd, TS, End, Whl.
-const NUMERIC = new Set([0, 5, 6, 7, 8]);
+// Ln, Draw, Spd, TS, End, Whl.
+const NUMERIC = new Set([0, 1, 6, 7, 8, 9]);
 
 export function renderRoster(table, entrants) {
-  const rows = [...entrants].sort((a, b) => a.lane - b.lane).map((e) => {
+  const rows = [...entrants].sort((a, b) => (a.rank ?? a.lane) - (b.rank ?? b.lane)).map((e) => {
     const c = e.chariot;
     const out = e.status !== "racing";
     const cells = [
       `<span title="Currently in lane ${e.lane}">${e.lane}</span>`,
+      e.drawn ? `<span class="draw-badge" title="Drawn ${ordinal(e.drawn)} to move this turn">${e.drawn}</span>` : "",
       `<span class="swatch" title="${e.faction}"></span>${c?.name ? `<span class="chariot-name">${esc(c.name)}</span> ` : ""}${esc(e.ownerName ?? e.owner)}`,
       c ? driverCell(c.driver) : "–",
       c ? `<span class="car-type car-${c.car.type}" title="${c.car.type}">${CAR_LETTER[c.car.type]}</span>` : "–",
@@ -308,7 +312,7 @@ export function renderRoster(table, entrants) {
     return `<tr class="faction-${e.faction} ${e.status === "finished" ? "home" : out ? "out" : ""}${e.active ? " active" : ""}">${cells.map((v, i) =>
       `<td${NUMERIC.has(i) ? ' class="num"' : ""}>${v}</td>`).join("")}</tr>`;
   });
-  table.innerHTML = `<thead><tr><th class="num" title="Current lane">Ln</th><th>Player</th><th title="Current driver modifier (red if reduced, green if raised), then hit boxes">Driver</th>
+  table.innerHTML = `<thead><tr><th class="num" title="Current lane">Ln</th><th class="num" title="Order drawn to move this turn">Draw</th><th>Player</th><th title="Current driver modifier (red if reduced, green if raised), then hit boxes">Driver</th>
     <th title="Car: light, normal, heavy">Car</th>
     <th>Horses</th><th class="num" title="Team speed">Spd</th><th class="num" title="Turn Speed written, shown once the counter is drawn">TS</th><th class="num" title="Endurance left">End</th>
     <th class="num" title="Wheel damage left / right">Whl</th><th></th></tr></thead><tbody>${rows.join("")}</tbody>`;
