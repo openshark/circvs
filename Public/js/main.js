@@ -16,6 +16,7 @@ import { raceInfo } from "./raceinfo.js";
 import { report, reportContext } from "./report.js";
 import { setChariotNames, who } from "./names.js";
 import { revealBuilds, winnerScene } from "./scenes.js";
+import { recapHTML } from "./recap.js";
 
 initSettings(document.getElementById("settings"));
 initDicePreview(document.getElementById("settings"));
@@ -25,6 +26,7 @@ const board = document.getElementById("board");
 const panel = document.getElementById("panel");
 const roster = document.getElementById("roster");
 const rewindBar = document.getElementById("rewind");
+const replayBar = document.getElementById("replay");
 const zoom = zoomable(board, document.querySelector("#board-wrap .zoom"));
 initTabs(document.querySelector("main"), panel);
 new MutationObserver(() => playDice(panel)).observe(panel, { childList: true, subtree: true });
@@ -49,6 +51,10 @@ let room = null;
 let names = {};
 /// Hot-seat races have no code, so scenes key off this instead.
 let demoRace = 0;
+/// Issue 48: a finished race played back from its link, nobody joining.
+let replayMode = false;
+let autoplay = null;
+let replaySpeed = 1;
 
 const online = () => room != null;
 const ownerOf = (view, f) => view.chariots.find((c) => c.faction === f)?.owner;
@@ -369,9 +375,26 @@ function renderOver(view) {
   panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Race over</h2>
     <ol class="standings">${rows}</ol>
     <p class="hint">Finishers by MFs left at the line, then draw order (10.4, 10.5); the rest by distance covered.</p>
-    ${online() ? rematchControls() : ""}</div>`;
+    ${recapHTML(view.recap, view.standings[0], { replay: online() })}
+    ${online() ? `<p class="replay-links">${replayControls()}</p>${replayMode ? `<a class="button" href="/lobby">Lobby</a>` : rematchControls()}` : ""}</div>`;
   panel.querySelector("#rematch")?.addEventListener("click", () =>
     api.rematch().then((next) => { location.href = `/r/${next.code}`; }).catch(fail));
+}
+
+const replayURL = () => `${location.origin}/r/${room.code}/replay`;
+
+function replayControls() {
+  const watch = replayMode ? `<button type="button" data-replay-again>Play again</button>` : `<a class="button" href="/r/${room.code}/replay">Watch the replay</a>`;
+  return `${watch} <button type="button" data-share>Copy replay link</button>`;
+}
+
+async function share(button) {
+  try {
+    await navigator.clipboard.writeText(replayURL());
+    button.textContent = "Link copied";
+  } catch {
+    prompt("Copy the replay link", replayURL());
+  }
 }
 
 function rematchControls() {
@@ -414,7 +437,7 @@ async function refresh(view, instant = false) {
   await useTrack(view.trackID);
   latest = view;
   if (online()) announce(...waitingOnMe(view));
-  rewindBar.hidden = !online();
+  rewindBar.hidden = !online() || replayMode;
   const undoBox = document.querySelector('[data-setting="allowUndo"]');
   undoBox.disabled = room?.rules?.undo === false;
   undoBox.parentElement.title = undoBox.disabled ? "Undo is off for this race" : "";
@@ -442,7 +465,7 @@ async function refresh(view, instant = false) {
   if (!info.el.hidden) info.show(true);
   show(view);
   const sky = view.weather?.mud ? " · mud" + (view.weather.raining ? " and rain" : "") : view.weather?.raining ? " · rain" : "";
-  status.textContent = `${watching() ? "Watching · " : ""}${room ? `Race ${room.code} · ` : ""}${track.name} · turn ${view.turn} · ${raceState(view)}${sky}`;
+  status.textContent = `${replayMode ? "Replay · " : watching() ? "Watching · " : ""}${room ? `Race ${room.code} · ` : ""}${track.name} · turn ${view.turn} · ${raceState(view)}${sky}`;
   if (view.stage.kind === "over") renderOver(view);
   else if (view.wreckRam) renderDefence(view, view.wreckRam);
   else if (view.stage.kind === "orders") renderOrders(view);
@@ -475,11 +498,15 @@ function showStep() {
   for (const c of table.chariots) c.cornersEntered = at[c.faction].cornersEntered;
   rosterAt({ ...view, order: [] }, table, s.faction);
   const past = resultCard(view.events.slice(s.from, s.to), 100000 + i, view.dice.slice(s.from, s.to), { acked: true });
-  panel.innerHTML = `<div class="live-info">${past}</div><div class="controls"><h2>Looking back: turn ${s.turn}, ${s.faction ? who(s.faction) : "move in progress"}</h2>
+  panel.innerHTML = `<div class="live-info">${past}</div><div class="controls"><h2>${replayMode ? "Replay" : "Looking back"}: turn ${s.turn}, ${s.faction ? who(s.faction) : "move in progress"}</h2>
     <p class="hint">${table.exact ? "The board, table and results are as they were after this move."
       : "The board and results are as they were after this move. The table shows the chariots as they are now."}</p></div>`;
   rewindBar.querySelector(".where").textContent = `${i + 1} / ${steps.length}`;
+  drawReplayBar();
 }
+
+/// `{ at }` is an event index, `{ i }` a step index.
+const target = (dir, steps) => dir?.at >= 0 ? steps.findIndex((s) => dir.at < s.to) : dir?.i >= 0 ? Math.min(dir.i, steps.length - 1) : -1;
 
 async function step(dir) {
   if (dir === "live" && !rewind && skipPlayback()) return;
@@ -487,7 +514,9 @@ async function step(dir) {
     rewind = null;
     rewindBar.classList.remove("looking", "behind");
     rewindBar.querySelector(".where").textContent = "";
-    return refresh(latest ?? undefined, true);
+    if (replayMode) setAutoplay(false);
+    await refresh(latest ?? undefined, true);
+    return drawReplayBar();
   }
   if (!rewind) {
     if (dir !== "start" && dir > 0) return;
@@ -497,20 +526,130 @@ async function step(dir) {
     const steps = replaySteps(view.events);
     const last = steps.at(-1)?.faction ? steps.length - 1 : steps.length - 2;
     if (last < 0) return;
-    rewind = { view, steps, i: dir === "start" ? 0 : last };
+    const at = target(dir, steps);
+    rewind = { view, steps, i: at >= 0 ? Math.min(at, last) : dir === "start" ? 0 : last };
     rewindBar.classList.add("looking");
     return showStep();
   }
-  const i = dir === "start" ? 0 : rewind.i + dir;
+  const jump = target(dir, rewind.steps);
+  const i = jump >= 0 ? jump : dir === "start" ? 0 : rewind.i + dir;
   if (i < 0) return;
   if (i >= rewind.steps.length || (i === rewind.steps.length - 1 && !rewind.steps[i].faction)) return step("live");
   rewind.i = i;
   showStep();
 }
 
+panel.addEventListener("click", (e) => {
+  const at = e.target.closest("[data-watch]")?.dataset.watch;
+  if (at == null) return;
+  document.getElementById("board-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
+  step({ at: Number(at) }).catch(fail);
+});
+
 rewindBar.addEventListener("click", (e) => {
   const dir = e.target.closest("[data-step]")?.dataset.step;
   if (dir) step(["live", "start"].includes(dir) ? dir : Number(dir)).catch(fail);
+});
+
+/// Move steps on the timeline; marks for big hits, wrecks and lead changes.
+let timelineSteps = [];
+function drawReplayBar() {
+  if (!replayMode) return;
+  const n = Math.max(timelineSteps.length - 1, 1);
+  const i = rewind ? rewind.i : n;
+  const pct = `${(i / n) * 100}%`;
+  replayBar.querySelector(".done").style.width = pct;
+  replayBar.querySelector(".thumb").style.left = pct;
+  replayBar.querySelector(".timeline").setAttribute("aria-valuenow", i + 1);
+  const s = rewind?.steps[rewind.i];
+  replayBar.querySelector(".where").textContent = s ? `Turn ${s.turn} / ${latest.turn}` : "Finish";
+}
+
+function drawReplayMarks(recap) {
+  const steps = timelineSteps;
+  const n = Math.max(steps.length - 1, 1);
+  const pos = (at) => `${(Math.max(steps.findIndex((s) => at < s.to), 0) / n) * 100}%`;
+  const turnStart = (turn) => `${(Math.max(steps.findIndex((s) => s.turn === turn), 0) / n) * 100}%`;
+  const leads = (recap?.leaders ?? []).filter((l, i, all) => i && all[i - 1].leader !== l.leader)
+    .map((l) => `<i class="lead" style="left:${turnStart(l.turn + 1)}" title="Turn ${l.turn}: ${who(l.leader)} takes the lead"></i>`);
+  const hits = (recap?.hits ?? []).map((h) => `<i class="hit" style="left:${pos(h.at)}" title="Turn ${h.turn}: ${who(h.attacker)} hits ${who(h.defender)}"></i>`);
+  const wrecks = (recap?.wrecks ?? []).map((w) => `<i class="wreck" style="left:${pos(w.at)}" title="Turn ${w.turn}: ${who(w.faction)} wrecks"></i>`);
+  replayBar.querySelector(".marks").innerHTML = [...leads, ...hits, ...wrecks].join("");
+  const timeline = replayBar.querySelector(".timeline");
+  timeline.setAttribute("aria-valuemin", 1);
+  timeline.setAttribute("aria-valuemax", steps.length);
+}
+
+function setAutoplay(on) {
+  clearTimeout(autoplay);
+  autoplay = null;
+  replayBar.querySelector(".play").textContent = on ? "Pause" : "Play";
+  if (!on) return;
+  autoplay = setTimeout(async () => {
+    if (!rewind) return setAutoplay(false);
+    await step(1).catch(fail);
+    if (rewind && autoplay) setAutoplay(true);
+  }, 1600 / replaySpeed);
+}
+
+async function startReplay(code) {
+  api.useRoom(code);
+  room = await api.room();
+  names = Object.fromEntries(room.members.map((m) => [m.id, m.name]));
+  await useTrack(room.trackID);
+  if (room.race?.stage?.kind !== "over") {
+    status.textContent = `Race ${room.code}`;
+    panel.innerHTML = `<div class="controls"><h2>Not finished yet</h2><p class="hint">A replay opens once the race is over.</p>
+      <a class="button" href="/r/${room.code}">Watch it live</a></div>`;
+    return;
+  }
+  replayMode = true;
+  setChariotNames(room.race.chariots, names);
+  latest = room.race;
+  seen = room.race.eventCount;
+  rewindBar.hidden = true;
+  replayBar.hidden = false;
+  status.textContent = `Replay · Race ${room.code} · ${track.name}`;
+  timelineSteps = replaySteps((await api.room(0)).race.events);
+  drawReplayMarks(room.race.recap);
+  await step("start");
+  setAutoplay(!new URLSearchParams(location.search).has("paused"));
+}
+
+replayBar.addEventListener("click", (e) => {
+  const dir = e.target.closest("[data-step]")?.dataset.step;
+  if (dir) {
+    if (dir !== "start") setAutoplay(false);
+    return step(dir === "start" ? "start" : Number(dir)).catch(fail);
+  }
+  if (e.target.closest(".play")) {
+    if (autoplay) return setAutoplay(false);
+    return (rewind ? Promise.resolve() : step("start")).then(() => setAutoplay(true)).catch(fail);
+  }
+  if (e.target.closest(".share")) return share(e.target.closest(".share"));
+  const timeline = e.target.closest(".timeline");
+  if (timeline) {
+    const box = timeline.getBoundingClientRect();
+    const i = Math.round(Math.min(Math.max((e.clientX - box.left) / box.width, 0), 1) * (timelineSteps.length - 1));
+    step({ i }).catch(fail);
+  }
+});
+replayBar.querySelector(".speed").addEventListener("change", (e) => {
+  replaySpeed = Number(e.target.value);
+  if (autoplay) setAutoplay(true);
+});
+panel.addEventListener("click", (e) => {
+  if (e.target.closest("[data-share]")) share(e.target.closest("[data-share]"));
+  if (e.target.closest("[data-replay-again]")) step("start").then(() => setAutoplay(true)).catch(fail);
+});
+document.addEventListener("keydown", (e) => {
+  if (!replayMode || e.target.closest("input, select, textarea") || document.querySelector(".scene")) return;
+  if (e.key === " ") { e.preventDefault(); replayBar.querySelector(".play").click(); }
+  else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    e.preventDefault();
+    setAutoplay(false);
+    step(e.key === "ArrowLeft" ? -1 : 1).catch(fail);
+  }
 });
 
 /// Side drawers share the right edge, so opening one closes the other.
@@ -654,6 +793,8 @@ try {
     // Coming back to the site returns a player to their race; /lobby shows the lobby regardless.
     if (path === "/" && me.race) {
       location.replace(`/r/${me.race}`);
+    } else if (code && /^\/r\/[A-Za-z0-9]+\/replay\/?$/.test(path)) {
+      await startReplay(code);
     } else if (code) {
       api.useRoom(code);
       room = await api.room();

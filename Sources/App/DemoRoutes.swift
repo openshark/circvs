@@ -64,6 +64,7 @@ struct RaceView: Content {
     var outcome: CommitOutcome?
     /// The mover may take back committed steps of this move.
     var canUndo = false
+    var recap: RaceRecap?
 
     /// `since`: events from that index; a preview's strain checks become forecasts.
     init(_ race: Race, since: Int? = nil, outcome: CommitOutcome? = nil) {
@@ -98,6 +99,7 @@ struct RaceView: Content {
         markers = race.markers
         finalTurn = race.finalTurn
         standings = race.standings
+        if race.stage == .over { recap = race.recap }
         // An undo can leave a client's `since` past the end.
         let from = since.map { min($0, race.events.count) } ?? max(race.events.count - 12, 0)
         events = race.events[from...].map { event in

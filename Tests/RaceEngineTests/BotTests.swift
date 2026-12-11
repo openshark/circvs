@@ -50,6 +50,21 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         #expect(try JSONDecoder().decode(Race.self, from: saved).snapshots == race.snapshots)
     }
 
+    @Test(arguments: [UInt64(1), 6, 11])
+    func recapTellsTheRace(seed: UInt64) throws {
+        let race = try botRace(Tracks.oval, kinds: BotKind.presets + BotKind.presets, ruleset: seed == 6 ? .advanced : .standard, seed: seed)
+        let recap = race.recap
+        #expect(recap.leaders.map(\.turn) == Array(1...race.turn))
+        #expect(recap.leaders.last?.leader == race.standings.first)
+        let flips = race.events.filter { if case .flipped = $0 { true } else { false } }.count
+        #expect(recap.wrecks.count == flips)
+        #expect(recap.hits.count <= 3)
+        #expect(zip(recap.hits, recap.hits.dropFirst()).allSatisfy { $0.score >= $1.score })
+        #expect(recap.fastest.map { $0.mfs > 0 } ?? false)
+        let saved = try JSONEncoder().encode(recap)
+        #expect(try JSONDecoder().decode(RaceRecap.self, from: saved) == recap)
+    }
+
     @Test(arguments: [UInt64(9), 10])
     func figureEightFinishes(seed: UInt64) throws {
         let race = try botRace(Tracks.figureEight, kinds: BotKind.presets + BotKind.presets, ruleset: .advanced, seed: seed)
