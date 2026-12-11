@@ -142,7 +142,7 @@ function drawFrame(before, view, { events, dice }, fr) {
   const lineUp = Object.fromEntries(before.chariots.map((c) => [c.faction, { team: c.team, car: c.car }]));
   // Trails cover the whole game turn, as the live board's do: carry the earlier ones unless a new turn began.
   const turnAt = events.slice(0, fr.to).findLastIndex((e) => e.turnStarted);
-  const { at, trails: fresh, clashes: newClashes } = replay(lineUp, events, turnAt + 1, fr.to);
+  const { at, trails: fresh, clashes: newClashes, markers } = replay(lineUp, events, turnAt + 1, fr.to, undefined, before.markers);
   const carried = turnAt < 0 ? before.trails ?? [] : [];
   const trails = [...carried.filter((t) => !fresh.some((x) => x.faction === t.faction)),
     ...fresh.map((t) => {
@@ -152,6 +152,7 @@ function drawFrame(before, view, { events, dice }, fr) {
   const clashes = [...(turnAt < 0 ? before.clashes ?? [] : []), ...newClashes];
   const chariots = before.chariots.map((c) => ({ ...c, team: at[c.faction].team, car: at[c.faction].car,
     status: c.status === "racing" ? at[c.faction].status : c.status, active: c.faction === fr.faction }));
+  if (markers) drawLapMarkers(board, track, markers);
   drawChariots(board, track, chariots);
   const start = view.eventCount - events.length;
   drawHistory(board, track, trails, clashes, (view.declared ?? []).filter((d) => d.turn === fr.turn && d.at < start + fr.to));
@@ -482,12 +483,17 @@ async function refresh(view, instant = false) {
   else if (view.turn === 1 && view.stage.kind === "orders") revealBuilds(view, key, (c) => track.squares[c.team].lane);
 }
 
-const isCorner = (id) => track.segments.find((s) => s.id === track.squares[id].segment)?.kind === "corner";
+/// 10.1: corners count in race order, so backing out of one and re-entering it counts once.
+function entersCorner(id, entered) {
+  const corners = track.segments.filter((s) => s.kind === "corner").map((s) => s.id);
+  return corners.length > 0 && track.squares[id].segment === corners[entered % corners.length];
+}
 
 function showStep() {
   const { view, steps, i } = rewind;
   const s = steps[i];
-  const { at, trails, clashes, wrecks, drivers } = replay(view.lineUp, view.events, s.from, s.to, isCorner);
+  const { at, trails, clashes, wrecks, drivers, markers } = replay(view.lineUp, view.events, s.from, s.to, entersCorner, { eggs: 3, dolphins: 3 });
+  drawLapMarkers(board, track, markers);
   const chariots = view.chariots.map((c) => ({ ...c, ...at[c.faction], next: {}, active: c.faction === s.faction,
     ownerName: names[c.owner] ?? c.owner }));
   drawChariots(board, track, chariots);

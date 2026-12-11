@@ -18,14 +18,17 @@ export function replaySteps(events) {
 }
 
 /// Positions after `to` events, plus the paths and attacks made in [from, to).
-/// `isCorner(square)` counts corners entered, for the lap dots.
-export function replay(lineUp, events, from, to, isCorner = () => false) {
+/// `entersCorner(square, entered)` says whether a team on `square` enters the next corner in race
+/// order after `entered` corners (10.1), as the engine counts them, for the lap dots.
+/// `markers` are the lap markers before the first event; the result has them after `to`.
+export function replay(lineUp, events, from, to, entersCorner = () => false, markers = null) {
   const at = Object.fromEntries(Object.entries(lineUp).map(([f, p]) => [f, { ...p, status: "racing", cornersEntered: 0 }]));
   const paths = {};
   const clashes = [];
   const wrecks = [];
   const drivers = {};
   let open = false;
+  let marks = markers && { eggs: markers.eggs, dolphins: markers.dolphins };
   events.slice(0, to).forEach((e, i) => {
     const [kind, p] = Object.entries(e)[0];
     const live = i >= from;
@@ -38,8 +41,10 @@ export function replay(lineUp, events, from, to, isCorner = () => false) {
         paths[f] ??= [at[f].team];
         if (paths[f].at(-1) !== p.team) paths[f].push(p.team);
       }
-      if (isCorner(p.team) && !isCorner(at[f].team)) at[f].cornersEntered += 1;
+      if (entersCorner(p.team, at[f].cornersEntered)) at[f].cornersEntered += 1;
       at[f] = { ...at[f], team: p.team, car: p.car };
+    } else if (kind === "markerRemoved") {
+      marks = { eggs: p.eggs, dolphins: p.dolphins };
     } else if (kind === "onFoot") {
       drivers[p._0] = { faction: p._0, square: p.square };
     } else if (kind === "ranForCover") {
@@ -69,5 +74,5 @@ export function replay(lineUp, events, from, to, isCorner = () => false) {
     }
   });
   const trails = Object.entries(paths).filter(([, s]) => s.length > 1).map(([faction, squares]) => ({ faction, squares }));
-  return { at, trails, clashes, wrecks, drivers };
+  return { at, trails, clashes, wrecks, drivers, markers: marks };
 }
