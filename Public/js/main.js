@@ -147,14 +147,14 @@ function drawFrame(before, view, { events, dice }, fr) {
   const chariots = before.chariots.map((c) => ({ ...c, team: at[c.faction].team, car: at[c.faction].car,
     status: c.status === "racing" ? at[c.faction].status : c.status, active: c.faction === fr.faction }));
   drawChariots(board, track, chariots);
-  drawHistory(board, track, trails, clashes);
-  drawCombat(board, track, null, chariots);
   const start = view.eventCount - events.length;
+  drawHistory(board, track, trails, clashes, (view.declared ?? []).filter((d) => d.turn === fr.turn && d.at < start + fr.to));
+  drawCombat(board, track, null, chariots);
   rosterAt(view, chariotsAt(view, start + fr.to, before.chariots, at, start), fr.faction);
   const shown = resultCard(events.slice(fr.cardFrom, fr.to), fr.card, dice.slice(fr.cardFrom, fr.to), { acked: true });
   panel.innerHTML = `<div class="live-info">${shown}</div><div class="controls"><h2 class="faction-${fr.faction}"><span class="swatch"></span>${who(fr.faction)} moves</h2>
     <p class="hint">Turn ${fr.turn} · ${esc(nameOf(view, fr.faction))}</p>
-    <button type="button" data-skip>Skip to now</button> <span class="hint">or Esc</span></div>`;
+</div>`;
 }
 
 /// Your own decision with under this long on the clock cuts playback short.
@@ -162,6 +162,7 @@ const URGENT_MS = 10000;
 
 async function play(frames, draw) {
   const run = playback = { skip: false, wake: null };
+  rewindBar.classList.add("playing");
   for (const fr of frames) {
     if (run.skip || rewind) break;
     if (timerEnds != null && timerEnds - Date.now() < URGENT_MS && waitingOnMe(latest)[0]) break;
@@ -169,6 +170,7 @@ async function play(frames, draw) {
     await new Promise((resolve) => { run.wake = resolve; setTimeout(resolve, fr.hold); });
   }
   playback = null;
+  rewindBar.classList.remove("playing");
   return run.skip;
 }
 
@@ -188,7 +190,6 @@ function renderStack() {
 }
 
 panel.addEventListener("click", (e) => {
-  if (e.target.closest("[data-skip]")) skipPlayback();
   const id = e.target.closest?.("[data-ack]")?.dataset.ack;
   if (!id) return;
   acked.add(Number(id));
@@ -202,6 +203,7 @@ function show(view) {
     c.ownerName = names[c.owner] ?? c.owner;
     c.active = c.faction === active;
     c.written = view.written?.[c.faction];
+    c.place = view.standings.indexOf(c.faction) + 1 || null;
   }
   // 3.8: the gray boxes matter only in the first turn; a chariot left in one after that is on the dashed outline.
   const inStart = view.turn === 1 && view.chariots.some((c) => track.squares[c.team].isStart || track.squares[c.car].isStart);
@@ -209,7 +211,7 @@ function show(view) {
   drawLapMarkers(board, track, view.markers);
   drawChariots(board, track, view.chariots);
   drawWrecks(board, track, view.wrecks, view.footDrivers);
-  drawHistory(board, track, view.trails, view.clashes);
+  drawHistory(board, track, view.trails, view.clashes, (view.declared ?? []).filter((d) => d.turn === view.turn));
   drawCombat(board, track, view.phase?.pendingAttack, view.chariots);
   const ranks = raceRanks(view);
   renderRoster(roster, view.chariots.map((c) => ({
@@ -467,7 +469,7 @@ function showStep() {
     ownerName: names[c.owner] ?? c.owner }));
   drawChariots(board, track, chariots);
   drawWrecks(board, track, wrecks, Object.values(drivers));
-  drawHistory(board, track, trails, clashes);
+  drawHistory(board, track, trails, clashes, (view.declared ?? []).filter((d) => d.at >= s.from && (s.faction ? d.at < s.to : d.at <= s.to)));
   drawCombat(board, track, null, chariots);
   const table = chariotsAt(view, s.to, view.chariots, at);
   for (const c of table.chariots) c.cornersEntered = at[c.faction].cornersEntered;
@@ -480,6 +482,7 @@ function showStep() {
 }
 
 async function step(dir) {
+  if (dir === "live" && !rewind && skipPlayback()) return;
   if (dir === "live") {
     rewind = null;
     rewindBar.classList.remove("looking", "behind");
@@ -558,6 +561,7 @@ const handlers = { onError: fail, onChange: () => loadRoom() };
 
 /// Rule 11 countdown for whoever the race waits on, and the way back for a player marked away.
 const turnTimer = document.getElementById("turn-timer");
+const awayBanner = document.getElementById("away-banner");
 let timerEnds = null;
 setInterval(() => drawTimer(), 250);
 function drawTimer() {
@@ -565,10 +569,10 @@ function drawTimer() {
   const over = room?.race?.stage?.kind === "over";
   const mine = over ? null : room?.members.find((m) => m.id === me?.id);
   const left = timerEnds == null ? null : Math.max(0, Math.ceil((timerEnds - Date.now()) / 1000));
-  turnTimer.hidden = left == null && !mine?.away;
-  turnTimer.querySelector(".left").textContent = mine?.away ? "You're away: decisions are made for you" : left == null ? "" : `⏱ ${left}s`;
+  turnTimer.hidden = left == null;
+  turnTimer.querySelector(".left").textContent = left == null ? "" : `⏱ ${left}s`;
   turnTimer.classList.toggle("urgent", left != null && left <= 10);
-  turnTimer.querySelector(".back").hidden = !mine?.away;
+  awayBanner.hidden = !mine?.away;
 }
 /// The same countdown beside the decision's buttons, when this browser has one to make.
 function drawCountdown() {
@@ -576,7 +580,9 @@ function drawCountdown() {
   const decides = controls?.querySelector("button:not([disabled]):not([hidden]), form#orders");
   const left = timerEnds == null ? null : Math.max(0, (timerEnds - Date.now()) / 1000);
   let bar = controls?.querySelector(".countdown");
-  if (left == null || !decides || watching()) { bar?.remove(); return; }
+  // Only a decision of this player's, or the Turn Speeds everyone writes at once; not another mover's clock.
+  const ours = !playback && !rewind && latest && (latest.stage.kind === "orders" || waitingOnMe(latest)[0]);
+  if (left == null || !decides || !ours || watching()) { bar?.remove(); return; }
   if (!bar) {
     bar = document.createElement("div");
     bar.className = "countdown";
@@ -590,7 +596,7 @@ function drawCountdown() {
   bar.querySelector("i").style.width = `${Math.min(100, (left / Math.max(total, 1)) * 100)}%`;
   bar.classList.toggle("urgent", left <= Math.min(10, total / 3));
 }
-turnTimer.querySelector(".back").addEventListener("click", () => api.back().then(() => loadRoom()).catch(fail));
+awayBanner.querySelector(".back").addEventListener("click", () => api.back().then(() => loadRoom()).catch(fail));
 const syncOnTimeout = () => {
   const mine = room?.members.find((m) => m.id === me?.id && !m.bot);
   if (mine && room.phase !== "lobby" && (mine.onTimeout ?? "book") !== settings.onTimeout) api.onTimeout(settings.onTimeout).catch(() => {});

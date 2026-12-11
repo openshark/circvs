@@ -1,6 +1,6 @@
 import { trayHTML } from "./dice.js";
 import { settings } from "./settings.js";
-import { who } from "./names.js";
+import { who, whoOwner } from "./names.js";
 
 const expanded = () => settings.expandCharts ? " open" : "";
 
@@ -152,7 +152,7 @@ export function describe(event) {
       return `${who(f)} first into the corner: ${p.egg ? "an egg" : "a dolphin"} comes down (${p.eggs} eggs, ${p.dolphins} dolphins left)`;
     case "finalTurn": return `${who(f)} completes the last stretch: this is the final turn`;
     case "finished": return `${who(f)} crosses the finish line with ${p.remaining} MF left`;
-    case "raceOver": return p.standings.length ? `Race over. Winner: ${p.standings[0]}` : "Race over, no finishers";
+    case "raceOver": return p.standings.length ? `Race over. Winner: ${whoOwner(p.standings[0])}` : "Race over, no finishers";
     case "cutFree": return `${who(f)} cuts a dead horse free, rolled ${p.roll}: ${p.success ? "free" : "failed, no move this turn"}`;
     case "stuck": return `${who(f)}: stuck, −${p.enduranceLost} endurance`;
     case "exhausted": return `${who(f)}: endurance gone, driver modifier −1`;

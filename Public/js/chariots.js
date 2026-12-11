@@ -82,6 +82,11 @@ export function drawChariots(svg, track, entrants) {
       layer.append(runaway(track, e));
       continue;
     }
+    if (e.status === "finished") {
+      const parked = finishBay(track, e, entrants);
+      if (parked) layer.append(finisher(e, ...parked));
+      continue;
+    }
     if (e.status !== "racing") continue;
     const [cx, cy] = shapeCenter(track.squares[e.car].shape);
     const [tx, ty] = shapeCenter(track.squares[e.team].shape);
@@ -119,6 +124,40 @@ export function drawChariots(svg, track, entrants) {
     layer.append(g);
   }
   svg.append(layer);
+}
+
+/// Finishers park in their lane straight on past the finish line, not round the corner; a later finisher in the same lane queues behind.
+function finishBay(track, e, entrants) {
+  const lane = track.squares[e.team]?.lane;
+  const straight = track.squares.filter((s) => s.segment === track.finishSegment && s.lane === lane).sort((a, b) => a.index - b.index);
+  if (straight.length < 2) return null;
+  const [px, py] = shapeCenter(straight.at(-2).shape), [lx, ly] = shapeCenter(straight.at(-1).shape);
+  const len = Math.hypot(lx - px, ly - py) || 1;
+  const [dx, dy] = [(lx - px) / len, (ly - py) / len];
+  const ahead = entrants.filter((o) => o.status === "finished" && o.faction !== e.faction && track.squares[o.team]?.lane === lane
+    && ((o.place ?? 99) - (e.place ?? 99) || o.faction.localeCompare(e.faction)) < 0).length;
+  const at = (k) => [lx + dx * (k + ahead * 3.6), ly + dy * (k + ahead * 3.6)];
+  return [at(1), at(2), at(3.1), (Math.atan2(dy, dx) * 180) / Math.PI];
+}
+
+function finisher(e, [cx, cy], [tx, ty], [px, py], heading) {
+  const g = el("g", { class: `chariot finisher faction-${e.faction}` });
+  const left = e.finishRemaining ?? 0;
+  g.append(el("title", {}, `${whoText(e.faction)} finished${e.place ? `, ${ordinal(e.place)}` : ""} with ${left} MF left`));
+  const [mx, my] = [(cx + tx) / 2, (cy + ty) / 2];
+  const w = Math.hypot(tx - cx, ty - cy) + 1.1;
+  g.append(el("rect", { class: "finish-glow", x: mx - w / 2, y: my - 0.5, width: w, height: 1, rx: 0.3,
+    transform: `rotate(${heading} ${mx} ${my})` }));
+  const { team, car, driver } = e.stats;
+  const horses = team.horses.map((h) => health(h.speed - h.damage, h.speed));
+  const wheels = [true, false].map((l) => health(boxes(car, l) - (l ? car.leftWheelDamage : car.rightWheelDamage), boxes(car, l)));
+  const hurt = health(driver.hits - driver.hitsTaken, driver.hits);
+  g.append(counter(art().car(e.faction, wheels, hurt, heading), cx, cy, heading, "car"), counter(art().team(horses, heading), tx, ty, heading, "team"));
+  const mf = el("g", { class: "finish-mf" });
+  const text = `${left} MF`, pill = 0.26 * text.length + 0.3;
+  mf.append(el("rect", { x: px - pill / 2, y: py - 0.32, width: pill, height: 0.64, rx: 0.32 }), el("text", { x: px, y: py }, text));
+  g.append(mf);
+  return g;
 }
 
 /// 15, 16: the team alone, with its driver's badge in the square behind while he is dragged.
@@ -198,8 +237,8 @@ const ATTACK_ICON = {
     ["path", { d: "M9 15c3-3 1-7 4-9s6 1 4 4-6 2-4 6 5 3 6 2", class: "stroke thin" }]],
 };
 
-/// This turn so far: each chariot's path in its colour, and a small badge for each attack made.
-export function drawHistory(svg, track, trails = [], clashes = []) {
+/// This turn so far: each chariot's path in its colour, its Turn Speed on the square it started from, and a badge for each attack.
+export function drawHistory(svg, track, trails = [], clashes = [], speeds = []) {
   svg.querySelector(".history")?.remove();
   const layer = el("g", { class: "history" });
   const centre = (id) => shapeCenter(track.squares[id].shape);
@@ -208,6 +247,13 @@ export function drawHistory(svg, track, trails = [], clashes = []) {
     const g = el("g", { class: `trail faction-${t.faction}` });
     g.append(el("polyline", { points: points.map((p) => p.join(",")).join(" ") }));
     for (const [x, y] of points.slice(0, -1)) g.append(el("circle", { cx: x, cy: y, r: 0.1 }));
+    layer.append(g);
+  }
+  for (const d of speeds) {
+    const [x, y] = centre(d.square);
+    const g = el("g", { class: `declared faction-${d.faction}` });
+    g.append(el("title", {}, `${whoText(d.faction)} wrote Turn Speed ${d.speed}`),
+      el("rect", { x: x - 0.3, y: y - 0.2, width: 0.6, height: 0.4, rx: 0.12 }), el("text", { x, y }, String(d.speed)));
     layer.append(g);
   }
   for (const c of clashes) {
