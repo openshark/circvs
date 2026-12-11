@@ -247,8 +247,8 @@ export class MovePlotter {
         `<li>${LABEL[action.type](action)}${n > 1 ? ` ×${n}` : ""} <span class="cost">${cost(action) * n}</span></li>`).join("")}</ol>
       ${risk ? `<ul class="risk">${risk}</ul>` : ""}
       ${boxedIn ? `<p class="warn">Boxed in: no free square ahead or beside you. Every MF must be spent (6.2.2), so brake the rest at 1 endurance each${attacks.length ? ", or attack" : ""}.</p>`
-        : coarse.matches ? `<p class="hint">Tap a highlighted square. Tap your team to undo.</p>`
-          : `<p class="hint">Click a highlighted square, or ↑ ← →. Click your team or Backspace to undo. Enter moves.</p>`}
+        : coarse.matches ? `<p class="hint">Tap a highlighted square. Tap your team to undo. <a href="/rules#controls" target="_blank" rel="noopener">Controls</a></p>`
+          : `<p class="hint">Click a highlighted square, or ↑ ← →. Click your team or Backspace to undo. Enter moves. <a href="/rules#controls" target="_blank" rel="noopener">Controls</a></p>`}
       ${attackButtons ? `<div class="actions attacks"><span class="hint">Attack (1 MF):</span> ${attackButtons}</div>` : ""}
       ${weaponButtons ? `<div class="actions attacks"><span class="hint">Weapons (27.2):</span> ${weaponButtons}</div>` : ""}
       <div class="actions">
