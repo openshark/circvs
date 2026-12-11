@@ -19,6 +19,8 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
     case steady, brawler, veteran, daredevil
     /// Walk-away stand-ins, not offered when adding a bot.
     case holding, coasting
+    /// 11.3, 11.7: what a player's time running out does by the rules.
+    case book
 
     public static let presets: [BotKind] = [.steady, .brawler, .veteran, .daredevil]
 
@@ -30,6 +32,7 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
         case .daredevil: "Daredevil"
         case .holding: "Holding speed"
         case .coasting: "Coasting"
+        case .book: "By the book"
         }
     }
 
@@ -41,6 +44,7 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
         case .daredevil: "Flat out in a straight line, whipping every turn. Corners are someone else's problem."
         case .holding: "Repeats its last Turn Speed in its lane."
         case .coasting: "Slows each turn and stays in its lane."
+        case .book: "Repeats the last Turn Speed and drives straight ahead with no attacks; defences go uncontested."
         }
     }
 
@@ -52,6 +56,7 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
         case .daredevil: StyleBot(car: .light, lane: nil, whip: .always, corners: false)
         case .holding: StyleBot(car: .normal, lane: nil, speed: .hold)
         case .coasting: StyleBot(car: .normal, lane: nil, speed: .coast)
+        case .book: StyleBot(car: .normal, lane: nil, corners: false, speed: .hold, contest: false)
         }
     }
 }
@@ -70,6 +75,8 @@ public struct StyleBot: BotDriver {
     /// Keep to corner safe speeds.
     var corners = true
     var speed = Speed.fast
+    /// False holds against every attack (no contest).
+    var contest = true
 
     public func prepare(_ setup: RaceSetup, for faction: Faction) -> Preparation {
         if setup.detailed == true {
@@ -149,6 +156,7 @@ public struct StyleBot: BotDriver {
     }
 
     public func defend(_ race: Race, for faction: Faction) -> Defence {
+        guard contest else { return .hold }
         let options = race.defenceOptions()
         if options.contains(.evade) { return .evade }
         if options.contains(.brake), race.chariot(faction).stats.team.endurance > 10 { return .brake }

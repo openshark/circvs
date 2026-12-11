@@ -658,3 +658,7 @@ main.rules .links a { color: var(--label); }
 .add-bot { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.4rem 0; }
 .add-bot .bot-what { flex-basis: 100%; }
 #race-info .players button { font-size: 0.8rem; padding: 0 0.4rem; margin-left: 0.3rem; }
+#turn-timer { display: inline-flex; gap: 0.4rem; white-space: nowrap; align-items: center; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+#turn-timer[hidden] { display: none; }
+#turn-timer.urgent .left { color: var(--danger, #e66); font-weight: 600; }
+#turn-timer .back { font-size: 0.8rem; padding: 0.1rem 0.5rem; }

@@ -2,7 +2,7 @@
 const KEY = "circvs.settings";
 const DEFAULTS = {
   expandCharts: true, showPaths: true, showClashes: true, allowUndo: true, showMarkers: false, turnAlerts: false,
-  diceStyle: "bone", arena: "sand", counterStyle: "figures", diceMotion: "cube", motion: "auto",
+  diceStyle: "bone", arena: "sand", counterStyle: "figures", diceMotion: "cube", motion: "auto", onTimeout: "book",
 };
 
 let saved = {};
@@ -31,6 +31,7 @@ const APPLY = {
   },
   counterStyle: () => document.dispatchEvent(new Event("counterstyle")),
   motion: applyMotion,
+  onTimeout: () => document.dispatchEvent(new Event("ontimeout")),
 };
 
 export function initSettings(root) {
@@ -48,5 +49,5 @@ export function initSettings(root) {
       APPLY[key]?.(box[prop]);
     });
   }
-  for (const [key, apply] of Object.entries(APPLY)) if (key !== "expandCharts" && key !== "turnAlerts") apply(settings[key]);
+  for (const [key, apply] of Object.entries(APPLY)) if (!["expandCharts", "turnAlerts", "onTimeout"].includes(key)) apply(settings[key]);
 }

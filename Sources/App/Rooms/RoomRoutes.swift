@@ -10,6 +10,7 @@ struct CreateRoomRequest: Content {
     var optionals: [OptionalRule]?
     var walkAway: WalkAway?
     var fillLanes: Bool?
+    var turnTimer: Int?
 }
 
 struct BotRequest: Content {
@@ -74,10 +75,12 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
         let seats = body.seats ?? 8
         guard (2...8).contains(seats) else { throw Abort(.badRequest, reason: "2 to 8 players") }
         guard let track = Tracks.track(id: body.track ?? "oval") else { throw Abort(.badRequest, reason: "Unknown track") }
+        guard (body.turnTimer ?? 0) >= 0, (body.turnTimer ?? 0) <= 600 else { throw Abort(.badRequest, reason: "Turn timer is 0 to 600 seconds") }
         let me = try req.player.member
         let room = try await registry.create(track: track, host: me, seats: seats, rules: RaceRules(undo: body.undo ?? true, teams: body.teams ?? .byTheBook, ruleset: body.ruleset ?? .standard,
                                                                                                          optionals: Set(body.optionals ?? []), walkAway: body.walkAway ?? .bot,
-                                                                                                         fillLanes: body.fillLanes ?? false))
+                                                                                                         fillLanes: body.fillLanes ?? false,
+                                                                                                         turnTimer: (body.turnTimer ?? 0) > 0 ? body.turnTimer : nil))
         return await room.view(for: me.id, since: nil)
     }
 
@@ -120,6 +123,18 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     room.post("handover") { req in
         try await handle(req) { room, me in
             try await room.handOver(try req.content.decode(HandOverRequest.self).player, by: me)
+            return await room.view(for: me, since: nil)
+        }
+    }
+    room.post("timeout") { req in
+        try await handle(req) { room, me in
+            try await room.setOnTimeout(try req.content.decode(BotRequest.self).kind, by: me)
+            return await room.view(for: me, since: nil)
+        }
+    }
+    room.post("back") { req in
+        try await handle(req) { room, me in
+            try await room.back(me)
             return await room.view(for: me, since: nil)
         }
     }

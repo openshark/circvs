@@ -1,7 +1,7 @@
 import { BOTS, PRESET_BOTS, WALK_AWAY } from "./bots.js";
 import { api } from "./api.js";
 import { heroArt } from "./home.js";
-import { renderHostSetup, TEAMS } from "./hostsetup.js";
+import { renderHostSetup, TEAMS, TIMERS } from "./hostsetup.js";
 import { setupCharts, setupRanges } from "./events.js";
 import { settings } from "./settings.js";
 import * as spec from "./spec.js";
@@ -120,7 +120,7 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
     ${isHost && room.members.length < room.seats ? `<form id="add-bot" class="add-bot"><label>Fill a seat with <select name="kind">${PRESET_BOTS.map((k) =>
       `<option value="${k}" title="${esc(BOTS[k][1])}">${BOTS[k][0]}</option>`).join("")}</select></label> <button type="submit">Add a bot</button>
       <span class="hint bot-what"></span></form>` : ""}
-    <p class="hint">${room.members.length} of ${room.seats} players. ${room.rules.ruleset === "advanced" ? `Advanced game${room.rules.optionals?.length ? ` with ${room.rules.optionals.length} optional rule${room.rules.optionals.length === 1 ? "" : "s"}` : ""}` : "Standard game"}. Teams: ${TEAMS[room.rules.teams][0]}, ${TEAMS[room.rules.teams][1]}. Undo is ${room.rules.undo ? "allowed" : "off"}. ${room.rules.fillLanes ? "Empty lanes fill with bots. " : ""}If a player leaves: ${(WALK_AWAY[room.rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[0].toLowerCase()}.</p>
+    <p class="hint">${room.members.length} of ${room.seats} players. ${room.rules.ruleset === "advanced" ? `Advanced game${room.rules.optionals?.length ? ` with ${room.rules.optionals.length} optional rule${room.rules.optionals.length === 1 ? "" : "s"}` : ""}` : "Standard game"}. Teams: ${TEAMS[room.rules.teams][0]}, ${TEAMS[room.rules.teams][1]}. Undo is ${room.rules.undo ? "allowed" : "off"}. ${room.rules.fillLanes ? "Empty lanes fill with bots. " : ""}${room.rules.turnTimer ? `Turn timer: ${TIMERS[room.rules.turnTimer] ?? `${room.rules.turnTimer} s`}. ` : ""}If a player leaves: ${(WALK_AWAY[room.rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[0].toLowerCase()}.</p>
     ${joined ? nameForm(me) : `<button type="button" id="join">Join this race</button>`}
     ${isHost ? `<button type="button" id="start" ${room.members.length >= 2 ? "" : "disabled"}>Start the race</button>
       <button type="button" id="cancel">Cancel the race</button>`

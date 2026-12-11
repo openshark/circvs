@@ -125,6 +125,37 @@ struct Empty: Encodable {}
         }
     }
 
+    @Test func timedOutDecisionsAreTakenForThePlayerWhoGoesAway() async throws {
+        try await withApp { app in
+            let ann = Client(app), bo = Client(app)
+            let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 2, teams: .oneEach, turnTimer: 1)))
+            let base = "api/rooms/\(room.code)"
+            let boID = try #require(try await bo.call(.POST, "\(base)/join", Empty())).you
+            let setup = try #require(try await ann.call(.POST, "\(base)/start", Empty())?.setup)
+            let prep = Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1)
+            for e in setup.entrants {
+                try await (e.owner == boID ? bo : ann).call(.POST, "\(base)/prepare", PrepareRequest(faction: e.faction, preparation: prep))
+            }
+            try await bo.call(.POST, "\(base)/timeout", BotRequest(kind: .veteran))
+            try await bo.call(.POST, "\(base)/timeout", BotRequest(kind: .holding), status: .badRequest)
+            let annFaction = try #require(setup.entrants.first { $0.owner == room.host }).faction
+            let ordered = try #require(try await ann.call(.POST, "\(base)/orders", OrdersRequest(speeds: [annFaction.rawValue: 4]), as: RaceView.self))
+            #expect(ordered.stage.kind == "orders")
+            #expect(try await ann.call(.GET, base)?.timerLeft ?? 0 > 0)
+
+            try await Task.sleep(for: .milliseconds(1300))
+            let late = try #require(try await ann.call(.GET, base))
+            #expect(late.race?.stage.kind != "orders")
+            #expect(late.members.first { $0.id == boID }?.timeouts == 1)
+
+            try await Task.sleep(for: .milliseconds(3500))
+            let away = try #require(try await ann.call(.GET, base))
+            #expect(away.members.first { $0.id == boID }?.away == true)
+            let back = try #require(try await bo.call(.POST, "\(base)/back", Empty()))
+            #expect(back.members.first { $0.id == boID }?.away == nil)
+        }
+    }
+
     @Test func emptyLanesFillWithRandomBots() async throws {
         try await withApp { app in
             let ann = Client(app), bo = Client(app)
