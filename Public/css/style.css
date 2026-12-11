@@ -363,7 +363,11 @@ button.attack { border-color: #ff6b5b; }
 #panel .written { margin: 0.25rem 0; }
 #panel .written strong { color: var(--label); font-size: 1.1rem; }
 #panel button.danger { border-color: #c0392b; color: #ff8a7a; }
-.no-whip { margin-left: 0.5em; padding: 0 0.35em; border: 1px solid #e5483a; border-radius: 3px; color: #ff8a7a; font-size: 0.65rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; vertical-align: 1px; }
+.whip-slot { display: inline-block; width: 1.15em; margin-right: 0.3em; vertical-align: -0.2em; }
+.no-whip { display: grid; place-items: center; width: 1.15em; height: 1.15em; box-sizing: border-box; border: 1px solid #e5483a; border-radius: 2px; }
+.no-whip svg { width: 0.95em; height: 0.95em; fill: none; stroke-linecap: round; }
+.no-whip .lash { stroke: #ff8a7a; stroke-width: 1.6; }
+.no-whip .slash { stroke: #e5483a; stroke-width: 1.8; }
 .mod-down { color: #ff6b5b; font-weight: 700; }
 .mod-up { color: #6fd08c; font-weight: 700; }
 .mod { color: var(--text); }
@@ -752,3 +756,7 @@ main.rules .corner-figure figcaption { color: var(--muted); font-size: 0.8rem; m
   .scene .build dl { font-size: 0.75rem; gap: 0.1rem 0.4rem; }
   .scene-close .hint { display: none; }
 }
+
+.draw-badge { display: inline-grid; place-items: center; min-width: 1.3em; height: 1.3em; padding: 0 0.2em; border-radius: 999px;
+  border: 1px solid var(--muted); color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+#roster tr.active .draw-badge { border-color: var(--label); background: var(--label); color: var(--bg); font-weight: 700; }

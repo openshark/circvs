@@ -114,6 +114,7 @@ function playbackFrames(before, view, { events, dice }) {
 }
 
 function drawFrame(before, view, { events, dice }, fr) {
+  const ranks = raceRanks(view);
   const lineUp = Object.fromEntries(before.chariots.map((c) => [c.faction, { team: c.team, car: c.car }]));
   const { at, trails, clashes } = replay(lineUp, events, fr.from, fr.to);
   const chariots = before.chariots.map((c) => ({ ...c, team: at[c.faction].team, car: at[c.faction].car,
@@ -122,7 +123,8 @@ function drawFrame(before, view, { events, dice }, fr) {
   drawHistory(board, track, trails, clashes);
   drawCombat(board, track, null, chariots);
   renderRoster(roster, view.chariots.map((c) => ({ ...c, ownerName: names[c.owner] ?? c.owner, active: c.faction === fr.faction,
-    lane: track.squares[at[c.faction].team].lane, chariot: c.stats, place: view.standings.indexOf(c.faction) + 1 || null })));
+    lane: track.squares[at[c.faction].team].lane, chariot: c.stats, place: view.standings.indexOf(c.faction) + 1 || null,
+    drawn: view.order.indexOf(c.faction) + 1 || null, rank: ranks.get(c.faction) })));
   const shown = resultCard(events.slice(fr.cardFrom, fr.to), fr.card, dice.slice(fr.cardFrom, fr.to), { acked: true });
   panel.innerHTML = `<div class="live-info">${shown}</div><div class="controls"><h2 class="faction-${fr.faction}"><span class="swatch"></span>${who(fr.faction)} moves</h2>
     <p class="hint">Turn ${fr.turn} · ${esc(nameOf(view, fr.faction))}</p>
@@ -183,8 +185,10 @@ function show(view) {
   drawWrecks(board, track, view.wrecks, view.footDrivers);
   drawHistory(board, track, view.trails, view.clashes);
   drawCombat(board, track, view.phase?.pendingAttack, view.chariots);
+  const ranks = raceRanks(view);
   renderRoster(roster, view.chariots.map((c) => ({
     ...c, lane: track.squares[c.team].lane, chariot: c.stats, place: view.standings.indexOf(c.faction) + 1 || null,
+    drawn: view.order.indexOf(c.faction) + 1 || null, rank: ranks.get(c.faction),
   })));
 }
 
@@ -254,7 +258,7 @@ function renderAwaitingStart(view) {
     n.forcedBoost && `+${n.forcedBoost} MF forced by a lash`,
   ].filter(Boolean);
   panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${who(f)} to move</h2>
-    <p class="hint">Turn ${view.turn} · drawn so far: ${view.order.map(who).join(", ")}</p>
+    <p class="hint">Turn ${view.turn} · drawn ${ordinal(view.order.length)} of ${view.chariots.filter((x) => ["racing", "runaway"].includes(x.status)).length}</p>
     ${notes.map((x) => `<p class="hint">${x}</p>`).join("")}
     <p class="written">Turn Speed written: <strong>${view.written[f] ?? "?"}${writtenS ? "S" : ""}</strong>${n.forcedBoost ? ` + ${n.forcedBoost} forced` : ""}${n.speedLoss ? `, −${n.speedLoss} from combat` : ""}</p>
     ${n.optionalBoost ? `<label class="hint"><input type="checkbox" id="boost"> Optional: take +${n.optionalBoost} MF (held-off lash, 9.4.1)</label>` : ""}
@@ -274,7 +278,7 @@ function renderRunawayStart(view, c) {
   const driver = c.dragging ? "Your driver is dragged behind it and takes half a die of hits for the move (16.3)."
     : "No driver is with it, so it cannot place.";
   panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${who(f)} runaway team</h2>
-    <p class="hint">Turn ${view.turn} · drawn so far: ${view.order.map(who).join(", ")}</p>
+    <p class="hint">Turn ${view.turn} · drawn ${ordinal(view.order.length)} of ${view.chariots.filter((x) => ["racing", "runaway"].includes(x.status)).length}</p>
     <p class="hint">The team runs at its full speed of ${Math.max(speed, 0)} MF, swerving only round chariots and wrecks (15.2). ${driver}</p>
     <button id="go" type="button">Let it run</button></div>`;
   panel.querySelector("#go").addEventListener("click", () => api.begin(false, false).then(refresh).catch(fail));
@@ -325,6 +329,8 @@ function finishingOrder(view) {
     .sort((a, b) => (a.status !== "racing") - (b.status !== "racing") || progress(b) - progress(a));
   return [...finishers, ...rest];
 }
+
+const raceRanks = (view) => new Map(finishingOrder(view).map((c, i) => [c.faction, i]));
 
 function renderOver(view) {
   const rows = finishingOrder(view).map((c, i) => {
