@@ -60,6 +60,7 @@ struct RaceView: Content {
     var lineUp: [String: Placement]
     var clashes: [Clash]
     var snapshots: [RosterSnapshot]
+    var declared: [DeclaredSpeed]
     var outcome: CommitOutcome?
     /// The mover may take back committed steps of this move.
     var canUndo = false
@@ -105,6 +106,7 @@ struct RaceView: Content {
         }
         dice = Array(race.eventDice[from...])
         snapshots = race.snapshots.filter { $0.at >= from }
+        declared = race.declared.filter { $0.at >= from || $0.turn == race.turn }
         eventCount = race.events.count
         self.outcome = outcome
         forecasts = events.compactMap { event in

@@ -56,6 +56,15 @@ public struct RosterSnapshot: Codable, Sendable, Hashable {
     public var rows: [RosterRow]
 }
 
+/// A Turn Speed as written, logged when its move starts so replays can label it.
+public struct DeclaredSpeed: Codable, Sendable, Hashable {
+    public var at: Int
+    public var turn: Int
+    public var faction: Faction
+    public var speed: Int
+    public var square: SquareID
+}
+
 public struct DragCheck: Codable, Sendable, Hashable {
     public var cutLoose: Bool
     public var moved: Bool
@@ -351,6 +360,7 @@ public struct Race: Codable, Sendable {
     /// Where every chariot lined up, so the event log can be replayed from the start.
     public private(set) var lineUp: [Faction: Placement] = [:]
     public private(set) var snapshots: [RosterSnapshot] = []
+    public private(set) var declared: [DeclaredSpeed] = []
 
     public init(setup: RaceSetup, track: Track) {
         precondition(setup.phase == .ready && setup.trackID == track.id)
@@ -372,7 +382,7 @@ public struct Race: Codable, Sendable {
 
     // Saved races name their track instead of embedding it.
     private enum CodingKeys: String, CodingKey {
-        case trackID, ruleset, chariots, wrecks, fallingWrecks, landedOn, footDrivers, footMovesDue, pendingWreckRam, optionals, strainOrders, weather, turn, stage, order, markers, events, eventDice, pendingDice, finalTurn, orders, turnStart, lineUp, snapshots
+        case trackID, ruleset, chariots, wrecks, fallingWrecks, landedOn, footDrivers, footMovesDue, pendingWreckRam, optionals, strainOrders, weather, turn, stage, order, markers, events, eventDice, pendingDice, finalTurn, orders, turnStart, lineUp, snapshots, declared
     }
 
     public enum DecodingFailure: Error { case unknownTrack(String) }
@@ -405,6 +415,7 @@ public struct Race: Codable, Sendable {
         turnStart = try c.decodeIfPresent([Faction: SquareID].self, forKey: .turnStart) ?? [:]
         lineUp = try c.decodeIfPresent([Faction: Placement].self, forKey: .lineUp) ?? [:]
         snapshots = try c.decodeIfPresent([RosterSnapshot].self, forKey: .snapshots) ?? []
+        declared = try c.decodeIfPresent([DeclaredSpeed].self, forKey: .declared) ?? []
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -433,6 +444,7 @@ public struct Race: Codable, Sendable {
         try c.encode(turnStart, forKey: .turnStart)
         try c.encode(lineUp, forKey: .lineUp)
         try c.encode(snapshots, forKey: .snapshots)
+        try c.encode(declared, forKey: .declared)
     }
 
     /// Mid-race positions, for tests and scenarios.
@@ -526,6 +538,7 @@ public struct Race: Codable, Sendable {
         // 27.6: the S written with the Turn Speed decides; the button at the start of the move doesn't.
         let strain = !blind && (has(.voluntaryStraining) ? strainOrders.contains(faction) && !cutting && canStrain(faction) : strain)
         if strain, cutting || !canStrain(faction) { throw Failure.cannotStrain }
+        declared.append(DeclaredSpeed(at: events.count, turn: turn, faction: faction, speed: orders[faction]!, square: chariots[i].team))
         // 9.5.1, 9.4.3: injuries since the order was written cap it.
         let written = min(orders[faction]!, chariots[i].stats.maximumTurnSpeed)
         var phase = MovementPhase(faction: faction, turnSpeed: written, remaining: 0, path: [chariots[i].team])

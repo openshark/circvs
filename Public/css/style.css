@@ -377,6 +377,8 @@ button.attack { border-color: #ff6b5b; }
 #board .history { pointer-events: none; }
 #board .trail polyline { fill: none; stroke: var(--faction); stroke-width: 0.16; stroke-opacity: 0.55; stroke-linecap: round; stroke-linejoin: round; }
 #board .trail circle { fill: var(--faction); fill-opacity: 0.7; }
+#board .declared rect { fill: var(--faction); stroke: #1b1206; stroke-width: 0.03; }
+#board .declared text { fill: #fff; stroke: #1b1206; stroke-width: 0.05; paint-order: stroke; font-size: 0.3px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 #board .clash line { stroke: #ff6b5b; stroke-width: 0.06; stroke-opacity: 0.7; }
 #board .clash .badge { fill: #ff6b5b; stroke: #3d2614; stroke-width: 0.03; }
 #board .clash.lash .badge { fill: #f2c14e; }
@@ -403,7 +405,7 @@ details.result-card[open] { opacity: 1; }
 #settings .menu { position: absolute; right: 0; top: 1.6rem; z-index: 5; white-space: nowrap; display: grid; gap: 0.4rem;
   background: var(--bg); border: 1px solid var(--muted); border-radius: 4px; padding: 0.5rem 0.75rem; }
 #settings label { display: flex; gap: 0.4rem; align-items: center; cursor: pointer; }
-body.hide-paths #board .history .trail { display: none; }
+body.hide-paths #board .history :is(.trail, .declared) { display: none; }
 body.hide-clashes #board .history .clash { display: none; }
 #settings label:has(input:disabled) { opacity: 0.5; cursor: not-allowed; }
 #info-button:not([hidden]), #charts-button { margin-left: auto; }
@@ -696,7 +698,14 @@ main.rules .links a { color: var(--label); }
 #turn-timer { display: inline-flex; gap: 0.4rem; white-space: nowrap; align-items: center; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
 #turn-timer[hidden] { display: none; }
 #turn-timer.urgent .left { color: var(--danger, #e66); font-weight: 600; }
-#turn-timer .back { font-size: 0.8rem; padding: 0.1rem 0.5rem; }
+#away-banner { position: fixed; z-index: 40; left: 50%; bottom: 1.25rem; transform: translateX(-50%); width: min(34rem, calc(100vw - 2rem));
+  display: flex; align-items: center; gap: 1rem; padding: 0.75rem 1rem; border-radius: 10px;
+  background: var(--label); color: #1b1206; box-shadow: 0 8px 28px #000a; }
+#away-banner[hidden] { display: none; }
+#away-banner p { margin: 0; flex: 1; }
+#away-banner .back { flex: none; font-size: 1.1rem; font-weight: 700; padding: 0.55rem 1.3rem; border-radius: 8px;
+  background: #1b1206; color: var(--label); border: none; cursor: pointer; }
+#away-banner .back:hover, #away-banner .back:focus-visible { background: #000; outline: 2px solid #1b1206; outline-offset: 2px; }
 main.rules h3 { font-size: 0.95rem; margin: 1.1rem 0 0.3rem; scroll-margin-top: 1rem; }
 main.rules table.keys { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin: 0.6rem 0; }
 main.rules table.keys th, main.rules table.keys td { text-align: left; vertical-align: top; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--line); }

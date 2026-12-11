@@ -198,8 +198,8 @@ const ATTACK_ICON = {
     ["path", { d: "M9 15c3-3 1-7 4-9s6 1 4 4-6 2-4 6 5 3 6 2", class: "stroke thin" }]],
 };
 
-/// This turn so far: each chariot's path in its colour, and a small badge for each attack made.
-export function drawHistory(svg, track, trails = [], clashes = []) {
+/// This turn so far: each chariot's path in its colour, its Turn Speed on the square it started from, and a badge for each attack.
+export function drawHistory(svg, track, trails = [], clashes = [], speeds = []) {
   svg.querySelector(".history")?.remove();
   const layer = el("g", { class: "history" });
   const centre = (id) => shapeCenter(track.squares[id].shape);
@@ -208,6 +208,13 @@ export function drawHistory(svg, track, trails = [], clashes = []) {
     const g = el("g", { class: `trail faction-${t.faction}` });
     g.append(el("polyline", { points: points.map((p) => p.join(",")).join(" ") }));
     for (const [x, y] of points.slice(0, -1)) g.append(el("circle", { cx: x, cy: y, r: 0.1 }));
+    layer.append(g);
+  }
+  for (const d of speeds) {
+    const [x, y] = centre(d.square);
+    const g = el("g", { class: `declared faction-${d.faction}` });
+    g.append(el("title", {}, `${whoText(d.faction)} wrote Turn Speed ${d.speed}`),
+      el("rect", { x: x - 0.3, y: y - 0.2, width: 0.6, height: 0.4, rx: 0.12 }), el("text", { x, y }, String(d.speed)));
     layer.append(g);
   }
   for (const c of clashes) {
