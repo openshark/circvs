@@ -161,6 +161,18 @@ private let oval = Tracks.oval
         #expect(race.isStrainBanned(.red))
     }
 
+    @Test func jostleNegatesWhipMFsEvenUnderTheNewMaximum() throws {
+        // Maximum 20; written 12, whipped 4: 16 into the safe-8 lane, 8 points. 3 dice of 10 less CDM 2: J.
+        let red = chariot(.red, on: oval, lane: 1, modifier: 2)
+        var race = try moving([red], speed: 12, strain: true, dice: [4])
+        try race.perform(.forward)
+        var dice = ScriptedDice([3, 3, 4])
+        #expect(race.resolveStrainCheck(dice: &dice) == .jostle)
+        // New maximum 17 would keep all 16; the whip's 4 go, one MF already used.
+        #expect(race.currentPhase?.remaining == 11)
+        #expect(race.chariot(.red).stats.team.endurance == 40 - 4 - 8)
+    }
+
     @Test func jostleWearsOffOnePerTurn() throws {
         var (race, _) = try strained(roll: [1, 1, 4])
         var dice = ScriptedDice([])

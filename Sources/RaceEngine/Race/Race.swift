@@ -954,8 +954,9 @@ public struct Race: Codable, Sendable {
         // An SS ban on next turn must outlast this one.
         chariots[i].noStrainThroughTurn = max(chariots[i].noStrainThroughTurn ?? 0, turn)
         events.append(.jostled(chariots[i].faction, modifier: chariots[i].stats.driver.currentModifier))
-        // 7.3.5.3: MFs over the new maximum are lost, except those already used.
-        capSpeed(i, to: chariots[i].stats.maximumTurnSpeed)
+        guard let phase = currentPhase, phase.faction == chariots[i].faction else { return }
+        // 7.3.3, 7.3.5.3: whip MFs and MFs over the new maximum are lost unless already used; their endurance stays paid.
+        capSpeed(i, to: min(chariots[i].stats.maximumTurnSpeed, phase.turnSpeed + phase.lashAdded))
     }
 
     mutating func capSpeed(_ i: Int, to maximum: Int) {
