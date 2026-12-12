@@ -232,6 +232,27 @@ private let oval = Tracks.oval
         #expect(race.check(.forward) == .strainBanned)
         #expect(race.check(.laneChange(.outside)) == nil)
     }
+
+    /// Race 2BQY87: jostled the turn before, Green began its move in a bend at 16 with a negative CDM.
+    /// Every step would corner over the safe speed, but braking was refused too, so the engine called it
+    /// stuck (6.7.4) and took all 31 endurance. It must brake instead, one endurance per MF (6.6.1).
+    @Test func strainBannedChariotInACornerBrakesInsteadOfGettingStuck() throws {
+        let red = chariot(.red, on: oval, lane: 1, segment: "turn1", at: 2, modifier: -1, endurance: 31)
+        var race = try moving([red], speed: 16)
+        #expect(race.isStrainBanned(.red))
+        #expect(race.check(.forward) == .strainBanned)
+        #expect(race.check(.brake(1)) == nil)
+        #expect(race.legalActions().contains(.brake(16)))
+        let square = race.chariot(.red).team
+        try race.perform(.brake(16))
+        #expect(race.currentPhase == nil)
+        #expect(!race.events.contains { if case .stuck = $0 { true } else { false } })
+        #expect(!race.events.contains { if case .cornerStrain = $0 { true } else { false } })
+        let after = race.chariot(.red)
+        #expect(after.team == square)
+        #expect(after.stats.team.endurance == 15)
+        #expect(!after.exhausted)
+    }
 }
 
 @Suite struct EnduranceTests {

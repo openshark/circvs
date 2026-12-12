@@ -145,6 +145,11 @@ public enum MoveAction: Sendable, Hashable {
         case .brake(let n): n
         }
     }
+
+    var isBrake: Bool {
+        if case .brake = self { return true }
+        return false
+    }
 }
 
 extension MoveAction: Codable {
@@ -737,7 +742,9 @@ public struct Race: Codable, Sendable {
         case .failure(let failure):
             return failure
         case .success(let (team, car)):
-            if isStrainBanned(c.faction), !finishes(c, team: team), strainTrigger(team: team, car: car, phase: phase) != nil {
+            // Braking stays put and enters no corner square, so the strain ban never refuses it (6.6.1).
+            if !action.isBrake, isStrainBanned(c.faction), !finishes(c, team: team),
+               strainTrigger(team: team, car: car, phase: phase) != nil {
                 return .strainBanned
             }
         }
@@ -852,7 +859,7 @@ public struct Race: Codable, Sendable {
         events.append(.moved(phase.faction, action, team: team, car: car))
         if case .brake(let n) = action { loseEndurance(i, n) }
         if passedMarker(i) { return }
-        let trigger = strainTrigger(team: team, car: car, phase: phase)
+        let trigger = action.isBrake ? nil : strainTrigger(team: team, car: car, phase: phase)
         let wasExhausted = chariots[i].stats.team.endurance <= 0
         var strainLoss = 0
         if let trigger {
