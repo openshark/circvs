@@ -492,13 +492,15 @@ function entersCorner(id, entered) {
 function showStep() {
   const { view, steps, i } = rewind;
   const s = steps[i];
-  const { at, trails, clashes, wrecks, drivers, markers } = replay(view.lineUp, view.events, s.from, s.to, entersCorner, { eggs: 3, dolphins: 3 });
+  // Trails and clashes build up over the game turn, as on the live board; a new turn clears them.
+  const turnFrom = steps.find((x) => x.turn === s.turn).from;
+  const { at, trails, clashes, wrecks, drivers, markers } = replay(view.lineUp, view.events, turnFrom, s.to, entersCorner, { eggs: 3, dolphins: 3 });
   drawLapMarkers(board, track, markers);
   const chariots = view.chariots.map((c) => ({ ...c, ...at[c.faction], next: {}, active: c.faction === s.faction,
     ownerName: names[c.owner] ?? c.owner }));
   drawChariots(board, track, chariots);
   drawWrecks(board, track, wrecks, Object.values(drivers));
-  drawHistory(board, track, trails, clashes, (view.declared ?? []).filter((d) => d.at >= s.from && (s.faction ? d.at < s.to : d.at <= s.to)));
+  drawHistory(board, track, trails, clashes, (view.declared ?? []).filter((d) => d.turn === s.turn && (s.faction ? d.at < s.to : d.at <= s.to)));
   drawCombat(board, track, null, chariots);
   const table = chariotsAt(view, s.to, view.chariots, at);
   for (const c of table.chariots) c.cornersEntered = at[c.faction].cornersEntered;
