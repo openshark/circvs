@@ -139,3 +139,20 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         #expect(race.wrecks.contains { $0.square == c.car } == (ruleset == .advanced))
     }
 }
+
+@Suite struct BannedBotTests {
+    private func inTurnOne(modifier: Int) -> Race {
+        let team = Tracks.oval.squares(lane: 1, segment: "turn1")[2].id
+        let red = RaceChariot(faction: .red, owner: "p",
+                              stats: Chariot(faction: .red, driver: Driver(modifier: modifier, hits: 7), car: Car(type: .light),
+                                             team: Team(speeds: [5, 4, 4, 5], endurance: 40)),
+                              team: team, car: Tracks.oval.square(team).previous!)
+        return Race(track: Tracks.oval, chariots: [red], turn: 2)
+    }
+
+    /// Over the safe speed it would only have to brake the excess.
+    @Test func aBarredBotWritesNoMoreThanTheBendsSafeSpeed() {
+        #expect(BotKind.daredevil.driver.turnSpeed(inTurnOne(modifier: 0), for: .red).speed == 11)
+        #expect(BotKind.daredevil.driver.turnSpeed(inTurnOne(modifier: -1), for: .red).speed == 8)
+    }
+}

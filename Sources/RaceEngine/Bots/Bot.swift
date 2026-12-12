@@ -106,6 +106,8 @@ public struct StyleBot: BotDriver {
 
     func risk(_ race: Race, _ faction: Faction) -> Int? {
         guard let risk else { return nil }
+        // 7.3.3: a barred chariot can't corner over the safe speed, so any excess is braked off.
+        if race.isStrainBanned(faction) { return 0 }
         return race.chariot(faction).stats.team.endurance < Self.reserve ? 0 : risk
     }
 
