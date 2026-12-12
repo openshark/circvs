@@ -210,8 +210,11 @@ export class MovePlotter {
     this.show(this.preview);
     this.clearMarks();
     const startTeam = this.start.chariots.find((c) => c.faction === this.faction).team;
+    // The last MF plotted ends the phase in the preview: keep showing the plotted move until End move.
+    const final = this.done && this.path.length > 0;
     let squares = [startTeam];
     if (!this.done) squares = this.preview.phase.path;
+    else if (final) squares = this.preview.trails?.find((t) => t.faction === this.faction)?.squares ?? [startTeam, this.head];
     for (const id of squares) this.mark(id, "path-step");
     this.mark(this.head, "path-head");
     if (!this.done) {
@@ -224,7 +227,7 @@ export class MovePlotter {
     const risk = forecasts.map((f) => `<li>Lane ${this.track.squares[f.square].lane} corner: ${f.points} strain points,
       −${f.enduranceLost} endurance · flip ${pct(f.flipChance)} · any effect ${pct(f.effectChance)}</li>`).join("")
       + flips.map(() => `<li class="danger">This path flips the chariot</li>`).join("");
-    const view = this.done ? this.start : this.preview;
+    const view = final ? { ...this.preview, phase: this.start.phase } : this.done ? this.start : this.preview;
     const attacks = this.done ? [] : this.preview.attackOptions;
     for (const o of attacks) {
       const d = this.preview.chariots.find((c) => c.faction === o.defender);
@@ -240,12 +243,12 @@ export class MovePlotter {
     const weaponButtons = weapons.map((o, i) => `<button type="button" class="attack" data-weapon="${i}">${ARM[o.weapon]} ${who(o.defender)}'s ${o.target === "car" ? "driver" : "team"}${o.range ? ` (range ${o.range})` : ""} · ${o.weapon === "spear" ? 2 : 1} MF</button>`).join("");
     const phase = this.preview.phase ?? this.start.phase;
     const left = this.done ? 0 : phase.remaining;
+    const f = this.faction;
     const extras = this.done ? [] : this.preview.options.filter((o) => o.action.type === "sideslip" || same(o.action, { type: "brake", count: 1 }));
     const boxedIn = !this.done && left > 0 && this.preview.options.every((o) => o.action.type === "brake");
     const brakeAll = boxedIn && this.preview.options.find((o) => same(o.action, { type: "brake", count: left }));
     if (brakeAll && left > 1) extras.push(brakeAll);
-    const f = this.faction;
-    this.panel.innerHTML = this.top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${who(f)} moving</h2>
+    this.panel.innerHTML = this.top(view, f) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${who(f)} moving</h2>
       <p class="mf"><strong>${left}</strong> of ${this.start.phase.turnSpeed + this.start.phase.strainAdded + this.start.phase.lashAdded} movement factors left</p>
       ${this.start.phase.lashAdded ? `<p class="hint">Lashed: +${this.start.phase.lashAdded}</p>` : ""}
       ${this.start.phase.standingStartRoll ? `<p class="hint">Standing start: −${this.start.phase.standingStartRoll}</p>` : ""}
@@ -254,6 +257,7 @@ export class MovePlotter {
         `<li>${LABEL[action.type](action)}${n > 1 ? ` ×${n}` : ""} <span class="cost">${cost(action) * n}</span></li>`).join("")}</ol>
       ${risk ? `<ul class="risk">${risk}</ul>` : ""}
       ${this.strict ? `<p class="hint">By the book: each step is final (11.2) and there is no plotting ahead (11.4). Out of time, the team runs straight ahead at its Turn Speed (11.3).</p>` : ""}
+      ${final ? `<p class="hint">All movement factors plotted. ${coarse.matches ? "Tap End move" : "Press End move or Enter"} to make the move, or undo a step.</p>` : ""}
       ${boxedIn ? `<p class="warn">Boxed in: no free square ahead or beside you. Every MF must be spent (6.2.2), so brake the rest at 1 endurance each${attacks.length ? ", or attack" : ""}.</p>`
         : this.strict ? `<p class="hint">${coarse.matches ? "Tap a highlighted square." : "Click a highlighted square, or ↑ ← →."} <a href="/rules#controls" target="_blank" rel="noopener">Controls</a></p>`
         : coarse.matches ? `<p class="hint">Tap a highlighted square. Tap your team to undo. <a href="/rules#controls" target="_blank" rel="noopener">Controls</a></p>`
