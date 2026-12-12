@@ -136,6 +136,16 @@ private func movingPast(_ wrecks: [SquareID], speed: Int, ruleset: Ruleset = .ad
         #expect(race.chariot(.red).stats.team.endurance == 37)
     }
 
+    @Test func aJumpJostleKeepsAnEarlierDoubleSideslipBanOnNextTurn() throws {
+        var race = try movingPast([sq(4, 12)], speed: 4)
+        race.chariots[0].noStrainThroughTurn = 3
+        // Endurance die 3, then 3 dice of 9 against CDM 0: jostled (14.3).
+        var dice = ScriptedDice([3, 3, 3, 3])
+        try race.commit([.forward, .forward, .forward], dice: &dice)
+        #expect(race.events.contains(.jostled(.red, modifier: -3)))
+        #expect(race.chariot(.red).noStrainThroughTurn == 3)
+    }
+
     @Test func aBadJumpFlipsAndInterruptsThePath() throws {
         var race = try movingPast([sq(4, 12)], speed: 4)
         var dice = ScriptedDice([1, 6, 6, 6])

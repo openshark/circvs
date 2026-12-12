@@ -939,17 +939,23 @@ public struct Race: Codable, Sendable {
             chariots[i].noStrainThroughTurn = turn + 1
             _ = forcedSideways(i, lanes: 2, side: .outside, swerve: false, dice: &dice)
         case .jostle:
-            chariots[i].stats.driver.currentModifier -= 3
-            chariots[i].noStrainThroughTurn = turn
-            events.append(.jostled(faction, modifier: chariots[i].stats.driver.currentModifier))
-            // 7.3.5.3: MFs over the new maximum are lost, except those already used.
-            capSpeed(i, to: chariots[i].stats.maximumTurnSpeed)
+            jostle(i)
         case .leftHorse, .rightHorse:
             injureHorse(i, horse: result == .leftHorse ? 0 : chariots[i].stats.team.horses.count - 1, dice: &dice)
         case .flip:
             flip(i, .cornerStrain)
         }
         return result
+    }
+
+    /// 7.3.3 J and 7.3.5; also the 14.3 wreck-jump J.
+    mutating func jostle(_ i: Int) {
+        chariots[i].stats.driver.currentModifier -= 3
+        // An SS ban on next turn must outlast this one.
+        chariots[i].noStrainThroughTurn = max(chariots[i].noStrainThroughTurn ?? 0, turn)
+        events.append(.jostled(chariots[i].faction, modifier: chariots[i].stats.driver.currentModifier))
+        // 7.3.5.3: MFs over the new maximum are lost, except those already used.
+        capSpeed(i, to: chariots[i].stats.maximumTurnSpeed)
     }
 
     mutating func capSpeed(_ i: Int, to maximum: Int) {
