@@ -141,8 +141,8 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
 }
 
 @Suite struct BotSpeedTests {
-    private func inTurnOne(modifier: Int) -> Race {
-        let team = Tracks.oval.squares(lane: 1, segment: "turn1")[2].id
+    private func inTurnOne(modifier: Int, segment: String = "turn1") -> Race {
+        let team = Tracks.oval.squares(lane: 1, segment: segment)[2].id
         let red = RaceChariot(faction: .red, owner: "p",
                               stats: Chariot(faction: .red, driver: Driver(modifier: modifier, hits: 7), car: Car(type: .light),
                                              team: Team(speeds: [5, 4, 4, 5], endurance: 40)),
@@ -171,5 +171,14 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         try race.commit(Array(repeating: .forward, count: 13), dice: &dice)
         #expect(race.turn == 3 && race.chariot(.red).lastSpeed == 13)
         #expect(BotKind.book.driver.turnSpeed(race, for: .red).speed == 10)
+    }
+
+    /// Ruling (ttt, 2026-12-12): casual timeouts stop at the safe speed while barred in a corner; By the book doesn't.
+    @Test func casualTimeoutsCapABarredChariotAtTheCornersSafeSpeed() {
+        let casual = BotKind.onTimeout(nil, byTheBook: false), strict = BotKind.onTimeout(nil, byTheBook: true)
+        #expect(casual.turnSpeed(inTurnOne(modifier: -1), for: .red).speed == 8)
+        #expect(strict.turnSpeed(inTurnOne(modifier: -1), for: .red).speed == 17)
+        #expect(casual.turnSpeed(inTurnOne(modifier: 0), for: .red).speed == 18)
+        #expect(casual.turnSpeed(inTurnOne(modifier: -1, segment: "home"), for: .red).speed == 17)
     }
 }
