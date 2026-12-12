@@ -73,6 +73,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Corner-strain horse injuries roll two dice on the 9.5 table with no car modifier. "Left outside" is horse 1, "right outside" horse 4.
 - A double sideslip from lane 7 moves to lane 8, then flips against the wall (7.3.4).
 - While straining is banned (J, SS, negative CDM), moves that would need a new strain check are refused. An exhausted chariot with CDM 0 or more may still take a corner too fast and flips (8.4.1); with a negative CDM the move is refused instead. Braking is never refused by the ban and never triggers a check, since it enters no square; a chariot that starts its move in a corner over the safe speed while barred brakes its MFs one endurance each (6.6.1) instead of being stuck (6.7.4), which applies only when it cannot brake them.
+- Single jeopardy (7.2.1): once a corner strain check has been made, going on in that corner lane is legal until another check is due, also after a jostle or while straining is otherwise barred (ttt, 2026-12-12).
 - Running out of endurance lowers both the permanent driver modifier and the CDM by one at once (8.4.4); the team loses one speed at the start of each later turn (8.4.3).
 - Damaged wheels are checked at the start of a phase of 14 or more MFs (after the standing-start and whip dice) and with every corner strain check (7.4.1).
 
@@ -96,6 +97,11 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Finishing (10.2, 10.3): a chariot that has entered five corners finishes when its team leaves the back straight. That removes the last egg if it is still up, so the first finisher makes the current turn the final turn. Nothing else is needed: the corner after it is not taken, and no strain check is due on that step.
 - MFs left are counted after paying for the crossing step. A defensive or forced move over the line finishes with 0 left.
 - The race ends when the final turn ends, or when no chariot is still racing. Finishers are placed by MFs left, then by draw order in that turn (10.4, 10.5). Every other chariot is unplaced.
+
+## Timeouts (11)
+
+- By the book: a missed move goes straight ahead (11.3) and a missed Turn Speed repeats the last one written, capped by the maximum (11.7), even into a corner the chariot is barred from straining in.
+- Other races: a missed Turn Speed for a chariot barred from straining whose team or car is in a corner is capped at the lowest safe speed under it (ttt, 2026-12-12).
 
 ## Figure 8 track (28)
 

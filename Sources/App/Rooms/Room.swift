@@ -430,7 +430,7 @@ actor Room {
 
     /// By the book, a player's own timeout choice gives way to the 11.3 and 11.7 penalties.
     private func timeoutDriver(_ m: Member) -> any BotDriver {
-        (rules.byTheBook ? .book : m.onTimeout ?? .book).driver
+        BotKind.onTimeout(m.onTimeout, byTheBook: rules.byTheBook)
     }
 
     private func expire(_ id: UUID) {

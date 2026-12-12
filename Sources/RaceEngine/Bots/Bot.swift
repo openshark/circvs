@@ -71,6 +71,38 @@ extension Preparation {
     static let walkAway = Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1)
 }
 
+extension BotKind {
+    /// Who takes a timed-out decision: 11.3 and 11.7 by the book, otherwise the player's pick.
+    public static func onTimeout(_ kind: BotKind?, byTheBook: Bool) -> any BotDriver {
+        byTheBook ? BotKind.book.driver : CornerCapped(base: (kind ?? .book).driver)
+    }
+}
+
+/// Timeouts outside By the book (rulings.md, Timeouts).
+struct CornerCapped: BotDriver {
+    let base: any BotDriver
+
+    func prepare(_ setup: RaceSetup, for faction: Faction) -> Preparation { base.prepare(setup, for: faction) }
+    func start(_ race: Race, for faction: Faction) -> (strain: Bool, boost: Bool) { base.start(race, for: faction) }
+    func move(_ race: Race, for faction: Faction) -> BotMove { base.move(race, for: faction) }
+    func defend(_ race: Race, for faction: Faction) -> Defence { base.defend(race, for: faction) }
+
+    func turnSpeed(_ race: Race, for faction: Faction) -> (speed: Int, strain: Bool) {
+        let order = base.turnSpeed(race, for: faction)
+        guard let cap = race.barredCornerSpeed(faction) else { return order }
+        return (min(order.speed, cap), order.strain)
+    }
+}
+
+extension Race {
+    /// Lowest safe speed under a chariot barred from straining; nil if it may strain or is on a straight.
+    public func barredCornerSpeed(_ faction: Faction) -> Int? {
+        guard isStrainBanned(faction) else { return nil }
+        let c = chariot(faction)
+        return [c.team, c.car].compactMap { safeSpeed(track.square($0)) }.min()
+    }
+}
+
 /// The presets: a few dials on one simple driver.
 public struct StyleBot: BotDriver {
     public enum Whip: Sendable { case never, straights, always }
