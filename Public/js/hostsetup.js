@@ -5,7 +5,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const KEY = "circvs.presets";
 
 export const TIMERS = { 0: "Off", 120: "2 min", 45: "45 s", 30: "30 s", 20: "20 s", 15: "15 s", 10: "10 s", 5: "5 s" };
-const DEFAULT_TIMER = 45;
+const DEFAULT_TIMER = 20;
 
 export const TEAMS = {
   byTheBook: ["By the book", "every lane filled; a roll-off decides who gets extra teams (3.3, 3.4)"],
@@ -63,7 +63,7 @@ export function renderHostSetup(host, { onError }) {
         `<option value="${k}" title="${what}">${name}</option>`).join("")}</select></label>
       <label class="timer" title="Rule 11: time to write a Turn Speed, start a move, take each step or defend; then the player's chosen behaviour decides">Turn timer <select name="turnTimer">
         ${Object.entries(TIMERS).map(([k, name]) => `<option value="${k}"${Number(k) === DEFAULT_TIMER ? " selected" : ""}>${name}</option>`).join("")}</select></label>
-      <label class="lockable fill-lanes" title="Each lane the teams leave empty gets a bot of a random preset"><input type="checkbox" name="fillLanes"> Fill empty lanes with bots</label>
+      <label class="lockable fill-lanes" title="Each lane the teams leave empty gets a bot of a random preset"><input type="checkbox" name="fillLanes" checked> Fill empty lanes with bots</label>
       <label class="lockable" title="Players may take back steps that only moved their own chariot"><input type="checkbox" name="undo"> Allow undo</label>
       <label class="lockable">If a player leaves <select name="walkAway">${Object.entries(WALK_AWAY).map(([k, [name, what]]) =>
         `<option value="${k}" title="${what}"${k === "book" ? " hidden" : ""}>${name}</option>`).join("")}</select></label>
