@@ -763,8 +763,10 @@ async function loadRoom() {
   if (fresh.phase === "lobby") return renderLobby(panel, fresh, me, handlers);
   document.body.classList.toggle("setup-phase", fresh.phase === "setup");
   if (fresh.phase === "setup") return renderSetup(panel, fresh, me, names, handlers);
-  if (plotter && !plotter.done && mine(fresh.race, plotter.faction) && fresh.race.stage.faction === plotter.faction
-      && !fresh.race.phase?.pendingAttack) return;
+  // Every preview bumps the room version (it restarts the turn timer), so this runs while plotting. Keep the plot
+  // while the server still has this chariot moving, including once the last MF is plotted and the preview is done.
+  if (plotter && mine(fresh.race, plotter.faction) && fresh.race.stage.kind === "moving"
+      && fresh.race.stage.faction === plotter.faction && !fresh.race.phase?.pendingAttack) return;
   await refresh(fresh.race);
 }
 
