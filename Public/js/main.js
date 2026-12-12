@@ -131,11 +131,20 @@ function chariotsAt(view, to, base, at, since = -1) {
   return { chariots, standings: view.standings.filter(finished), exact: snap?.at === 0 || base !== view.chariots };
 }
 
-function rosterAt(view, { chariots, standings }, active) {
+/// `moved`: the game turn's movers so far, in draw order, each with the Turn Speed revealed when its counter came up.
+function rosterAt({ chariots, standings }, active, moved) {
   const ranks = raceRanks({ chariots, standings });
+  const order = moved.map((m) => m.faction);
   renderRoster(roster, chariots.map((c) => ({ ...c, ownerName: names[c.owner] ?? c.owner, active: c.faction === active,
     lane: track.squares[c.team].lane, chariot: c.stats, place: standings.indexOf(c.faction) + 1 || null,
-    drawn: view.order.indexOf(c.faction) + 1 || null, rank: ranks.get(c.faction) })));
+    drawn: order.indexOf(c.faction) + 1 || null, written: moved.find((m) => m.faction === c.faction)?.speed, rank: ranks.get(c.faction) })));
+}
+
+/// Draw order and Turn Speeds as of a past moment: `before` (a view from that turn, if any) plus the speeds declared since.
+function movedSoFar(declared, before) {
+  const moved = (before?.order ?? []).map((f) => ({ faction: f, speed: before.written?.[f] }));
+  for (const d of declared) if (!moved.some((m) => m.faction === d.faction)) moved.push({ faction: d.faction, speed: d.speed });
+  return moved;
 }
 
 function drawFrame(before, view, { events, dice }, fr) {
@@ -155,9 +164,12 @@ function drawFrame(before, view, { events, dice }, fr) {
   if (markers) drawLapMarkers(board, track, markers);
   drawChariots(board, track, chariots);
   const start = view.eventCount - events.length;
-  drawHistory(board, track, trails, clashes, (view.declared ?? []).filter((d) => d.turn === fr.turn && d.at < start + fr.to));
+  const declared = (view.declared ?? []).filter((d) => d.turn === fr.turn && d.at < start + fr.to);
+  drawHistory(board, track, trails, clashes, declared);
   drawCombat(board, track, null, chariots);
-  rosterAt(view, chariotsAt(view, start + fr.to, before.chariots, at, start), fr.faction);
+  // The draw and Turn Speeds start afresh each game turn; the latest view's belong to a later moment.
+  rosterAt(chariotsAt(view, start + fr.to, before.chariots, at, start), fr.faction,
+    movedSoFar(declared, before.turn === fr.turn ? before : null));
   const shown = resultCard(events.slice(fr.cardFrom, fr.to), fr.card, dice.slice(fr.cardFrom, fr.to), { acked: true });
   panel.innerHTML = `<div class="live-info">${shown}</div><div class="controls"><h2 class="faction-${fr.faction}"><span class="swatch"></span>${who(fr.faction)} moves</h2>
     <p class="hint">Turn ${fr.turn} · ${esc(nameOf(view, fr.faction))}</p>
@@ -500,11 +512,12 @@ function showStep() {
     ownerName: names[c.owner] ?? c.owner }));
   drawChariots(board, track, chariots);
   drawWrecks(board, track, wrecks, Object.values(drivers));
-  drawHistory(board, track, trails, clashes, (view.declared ?? []).filter((d) => d.turn === s.turn && (s.faction ? d.at < s.to : d.at <= s.to)));
+  const declared = (view.declared ?? []).filter((d) => d.turn === s.turn && (s.faction ? d.at < s.to : d.at <= s.to));
+  drawHistory(board, track, trails, clashes, declared);
   drawCombat(board, track, null, chariots);
   const table = chariotsAt(view, s.to, view.chariots, at);
   for (const c of table.chariots) c.cornersEntered = at[c.faction].cornersEntered;
-  rosterAt({ ...view, order: [] }, table, s.faction);
+  rosterAt(table, s.faction, movedSoFar(declared));
   const past = resultCard(view.events.slice(s.from, s.to), 100000 + i, view.dice.slice(s.from, s.to), { acked: true });
   panel.innerHTML = `<div class="live-info">${past}</div><div class="controls"><h2>${replayMode ? "Replay" : "Looking back"}: turn ${s.turn}, ${s.faction ? who(s.faction) : "move in progress"}</h2>
     <p class="hint">${table.exact ? "The board, table and results are as they were after this move."
