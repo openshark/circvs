@@ -140,7 +140,7 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
     }
 }
 
-@Suite struct BannedBotTests {
+@Suite struct BotSpeedTests {
     private func inTurnOne(modifier: Int) -> Race {
         let team = Tracks.oval.squares(lane: 1, segment: "turn1")[2].id
         let red = RaceChariot(faction: .red, owner: "p",
@@ -154,5 +154,22 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
     @Test func aBarredBotWritesNoMoreThanTheBendsSafeSpeed() {
         #expect(BotKind.daredevil.driver.turnSpeed(inTurnOne(modifier: 0), for: .red).speed == 11)
         #expect(BotKind.daredevil.driver.turnSpeed(inTurnOne(modifier: -1), for: .red).speed == 8)
+    }
+
+    @Test func byTheBookRepeatsTheWrittenSpeedNotTheMFsUsed() throws {
+        let team = Tracks.oval.squares(lane: 4, segment: "home")[2].id
+        let red = RaceChariot(faction: .red, owner: "p",
+                              stats: Chariot(faction: .red, driver: Driver(modifier: 0, hits: 7), car: Car(type: .normal),
+                                             team: Team(speeds: [5, 4, 4, 5], endurance: 40)),
+                              team: team, car: Tracks.oval.square(team).previous!)
+        var race = Race(track: Tracks.oval, chariots: [red], turn: 2)
+        try race.submitTurnSpeed(10, for: .red, by: "p")
+        var order = ScriptedDice(Array(repeating: 1, count: 20))
+        race.startTurnIfReady(dice: &order)
+        var dice = ScriptedDice([3])
+        try race.beginMove(strain: true, dice: &dice)
+        try race.commit(Array(repeating: .forward, count: 13), dice: &dice)
+        #expect(race.turn == 3 && race.chariot(.red).lastSpeed == 13)
+        #expect(BotKind.book.driver.turnSpeed(race, for: .red).speed == 10)
     }
 }
