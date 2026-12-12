@@ -106,6 +106,8 @@ public struct StyleBot: BotDriver {
 
     func risk(_ race: Race, _ faction: Faction) -> Int? {
         guard let risk else { return nil }
+        // 7.3.3: a barred chariot can't corner over the safe speed, so any excess is braked off.
+        if race.isStrainBanned(faction) { return 0 }
         return race.chariot(faction).stats.team.endurance < Self.reserve ? 0 : risk
     }
 
@@ -119,7 +121,10 @@ public struct StyleBot: BotDriver {
         let wanted: Int
         switch speed {
         case .fast: wanted = top
-        case .hold: wanted = c.lastSpeed > 0 ? c.lastSpeed : top
+        case .hold:
+            // 11.7: the last Turn Speed written, not the MFs used.
+            let written = race.declared.last { $0.faction == faction }?.speed ?? 0
+            wanted = written > 0 ? written : top
         case .coast: wanted = max(c.lastSpeed - 2, 2)
         }
         var s = min(wanted, top)

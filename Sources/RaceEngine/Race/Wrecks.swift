@@ -116,10 +116,7 @@ extension Race {
         case .none:
             break
         case .jostle:
-            chariots[i].stats.driver.currentModifier -= 3
-            chariots[i].noStrainThroughTurn = turn
-            events.append(.jostled(faction, modifier: chariots[i].stats.driver.currentModifier))
-            capSpeed(i, to: chariots[i].stats.maximumTurnSpeed)
+            jostle(i)
         case .carDamaged:
             for left in [true, false] where chariots[i].status == .racing {
                 let die = self.roll(1, &dice)
