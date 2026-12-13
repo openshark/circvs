@@ -160,7 +160,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 
 ## Stables (Campaign, 19–26)
 
-Read from rules 20–23. Money, purchases (21), healing (22.2), experience earning (23.1) and spending, skullduggery (24, 25) and betting (26) are not built yet; the stable has fields for coins and experience.
+Read from rules 20–23. Money, purchases (21), healing (22.2), experience earning (23.1) and spending, skullduggery (24, 25) and betting (26) are not built yet; the stable has fields for experience, and its sesterces are a ledger.
 
 - **20.1 Starting stable**: 10,000 sesterces and five chariots made as in the Basic Game, 4 Preparation Points each (3.6). A player may send their own builds; the default is driver +1, normal car, team +1, endurance +1.
 - **20.1, 21.7 One record per chariot**: driver, team and car are never interchanged, so a stable entry keeps them together (ttt, 2026-12-13: no split; a split would need a cost and quality economy).
@@ -170,5 +170,26 @@ Read from rules 20–23. Money, purchases (21), healing (22.2), experience earni
 - **22.4 Injured chariots**: a player may enter an injured chariot only if no fitter one can race, and then the least injured (driver hits plus horse damage).
 - **Not in the book, ruled here**: spent endurance, fatigue, weather and dazes reset between races; a lost whip is replaced (there is no whip purchase).
 - **23.2 Experience**: kept for driver and team separately, nothing earned yet.
-- **Differences from the book, for now**: 20.2.2 allows two chariots per faction per race; a race taking stable chariots gives each player one team. 20.3 runs every season race under the Advanced Game; stable races use whatever ruleset the host picks, until the season shell sets it.
-- **Guest to account** (ttt, 2026-12-13): signing in keeps the account's stable; a guest's stable moves over only if the account has none, otherwise it is dropped with the guest.
+- **Races with stable chariots** give each player one team; a season race allows two (20.2.2, see Seasons).
+- **One standalone stable per player**, for races outside a season; each season gives its entrants their own (see Seasons).
+- **Guest to account** (ttt, 2026-12-13): signing in keeps the account's stables, seasons and money; each of the guest's (standalone, or per season) moves over only if the account has none there, otherwise it is dropped with the guest.
+
+## Seasons (20)
+
+- **20.2 Length**: ten races; the host may plan fewer. A race that is stopped, cancelled or ended by a server update is void: it isn't counted, writes nothing back to stables, and the season runs until the planned number have finished.
+- **20.2.1 Sitting out**: an entrant already in another race, or with no chariot fit to race, sits the race out.
+- **20.2.2 Two chariots**: each entrant may race up to two stable chariots; second chariots take lanes only after every entrant has one, and bots fill the lanes left. Entrants are seated with their fittest chariot (22.4) and may change it or add a second before the start.
+- **20.3 Advanced Game**: every season race uses the Advanced Game without optional rules, the host default turn timer (20 s), and a bot for anyone who leaves. An absent player's decisions time out to their chosen stand-in, then a bot (an abandon timer would plug in at the same walk-away point).
+- **Joining**: entrants join while the season is forming; the first race starts it.
+- **No carry-over** (ttt, 2026-12-13): joining a season gives the entrant a fresh stable and 10,000 sesterces for that season alone (20.1). Season races enter and write back that stable only; the standalone stable and money are untouched, and a player can be in several seasons at once.
+- **20.4 and standings**: the book pays nothing but bets and names the winner by fortune (26.5). Standings rank by sesterces, then by interim points (14, 8, 4 and 1 for first to fourth, the Experience Point Chart's place values, 23.1), then wins. Until betting exists, sesterces don't move and points decide.
+- **21.1 Ledger**: sesterces are a ledger of typed transactions per player, tagged with the season (each season is its own purse) and with the stable when one is involved (starting money now; bets, payouts, purchases, loans and skullduggery later); the balance is their sum. Keyed by player so a bettor need not own a stable (spectator bets in an advanced betting module).
+- **Signing in**: per season, a guest's money moves to the account unless the account already has some there; then the guest's is dropped, as with stables (ttt).
+
+## Betting (26)
+
+Not built yet; rulings settled ahead of it.
+
+- **26.4 Payout** (ttt, 2026-12-13): a winning bet pays odds × stake; the stake is not returned on top.
+- **No bet on the winner** (ttt, 2026-12-13): the book's odds are undefined; nothing pays and the whole pool goes to the money-changers (26.4.2).
+- **Extensible markets** (ttt, 2026-12-13): the book's win bets with rounded-down pool odds (26.2) are the first market; bets will carry a market type, selection, stake, the odds fixed when placed and the betting window, so place, show, exacta or exact odds can be added as an optional module.

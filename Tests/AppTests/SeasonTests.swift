@@ -1,0 +1,156 @@
+@testable import App
+@testable import RaceEngine
+import Fluent
+import Foundation
+import Testing
+import VaporTesting
+
+@Suite struct SeasonTests {
+    private func withApp(_ test: (Application) async throws -> Void) async throws {
+        let app = try await Application.make(.testing)
+        do {
+            try await configure(app)
+            try await test(app)
+        } catch {
+            try await app.asyncShutdown()
+            throw error
+        }
+        try await app.asyncShutdown()
+    }
+
+    private func saved(_ app: Application, _ code: String) async throws -> Room.Snapshot {
+        for _ in 0..<200 {
+            if let row = try await SavedRace.find(code, on: app.db),
+               let snapshot = try? SnapshotFormat.decode(Room.Snapshot.self, from: row.state), case .racing = snapshot.phase {
+                return snapshot
+            }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        throw Abort(.internalServerError, reason: "race \(code) never started")
+    }
+
+    /// Ends the race with `order` finishing in that order and every other chariot flipped, as the server records it.
+    private func finish(_ app: Application, _ code: String, order: [Faction]) async throws {
+        var snapshot = try await saved(app, code)
+        guard case .racing(var race) = snapshot.phase else { return }
+        for i in race.chariots.indices {
+            if let place = order.firstIndex(of: race.chariots[i].faction) {
+                race.chariots[i].status = .finished
+                race.chariots[i].finishRemaining = 10 - place
+            } else {
+                race.chariots[i].status = .flipped
+            }
+        }
+        race.stage = .over
+        snapshot.phase = .racing(race)
+        let summary = await (try Room(snapshot, store: nil)).summary
+        let directory = RaceDirectory(db: app.db)
+        try await directory.record(summary, host: snapshot.host)
+        try await directory.releaseAll(race: code)
+    }
+
+    @Test func playersFormASeasonWithStables() async throws {
+        try await withApp { app in
+            let ann = Client(app), bo = Client(app)
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(name: "Ludi Romani"), as: SeasonView.self))
+            #expect(season.status == .forming && season.racesPlanned == 10 && season.joined && season.standings.count == 1)
+            #expect(season.standings[0].coins == 10_000 && season.standings[0].ready == 5)
+            let joined = try #require(try await bo.call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self))
+            #expect(joined.joined && joined.standings.count == 2)
+            #expect(try await bo.call(.GET, "api/stable?season=\(season.id)", as: StableView.self)?.entries.count == 5)
+            try await bo.call(.GET, "api/stable", as: StableView.self, status: .notFound)
+            #expect(try await bo.call(.GET, "api/seasons", as: [SeasonSummary].self)?.first?.entrants == 2)
+            try await bo.call(.POST, "api/seasons/\(season.id)/next", Empty(), status: .forbidden)
+            try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 11), as: SeasonView.self, status: .badRequest)
+        }
+    }
+
+    @Test func eachSeasonStartsAFreshStableAndPurse() async throws {
+        try await withApp { app in
+            let ann = Client(app)
+            let own = try #require(try await ann.call(.POST, "api/stable", CreateStableRequest(name: "Home"), as: StableView.self))
+            let me = try #require(try await StableEntry.find(own.entries[0].id, on: app.db))
+            try await Ledger.post("purchase", -2_500, to: try await me.$stable.get(on: app.db).player, on: app.db)
+
+            let one = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(), as: SeasonView.self))
+            let two = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(), as: SeasonView.self))
+            let first = try #require(try await ann.call(.GET, "api/stable?season=\(one.id)", as: StableView.self))
+            let second = try #require(try await ann.call(.GET, "api/stable?season=\(two.id)", as: StableView.self))
+            #expect(Set([own.id, first.id, second.id]).count == 3)
+            #expect(first.coins == 10_000 && second.coins == 10_000 && one.standings[0].coins == 10_000)
+            #expect(try await ann.call(.GET, "api/stable", as: StableView.self)?.coins == 7_500)
+        }
+    }
+
+    @Test func aSeasonRaceIsAdvancedWithUpToTwoStableChariotsEach() async throws {
+        try await withApp { app in
+            let ann = Client(app), bo = Client(app)
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(), as: SeasonView.self))
+            try await bo.call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self)
+            let room = try #require(try await ann.call(.POST, "api/seasons/\(season.id)/next", Empty()))
+            #expect(room.rules.ruleset == .advanced && room.rules.stableEntries && room.rules.chariotsEach == 2 && room.rules.season == season.id)
+            #expect(room.members.count == 2 && room.members.allSatisfy { $0.stableEntries?.count == 1 })
+            try await ann.call(.POST, "api/seasons/\(season.id)/next", Empty(), status: .conflict)
+            try await bo.call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self)
+            try await Client(app).call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self, status: .conflict)
+
+            let stable = try #require(try await bo.call(.GET, "api/stable?season=\(season.id)", as: StableView.self))
+            let two = Array(stable.entries.prefix(2).map(\.id))
+            let three = Array(stable.entries.prefix(3).map(\.id))
+            try await bo.call(.POST, "api/rooms/\(room.code)/entry", EntryRequest(entries: three), status: .badRequest)
+            try await bo.call(.POST, "api/rooms/\(room.code)/entry", EntryRequest(entries: two))
+            try await ann.call(.POST, "api/rooms/\(room.code)/start", Empty())
+
+            let snapshot = try await saved(app, room.code)
+            guard case .racing(let race) = snapshot.phase else { return }
+            let boID = try #require(room.members.first { $0.id != room.host }).id
+            #expect(race.ruleset == .advanced && race.chariots.count == 8)
+            #expect(race.chariots.filter { $0.owner == boID }.count == 2 && race.chariots.filter { $0.owner == room.host }.count == 1)
+            #expect(Set(snapshot.stableFactions?.values.map { $0 } ?? []) == Set(two + [room.members[0].stableEntries![0]]))
+
+            let view = try #require(try await ann.call(.GET, "api/seasons/\(season.id)", as: SeasonView.self))
+            #expect(view.status == .running && view.live == room.code && view.schedule.map(\.number) == [1])
+            try await ann.call(.POST, "api/rooms/\(room.code)/rematch", Empty(), status: .conflict)
+        }
+    }
+
+    @Test func aFinishedRaceScoresAndAVoidOneDoesNot() async throws {
+        try await withApp { app in
+            let ann = Client(app), bo = Client(app)
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 2), as: SeasonView.self))
+            try await bo.call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self)
+
+            let first = try #require(try await ann.call(.POST, "api/seasons/\(season.id)/next", Empty()))
+            try await ann.call(.POST, "api/rooms/\(first.code)/stop", Empty(), as: String.self, status: .noContent)
+            let afterVoid = try #require(try await ann.call(.GET, "api/seasons/\(season.id)", as: SeasonView.self))
+            #expect(afterVoid.schedule.map(\.status) == [.void] && afterVoid.racesRun == 0 && afterVoid.live == nil)
+
+            let second = try #require(try await ann.call(.POST, "api/seasons/\(season.id)/next", Empty()))
+            try await ann.call(.POST, "api/rooms/\(second.code)/start", Empty())
+            let snapshot = try await saved(app, second.code)
+            guard case .racing(let race) = snapshot.phase else { return }
+            let annID = second.host, boID = try #require(second.members.first { $0.id != annID }).id
+            let annFaction = try #require(race.chariots.first { $0.owner == annID }).faction
+            let boFaction = try #require(race.chariots.first { $0.owner == boID }).faction
+            try await finish(app, second.code, order: [annFaction, boFaction])
+
+            let view = try #require(try await ann.call(.GET, "api/seasons/\(season.id)", as: SeasonView.self))
+            #expect(view.racesRun == 1 && view.schedule.map(\.status) == [.void, .finished] && view.status == .running)
+            let annRow = try #require(view.standings.first { $0.player.uuidString == annID })
+            let boRow = try #require(view.standings.first { $0.player.uuidString == boID })
+            #expect(annRow.wins == 1 && annRow.points == 14 && annRow.starts == 1)
+            #expect(boRow.placed == 1 && boRow.points == 8 && view.standings.first?.player == annRow.player)
+            let entry = try #require(snapshot.stableFactions?[annFaction])
+            #expect(try await StableEntry.find(entry, on: app.db)?.races == 1)
+
+            let third = try #require(try await ann.call(.POST, "api/seasons/\(season.id)/next", Empty()))
+            try await ann.call(.POST, "api/rooms/\(third.code)/start", Empty())
+            let s3 = try await saved(app, third.code)
+            guard case .racing(let race3) = s3.phase else { return }
+            try await finish(app, third.code, order: [try #require(race3.chariots.first { $0.owner == boID }).faction])
+            let done = try #require(try await ann.call(.GET, "api/seasons/\(season.id)", as: SeasonView.self))
+            #expect(done.status == .finished && done.racesRun == 2)
+            try await ann.call(.POST, "api/seasons/\(season.id)/next", Empty(), status: .conflict)
+        }
+    }
+}

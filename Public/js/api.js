@@ -51,4 +51,11 @@ export const api = {
   route: (path, to) => call("POST", `${base}/route`, { path, to }),
   commit: (path) => call("POST", `${base}/commit`, { path }),
   undoCommit: () => call("POST", `${base}/undo`, {}),
+  enterStable: (entries) => call("POST", `${base}/entry`, { entries }),
+  stable: (season) => call("GET", `/api/stable${season ? `?season=${season}` : ""}`),
+  seasons: () => call("GET", "/api/seasons"),
+  season: (id) => call("GET", `/api/seasons/${id}`),
+  createSeason: (name, races) => call("POST", "/api/seasons", { name, races }),
+  joinSeason: (id) => call("POST", `/api/seasons/${id}/join`, {}),
+  nextSeasonRace: (id) => call("POST", `/api/seasons/${id}/next`, {}),
 };

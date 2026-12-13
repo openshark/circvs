@@ -842,3 +842,18 @@ body.motion-low #panel .countdown .bar i { transition: none; }
 .draw-badge { display: inline-grid; place-items: center; min-width: 1.3em; height: 1.3em; padding: 0 0.2em; border-radius: 999px;
   border: 1px solid var(--muted); color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 #roster tr.active .draw-badge { border-color: var(--label); background: var(--label); color: var(--bg); font-weight: 700; }
+
+/* Seasons */
+#panel ol.races { list-style: none; padding: 0; margin: 0 0 0.75rem; }
+#panel ol.races li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.375rem 0; border-bottom: 1px solid var(--line); }
+#panel .home-card .schedule { max-height: none; }
+#panel .table-scroll { overflow-x: auto; }
+#panel .season-table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+#panel .season-table th, #panel .season-table td { padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+#panel .season-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+#panel .season-table tr.you td { font-weight: 600; }
+#panel .season-table .hint { font-weight: normal; font-size: 0.8em; }
+#panel .stable-picks label { display: block; margin: 0.25rem 0; }
+#panel #new-season label { display: block; margin: 0.4rem 0; }
+#panel .home-grid.season { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+@media (max-width: 700px) { #panel .home-grid.season { grid-template-columns: 1fr; } }

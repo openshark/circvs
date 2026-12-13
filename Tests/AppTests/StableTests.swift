@@ -45,9 +45,9 @@ import VaporTesting
             #expect(room.rules.teams == .oneEach)
             let base = "api/rooms/\(room.code)"
             try await bo.call(.POST, "\(base)/join", Empty())
-            try await bo.call(.POST, "\(base)/entry", EntryRequest(entry: entry.id), status: .notFound)
-            let picked = try #require(try await ann.call(.POST, "\(base)/entry", EntryRequest(entry: entry.id)))
-            #expect(picked.members.first { $0.id == room.host }?.stableEntry == entry.id)
+            try await bo.call(.POST, "\(base)/entry", EntryRequest(entries: [entry.id]), status: .notFound)
+            let picked = try #require(try await ann.call(.POST, "\(base)/entry", EntryRequest(entries: [entry.id])))
+            #expect(picked.members.first { $0.id == room.host }?.stableEntries == [entry.id])
 
             let setup = try #require(try await ann.call(.POST, "\(base)/start", Empty())?.setup)
             let annFaction = try #require(setup.entrants.first { $0.owner == room.host }).faction
@@ -68,6 +68,7 @@ import VaporTesting
             guard var saved, case .racing(var race) = saved.phase else { Issue.record("not racing"); return }
             var raced = entry.chariot
             raced.faction = annFaction
+            raced.name = raced.name ?? entry.name
             #expect(race.chariot(annFaction).stats == raced)
 
             // The stable chariot loses its driver; the other wins.
@@ -96,7 +97,7 @@ import VaporTesting
             #expect(row.player?.uuidString == room.host && row.fate == .driverKilled)
 
             let owner = try #require(UUID(uuidString: room.host))
-            await #expect(throws: Abort.self) { try await Stables.entry(entry.id, of: owner, on: app.db) }
+            await #expect(throws: Abort.self) { try await Stables.pick([entry.id], of: owner, season: nil, on: app.db) }
         }
     }
 
@@ -115,8 +116,11 @@ import VaporTesting
             try await Stables.writeBack([placing], on: app.db)
             let home = try #require(try await Stables.view(of: ann.id!, on: app.db)?.entries.first { $0.id == entry.id })
             #expect(home.chariot.car.rightWheelDamage == 0 && !home.carLost && home.injury == 2 && home.chariot.faction == entry.chariot.faction)
-            await #expect(throws: Abort.self) { try await Stables.entry(entry.id, of: ann.id!, on: app.db) }
-            #expect(try await Stables.entry(stable.entries[1].id, of: ann.id!, on: app.db).id == stable.entries[1].id)
+            await #expect(throws: Abort.self) { try await Stables.pick([entry.id], of: ann.id!, season: nil, on: app.db) }
+            #expect(try await Stables.pick([stable.entries[1].id], of: ann.id!, season: nil, on: app.db).map(\.id) == [stable.entries[1].id])
+            #expect(try await Stables.fittest(2, of: ann.id!, season: nil, on: app.db).allSatisfy { $0.id != entry.id })
+            let all = stable.entries.map(\.id)
+            #expect(try await Stables.pick(all, of: ann.id!, season: nil, on: app.db).count == all.count)
         }
     }
 
@@ -126,7 +130,7 @@ import VaporTesting
             let stable = try #require(try await ann.call(.POST, "api/stable", CreateStableRequest(), as: StableView.self))
             let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 2)))
             #expect(room.rules.stableEntries == false && room.rules.teams == .byTheBook)
-            try await ann.call(.POST, "api/rooms/\(room.code)/entry", EntryRequest(entry: stable.entries[0].id), status: .conflict)
+            try await ann.call(.POST, "api/rooms/\(room.code)/entry", EntryRequest(entries: [stable.entries[0].id]), status: .conflict)
         }
     }
 
@@ -152,8 +156,23 @@ import VaporTesting
             try await account.create(on: app.db)
             let stable = try await Stables.create(for: guest, CreateStableRequest(), on: app.db)
             try await Stables.move(from: guest.id!, to: account.id!, on: app.db)
+            try await Ledger.move(from: guest.id!, to: account.id!, on: app.db)
             #expect(try await Stables.view(of: account.id!, on: app.db)?.id == stable.id)
             #expect(try await Stables.view(of: guest.id!, on: app.db) == nil)
+            #expect(try await Ledger.balance(of: account.id!, season: nil, on: app.db) == Stable.startingCoins)
+        }
+    }
+
+    @Test func signingInKeepsTheAccountMoneyOverTheGuests() async throws {
+        try await withApp { app in
+            let guest = Player(name: "Guest"), account = Player(name: "Ann")
+            try await guest.create(on: app.db)
+            try await account.create(on: app.db)
+            _ = try await Stables.create(for: guest, CreateStableRequest(), on: app.db)
+            _ = try await Stables.create(for: account, CreateStableRequest(), on: app.db)
+            try await Ledger.post(.starting, 500, to: guest.id!, on: app.db)
+            try await Ledger.move(from: guest.id!, to: account.id!, on: app.db)
+            #expect(try await Ledger.balance(of: account.id!, season: nil, on: app.db) == Stable.startingCoins)
         }
     }
 }

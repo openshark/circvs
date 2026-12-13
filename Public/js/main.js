@@ -8,6 +8,7 @@ import { playDice, initDicePreview, markPlayed } from "./dice.js";
 import { renderHome, renderLobby, renderSetup, esc } from "./lobby.js";
 import { renderUserMenu } from "./account.js";
 import { replaySteps, replay, PLACED } from "./rewind.js";
+import { renderSeasons, renderSeason } from "./season.js";
 import { initSettings, settings } from "./settings.js";
 import { zoomable, phone } from "./zoom.js";
 import { initTabs } from "./tabs.js";
@@ -815,8 +816,9 @@ try {
     info.button.hidden = false;
     await refresh();
   } else {
-    newRace.textContent = code ? "Lobby" : "Hot-seat demo";
-    newRace.addEventListener("click", () => { location.href = code ? "/lobby" : "/demo"; });
+    const elsewhere = code || path === "/seasons" || path.startsWith("/s/");
+    newRace.textContent = elsewhere ? "Lobby" : "Hot-seat demo";
+    newRace.addEventListener("click", () => { location.href = elsewhere ? "/lobby" : "/demo"; });
     me = await api.me();
     renderUserMenu(document.querySelector("body > header"), me, handlers);
     // Coming back to the site returns a player to their race; /lobby shows the lobby regardless.
@@ -830,6 +832,12 @@ try {
       if (room.phase === "lobby" && !room.members.some((m) => m.id === me.id)) await api.join().catch(() => {});
       listen(code);
       await loadRoom();
+    } else if (path === "/seasons") {
+      status.textContent = "Seasons";
+      await renderSeasons(panel, handlers);
+    } else if (path.startsWith("/s/")) {
+      status.textContent = "Season";
+      await renderSeason(panel, path.split("/")[2], me, handlers);
     } else {
       status.textContent = "Chariot racing, online";
       renderHome(panel, me, handlers);
