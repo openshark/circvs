@@ -122,6 +122,16 @@ Modeled on guts2's working setup (`openshark/guts2`: `fly.toml`, `Dockerfile`, `
 - App `circvs` in region `sjc`. First deploy happens at milestone 7 (online play).
 - **Database**: Fly Postgres (ttt, 2026-12-09), attached as the `DATABASE_URL` secret. Without it the app uses SQLite at `SQLITE_PATH`, or `circvs.sqlite` in the working directory locally. Tests use in-memory SQLite.
 
+## Saved races across deploys
+
+Issue 52: a race in progress keeps loading after a deploy, or ends cleanly if it can't.
+
+- **Snapshot changes are additive or come with an upgrade step.** A new field anywhere in a room snapshot (`Room.Snapshot` and every engine type inside it) is optional or decoded with `decodeIfPresent` and a default. Anything else (a rename, a removed case, a new required field) bumps `SnapshotFormat.current` and adds an upgrade step from the old schema, which rewrites the saved JSON before it is decoded.
+- **Every shipped schema keeps a fixture.** `Tests/AppTests/Fixtures/room-snapshot-v<N>.json` is a race in progress at schema N; `everyShippedSchemaStillLoads` decodes them all. Bumping the schema means adding the next fixture (`WRITE_SNAPSHOT_FIXTURE=1 make test`).
+- **A race that still won't load ends cleanly.** Startup logs the race code and the decoding error, marks the race ended by a server update (`races.end_reason`; a running race becomes stopped, a finished one keeps its result), frees its players and keeps the saved row for inspection. Its link then says it was ended by a server update. A snapshot from a newer schema (a rollback) is skipped and left for the newer server.
+- **Database schema changes go through Fluent migrations**, never by editing an existing one.
+- Demo races are not covered: one that no longer loads is dropped and the guest starts a new one.
+
 ## Online play (milestone 7)
 
 - **Rooms**: `RoomRegistry` holds live races in memory, keyed by a six-letter code. `/r/<code>` loads the client; the first visit in the lobby joins. The host picks 2 to 8 seats and starts once two have joined; `FactionDraw` then shares out the eight factions (3.3, 3.4).

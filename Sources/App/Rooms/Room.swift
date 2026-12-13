@@ -171,6 +171,7 @@ actor Room {
         var rules: RaceRules?
         var rematch: String?
         var updated: Date?
+        var schema = SnapshotFormat.current
     }
 
     let code: String
@@ -769,6 +770,7 @@ actor RoomRegistry {
     private static let alphabet = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
     private let store: RaceStore?
     nonisolated let directory: RaceDirectory?
+    private let logger = Logger(label: "circvs.rooms")
 
     init(store: RaceStore? = nil, directory: RaceDirectory? = nil) {
         self.store = store
@@ -777,12 +779,24 @@ actor RoomRegistry {
 
     func restore() async throws -> Int {
         guard let store else { return 0 }
-        let stopped = try await directory?.stopped() ?? []
-        for (code, data) in try await store.load(.room) where !stopped.contains(code) {
-            guard let saved = try? JSONDecoder().decode(Room.Snapshot.self, from: data) else { continue }
-            let room = try Room(saved, store: store)
+        let ended = try await directory?.notRestorable() ?? []
+        for (code, data) in try await store.load(.room) where !ended.contains(code) {
+            let room: Room, host: PlayerID
+            do {
+                let saved = try SnapshotFormat.decode(Room.Snapshot.self, from: data)
+                room = try Room(saved, store: store)
+                host = saved.host
+            } catch SnapshotFormat.Failure.newer(let schema) {
+                // A rollback: leave the race for the newer server to pick up again.
+                logger.warning("Race \(code) not restored: schema \(schema) is newer than \(SnapshotFormat.current)")
+                continue
+            } catch {
+                logger.error("Race \(code) ended by a server update, its saved state no longer loads: \(error)")
+                try await directory?.endByUpdate(race: code)
+                continue
+            }
             await room.resumeTimer()
-            await track(room, host: saved.host)
+            await track(room, host: host)
         }
         return rooms.count
     }
@@ -864,9 +878,12 @@ actor RoomRegistry {
         return next
     }
 
-    func room(_ code: String) throws -> Room {
-        guard let room = rooms[code.uppercased()] else { throw Abort(.notFound, reason: "No race with code \(code)") }
-        return room
+    func room(_ code: String) async throws -> Room {
+        if let room = rooms[code.uppercased()] { return room }
+        if try await directory?.endedByUpdate(race: code.uppercased()) == true {
+            throw Abort(.gone, reason: "Race \(code.uppercased()) was ended by a server update")
+        }
+        throw Abort(.notFound, reason: "No race with code \(code)")
     }
 
     func join(_ room: Room, _ member: Member) async throws {

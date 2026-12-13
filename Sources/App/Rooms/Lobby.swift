@@ -17,6 +17,7 @@ final class RaceRecord: Model, @unchecked Sendable {
     @OptionalField(key: "players") var players: [String]?
     @OptionalField(key: "winner") var winner: String?
     @OptionalField(key: "last_turn") var lastTurn: Int?
+    @OptionalField(key: "end_reason") var endReason: RaceEndReason?
 
     init() {}
 }
@@ -82,6 +83,20 @@ struct AddRaceResults: AsyncMigration {
 
     func revert(on db: Database) async throws {
         for field: FieldKey in ["players", "winner", "last_turn"] { try await db.schema(RaceRecord.schema).deleteField(field).update() }
+    }
+}
+
+enum RaceEndReason: String, Codable {
+    case serverUpdate
+}
+
+struct AddRaceEndReason: AsyncMigration {
+    func prepare(on db: Database) async throws {
+        try await db.schema(RaceRecord.schema).field("end_reason", .string).update()
+    }
+
+    func revert(on db: Database) async throws {
+        try await db.schema(RaceRecord.schema).deleteField("end_reason").update()
     }
 }
 
@@ -169,9 +184,27 @@ struct RaceDirectory: Sendable {
                             winner: $0.winner, turn: $0.lastTurn, ended: $0.endedAt) }
     }
 
-    func stopped() async throws -> Set<String> {
-        let rows = try await RaceRecord.query(on: db).filter(\.$status == Room.Status.stopped.rawValue).all()
+    /// Stopped races, and races a server update ended, stay saved for inspection but are never reloaded.
+    func notRestorable() async throws -> Set<String> {
+        let rows = try await RaceRecord.query(on: db).group(.or) {
+            $0.filter(\.$status == Room.Status.stopped.rawValue).filter(\.$endReason != nil)
+        }.all()
         return Set(rows.compactMap(\.id))
+    }
+
+    /// A finished race keeps its result; anything still running is stopped.
+    func endByUpdate(race code: String) async throws {
+        if let row = try await RaceRecord.find(code, on: db) {
+            row.endReason = .serverUpdate
+            if !(Room.Status(rawValue: row.status)?.ended ?? false) { row.status = Room.Status.stopped.rawValue }
+            if row.endedAt == nil { row.endedAt = Date() }
+            try await row.update(on: db)
+        }
+        try await releaseAll(race: code)
+    }
+
+    func endedByUpdate(race code: String) async throws -> Bool {
+        try await RaceRecord.find(code, on: db)?.endReason == .serverUpdate
     }
 
     func record(_ summary: RaceSummary, host: PlayerID) async throws {

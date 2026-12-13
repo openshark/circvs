@@ -245,6 +245,12 @@ let resyncing = false;
 async function fail(err) {
   report(err);
   status.textContent = err.message;
+  if (err.message.endsWith("was ended by a server update")) {
+    panel.innerHTML = `<div class="controls wide"><h2>This race was ended by a server update</h2>
+      <p class="hint">An update to the game couldn't carry this race over, so it was ended. Nobody is held in it: you can join or start another race.</p>
+      <p><a href="/lobby">Back to the lobby</a></p></div>`;
+    return;
+  }
   if (err.message.startsWith("No race with code")) {
     panel.innerHTML = `<div class="controls wide"><h2>This race no longer exists</h2>
       <p class="hint">The link may be mistyped, or the race was lost when the server restarted.</p>

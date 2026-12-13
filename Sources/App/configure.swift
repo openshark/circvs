@@ -32,6 +32,7 @@ public func configure(_ app: Application) async throws {
     app.migrations.add(AddRaceResults())
     app.migrations.add(CreateAccounts())
     app.migrations.add(AddGoogleIdentities())
+    app.migrations.add(AddRaceEndReason())
     if let clientID = Environment.get("GOOGLE_CLIENT_ID") { app.googleSignIn = GoogleSignIn(clientID: clientID) }
     try await app.autoMigrate()
 

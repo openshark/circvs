@@ -275,7 +275,14 @@ actor DemoRaces {
     func restore() async throws -> Int {
         guard let store else { return 0 }
         for (player, data) in try await store.load(.demo) {
-            guard let saved = try? JSONDecoder().decode(DemoRace.Snapshot.self, from: data) else { continue }
+            let saved: DemoRace.Snapshot
+            do {
+                saved = try JSONDecoder().decode(DemoRace.Snapshot.self, from: data)
+            } catch {
+                // Each guest gets a new demo race on their next visit.
+                Logger(label: "circvs.demos").warning("Demo race of \(player) dropped, its saved state no longer loads: \(error)")
+                continue
+            }
             races[player] = DemoRace(saved, id: player, store: store)
         }
         return races.count
