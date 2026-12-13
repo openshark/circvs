@@ -16,6 +16,13 @@ struct Member: Content, Hashable {
     var away: Bool?
 
     /// A rematch copies members; a run of timeouts belongs to the race it happened in.
+    /// Bots race as their preset, so a preset's results add up across races; a player keeps their ID
+    /// while a bot stands in for them.
+    var entrant: String {
+        guard let bot, UUID(uuidString: id) == nil else { return id }
+        return "bot:\(bot.rawValue)"
+    }
+
     var joining: Member {
         var m = self
         m.timeouts = nil
@@ -243,20 +250,26 @@ actor Room {
     }
 
     var summary: RaceSummary {
-        var turn: Int?, winner: String?, results: [Placing]?
+        var turn: Int?, winner: String?, winnerEntrant: String?, results: [Placing]?
         if case .racing(let race) = phase {
             turn = race.turn
             if case .over = race.stage {
-                let standings = race.standings
-                results = race.chariots.map { Placing(player: $0.owner, faction: $0.faction, place: standings.firstIndex(of: $0.faction).map { $0 + 1 }) }
-                if let first = standings.first, let owner = race.chariots.first(where: { $0.faction == first })?.owner {
-                    winner = "\(members.first { $0.id == owner }?.name ?? owner) (\(first.rawValue))"
+                let byID = Dictionary(members.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+                results = race.outcomes.map { o in
+                    let m = byID[o.owner]
+                    return Placing(entrant: m?.entrant ?? o.owner, player: UUID(uuidString: o.owner) == nil ? nil : o.owner,
+                                   name: m?.name ?? o.owner, faction: o.faction, place: o.place, fate: o.fate,
+                                   halfLaps: o.halfLaps, state: o.state)
+                }
+                if let first = results?.first(where: { $0.place == 1 }) {
+                    winner = "\(first.name) (\(first.faction.rawValue))"
+                    winnerEntrant = first.entrant
                 }
             }
         }
         return RaceSummary(code: code, host: members.first { $0.id == host }?.name ?? "", track: track.name, seats: seats,
-                           players: members.map(\.name), status: status, turn: turn, created: created, winner: winner,
-                           rules: rules, results: results)
+                           players: members.map(\.name), entrants: members.map(\.entrant), status: status, turn: turn,
+                           created: created, winner: winner, winnerEntrant: winnerEntrant, rules: rules, results: results)
     }
 
     func isMember(_ player: PlayerID) -> Bool {
