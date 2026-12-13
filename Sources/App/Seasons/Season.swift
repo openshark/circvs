@@ -1,0 +1,319 @@
+import Fluent
+import RaceEngine
+import Vapor
+
+/// The Campaign Game's racing season (20): races run one after another by the same entrants.
+final class Season: Model, @unchecked Sendable {
+    static let schema = "seasons"
+    /// 20.2
+    static let bookLength = 10
+
+    enum Status: String, Codable {
+        case forming, running, finished
+    }
+
+    @ID(key: .id) var id: UUID?
+    @Field(key: "host_id") var host: UUID
+    @Field(key: "name") var name: String
+    @Field(key: "status") var status: Status
+    @Field(key: "races_planned") var racesPlanned: Int
+    @Timestamp(key: "created_at", on: .create) var createdAt: Date?
+
+    init() {}
+
+    init(host: UUID, name: String, racesPlanned: Int) {
+        self.host = host
+        self.name = name
+        status = .forming
+        self.racesPlanned = racesPlanned
+    }
+}
+
+final class SeasonEntrant: Model, @unchecked Sendable {
+    static let schema = "season_entrants"
+
+    @ID(key: .id) var id: UUID?
+    @Field(key: "season_id") var season: UUID
+    @Field(key: "player_id") var player: UUID
+    @Timestamp(key: "joined_at", on: .create) var joinedAt: Date?
+
+    init() {}
+
+    init(season: UUID, player: UUID) {
+        self.season = season
+        self.player = player
+    }
+}
+
+final class SeasonRace: Model, @unchecked Sendable {
+    static let schema = "season_races"
+
+    @ID(key: .id) var id: UUID?
+    @Field(key: "season_id") var season: UUID
+    @Field(key: "number") var number: Int
+    @Field(key: "race_id") var race: String
+    @Timestamp(key: "created_at", on: .create) var createdAt: Date?
+
+    init() {}
+
+    init(season: UUID, number: Int, race: String) {
+        self.season = season
+        self.number = number
+        self.race = race
+    }
+}
+
+struct CreateSeasons: AsyncMigration {
+    func prepare(on db: Database) async throws {
+        try await db.schema(Season.schema)
+            .id()
+            .field("host_id", .uuid, .required, .references(Player.schema, .id, onDelete: .cascade))
+            .field("name", .string, .required)
+            .field("status", .string, .required)
+            .field("races_planned", .int, .required)
+            .field("created_at", .datetime)
+            .create()
+        try await db.schema(SeasonEntrant.schema)
+            .id()
+            .field("season_id", .uuid, .required, .references(Season.schema, .id, onDelete: .cascade))
+            .field("player_id", .uuid, .required, .references(Player.schema, .id, onDelete: .cascade))
+            .field("joined_at", .datetime)
+            .unique(on: "season_id", "player_id")
+            .create()
+        try await db.schema(SeasonRace.schema)
+            .id()
+            .field("season_id", .uuid, .required, .references(Season.schema, .id, onDelete: .cascade))
+            .field("number", .int, .required)
+            .field("race_id", .string, .required, .references(RaceRecord.schema, "id"))
+            .field("created_at", .datetime)
+            .unique(on: "season_id", "number")
+            .create()
+    }
+
+    func revert(on db: Database) async throws {
+        try await db.schema(SeasonRace.schema).delete()
+        try await db.schema(SeasonEntrant.schema).delete()
+        try await db.schema(Season.schema).delete()
+    }
+}
+
+struct SeasonView: Content, Equatable {
+    struct Standing: Content, Equatable {
+        var player: UUID
+        var name: String
+        var stable: String
+        var coins: Int
+        /// Chariots fit to race now.
+        var ready: Int
+        var starts: Int
+        var wins: Int
+        /// 2nd to 4th (20.4).
+        var placed: Int
+        var points: Int
+    }
+
+    struct Race: Content, Equatable {
+        enum Status: String, Content { case live, finished, void }
+        var number: Int
+        var code: String
+        var status: Status
+        var winner: String?
+    }
+
+    var id: UUID
+    var name: String
+    var host: UUID
+    var hostName: String
+    var status: Season.Status
+    var racesPlanned: Int
+    var racesRun: Int
+    /// Ranked: coins, then points, then wins.
+    var standings: [Standing]
+    var schedule: [Race]
+    var joined: Bool
+    var live: String?
+}
+
+struct SeasonSummary: Content, Equatable {
+    var id: UUID
+    var name: String
+    var hostName: String
+    var status: Season.Status
+    var entrants: Int
+    var racesPlanned: Int
+}
+
+struct CreateSeasonRequest: Content {
+    var name: String?
+    var races: Int?
+}
+
+enum Seasons {
+    /// Interim standings points, until betting makes coins move: the place values of the
+    /// Experience Point Chart (23.1).
+    static let placePoints = [1: 14, 2: 8, 3: 4, 4: 1]
+
+    static func find(_ id: UUID?, on db: any Database) async throws -> Season {
+        guard let id, let season = try await Season.find(id, on: db) else { throw Abort(.notFound, reason: "No such season") }
+        return season
+    }
+
+    static func create(by player: Player, _ request: CreateSeasonRequest, on db: any Database) async throws -> Season {
+        let name = request.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard name.count <= 40 else { throw Abort(.badRequest, reason: "Season names are up to 40 characters") }
+        let races = request.races ?? Season.bookLength
+        guard (1...Season.bookLength).contains(races) else { throw Abort(.badRequest, reason: "1 to \(Season.bookLength) races") }
+        let season = Season(host: try player.requireID(), name: name.isEmpty ? "\(player.name)'s season" : name, racesPlanned: races)
+        try await season.create(on: db)
+        try await join(season, player, on: db)
+        return season
+    }
+
+    /// Entrants join before the first race, each with a fresh stable and purse for this season (20.1).
+    static func join(_ season: Season, _ player: Player, on db: any Database) async throws {
+        let id = try player.requireID(), seasonID = try season.requireID()
+        guard try await SeasonEntrant.query(on: db).filter(\.$season == seasonID).filter(\.$player == id).count() == 0 else { return }
+        guard season.status == .forming else { throw Abort(.conflict, reason: "This season has already started") }
+        try await db.transaction { db in
+            try await SeasonEntrant(season: seasonID, player: id).create(on: db)
+            _ = try await Stables.create(for: player, season: seasonID, CreateStableRequest(), on: db)
+        }
+    }
+
+    static func view(_ season: Season, for me: UUID, on db: any Database) async throws -> SeasonView {
+        let seasonID = try season.requireID()
+        let entrants = try await SeasonEntrant.query(on: db).filter(\.$season == seasonID).sort(\.$joinedAt).all()
+        let ids: [UUID] = entrants.map(\.player) + [season.host]
+        let players = try await Player.query(on: db).filter(\.$id ~~ ids).all()
+        var names: [UUID: String] = [:]
+        for p in players { if let id = p.id { names[id] = p.name } }
+        let races = try await SeasonRace.query(on: db).filter(\.$season == seasonID).sort(\.$number).all()
+        let records = try await RaceRecord.query(on: db).filter(\.$id ~~ races.map(\.race)).all()
+        let byCode = Dictionary(records.compactMap { r in r.id.map { ($0, r) } }, uniquingKeysWith: { a, _ in a })
+        let schedule = races.map { race -> SeasonView.Race in
+            let record = byCode[race.race]
+            let status: SeasonView.Race.Status = switch record.flatMap({ Room.Status(rawValue: $0.status) }) {
+            case .finished: .finished
+            case .open, .setup, .racing: .live
+            default: .void
+            }
+            return .init(number: race.number, code: race.race, status: status, winner: status == .finished ? record?.winner : nil)
+        }
+        let counted = schedule.filter { $0.status == .finished }.map(\.code)
+        let results = counted.isEmpty ? [] : try await RaceResult.query(on: db).filter(\.$race ~~ counted).all()
+
+        var standings: [SeasonView.Standing] = []
+        for entrant in entrants {
+            let stable = try await Stables.find(of: entrant.player, season: seasonID, on: db)
+            let coins = try await Ledger.balance(of: entrant.player, season: seasonID, on: db)
+            let mine = results.filter { $0.player == entrant.player }
+            let places: [Int] = mine.compactMap(\.place)
+            let ready: Int = stable?.entries.filter { !$0.outOfAction }.count ?? 0
+            let points: Int = places.map { placePoints[$0] ?? 0 }.reduce(0, +)
+            standings.append(SeasonView.Standing(
+                player: entrant.player, name: names[entrant.player] ?? "?", stable: stable?.name ?? "", coins: coins,
+                ready: ready, starts: mine.count, wins: places.filter { $0 == 1 }.count,
+                placed: places.filter { (2...4).contains($0) }.count, points: points))
+        }
+        standings.sort { a, b in
+            if a.coins != b.coins { return a.coins > b.coins }
+            if a.points != b.points { return a.points > b.points }
+            if a.wins != b.wins { return a.wins > b.wins }
+            return a.name < b.name
+        }
+
+        let live = schedule.last { $0.status == .live }?.code
+        if season.status != .finished, counted.count >= season.racesPlanned, live == nil {
+            season.status = .finished
+            try await season.update(on: db)
+        }
+        return SeasonView(id: seasonID, name: season.name, host: season.host, hostName: names[season.host] ?? "?",
+                          status: season.status, racesPlanned: season.racesPlanned, racesRun: counted.count,
+                          standings: standings, schedule: schedule, joined: entrants.contains { $0.player == me }, live: live)
+    }
+
+    /// The host opens the next race: every entrant free to race is seated with their fittest chariot (22.4),
+    /// and may switch it or add a second (20.2.2) before the start. Bots fill the empty lanes.
+    static func next(_ season: Season, by host: Player, registry: RoomRegistry, on db: any Database) async throws -> Room {
+        let hostID = try host.requireID(), seasonID = try season.requireID()
+        guard season.host == hostID else { throw Abort(.forbidden, reason: "Only the host starts the next race") }
+        let view = try await view(season, for: hostID, on: db)
+        guard view.status != .finished else { throw Abort(.conflict, reason: "The season is over") }
+        if let live = view.live { throw Abort(.conflict, reason: "Race \(live) is still on") }
+        guard view.joined else { throw Abort(.forbidden, reason: "The host is not in this season") }
+
+        let rules = RaceRules(teams: .oneEach, ruleset: .advanced, walkAway: .bot, fillLanes: true, turnTimer: RaceRules.defaultSeconds,
+                              stableEntries: true, chariotsEach: 2, season: seasonID)
+        let room = try await registry.create(track: Tracks.oval, host: host.member, seats: 8, rules: rules)
+        let entrants = try await SeasonEntrant.query(on: db).filter(\.$season == seasonID).sort(\.$joinedAt).all()
+        let players = try await Player.query(on: db).filter(\.$id ~~ entrants.map(\.player)).all()
+        for player in players {
+            let id = try player.requireID()
+            let picks = try await Stables.fittest(1, of: id, season: seasonID, on: db)
+            // No chariot fit to race, or busy in another race: this one is sat out (20.2.1).
+            if id != hostID {
+                guard !picks.isEmpty else { continue }
+                do { try await registry.join(room, player.member) } catch { continue }
+            }
+            try await room.enter(picks, by: id.uuidString)
+        }
+        try await SeasonRace(season: seasonID, number: view.schedule.count + 1, race: room.code).create(on: db)
+        if season.status == .forming {
+            season.status = .running
+            try await season.update(on: db)
+        }
+        return room
+    }
+
+    /// A guest signing in keeps their seasons, except one the account is already in (ttt: account wins).
+    static func move(from guest: UUID, to account: UUID, on db: any Database) async throws {
+        try await Season.query(on: db).filter(\.$host == guest).set(\.$host, to: account).update()
+        let taken = Set(try await SeasonEntrant.query(on: db).filter(\.$player == account).all().map(\.season))
+        for entrant in try await SeasonEntrant.query(on: db).filter(\.$player == guest).all() where !taken.contains(entrant.season) {
+            entrant.player = account
+            try await entrant.update(on: db)
+        }
+    }
+
+    static func list(on db: any Database) async throws -> [SeasonSummary] {
+        let seasons = try await Season.query(on: db).sort(\.$createdAt, .descending).limit(20).all()
+        let hosts = try await Player.query(on: db).filter(\.$id ~~ seasons.map(\.host)).all()
+        var out: [SeasonSummary] = []
+        for s in seasons {
+            let count = try await SeasonEntrant.query(on: db).filter(\.$season == s.requireID()).count()
+            out.append(.init(id: try s.requireID(), name: s.name, hostName: hosts.first { $0.id == s.host }?.name ?? "?",
+                             status: s.status, entrants: count, racesPlanned: s.racesPlanned))
+        }
+        return out
+    }
+}
+
+func seasonRoutes(_ app: Application, registry: RoomRegistry) {
+    let api = app.grouped("api", "seasons").grouped(GuestMiddleware())
+    api.get { req in try await Seasons.list(on: req.db) }
+    api.post { req -> SeasonView in
+        let me = try req.player
+        let season = try await Seasons.create(by: me, try req.content.decode(CreateSeasonRequest.self), on: req.db)
+        return try await Seasons.view(season, for: try me.requireID(), on: req.db)
+    }
+    let one = api.grouped(":id")
+    one.get { req -> SeasonView in
+        let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
+        return try await Seasons.view(season, for: try req.player.requireID(), on: req.db)
+    }
+    one.post("join") { req -> SeasonView in
+        let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
+        try await Seasons.join(season, try req.player, on: req.db)
+        return try await Seasons.view(season, for: try req.player.requireID(), on: req.db)
+    }
+    one.post("next") { req -> RoomView in
+        let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
+        let me = try req.player
+        let room = try await Seasons.next(season, by: me, registry: registry, on: req.db)
+        return await room.view(for: try me.requireID().uuidString, since: nil)
+    }
+
+    let index = app.directory.publicDirectory + "index.html"
+    app.get("seasons") { req in try await req.fileio.asyncStreamFile(at: index) }
+    app.get("s", ":id") { req in try await req.fileio.asyncStreamFile(at: index) }
+}

@@ -202,6 +202,8 @@ private func absorb(_ guest: Player, into account: Player, on req: Request, dire
             + RaceResult.query(on: db).filter(\.$player == from).all().map(\.race)
         try await RaceMembership.query(on: db).filter(\.$player == from).set(\.$player, to: to).update()
         try await Stables.move(from: from, to: to, on: db)
+        try await Ledger.move(from: from, to: to, on: db)
+        try await Seasons.move(from: from, to: to, on: db)
         try await RaceRecord.query(on: db).filter(\.$host == from).set(\.$host, to: to).update()
         try await RaceResult.query(on: db).filter(\.$player == from).set(\.$player, to: to).set(\.$entrant, to: to.uuidString).update()
         for race in try await RaceRecord.query(on: db).filter(\.$id ~~ raceIDs).all() {

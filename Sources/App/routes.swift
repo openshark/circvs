@@ -15,6 +15,7 @@ func routes(_ app: Application) async throws {
     roomRoutes(app, registry: registry)
     accountRoutes(app, directory: registry.directory)
     stableRoutes(app)
+    seasonRoutes(app, registry: registry)
     clientErrorRoutes(app)
     adminRoutes(app, registry: registry)
 

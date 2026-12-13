@@ -107,11 +107,9 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     room.post("entry") { req in
         try await handle(req) { room, me in
             let player = try req.player.requireID()
-            var chosen: (id: UUID, chariot: Chariot)?
-            if let id = try req.content.decode(EntryRequest.self).entry {
-                chosen = (id, try await Stables.entry(id, of: player, on: req.db).chariot)
-            }
-            try await room.enter(chosen, by: me)
+            let season = await room.rules.season
+            let picks = try await Stables.pick(try req.content.decode(EntryRequest.self).entries ?? [], of: player, season: season, on: req.db)
+            try await room.enter(picks, by: me)
             return await room.view(for: me, since: nil)
         }
     }

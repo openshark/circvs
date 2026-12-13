@@ -7,6 +7,7 @@ import { settings } from "./settings.js";
 import * as spec from "./spec.js";
 import * as figures from "./counters.js";
 import * as chits from "./chits.js";
+import { renderStablePicker } from "./season.js";
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -43,6 +44,9 @@ export function renderHome(panel, me, { onError }) {
         <p class="hint">The Advanced Game adds critical hits, runaway teams, drivers on foot and optional rules such as weather and special weapons. Pick it when you host.</p>
         <p class="home-links"><a class="button" href="/rules">Read the rules</a> <a class="button" href="/demo">Try the hot-seat demo</a>
           <button type="button" id="open-charts">Open the charts</button></p></section>
+      <section class="home-card"><h2>Seasons</h2>
+        <p>Ten races, one stable of five chariots, and injuries that carry from race to race.</p>
+        <p class="home-links"><a class="button" href="/seasons">Seasons</a></p></section>
     </div></div>`;
   panel.querySelector("#open-charts").addEventListener("click", () => document.querySelector("#charts-button")?.click());
   api.stats().then((s) => {
@@ -114,7 +118,8 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
   const quick = room.rules.quick;
   // With bots filling the empty lanes, the host may start alone.
   const fewest = room.rules.fillLanes && room.rules.teams !== "byTheBook" ? 1 : 2;
-  const teams = quick ? "Quick race: one team each, and bots take every other lane at the start. "
+  const teams = room.rules.chariotsEach > 1 ? `Up to ${room.rules.chariotsEach} chariots each from your stable; a second gets a lane once everyone has one. `
+    : quick ? "Quick race: one team each, and bots take every other lane at the start. "
     : `Teams: ${TEAMS[room.rules.teams][0]}, ${TEAMS[room.rules.teams][1]}. `;
   panel.innerHTML = `<div class="controls wide"><h2>Race ${room.code}</h2>
     <p class="hint">Share this link: <a href="${link}">${link}</a> <button type="button" id="copy">Copy</button></p>
@@ -126,6 +131,8 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
       `<option value="${k}" title="${esc(BOTS[k][1])}">${BOTS[k][0]}</option>`).join("")}</select></label> <button type="submit">Add a bot</button>
       <span class="hint bot-what"></span></form>` : ""}
     <p class="hint">${quick ? `${room.members.length} in, room for ${room.seats - room.members.length} more.` : `${room.members.length} of ${room.seats} players.`} ${room.rules.byTheBook ? "By the book. " : ""}${room.rules.ruleset === "advanced" ? `Advanced game${room.rules.optionals?.length ? ` with ${room.rules.optionals.length} optional rule${room.rules.optionals.length === 1 ? "" : "s"}` : ""}` : "Standard game"}. ${teams}Undo is ${room.rules.undo ? "allowed" : "off"}. ${room.rules.fillLanes && !quick ? "Empty lanes fill with bots. " : ""}${room.rules.turnTimer ? `Turn timer: ${TIMERS[room.rules.turnTimer] ?? `${room.rules.turnTimer} s`}. ` : ""}If a player leaves: ${(WALK_AWAY[room.rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[0].toLowerCase()}.</p>
+    ${room.rules.season ? `<p class="hint">A <a href="/s/${room.rules.season}">season</a> race.</p>` : ""}
+    ${joined && room.rules.stableEntries ? `<div id="stable-picks"></div>` : ""}
     ${joined ? nameForm(me) : `<button type="button" id="join">Join this race</button>`}
     ${isHost ? `<button type="button" id="start" ${room.members.length >= fewest ? "" : "disabled"}>Start the race</button>
       <button type="button" id="cancel">Cancel the race</button>`
@@ -147,6 +154,8 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
     if (confirm("Cancel this race for everyone in it?")) api.cancel().then(toLobby).catch(onError);
   });
   wireName(panel, onError, async () => { await api.join(); await onChange(); });
+  const picks = panel.querySelector("#stable-picks");
+  if (picks) renderStablePicker(picks, room, me, { onError, onChange }).catch(onError);
 }
 
 const CAR_COST = { light: 0, normal: 1, heavy: 2 };

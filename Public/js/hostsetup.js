@@ -5,6 +5,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const KEY = "circvs.presets";
 
 export const TIMERS = { 0: "Off", 120: "2 min", 45: "45 s", 30: "30 s", 20: "20 s", 15: "15 s", 10: "10 s", 5: "5 s" };
+// Keep in step with RaceRules.defaultSeconds.
 const DEFAULT_TIMER = 20;
 
 export const TEAMS = {
