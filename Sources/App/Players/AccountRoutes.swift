@@ -198,9 +198,16 @@ private func absorb(_ guest: Player, into account: Player, on req: Request, dire
         throw Abort(.conflict, reason: "Finish or leave race \(race) on this device before signing in.")
     }
     try await req.db.transaction { db in
+        let raceIDs = try await RaceMembership.query(on: db).filter(\.$player == from).all().map(\.race)
+            + RaceResult.query(on: db).filter(\.$player == from).all().map(\.race)
         try await RaceMembership.query(on: db).filter(\.$player == from).set(\.$player, to: to).update()
         try await RaceRecord.query(on: db).filter(\.$host == from).set(\.$host, to: to).update()
-        try await RaceResult.query(on: db).filter(\.$player == from).set(\.$player, to: to).update()
+        try await RaceResult.query(on: db).filter(\.$player == from).set(\.$player, to: to).set(\.$entrant, to: to.uuidString).update()
+        for race in try await RaceRecord.query(on: db).filter(\.$id ~~ raceIDs).all() {
+            race.entrants = race.entrants?.map { $0 == from.uuidString ? to.uuidString : $0 }
+            if race.winnerEntrant == from.uuidString { race.winnerEntrant = to.uuidString }
+            try await race.update(on: db)
+        }
         try await guest.delete(on: db)
     }
     try await SavedRace.query(on: req.db).filter(\.$id == from.uuidString).filter(\.$kind == .demo).delete()

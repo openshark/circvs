@@ -540,9 +540,9 @@ struct Empty: Encodable {}
             race.chariots[0].finishRemaining = 1
             saved.phase = .racing(race)
             let finished = try Room(saved, store: nil)
-            #expect(await finished.summary.results == race.chariots.enumerated().map {
-                Placing(player: $1.owner, faction: $1.faction, place: $0 == 0 ? 1 : nil)
-            })
+            let results = try #require(await finished.summary.results)
+            #expect(results.map(\.faction) == race.chariots.map(\.faction) && results.map(\.player) == race.chariots.map(\.owner))
+            #expect(results.map(\.place) == race.chariots.indices.map { $0 == 0 ? 1 : nil })
 
             await #expect(throws: Abort.self) { try await registry.rematch(finished, by: bo) }
             let next = try await registry.rematch(finished, by: ann)

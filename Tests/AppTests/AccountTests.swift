@@ -76,10 +76,18 @@ struct FakeAuthenticator {
         return try await client.call(.POST, "api/passkeys/signin/finish", authenticator.get(options, user: nil), as: MeResponse.self, status: status)
     }
 
-    private func finish(_ app: Application, race code: String, host: UUID, _ placings: [(UUID, Faction, Int?)]) async throws {
-        let summary = RaceSummary(code: code, host: "", track: "Oval", seats: 2, players: [], status: .finished, turn: 9,
-                                  created: Date(), winner: nil, rules: RaceRules(),
-                                  results: placings.map { Placing(player: $0.0.uuidString, faction: $0.1, place: $0.2) })
+    private func finish(_ app: Application, race code: String, host: UUID, _ placings: [(String, Faction, Int?)]) async throws {
+        var dice = SeededDice(seed: 1)
+        let results = placings.map { entrant, faction, place in
+            let chariot = Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1).roll(for: faction, dice: &dice)
+            return Placing(entrant: entrant, player: UUID(uuidString: entrant)?.uuidString, name: entrant, faction: faction, place: place,
+                           fate: place == nil ? .flipped : .finished, halfLaps: place == nil ? 2 : 6,
+                           state: .init(chariot: chariot, attacksMade: 0, attacksReceived: 0))
+        }
+        let entrants = Array(Set(placings.map(\.0))).sorted()
+        let summary = RaceSummary(code: code, host: "", track: "Oval", seats: 2, players: entrants, entrants: entrants, status: .finished,
+                                  turn: 9, created: Date(), winner: nil, winnerEntrant: results.first { $0.place == 1 }?.entrant,
+                                  rules: RaceRules(), results: results)
         try await RaceDirectory(db: app.db).record(summary, host: host.uuidString)
     }
 
@@ -133,15 +141,17 @@ struct FakeAuthenticator {
             let ann = try #require(UUID(uuidString: try await addPasskey(laptop, passkey).id))
             let guestMe = try #require(try await phone.call(.GET, "api/me", as: MeResponse.self))
             let guest = try #require(UUID(uuidString: guestMe.id))
-            try await finish(app, race: "AAAAAA", host: ann, [(ann, .red, 1), (ann, .blue, 4), (guest, .green, 2)])
-            try await finish(app, race: "BBBBBB", host: guest, [(guest, .red, 3), (ann, .white, nil)])
+            try await finish(app, race: "AAAAAA", host: ann, [(ann.uuidString, .red, 1), (ann.uuidString, .blue, 4), (guest.uuidString, .green, 2)])
+            try await finish(app, race: "BBBBBB", host: guest, [("bot:steady", .yellow, 1), (guest.uuidString, .red, 3), (ann.uuidString, .white, nil)])
 
             #expect(try await phone.call(.GET, "api/me/stats", as: ProfileStats.self)
                 == ProfileStats(races: 2, wins: 0, averageFinish: 2.5, favouriteFaction: .red))
             _ = try await signIn(phone, passkey)
             #expect(try await phone.call(.GET, "api/me/stats", as: ProfileStats.self)
                 == ProfileStats(races: 2, wins: 1, averageFinish: 2, favouriteFaction: .red))
-            #expect(try await RaceRecord.find("BBBBBB", on: app.db)?.host == ann)
+            let bbb = try #require(try await RaceRecord.find("BBBBBB", on: app.db))
+            #expect(bbb.host == ann && bbb.entrants?.contains(guest.uuidString) == false && bbb.entrants?.contains(ann.uuidString) == true)
+            #expect(try await RaceResult.query(on: app.db).filter(\.$entrant == guest.uuidString).count() == 0)
         }
     }
 

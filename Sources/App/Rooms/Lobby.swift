@@ -17,6 +17,9 @@ final class RaceRecord: Model, @unchecked Sendable {
     @OptionalField(key: "players") var players: [String]?
     @OptionalField(key: "winner") var winner: String?
     @OptionalField(key: "last_turn") var lastTurn: Int?
+    /// Parallel to `players`: each member's player ID, or "bot:<preset>".
+    @OptionalField(key: "entrants") var entrants: [String]?
+    @OptionalField(key: "winner_entrant") var winnerEntrant: String?
     @OptionalField(key: "end_reason") var endReason: RaceEndReason?
 
     init() {}
@@ -100,26 +103,44 @@ struct AddRaceEndReason: AsyncMigration {
     }
 }
 
+struct AddRaceEntrants: AsyncMigration {
+    func prepare(on db: Database) async throws {
+        try await db.schema(RaceRecord.schema).field("entrants", .array(of: .string)).update()
+        try await db.schema(RaceRecord.schema).field("winner_entrant", .string).update()
+    }
+
+    func revert(on db: Database) async throws {
+        for field: FieldKey in ["entrants", "winner_entrant"] { try await db.schema(RaceRecord.schema).deleteField(field).update() }
+    }
+}
+
 struct RaceSummary: Content, Equatable {
     var code: String
     var host: String
     var track: String
     var seats: Int
     var players: [String]
+    var entrants: [String]
     var status: Room.Status
     var turn: Int?
     var created: Date
     var winner: String?
+    var winnerEntrant: String?
     var rules: RaceRules
     /// Set once the race is finished.
     var results: [Placing]? = nil
 }
 
 struct Placing: Content, Equatable {
-    var player: PlayerID
+    var entrant: String
+    /// nil for bots.
+    var player: PlayerID?
+    var name: String
     var faction: Faction
-    /// nil: flipped or still on the track when the race ended.
     var place: Int?
+    var fate: ChariotOutcome.Fate
+    var halfLaps: Int
+    var state: ChariotOutcome.State
 }
 
 struct PastRace: Content {
@@ -218,17 +239,16 @@ struct RaceDirectory: Sendable {
         row.seats = summary.seats
         row.status = summary.status.rawValue
         row.players = summary.players
+        row.entrants = summary.entrants
         row.winner = summary.winner
+        row.winnerEntrant = summary.winnerEntrant
         row.lastTurn = summary.turn
         if summary.status.started, row.startedAt == nil { row.startedAt = Date() }
         if summary.status.ended, row.endedAt == nil { row.endedAt = Date() }
         try await row.save(on: db)
         if summary.status == .finished, let results = summary.results {
             try await RaceResult.query(on: db).filter(\.$race == summary.code).delete()
-            for placing in results {
-                guard let player = UUID(uuidString: placing.player) else { continue }
-                try await RaceResult(race: summary.code, player: player, faction: placing.faction, place: placing.place).create(on: db)
-            }
+            for placing in results { try await RaceResult(race: summary.code, placing: placing).create(on: db) }
         }
     }
 }

@@ -182,3 +182,45 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         #expect(casual.turnSpeed(inTurnOne(modifier: -1, segment: "home"), for: .red).speed == 17)
     }
 }
+
+@Suite struct OutcomeTests {
+    @Test func everyChariotHasAnOutcomeMatchingTheRace() throws {
+        let race = try botRace(Tracks.oval, kinds: BotKind.presets + BotKind.presets, ruleset: .advanced, seed: 6)
+        let outcomes = race.outcomes
+        #expect(outcomes.map(\.faction) == race.chariots.map(\.faction))
+        #expect(outcomes.compactMap(\.place).sorted() == Array(1...race.standings.count))
+        for o in outcomes {
+            #expect((o.place != nil) == (o.fate == .finished))
+            #expect(o.fate != .finished || o.halfLaps == LapMarkers.total)
+            #expect(o.state.chariot == race.chariot(o.faction).stats)
+        }
+        #expect(outcomes.map(\.state.attacksMade).reduce(0, +) == outcomes.map(\.state.attacksReceived).reduce(0, +))
+    }
+
+    @Test func fatesFollowStatusAndEvents() throws {
+        var race = try botRace(Tracks.oval, kinds: BotKind.presets + BotKind.presets, seed: 1)
+        let f = race.chariots.map(\.faction)
+        race.events = [.withdrew(f[1]), .driverKilled(f[2], overWreck: false), .teamDown(f[4])]
+        for i in 1...6 { race.chariots[i].status = .flipped }
+        race.chariots[0].status = .finished
+        race.chariots[4].status = .runaway
+        race.chariots[5].status = .runaway
+        race.chariots[6].status = .racing
+        race.chariots[6].cornersEntered = 3
+        let fates = race.outcomes.map(\.fate)
+        #expect(Array(fates.prefix(7)) == [.finished, .retired, .driverKilled, .flipped, .wrecked, .wrecked, .running])
+        #expect(race.outcomes[6].halfLaps == 3 && race.outcomes[6].place == nil)
+    }
+
+    @Test func attacksAreCountedForBothSides() throws {
+        var race = try botRace(Tracks.oval, kinds: BotKind.presets + BotKind.presets, seed: 1)
+        let f = race.chariots.map(\.faction)
+        race.events = [
+            .attacked(Attack(attacker: f[0], defender: f[1], kind: .lash, target: .team, side: .inside)),
+            .weaponThrown(f[0], weapon: .spear, at: f[2], roll: 3, total: 5, hit: false),
+        ]
+        let o = race.outcomes
+        #expect(o[0].state.attacksMade == 2 && o[1].state.attacksReceived == 1 && o[2].state.attacksReceived == 1)
+        #expect(o[1].state.attacksMade == 0)
+    }
+}
