@@ -13,6 +13,7 @@ struct CreateRoomRequest: Content {
     var turnTimer: Int?
     var byTheBook: Bool?
     var quick: Bool?
+    var stableEntries: Bool?
 }
 
 struct BotRequest: Content {
@@ -79,7 +80,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
         let rules = RaceRules(undo: body.undo ?? true, teams: body.teams ?? .byTheBook, ruleset: body.ruleset ?? .standard,
                               optionals: Set(body.optionals ?? []), walkAway: body.walkAway ?? .bot, fillLanes: body.fillLanes ?? false,
                               turnTimer: (body.turnTimer ?? 0) > 0 ? body.turnTimer : nil, byTheBook: body.byTheBook ?? false,
-                              quick: body.quick ?? false)
+                              quick: body.quick ?? false, stableEntries: body.stableEntries ?? false)
         // Quick race: no field size up front; players join until the host starts, up to one per lane.
         let seats = rules.quick ? track.startPositions.count : body.seats ?? 8
         guard (2...8).contains(seats) else { throw Abort(.badRequest, reason: "2 to 8 players") }
@@ -100,6 +101,17 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     room.post("join") { req in
         try await handle(req) { room, me in
             try await registry.join(room, try req.player.member)
+            return await room.view(for: me, since: nil)
+        }
+    }
+    room.post("entry") { req in
+        try await handle(req) { room, me in
+            let player = try req.player.requireID()
+            var chosen: (id: UUID, chariot: Chariot)?
+            if let id = try req.content.decode(EntryRequest.self).entry {
+                chosen = (id, try await Stables.entry(id, of: player, on: req.db).chariot)
+            }
+            try await room.enter(chosen, by: me)
             return await room.view(for: me, since: nil)
         }
     }

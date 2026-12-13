@@ -14,6 +14,7 @@ func routes(_ app: Application) async throws {
     demoRaceRoutes(app, demos: demos)
     roomRoutes(app, registry: registry)
     accountRoutes(app, directory: registry.directory)
+    stableRoutes(app)
     clientErrorRoutes(app)
     adminRoutes(app, registry: registry)
 
