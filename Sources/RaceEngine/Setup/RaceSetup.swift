@@ -43,6 +43,8 @@ public struct RaceSetup: Codable, Sendable {
     public private(set) var detailed: Bool?
     /// 27.2: weapons bought out of the 32 points.
     public private(set) var weapons: Bool?
+    /// Chariots that come ready-made (a stable's) instead of from a preparation.
+    public private(set) var entered: [Faction: Chariot]?
 
     /// 3.2–3.3: draw factions, then place them randomly in the start lanes; undrawn lanes stay empty.
     public init(track: Track, players: [PlayerID], share: TeamShare = .byTheBook, detailed: Bool = false, weapons: Bool = false,
@@ -77,7 +79,7 @@ public struct RaceSetup: Codable, Sendable {
     }
 
     public var waitingFor: [Faction] {
-        entrants.map(\.faction).filter { preparations[$0] == nil }
+        entrants.map(\.faction).filter { preparations[$0] == nil && entered?[$0] == nil }
     }
 
     public mutating func submit(_ preparation: Preparation, for faction: Faction, by player: PlayerID) throws {
@@ -89,12 +91,22 @@ public struct RaceSetup: Codable, Sendable {
         preparations[faction] = preparation
     }
 
+    /// A ready-made chariot races as it is, in place of a preparation.
+    public mutating func enter(_ chariot: Chariot, for faction: Faction, by player: PlayerID) throws {
+        guard phase == .preparing else { throw Failure.notPreparing }
+        guard factions(of: player).contains(faction) else { throw Failure.notYourFaction(faction) }
+        guard waitingFor.contains(faction) else { throw Failure.alreadySubmitted(faction) }
+        var chariot = chariot
+        chariot.faction = faction
+        entered = (entered ?? [:]).merging([faction: chariot]) { _, new in new }
+    }
+
     /// 3.6: once all are in, reveal in faction order and roll each chariot.
     public mutating func revealIfComplete(dice: inout some Dice) {
         guard phase == .preparing, waitingFor.isEmpty else { return }
         for i in entrants.indices.sorted(by: { entrants[$0].faction < entrants[$1].faction }) {
             let faction = entrants[i].faction
-            entrants[i].chariot = preparations[faction]!.roll(for: faction, dice: &dice)
+            entrants[i].chariot = entered?[faction] ?? preparations[faction]!.roll(for: faction, dice: &dice)
         }
         phase = .ready
     }

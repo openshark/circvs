@@ -14,19 +14,24 @@ struct Member: Content, Hashable {
     var timeouts: Int?
     /// Two timeouts in a row: decisions are made at once until the player is back.
     var away: Bool?
+    /// Races a chariot from their stable.
+    var stableEntry: UUID?
 
-    /// A rematch copies members; a run of timeouts belongs to the race it happened in.
-    /// Bots race as their preset, so a preset's results add up across races; a player keeps their ID
-    /// while a bot stands in for them.
+    /// A stable chariot races as itself; bots race as their preset, so a preset's results add up across races;
+    /// a player keeps their ID while a bot stands in for them.
     var entrant: String {
+        if let stableEntry { return "stable:\(stableEntry.uuidString)" }
         guard let bot, UUID(uuidString: id) == nil else { return id }
         return "bot:\(bot.rawValue)"
     }
 
+    /// A rematch copies members; a run of timeouts belongs to the race it happened in, and the stable
+    /// chariot is picked again.
     var joining: Member {
         var m = self
         m.timeouts = nil
         m.away = nil
+        m.stableEntry = nil
         return m
     }
 }
@@ -81,11 +86,14 @@ struct RaceRules: Content, Equatable {
     var byTheBook = false
     /// Quick race: one team per player, no set field size, and bots of random presets take every other lane at the start.
     var quick = false
+    /// Players may enter a chariot from their stable; one team each, so a stable chariot is one faction.
+    var stableEntries = false
 
     static let bookSeconds = 5
 
     init(undo: Bool = true, teams: TeamShare = .byTheBook, ruleset: Ruleset = .standard, optionals: Set<OptionalRule> = [],
-         walkAway: WalkAway = .bot, fillLanes: Bool = false, turnTimer: Int? = nil, byTheBook: Bool = false, quick: Bool = false) {
+         walkAway: WalkAway = .bot, fillLanes: Bool = false, turnTimer: Int? = nil, byTheBook: Bool = false, quick: Bool = false,
+         stableEntries: Bool = false) {
         self.fillLanes = fillLanes
         self.turnTimer = turnTimer
         self.undo = undo
@@ -108,6 +116,8 @@ struct RaceRules: Content, Equatable {
             self.teams = .oneEach
             self.fillLanes = true
         }
+        self.stableEntries = stableEntries && !byTheBook
+        if self.stableEntries { self.teams = .oneEach }
     }
 
     /// Players needed before the host can start: with lanes filled by bots, the host alone will do.
@@ -125,6 +135,7 @@ struct RaceRules: Content, Equatable {
         turnTimer = try c.decodeIfPresent(Int.self, forKey: .turnTimer)
         byTheBook = try c.decodeIfPresent(Bool.self, forKey: .byTheBook) ?? false
         quick = try c.decodeIfPresent(Bool.self, forKey: .quick) ?? false
+        stableEntries = try c.decodeIfPresent(Bool.self, forKey: .stableEntries) ?? false
     }
 }
 
@@ -179,6 +190,7 @@ actor Room {
         var rematch: String?
         var updated: Date?
         var schema = SnapshotFormat.current
+        var stableChariots: [PlayerID: Chariot]?
     }
 
     let code: String
@@ -194,6 +206,8 @@ actor Room {
     private(set) var version = 0
     private(set) var updated: Date
     private(set) var rematch: String?
+    /// Each member's chosen stable chariot, as it left its last race.
+    private var stableChariots: [PlayerID: Chariot] = [:]
     let created: Date
     private var listeners: [UUID: @Sendable (Int) -> Void] = [:]
     private let store: RaceStore?
@@ -233,12 +247,14 @@ actor Room {
         created = saved.created
         updated = saved.updated ?? saved.created
         rematch = saved.rematch
+        stableChariots = saved.stableChariots ?? [:]
         self.store = store
     }
 
     private var snapshot: Snapshot {
         Snapshot(code: code, trackID: track.id, host: host, seats: seats, members: members, phase: phase, dice: dice,
-                 version: version, created: created, rules: rules, rematch: rematch, updated: updated)
+                 version: version, created: created, rules: rules, rematch: rematch, updated: updated,
+                 stableChariots: stableChariots.isEmpty ? nil : stableChariots)
     }
 
     var status: Status {
@@ -328,6 +344,7 @@ actor Room {
         guard player != host else { throw Abort(.forbidden, reason: "The host cancels the race instead of leaving") }
         guard case .lobby = phase else { return try walkAway(player) }
         members.removeAll { $0.id == player }
+        stableChariots[player] = nil
         changed()
     }
 
@@ -538,7 +555,21 @@ actor Room {
             }
             setup.fillEmptyLanes(on: track, owners: fillers, dice: &dice)
         }
+        for e in setup.entrants {
+            guard let chariot = stableChariots[e.owner] else { continue }
+            try setup.enter(chariot.carriedOver, for: e.faction, by: e.owner)
+        }
         advance(&setup)
+        changed()
+    }
+
+    /// Picks (or with nil drops) the stable chariot a member races, before the start.
+    func enter(_ entry: (id: UUID, chariot: Chariot)?, by player: PlayerID) throws {
+        guard rules.stableEntries else { throw Abort(.conflict, reason: "This race doesn't take stable chariots") }
+        guard case .lobby = phase else { throw Abort(.conflict, reason: "This race has already started") }
+        guard let i = members.firstIndex(where: { $0.id == player && $0.bot == nil }) else { throw Abort(.notFound, reason: "Not a player in this race") }
+        members[i].stableEntry = entry?.id
+        stableChariots[player] = entry?.chariot
         changed()
     }
 

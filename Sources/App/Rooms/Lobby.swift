@@ -247,6 +247,10 @@ struct RaceDirectory: Sendable {
         if summary.status.ended, row.endedAt == nil { row.endedAt = Date() }
         try await row.save(on: db)
         if summary.status == .finished, let results = summary.results {
+            // A finished race is recorded again when its summary changes; its chariots raced once.
+            if try await RaceResult.query(on: db).filter(\.$race == summary.code).count() == 0 {
+                try await Stables.writeBack(results, on: db)
+            }
             try await RaceResult.query(on: db).filter(\.$race == summary.code).delete()
             for placing in results { try await RaceResult(race: summary.code, placing: placing).create(on: db) }
         }

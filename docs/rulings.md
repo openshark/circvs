@@ -157,3 +157,18 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - A driver thrown out by dust, or killed by a knife or spear, leaves the car with the team, so no wreck falls. A killed driver is cut loose at once.
 - Blinded (dust 11): the Turn Speed is half the team speed at the time, with no voluntary strain. The die to recover is rolled at the start of each later move.
 - The spear check runs before a corner strain roll and after each ram the carrier is in.
+
+## Stables (Campaign, 19–26)
+
+Read from rules 20–23. Money, purchases (21), healing (22.2), experience earning (23.1) and spending, skullduggery (24, 25) and betting (26) are not built yet; the stable has fields for coins and experience.
+
+- **20.1 Starting stable**: 10,000 sesterces and five chariots made as in the Basic Game, 4 Preparation Points each (3.6). A player may send their own builds; the default is driver +1, normal car, team +1, endurance +1.
+- **20.1, 21.7 One record per chariot**: driver, team and car are never interchanged, so a stable entry keeps them together (ttt, 2026-12-13: no split; a split would need a cost and quality economy).
+- **22.2 Injuries carry over**: driver hits and horse damage stay after a race. Recovery of one point per race comes with healing.
+- **22.3 Cars**: a car still running at the end (finished, still racing, or retired) is fully repaired; a car that flipped or was wrecked is lost and the entry can't race until a car is bought (21.6).
+- **21.5 Killed drivers**: the entry can't race until a driver is bought. A team that lost a horse waits for a replacement horse (21.4) the same way.
+- **22.4 Injured chariots**: a player may enter an injured chariot only if no fitter one can race, and then the least injured (driver hits plus horse damage).
+- **Not in the book, ruled here**: spent endurance, fatigue, weather and dazes reset between races; a lost whip is replaced (there is no whip purchase).
+- **23.2 Experience**: kept for driver and team separately, nothing earned yet.
+- **Differences from the book, for now**: 20.2.2 allows two chariots per faction per race; a race taking stable chariots gives each player one team. 20.3 runs every season race under the Advanced Game; stable races use whatever ruleset the host picks, until the season shell sets it.
+- **Guest to account** (ttt, 2026-12-13): signing in keeps the account's stable; a guest's stable moves over only if the account has none, otherwise it is dropped with the guest.
