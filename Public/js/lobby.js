@@ -20,8 +20,9 @@ const ago = (iso) => {
 export function renderHome(panel, me, { onError }) {
   document.body.classList.add("home-page");
   panel.innerHTML = `<div class="home">
-    <div class="hero">${heroArt()}<div class="hero-text"><h2>CIRCVS</h2>
-      <p>Chariot racing in the great arena, for 2 to 8 players. Write your speed in secret, whip your team through the corners, and ram or lash anyone in your way.</p></div></div>
+    <a class="hero" href="/about">${heroArt()}<div class="hero-text"><h2>CIRCVS</h2>
+      <p>Chariot racing in the great arena, for 2 to 8 players. Write your speed in secret, whip your team through the corners, and ram or lash anyone in your way.</p>
+      <span class="hero-more">About the game ›</span></div></a>
     <div class="home-grid">
       <section class="home-card"><h2>Enter a race</h2>
         <div id="yours"></div>

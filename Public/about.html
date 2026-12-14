@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About · circvs</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="rules-page about-page">
+  <header>
+    <h1><a href="/lobby">circvs</a></h1>
+    <p id="status">About the game</p>
+    <a class="button" href="/lobby">Home</a>
+  </header>
+  <main class="about">
+    <div class="about-hero" id="about-hero"></div>
+
+    <section class="lede">
+      <h2>Three laps. Eight chariots. One narrow track.</h2>
+      <p>circvs is a chariot race for 2 to 8 players. Each turn you write down how fast you mean to go, in secret, and then everyone moves in a random draw. Go too slow and the field leaves you behind. Go too fast into a corner and your horses tire, your car slides, and sometimes the whole thing goes over. In between, the other drivers are ramming your wheels and lashing at you with whips.</p>
+      <p>It's a game of nerve more than arithmetic. Most races are decided by who pushed one corner too hard, and who was close enough to make them pay for it.</p>
+      <p class="about-cta"><a class="button primary" href="/lobby">Find a race</a> <a class="button" href="/demo">Try the hot-seat demo</a> <a class="button" href="/rules">Read the rules</a></p>
+    </section>
+
+    <section>
+      <h2>Where it comes from</h2>
+      <p>circvs is inspired by <i>Circus Maximus</i>, the chariot-racing board game designed by Michael Matheny, first published by Battleline in 1979 and brought out by Avalon Hill in 1980. It earned its place on the shelf by being quick to learn and loud at the table.</p>
+      <p>The original played on a big paper map with cardboard counters, a race log for every chariot and a stack of charts to cross-reference. circvs keeps the rules and the feel and hands the bookkeeping to the computer, with its own track art, figures and code.</p>
+      <ul class="links">
+        <li><a href="https://en.wikipedia.org/wiki/Circus_Maximus_(game)" rel="noopener">Circus Maximus on Wikipedia</a>: the game's history.</li>
+        <li><a href="https://boardgamegeek.com/boardgame/244/circus-maximus" rel="noopener">Circus Maximus on BoardGameGeek</a>: ratings, reviews and decades of forum stories.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Plays like an online game, not a wargame</h2>
+      <p>No counters to sort, no log sheet to fill in, no flipping through charts mid-turn. You pick a speed, click where you want to go, and watch it happen.</p>
+      <ul class="features">
+        <li><b>Plot by clicking.</b> Click a square ahead and the cheapest route there is filled in, with the movement factors left and any corner strain flagged before you commit. Changed your mind? Undo.</li>
+        <li><b>The dice roll themselves.</b> Every roll is shown on real dice, and the results card names the rule that made it, so you can always see why something happened.</li>
+        <li><b>Turn timers.</b> Races keep moving. Pause if you need a minute, and if someone wanders off, a bot drives for them.</li>
+        <li><b>Watch, replay, share.</b> Watch any race that's running, rewind through the moves, and send a replay link of the crash everyone will want to see.</li>
+        <li><b>On your phone too.</b> A layout built for small screens, with pinch zoom and tap-to-move.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Pick your race</h2>
+      <ul class="features">
+        <li><b>Basic Game.</b> The core race: build a chariot, write your speed, take the corners, fight for position. A good first race takes a few minutes to learn.</li>
+        <li><b>Advanced Game.</b> Critical hits, wrecks that stay on the track, runaway teams dragging their drivers, and drivers on foot running for the wall.</li>
+        <li><b>Optional rules.</b> Weather that turns the track to mud, special weapons, detailed chariots bought off a points chart, and more. The host picks what's in.</li>
+        <li><b>By the book.</b> For purists: five-second countdowns, no previews, no undo. The way it was played at the table, with the stopwatch.</li>
+        <li><b>Figure 8 track.</b> A second track whose lanes cross in the middle, where you can be hit from the front as well as behind.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Extras the box never had</h2>
+      <ul class="features">
+        <li><b>Online multiplayer.</b> Host a race, share a six-letter code, and race friends on other machines.</li>
+        <li><b>Bots with personalities.</b> Fill empty seats with Steady, Brawler, Veteran or Daredevil. Each drives its own way, and each can win.</li>
+        <li><b>Seasons.</b> Run a stable of chariots through a ten-race season. Injuries and your purse carry from race to race, so every risk has a cost.</li>
+        <li><b>Betting and skullduggery.</b> Back yourself at the tote, make side bets with rivals, take out a loan you might regret, or quietly pay to bribe a driver, drug a team or loosen a rival's wheel before the start.</li>
+        <li><b>Race recaps.</b> Every finished race gets a summary: the lead changes, the wrecks, the hardest hits and the closest finish.</li>
+      </ul>
+    </section>
+
+    <section class="closer">
+      <h2>Take a lap</h2>
+      <p>The quickest way in is a race against a few bots. You'll know within three corners whether you're a Steady or a Daredevil.</p>
+      <p class="about-cta"><a class="button primary" href="/lobby">Start a race</a> <a class="button" href="/rules">Read the rules</a></p>
+      <p class="hint">circvs is an independent fan project. It is not affiliated with or endorsed by the publishers or rights holders of <i>Circus Maximus</i>.</p>
+    </section>
+  </main>
+  <script type="module">
+    import { heroArt } from "/js/home.js";
+    document.getElementById("about-hero").innerHTML = heroArt();
+  </script>
+</body>
+</html>
