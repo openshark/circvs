@@ -1019,7 +1019,7 @@ actor RoomRegistry {
     private func reload(_ code: String) async throws -> Room? {
         guard let store, let data = try await store.load(code),
               let saved = try? SnapshotFormat.decode(Room.Snapshot.self, from: data),
-              let room = try? Room(saved, store: store), await room.status == .finished else { return nil }
+              let room = try? Room(saved, store: store, clock: clock), await room.status == .finished else { return nil }
         if let loaded = rooms[code] { return loaded }
         await track(room, host: saved.host)
         return room
