@@ -964,3 +964,11 @@ body.motion-low #panel .countdown .bar i { transition: none; }
 #panel .plot-line { font-size: 0.85rem; }
 #panel .plot-line button { font-size: 0.8rem; padding: 0.15rem 0.5rem; margin-left: 0.4rem; }
 .recap.money .foul-results { margin: 0.25rem 0 0; padding-left: 1.1rem; }
+#panel .new-team summary { cursor: pointer; font-size: 0.85rem; white-space: nowrap; }
+#panel .new-team[open] { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; justify-content: flex-end; flex-basis: 100%; }
+#panel .new-team[open] summary { flex-basis: 100%; text-align: right; }
+#panel .loans { margin: 0.25rem 0 0.75rem; padding-left: 1.1rem; }
+#panel .loans li { margin: 0.3rem 0; }
+#panel .loans button { font-size: 0.8rem; padding: 0.15rem 0.5rem; margin-left: 0.3rem; }
+#panel .loan-form { display: flex; flex-wrap: wrap; gap: 0.4rem 0.6rem; align-items: center; }
+#panel .loan-form input[type="number"] { width: 6rem; }

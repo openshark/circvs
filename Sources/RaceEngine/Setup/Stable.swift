@@ -126,6 +126,18 @@ extension Chariot {
         loseEndurance(dice.d6())
     }
 
+    /// 21.4: a whole team of four, each horse bought and rolled on its own (21.4.1). Ruling: the new team's
+    /// endurance is one die on the Team Endurance Chart's middle row (3.6.4), as for a team of one endurance point.
+    public mutating func replaceTeam(spends: [Int], dice: inout some Dice) throws(Purchase.Failure) {
+        guard spends.count == 4 else { throw .badSpend }
+        var speeds: [Int] = []
+        for spend in spends {
+            guard let speed = Purchase.horseSpeed(roll: dice.d6() + dice.d6(), spend: spend) else { throw .badSpend }
+            speeds.append(speed)
+        }
+        team = Team(speeds: speeds, endurance: SetupTables.endurance[1][dice.d6() - 1])
+    }
+
     /// Not in the book: endurance never drops below 1.
     private mutating func loseEndurance(_ n: Int) {
         team.startingEndurance = max(team.startingEndurance - n, 1)

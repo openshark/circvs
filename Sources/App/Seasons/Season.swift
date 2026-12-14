@@ -37,6 +37,8 @@ final class SeasonEntrant: Model, @unchecked Sendable {
     @Field(key: "player_id") var player: UUID
     /// 26.5: bets with a purse but races no chariots.
     @Field(key: "bettor") var bettor: Bool
+    /// 21.2: out of the season after defaulting on a loan.
+    @Field(key: "bankrupt") var bankrupt: Bool
     @Timestamp(key: "joined_at", on: .create) var joinedAt: Date?
 
     init() {}
@@ -45,6 +47,7 @@ final class SeasonEntrant: Model, @unchecked Sendable {
         self.season = season
         self.player = player
         self.bettor = bettor
+        bankrupt = false
     }
 }
 
@@ -120,6 +123,7 @@ struct SeasonView: Content, Equatable {
         var name: String
         var stable: String
         var bettor: Bool
+        var bankrupt: Bool
         var coins: Int
         /// Chariots fit to race now.
         var ready: Int
@@ -235,7 +239,7 @@ enum Seasons {
             let ready: Int = stable?.entries.filter { !$0.outOfAction }.count ?? 0
             let points: Int = places.map { placePoints[$0] ?? 0 }.reduce(0, +)
             standings.append(SeasonView.Standing(
-                player: entrant.player, name: names[entrant.player] ?? "?", stable: stable?.name ?? "", bettor: entrant.bettor, coins: coins,
+                player: entrant.player, name: names[entrant.player] ?? "?", stable: stable?.name ?? "", bettor: entrant.bettor, bankrupt: entrant.bankrupt, coins: coins,
                 ready: ready, starts: mine.count, wins: places.filter { $0 == 1 }.count,
                 placed: places.filter { (2...4).contains($0) }.count, points: points))
         }
@@ -248,6 +252,7 @@ enum Seasons {
 
         let live = schedule.last { $0.status == .live }?.code
         if season.status != .finished, counted.count >= season.racesPlanned, live == nil {
+            try await Loans.collect(season: seasonID, upTo: .max, on: db)
             season.status = .finished
             try await season.update(on: db)
         }
@@ -269,7 +274,9 @@ enum Seasons {
         let rules = RaceRules(teams: .oneEach, ruleset: .advanced, walkAway: .bot, fillLanes: true, turnTimer: RaceRules.defaultSeconds,
                               stableEntries: true, chariotsEach: 2, season: seasonID)
         let room = try await registry.create(track: Tracks.oval, host: host.member, seats: 8, rules: rules)
-        let entrants = try await SeasonEntrant.query(on: db).filter(\.$season == seasonID).sort(\.$joinedAt).all()
+        try await Loans.collect(season: seasonID, upTo: view.schedule.count, on: db)
+        let entrants = try await SeasonEntrant.query(on: db).filter(\.$season == seasonID).filter(\.$bankrupt == false).sort(\.$joinedAt).all()
+        guard entrants.contains(where: { $0.player == hostID }) else { throw Abort(.conflict, reason: "The host is bankrupt (21.2)") }
         let players = try await Player.query(on: db).filter(\.$id ~~ entrants.map(\.player)).all()
         let bettorsOnly = Set(entrants.filter(\.bettor).map(\.player))
         var bettors: [Book.Bettor] = []
@@ -343,6 +350,25 @@ func seasonRoutes(_ app: Application, registry: RoomRegistry) {
         let bettor = (try? req.content.decode(JoinSeasonRequest.self))?.bettor ?? false
         try await Seasons.join(season, try await req.account, bettor: bettor, on: req.db)
         return try await Seasons.view(season, for: try req.player.requireID(), on: req.db)
+    }
+    one.get("loans") { req -> [LoanView] in
+        let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
+        return try await Loans.list(season: try season.requireID(), for: try req.player.requireID(), on: req.db)
+    }
+    one.post("loans") { req -> [LoanView] in
+        let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
+        let me = try await req.account.requireID()
+        try await Loans.propose(try req.content.decode(LoanRequest.self), in: season, by: me, on: req.db)
+        return try await Loans.list(season: try season.requireID(), for: me, on: req.db)
+    }
+    for action in [Loans.Action.accept, .decline, .withdraw, .repay] {
+        one.post("loans", ":loan", PathComponent(stringLiteral: action.rawValue)) { req -> [LoanView] in
+            let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
+            let me = try await req.account.requireID()
+            guard let loan = req.parameters.get("loan", as: UUID.self) else { throw Abort(.badRequest) }
+            try await Loans.act(action, loan: loan, in: season, by: me, on: req.db)
+            return try await Loans.list(season: try season.requireID(), for: me, on: req.db)
+        }
     }
     one.post("next") { req -> RoomView in
         let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)

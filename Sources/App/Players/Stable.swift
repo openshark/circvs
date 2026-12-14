@@ -178,7 +178,7 @@ struct TrainRequest: Content {
 }
 
 struct BuyRequest: Content {
-    enum Item: String, Codable { case car, driver, horse }
+    enum Item: String, Codable { case car, driver, horse, team }
     var item: Item
     /// Driver Modifier, for `driver`.
     var modifier: Int?
@@ -186,6 +186,8 @@ struct BuyRequest: Content {
     var horse: Int?
     /// Sesterces, for `horse`.
     var spend: Int?
+    /// Sesterces for each of the four horses, for `team`.
+    var spends: [Int]?
 }
 
 struct EntryRequest: Content {
@@ -414,6 +416,13 @@ enum Stables {
                 throw Abort(.conflict, reason: "Horses are bought only to replace a dead one (21.4)")
             }
             cost = spend
+        case .team:
+            let spends = request.spends ?? []
+            guard spends.count == 4, spends.allSatisfy(Purchase.horseSpends.contains) else {
+                throw Abort(.badRequest, reason: "A team is four horses, each 500 to 4,000 in steps of 500 (21.4)")
+            }
+            try? chariot.replaceTeam(spends: spends, dice: &dice)
+            cost = spends.reduce(0, +)
         }
         let bought = chariot
         try await db.transaction { db in
@@ -428,6 +437,8 @@ enum Stables {
                 row.driverKilled = false
                 row.driverExperience = 0
             case .horse: break
+            // The experience was the old team's (23.5, 23.6).
+            case .team: row.teamExperience = 0
             }
             row.chariot = bought
             try await row.update(on: db)

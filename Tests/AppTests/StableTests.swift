@@ -186,6 +186,26 @@ import VaporTesting
         }
     }
 
+    @Test func aWholeTeamIsFourHorsesBoughtTogether() async throws {
+        try await withApp { app in
+            let ann = try await Client(app).signedUp()
+            let stable = try #require(try await ann.call(.POST, "api/stable", CreateStableRequest(), as: StableView.self))
+            let entry = stable.entries[0], path = "api/stable/entries/\(entry.id)"
+            let row = try #require(try await StableEntry.find(entry.id, on: app.db))
+            row.teamExperience = 12
+            try await row.update(on: app.db)
+            try await ann.call(.POST, "\(path)/buy", BuyRequest(item: .team, spends: [4_000, 4_000, 4_000]), as: StableView.self, status: .badRequest)
+            try await ann.call(.POST, "\(path)/buy", BuyRequest(item: .team, spends: [4_000, 4_000, 4_000, 750]), as: StableView.self, status: .badRequest)
+            let bought = try #require(try await ann.call(.POST, "\(path)/buy", BuyRequest(item: .team, spends: [4_000, 4_000, 1_000, 500]), as: StableView.self))
+            let e = try #require(bought.entries.first { $0.id == entry.id })
+            #expect(bought.coins == 500 && e.teamExperience == 0 && e.chariot.driver == entry.chariot.driver)
+            #expect(e.chariot.team.horses[0].speed >= 5 && e.chariot.team.horses.allSatisfy { $0.damage == 0 })
+            #expect(SetupTables.endurance[1].contains(e.chariot.team.startingEndurance))
+            // 21.3: never overdrawn.
+            try await ann.call(.POST, "\(path)/buy", BuyRequest(item: .team, spends: [500, 500, 500, 500]), as: StableView.self, status: .conflict)
+        }
+    }
+
     @Test func normalRacesTakeNoStableChariots() async throws {
         try await withApp { app in
             let ann = try await Client(app).signedUp()

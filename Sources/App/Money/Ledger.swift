@@ -120,6 +120,8 @@ struct LedgerView: Content, Equatable {
     var side: Int
     /// Skullduggery and security (24, 25).
     var plotted: Int
+    /// Borrowed less lent, then repayments (21.2).
+    var loans: Int
     var balance: Int
 }
 
@@ -135,7 +137,9 @@ extension Ledger {
         let bets = Dictionary(try await BetRecord.query(on: db).filter(\.$id ~~ betIDs).all().map { ($0.id!, $0) }, uniquingKeysWith: { a, _ in a })
         let entryIDs = all.filter { $0.kind == .purchase }.compactMap { $0.reference?.split(separator: ":").last.flatMap { UUID(uuidString: String($0)) } }
         let sides = Dictionary(try await SideBetRecord.query(on: db).filter(\.$id ~~ betIDs).all().map { ($0.id!, $0) }, uniquingKeysWith: { a, _ in a })
+        let loans = Dictionary(try await Loan.query(on: db).filter(\.$id ~~ betIDs).all().map { ($0.id!, $0) }, uniquingKeysWith: { a, _ in a })
         let parties = Set(sides.values.flatMap { [$0.proposer, $0.taker] }.compactMap(UUID.init(uuidString:)))
+            .union(loans.values.flatMap { [$0.lender, $0.borrower] })
         let playerNames = Dictionary(try await Player.query(on: db).filter(\.$id ~~ parties).all().map { ($0.id!.uuidString, $0.name) },
                                      uniquingKeysWith: { a, _ in a })
         let names = Dictionary(try await StableEntry.query(on: db).filter(\.$id ~~ entryIDs).all().map { ($0.id!, $0.name) }, uniquingKeysWith: { a, _ in a })
@@ -157,6 +161,9 @@ extension Ledger {
                 row.counterparty = playerNames[backed ? side.taker : side.proposer]
                 row.backed = backed
             }
+            if let loan = t.reference.flatMap(UUID.init(uuidString:)).flatMap({ loans[$0] }) {
+                row.counterparty = playerNames[(loan.lender == player ? loan.borrower : loan.lender).uuidString]
+            }
             if t.kind == .skullduggery { row.faction = t.reference.flatMap(Faction.init(rawValue:)) }
             if t.kind == .purchase, let parts = t.reference?.split(separator: ":"), parts.count == 2 {
                 row.item = String(parts[0])
@@ -166,6 +173,7 @@ extension Ledger {
         }
         let sum = { (kind: CoinTransaction.Kind) in all.filter { $0.kind == kind }.reduce(0) { $0 + $1.amount } }
         return LedgerView(rows: rows, starting: sum(.starting), staked: -sum(.bet), won: sum(.payout), purchases: -sum(.purchase),
-                          side: sum(.sideBet) + sum(.sideBetWon), plotted: -sum(.skullduggery) - sum(.security), balance: balance)
+                          side: sum(.sideBet) + sum(.sideBetWon), plotted: -sum(.skullduggery) - sum(.security),
+                          loans: sum(.loan) + sum(.repayment), balance: balance)
     }
 }
