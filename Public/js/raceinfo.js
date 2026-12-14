@@ -45,12 +45,22 @@ function players(room, me) {
   const inRace = room.members.some((m) => m.id === me?.id && !m.left);
   const live = room.phase !== "lobby";
   const line = (m) => {
-    const what = m.away ? "away" : m.left ? `left · ${(BOTS[m.bot]?.[0] ?? "").toLowerCase()}` : m.bot ? "bot" : m.id === room.host ? "host" : "";
+    const what = m.away ? "away" : m.left ? `${m.abandoned ? "abandoned" : "left"} · ${(BOTS[m.bot]?.[0] ?? "").toLowerCase()}` : m.bot ? "bot" : m.id === room.host ? "host" : "";
     const hand = live && isHost && !m.bot && m.id !== room.host
       ? ` <button type="button" data-hand-over="${esc(m.id)}" title="${esc((WALK_AWAY[room.rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[1])}">Hand over</button>` : "";
     return `<li>${esc(m.name)}${what ? ` <span class="hint">${esc(what)}</span>` : ""}${m.id === me?.id ? " · you" : ""}${hand}</li>`;
   };
   return `<h3>Players</h3><ul class="players">${room.members.map(line).join("")}</ul>
     ${live && inRace && !isHost ? `<p><button type="button" data-leave-race>Leave the race</button>
-      <span class="hint">Your chariots: ${esc((WALK_AWAY[room.rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[1])}.</span></p>` : ""}`;
+      <span class="hint">Your chariots: ${esc((WALK_AWAY[room.rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[1])}.</span></p>` : ""}
+    ${pauses(room)}`;
+}
+
+const at = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+function pauses(room) {
+  const all = [...(room.pauses ?? []), ...(room.pause ? [room.pause] : [])];
+  if (!all.length) return "";
+  return `<h3>Pauses</h3><ul class="pauses">${all.map((p) => `<li>${p.turn ? `Turn ${p.turn}` : "Preparation"}: ${esc(p.name)} paused at ${at(p.at)}${
+    p.resumed ? `, ${p.resumedBy === "Time" ? "ran out" : `${esc(p.resumedBy)} resumed`} at ${at(p.resumed)}` : ", still paused"}</li>`).join("")}</ul>`;
 }

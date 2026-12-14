@@ -81,7 +81,7 @@ export function renderHome(panel, me, { onError }) {
         : yours || r.players.length >= r.seats ? "" : `<a class="button" href="/r/${r.code}">Join</a>`}</li>`).join("")
       || `<li class="hint">None yet.</li>`;
     panel.querySelector("#running").innerHTML = lobby.running.map((r) => `<li>
-      <span>${r.players.map(esc).join(", ")} · ${r.turn ? `turn ${r.turn}` : "preparing chariots"}</span>
+      <span>${r.players.map(esc).join(", ")} · ${r.turn ? `turn ${r.turn}` : "preparing chariots"}${r.paused ? " · <strong>paused</strong>" : ""}</span>
       <a${r.code === yours ? "" : ` class="button"`} href="/r/${r.code}">${r.code === yours ? "Return" : "Watch"}</a></li>`).join("")
       || `<li class="hint">None right now.</li>`;
     panel.querySelector("#recent").innerHTML = lobby.recent.map((r) => `<li>

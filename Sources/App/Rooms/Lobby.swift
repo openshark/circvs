@@ -120,6 +120,7 @@ struct RaceSummary: Content, Equatable {
     var bets: [PlacedBet]? = nil
     var sideBets: [SideBet]? = nil
     var plots: [PlayerID: Plot]? = nil
+    var paused: Bool? = nil
 }
 
 struct Placing: Content, Equatable {

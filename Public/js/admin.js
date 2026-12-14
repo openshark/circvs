@@ -30,7 +30,7 @@ async function draw() {
       return `<tr class="${stale ? "stale" : ""}"><td><a href="/r/${r.code}">${r.code}</a></td><td>${r.status}</td>
         <td>${esc(r.track)}</td><td>${r.players.map(esc).join(", ")}</td><td>${r.turn ?? ""}</td><td>${esc(waitingOn)}</td>
         <td title="version ${version}">${since(updated)}</td>
-        <td><button type="button" class="danger" data-stop="${r.code}">End</button></td></tr>`;
+        <td>${r.status === "setup" || r.status === "racing" ? `<button type="button" data-${r.paused ? "resume" : "pause"}="${r.code}">${r.paused ? "Resume" : "Pause"}</button> ` : ""}<button type="button" class="danger" data-stop="${r.code}">End</button></td></tr>`;
     }).join("") || `<tr><td colspan="8" class="hint">No races.</td></tr>`;
   } catch (err) { show(err); }
 }
@@ -42,6 +42,11 @@ document.getElementById("token").addEventListener("submit", (e) => {
   draw();
 });
 rows.addEventListener("click", (e) => {
+  const toggle = e.target.closest("[data-pause], [data-resume]");
+  if (toggle) {
+    const [action, code] = toggle.dataset.pause ? ["pause", toggle.dataset.pause] : ["resume", toggle.dataset.resume];
+    return call("POST", `/api/admin/races/${code}/${action}`).then(draw).catch(show);
+  }
   const code = e.target.closest("[data-stop]")?.dataset.stop;
   if (code && confirm(`End race ${code} for everyone in it? It can't be resumed.`)) call("POST", `/api/admin/races/${code}/stop`).then(draw).catch(show);
 });
