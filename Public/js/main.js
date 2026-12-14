@@ -538,7 +538,10 @@ async function refresh(view, instant = false) {
     if (phone.matches) zoom.follow(3);
   }
   if (room?.book && !replayMode) {
-    const field = () => openFieldBets(room, view, names, startLane, { onError: fail, onChange: () => loadRoom().catch(fail) });
+    const field = () => {
+      tote.show(false);
+      openFieldBets(room, view, names, startLane, { onError: fail, onChange: () => loadRoom().catch(fail) });
+    };
     renderBook(panel, room, view, names, { onOpenField: field });
     // The field comes up as the betting form once per window, until bets are placed or it's closed.
     const due = room.book.window && room.book.bettor && !room.book.placed;
@@ -799,7 +802,8 @@ function drawTimer() {
 }
 /// The same countdown beside the decision's buttons, when this browser has one to make.
 function drawCountdown() {
-  const controls = panel.querySelector(".controls");
+  // The bets summary sits above the decision during the race; the countdown belongs to the decision.
+  const controls = panel.querySelector(".controls:not(.book-summary .controls)");
   const decides = controls?.querySelector("button:not([disabled]):not([hidden]), form#orders");
   const left = timerEnds == null ? null : Math.max(0, (timerEnds - Date.now()) / 1000);
   let bar = controls?.querySelector(".countdown");

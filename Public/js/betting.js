@@ -14,17 +14,32 @@ export function renderBook(panel, room, view, names, { onOpenField }) {
   const open = book.window && book.bettor && !book.placed;
   const yours = Object.entries(book.yours.reduce((m, b) => ({ ...m, [b.selections[0]]: (m[b.selections[0]] ?? 0) + b.stake }), {}))
     .map(([f, n]) => `${esc(who(f))} ${money(n)}${book.odds?.win?.[f] ? ` at ${book.odds.win[f]}-1` : ""}`).join(" · ");
-  const waiting = book.waitingFor.map((id) => esc(book.names[id] ?? names[id] ?? id)).join(", ");
+  const waiting = book.waitingFor.map((id) => id === room.you ? "you" : esc(book.names[id] ?? names[id] ?? id)).join(", ");
+  const starting = !book.window && book.odds && view.turn === 1 && view.stage.kind === "orders";
+  const next = book.window === "pre"
+    ? open ? `Put your stakes on the chariots' cards and press <b>Place bets</b>. You have ${money(book.purse)}.`
+      : `${book.placed ? "Your bets are in. " : ""}${waiting ? `Waiting for ${waiting}. ` : ""}Then every bet is revealed and the odds are fixed (26.2).`
+    : book.window ? open ? `Up to your pre-race stake on each chariot, at the same odds (26.3). Open until the end of this game turn; you have ${money(book.purse)}.`
+      : "Your bets for this lap are in."
+    : "";
   const html = `<div class="controls book"><h2>${book.window ? WINDOW[book.window] : "Bets"}</h2>
-    ${open ? `<p class="hint">Put your stakes on the chariots' cards. You have ${money(book.purse)} to bet.</p>` : ""}
+    ${book.window === "pre" ? steps(open ? 0 : 1) : ""}
+    ${next ? `<p class="bet-next">${next}</p>` : ""}
     ${yours ? `<p>Yours: ${yours}</p>` : ""}
-    ${book.window === "pre" && waiting ? `<p class="hint">Waiting for ${waiting} to bet.</p>` : ""}
-    <p><button type="button" data-open-field>${open ? "Bet on the field" : "Show the field"}</button></p></div>`;
+    <p><button type="button" data-open-field${open ? ` class="primary"` : ""}>${open ? "Bet on the field" : "Show the field"}</button></p></div>`;
   if (book.window === "pre") panel.innerHTML = html;
   else panel.insertAdjacentHTML("afterbegin", `<details class="book-summary"${summaryOpen || open ? " open" : ""}><summary>Bets${open ? ` · ${WINDOW[book.window].toLowerCase()} open` : ""}</summary>${html}</details>`);
+  if (starting) {
+    const banner = `<div class="bet-banner">${steps(3)}<p class="bet-next"><b>Odds fixed.</b> The race starts now: choose your Turn Speed.${yours ? ` <span class="hint">Yours: ${yours}</span>` : ""}</p></div>`;
+    const orders = panel.querySelector(".controls:not(.book)");
+    if (orders) orders.insertAdjacentHTML("afterbegin", banner); else panel.insertAdjacentHTML("afterbegin", banner);
+  }
   panel.querySelector(".book-summary")?.addEventListener("toggle", (e) => { summaryOpen = e.target.open; });
   panel.querySelector("[data-open-field]")?.addEventListener("click", onOpenField);
 }
+
+const STEPS = ["Place bets", "Bets revealed", "Odds fixed", "Turn Speeds"];
+const steps = (at) => `<ol class="bet-steps">${STEPS.map((s, i) => `<li class="${i < at ? "done" : i === at ? "now" : ""}"${i === at ? ` aria-current="step"` : ""}>${s}</li>`).join("")}</ol>`;
 
 /// "The field" with a stake box on every card while a window is open, and the odds once they're fixed.
 export function openFieldBets(room, view, names, laneOf, { onError, onChange }) {
