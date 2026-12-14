@@ -160,6 +160,7 @@ struct Empty: Encodable {}
             try await Task.sleep(for: .milliseconds(3500))
             let away = try #require(try await ann.call(.GET, base))
             #expect(away.members.first { $0.id == boID }?.away == true)
+            #expect(away.race?.auto.isEmpty == false, "auto-decided moves are marked so the owner's screen plays them")
             let back = try #require(try await bo.call(.POST, "\(base)/back", Empty()))
             #expect(back.members.first { $0.id == boID }?.away == nil)
         }

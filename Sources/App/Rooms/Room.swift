@@ -91,15 +91,20 @@ struct RaceRules: Content, Equatable {
     var chariotsEach: Int?
     /// The season this race belongs to.
     var season: UUID?
+    /// Seconds playback holds at the end of each game turn; 0 is off.
+    var roundPause = RaceRules.defaultRoundPause
 
     static let bookSeconds = 5
     /// Keep in step with DEFAULT_TIMER in Public/js/hostsetup.js.
     static let defaultSeconds = 20
+    /// Keep in step with DEFAULT_ROUND_PAUSE in Public/js/hostsetup.js.
+    static let defaultRoundPause = 10
 
     init(undo: Bool = true, teams: TeamShare = .byTheBook, ruleset: Ruleset = .standard, optionals: Set<OptionalRule> = [],
          walkAway: WalkAway = .bot, fillLanes: Bool = false, turnTimer: Int? = nil, byTheBook: Bool = false, quick: Bool = false,
-         stableEntries: Bool = false, chariotsEach: Int? = nil, season: UUID? = nil) {
+         stableEntries: Bool = false, chariotsEach: Int? = nil, season: UUID? = nil, roundPause: Int = RaceRules.defaultRoundPause) {
         self.fillLanes = fillLanes
+        self.roundPause = roundPause
         self.turnTimer = turnTimer
         self.undo = undo
         self.teams = teams
@@ -145,6 +150,7 @@ struct RaceRules: Content, Equatable {
         stableEntries = try c.decodeIfPresent(Bool.self, forKey: .stableEntries) ?? false
         chariotsEach = try c.decodeIfPresent(Int.self, forKey: .chariotsEach)
         season = try c.decodeIfPresent(UUID.self, forKey: .season)
+        roundPause = try c.decodeIfPresent(Int.self, forKey: .roundPause) ?? Self.defaultRoundPause
     }
 }
 
@@ -237,6 +243,8 @@ actor Room {
     /// The running timer. Each start gets its own id, so a sleep left over from an earlier start of the same
     /// decision (after an undo or "I'm back") can't cut the new one short.
     private var timer: (key: String, id: UUID, deadline: Date)?
+    /// Event ranges the server decided (timeouts, away players, bots): playback shows them even on the owner's screen.
+    private var autoPlayed: [[Int]] = []
 
     init(code: String, track: Track, host: Member, seats: Int, rules: RaceRules = RaceRules(), seed: UInt64, store: RaceStore?) {
         self.code = code
@@ -474,7 +482,9 @@ actor Room {
         guard let turn = rules.turnTimer, turn > 0, let (key, _) = timedDecision() else { timer = nil; return }
         if timer?.key == key { return }
         // Ruling: betting gets longer than one decision.
-        let seconds = key == "bets" ? max(turn * Book.timerTurns, 60) : turn
+        var seconds = key == "bets" ? max(turn * Book.timerTurns, 60) : turn
+        // The end-of-turn pause plays on clients before the Turn Speed form shows.
+        if key.hasPrefix("orders-"), key != "orders-1" { seconds += rules.roundPause }
         let id = UUID()
         timer = (key, id, Date().addingTimeInterval(Double(seconds)))
         Task { [weak self] in
@@ -512,6 +522,7 @@ actor Room {
         }
         let drivers = Dictionary(uniqueKeysWithValues: late.map { ($0.id, timeoutDriver($0)) })
         let bots = Dictionary(uniqueKeysWithValues: race.chariots.compactMap { c in drivers[c.owner].map { (c.faction, $0) } })
+        let start = race.events.count
         do {
             // 11.3: a missed start or move forfeits the whole movement phase; orders and defences are one decision.
             if let (f, decision) = race.nextDecision, decision == .start || decision == .move {
@@ -526,6 +537,7 @@ actor Room {
             Logger(label: "circvs.timer").error("Room \(code): \(error)")
         }
         race.landFallingWrecks(dice: &dice)
+        markAuto(from: start, race)
         playBots(&race)
         undoable = []
         phase = .racing(race)
@@ -533,6 +545,12 @@ actor Room {
     }
 
     // MARK: Bots
+
+    private func markAuto(from start: Int, _ race: Race) {
+        let end = race.events.count
+        guard end > start else { return }
+        if let last = autoPlayed.last, last[1] == start { autoPlayed[autoPlayed.count - 1][1] = end } else { autoPlayed.append([start, end]) }
+    }
 
     private func prepareBots(_ setup: inout RaceSetup) {
         for e in setup.entrants where setup.waitingFor.contains(e.faction) {
@@ -562,6 +580,8 @@ actor Room {
         })
         let bots = Dictionary(uniqueKeysWithValues: race.chariots.compactMap { c in drivers[c.owner].map { (c.faction, $0) } })
         guard !bots.isEmpty, book?.window != .pre else { return }
+        let start = race.events.count
+        defer { markAuto(from: start, race) }
         do {
             if try race.play(bots: bots, dice: &dice) { undoable = [] }
         } catch {
@@ -737,7 +757,9 @@ actor Room {
         undoable = []
         phase = .racing(race)
         changed()
-        return RaceView(race, since: before, outcome: outcome)
+        var view = RaceView(race, since: before, outcome: outcome)
+        view.auto = autoPlayed.filter { $0[1] > before }
+        return view
     }
 
     func orders(_ speeds: [String: Int], strain: [String] = [], by player: PlayerID) throws -> RaceView {
@@ -902,6 +924,8 @@ actor Room {
             view.phase = .racing
             view.race = RaceView(race, since: since)
             view.race?.canUndo = !undoable.isEmpty
+            let from = race.events.count - (view.race?.events.count ?? 0)
+            view.race?.auto = autoPlayed.filter { $0[1] > from }
         }
         if let book {
             var standings: [Faction]?
