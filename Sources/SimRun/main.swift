@@ -2,7 +2,7 @@ import Foundation
 import RaceEngine
 
 // All-bot races for QA, outside `swift test` so they run as a release build and stream progress.
-//   SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5]
+//   SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random]
 //   SimRun probe [--races 200] [--field basic|advanced|detailed|optionals|all] [--every 10]
 
 /// The auditor ties setup rolls to the 3.6 tables through this log.
@@ -51,8 +51,15 @@ final class Tally: @unchecked Sendable {
     }
 }
 
-func simulate(seed: UInt64) -> SimRecord {
-    let kinds = BotKind.presets + BotKind.presets
+/// Random seats draw from their own stream, so the race dice match the fixed field's for a seed.
+func field(seed: UInt64, random: Bool) -> [BotKind] {
+    guard random else { return BotKind.presets + BotKind.presets }
+    var pick = SeededDice(seed: seed &+ 0x5EA7_5EA7)
+    return (0..<8).map { _ in BotKind.presets[pick.next(below: BotKind.presets.count)] }
+}
+
+func simulate(seed: UInt64, random: Bool) -> SimRecord {
+    let kinds = field(seed: seed, random: random)
     var dice = RecordingDice(base: SeededDice(seed: seed))
     let players = kinds.indices.map { "p\($0)" }
     let kind: @Sendable (String) -> BotKind = { kinds[Int($0.dropFirst())!] }
@@ -71,14 +78,14 @@ func simulate(seed: UInt64) -> SimRecord {
                      setup: setup, revealDice: reveal, dice: dice.log, completed: race.stage == .over, error: failure, race: race)
 }
 
-func audit(races: Int, first: UInt64, out: URL, every: Int) throws {
+func audit(races: Int, first: UInt64, out: URL, every: Int, random: Bool) throws {
     try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
     try JSONEncoder.sorted.encode(Tracks.oval).write(to: out.appendingPathComponent("track-oval.json"))
     let tally = Tally(races, every: every, label: "audit race")
     let failed = Failures()
     DispatchQueue.concurrentPerform(iterations: races) { i in
         let seed = first + UInt64(i)
-        let record = simulate(seed: seed)
+        let record = simulate(seed: seed, random: random)
         do {
             try JSONEncoder.sorted.encode(record).write(to: out.appendingPathComponent("race-\(seed).json"))
         } catch { failed.add("seed \(seed): \(error)") }
@@ -180,7 +187,8 @@ guard args.isEmpty else { say("unexpected argument \(args[0])"); exit(2) }
 switch command {
 case "audit":
     try audit(races: Int(opts["races"] ?? "") ?? 20, first: UInt64(opts["seed"] ?? "") ?? 1,
-              out: URL(fileURLWithPath: opts["out"] ?? "qa/runs"), every: Int(opts["every"] ?? "") ?? 5)
+              out: URL(fileURLWithPath: opts["out"] ?? "qa/runs"), every: Int(opts["every"] ?? "") ?? 5,
+              random: opts["bots"] == "random")
 case "probe":
     let key = opts["field"] ?? "basic"
     let chosen = key == "all" ? fields : fields.filter { $0.key == key }
@@ -189,7 +197,7 @@ case "probe":
         probe(f.name, ruleset: f.ruleset, optionals: f.optionals, races: Int(opts["races"] ?? "") ?? 200, every: Int(opts["every"] ?? "") ?? 10)
     }
 default:
-    say("usage: SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5]")
+    say("usage: SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random]")
     say("       SimRun probe [--races 200] [--field basic|advanced|detailed|optionals|all] [--every 10]")
     exit(2)
 }
