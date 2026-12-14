@@ -119,6 +119,7 @@ struct RaceSummary: Content, Equatable {
     var results: [Placing]? = nil
     var bets: [PlacedBet]? = nil
     var sideBets: [SideBet]? = nil
+    var plots: [PlayerID: Plot]? = nil
 }
 
 struct Placing: Content, Equatable {
@@ -270,6 +271,7 @@ struct RaceDirectory: Sendable {
             let standings = results.filter { $0.place != nil }.sorted { $0.place! < $1.place! }.map(\.faction)
             try await Bookmaker.record(summary.bets ?? [], race: summary.code, season: summary.rules.season, standings: standings, on: db)
             try await SideBook.record(summary.sideBets ?? [], race: summary.code, season: summary.rules.season, standings: standings, on: db)
+            try await Plots.record(summary.plots ?? [:], race: summary.code, season: summary.rules.season, on: db)
         }
     }
 }

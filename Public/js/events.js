@@ -154,11 +154,28 @@ export function describe(event) {
     case "finalTurn": return `${who(f)} completes the last stretch: this is the final turn`;
     case "finished": return `${who(f)} crosses the finish line with ${p.remaining} MF left`;
     case "raceOver": return p.standings.length ? `Race over. Winner: ${whoOwner(p.standings[0])}` : "Race over, no finishers";
+    case "foulPlay": return foulPlay(p._0);
+    case "bribeOff": return `${who(f)}'s bribe is off: attacked by ${who(p.by)} (24.3.2.1)`;
     case "cutFree": return `${who(f)} cuts a dead horse free, rolled ${p.roll}: ${p.success ? "free" : "failed, no move this turn"}`;
     case "stuck": return `${who(f)}: stuck, −${p.enduranceLost} endurance`;
     case "exhausted": return `${who(f)}: endurance gone, driver modifier −1`;
     case "flipped": return `${who(f)} ${CAUSE[p._1]}`;
     default: return null;
+  }
+}
+
+const sum = (n) => `${n.toLocaleString()} s`;
+const DEVICE = { noAttack: "bribe not to attack (24.3.2.1)", slow: "bribe to slow down (24.3.2.2)", drug: "drugs (24.4)", sabotage: "sabotage (24.5)" };
+
+export function foulPlay(p) {
+  const head = `${who(p.target)}: ${DEVICE[p.device]}, ${sum(p.spent)} against ${sum(p.security)} security`;
+  const rolled = p.roll == null ? "" : `, rolled ${p.roll}`;
+  if (!p.effect) return `${head}${rolled}: no effect`;
+  switch (p.device) {
+    case "noAttack": return `${head}${rolled}: the driver won't attack the briber`;
+    case "slow": return `${head}${rolled}: team speed −${p.effect} for the race`;
+    case "drug": return `${head}: ${p.effect} injury point${p.effect === 1 ? "" : "s"} on horse${p.horses.length === 1 ? "" : "s"} ${p.horses.join(", ")}, for this race`;
+    case "sabotage": return `${head}${rolled}: ${p.left ? "left" : "right"} wheel takes ${p.effect}`;
   }
 }
 

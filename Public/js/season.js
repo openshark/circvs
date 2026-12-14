@@ -122,6 +122,8 @@ function ledgerRow(r) {
     payout: `Won on ${r.faction ? faction(r.faction) : "a chariot"}${r.odds ? ` at ${r.odds}-1` : ""}`,
     sideBet: `Lost a side bet${sideWhat(r)}`,
     sideBetWon: `Won a side bet${sideWhat(r)}`,
+    skullduggery: `Skullduggery${r.faction ? ` against ${faction(r.faction)}` : ""} (24)`,
+    security: "Security (25)",
     purchase: `Bought ${ITEM[r.item] ?? r.item ?? "something"}${r.entry ? ` for ${esc(r.entry)}` : ""}`,
   }[r.kind] ?? esc(r.kind);
   const race = r.race ? `<a href="/r/${r.race}/replay">${r.raceNumber ? `R${r.raceNumber}` : r.race}</a>` : "";
@@ -129,7 +131,7 @@ function ledgerRow(r) {
 }
 
 function ledgerHTML(l, open) {
-  const totals = [`started ${money(l.starting)}`, l.staked && `bet ${money(l.staked)}`, l.won && `won ${money(l.won)}`, l.purchases && `spent ${money(l.purchases)}`, l.side && `side bets ${signed(l.side)}`].filter(Boolean).join(" · ");
+  const totals = [`started ${money(l.starting)}`, l.staked && `bet ${money(l.staked)}`, l.won && `won ${money(l.won)}`, l.purchases && `spent ${money(l.purchases)}`, l.side && `side bets ${signed(l.side)}`, l.plotted && `plots ${money(l.plotted)}`].filter(Boolean).join(" · ");
   return `<details class="ledger"${open ? " open" : ""}><summary>Ledger <span class="hint">${totals} · now <b>${money(l.balance)}</b></span></summary>
     <div class="table-scroll"><table class="season-table"><thead><tr><th>Race</th><th>What</th><th class="num">Sesterces</th><th class="num">Balance</th></tr></thead>
     <tbody>${l.rows.map(ledgerRow).join("")}</tbody></table></div></details>`;

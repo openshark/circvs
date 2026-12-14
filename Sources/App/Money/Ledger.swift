@@ -118,13 +118,15 @@ struct LedgerView: Content, Equatable {
     var won: Int
     var purchases: Int
     var side: Int
+    /// Skullduggery and security (24, 25).
+    var plotted: Int
     var balance: Int
 }
 
 extension Ledger {
     static func view(of player: UUID, season: UUID, on db: any Database) async throws -> LedgerView {
         // Each race's stakes before its payouts when their timestamps tie.
-        let rank: [CoinTransaction.Kind: Int] = [.starting: 0, .purchase: 1, .bet: 2, .payout: 3, .sideBet: 4, .sideBetWon: 4]
+        let rank: [CoinTransaction.Kind: Int] = [.starting: 0, .purchase: 1, .skullduggery: 2, .security: 2, .bet: 2, .payout: 3, .sideBet: 4, .sideBetWon: 4]
         let all = try await CoinTransaction.query(on: db).filter(\.$player == player).filter(\.$season == season).all()
             .sorted { ($0.createdAt ?? .distantPast, rank[$0.kind] ?? 9) < ($1.createdAt ?? .distantPast, rank[$1.kind] ?? 9) }
         let numbers = Dictionary(try await SeasonRace.query(on: db).filter(\.$season == season).all().map { ($0.race, $0.number) },
@@ -155,6 +157,7 @@ extension Ledger {
                 row.counterparty = playerNames[backed ? side.taker : side.proposer]
                 row.backed = backed
             }
+            if t.kind == .skullduggery { row.faction = t.reference.flatMap(Faction.init(rawValue:)) }
             if t.kind == .purchase, let parts = t.reference?.split(separator: ":"), parts.count == 2 {
                 row.item = String(parts[0])
                 row.entry = UUID(uuidString: String(parts[1])).flatMap { names[$0] }
@@ -163,6 +166,6 @@ extension Ledger {
         }
         let sum = { (kind: CoinTransaction.Kind) in all.filter { $0.kind == kind }.reduce(0) { $0 + $1.amount } }
         return LedgerView(rows: rows, starting: sum(.starting), staked: -sum(.bet), won: sum(.payout), purchases: -sum(.purchase),
-                          side: sum(.sideBet) + sum(.sideBetWon), balance: balance)
+                          side: sum(.sideBet) + sum(.sideBetWon), plotted: -sum(.skullduggery) - sum(.security), balance: balance)
     }
 }

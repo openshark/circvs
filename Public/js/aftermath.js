@@ -1,5 +1,6 @@
 import { esc } from "./lobby.js";
 import { who } from "./names.js";
+import { foulPlay } from "./events.js";
 
 const money = (n) => `${n.toLocaleString()} s`;
 const signed = (n) => n > 0 ? `+${money(n)}` : n < 0 ? `−${money(-n)}` : "±0";
@@ -28,7 +29,7 @@ export function moneyHTML(s, you, label = named) {
   const bots = s.purses.filter((p) => p.before == null);
   const botBets = s.bets.filter((b) => bots.some((p) => p.bettor === b.bettor));
   const stakes = new Set(botBets.map((b) => b.stake));
-  const rows = people.map((p) => row(esc(p.name), s.bets.filter((b) => b.bettor === p.bettor).map(bet).join("") + (p.side ? `<div><span class="hint">Side bets:</span> ${signed(p.side)}</div>` : ""), p.staked, p.won + (p.side ?? 0), p.after, p.bettor === you ? "you" : ""));
+  const rows = people.map((p) => row(esc(p.name), s.bets.filter((b) => b.bettor === p.bettor).map(bet).join("") + (p.side ? `<div><span class="hint">Side bets:</span> ${signed(p.side)}</div>` : "") + (p.plotted ? `<div><span class="hint">Skullduggery and security:</span> −${money(p.plotted)}</div>` : ""), p.staked + (p.plotted ?? 0), p.won + (p.side ?? 0), p.after, p.bettor === you ? "you" : ""));
   if (bots.length) {
     const sum = (k) => bots.reduce((n, p) => n + p[k], 0);
     const what = stakes.size === 1 ? `${money([...stakes][0])} each on their own chariots` : botBets.map(bet).join("");
@@ -43,7 +44,14 @@ export function moneyHTML(s, you, label = named) {
     <div class="table-scroll"><table class="season-table"><thead><tr><th>Chariot</th><th class="num">Odds</th><th class="num">Staked</th></tr></thead><tbody>${field}</tbody></table></div>
     <div class="table-scroll"><table class="season-table bettors"><thead><tr><th>Bettor</th><th>Bets</th><th class="num">Net</th><th class="num">Purse</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>
     ${sideHTML(s.sideBets, label)}
+    ${foulHTML(s)}
   </section>`;
+}
+
+function foulHTML(s) {
+  if (!s.foulPlay?.length) return "";
+  const name = Object.fromEntries(s.purses.map((p) => [p.bettor, p.name]));
+  return `<h4>Skullduggery <span class="hint">(24)</span></h4><ul class="foul-results">${s.foulPlay.map((f) => `<li>${esc(name[f.by] ?? "A player")}: ${foulPlay(f)}</li>`).join("")}</ul>`;
 }
 
 function sideHTML(list, label) {

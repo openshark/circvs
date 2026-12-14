@@ -325,7 +325,8 @@ actor Room {
         return RaceSummary(code: code, host: members.first { $0.id == host }?.name ?? "", track: track.name, seats: seats,
                            players: members.map(\.name), entrants: members.map(\.entrant), status: status, turn: turn,
                            created: created, winner: winner, winnerEntrant: winnerEntrant, rules: rules, results: results,
-                           bets: results == nil ? nil : book?.bets, sideBets: results == nil ? nil : book?.acceptedSideBets)
+                           bets: results == nil ? nil : book?.bets, sideBets: results == nil ? nil : book?.acceptedSideBets,
+                           plots: results == nil ? nil : book?.plots)
     }
 
     func isMember(_ player: PlayerID) -> Bool {
@@ -707,15 +708,54 @@ actor Room {
     private func closeSealedBets(_ race: inout Race) {
         guard book?.window == .pre, book?.waitingFor(racers: racers(race)).isEmpty == true else { return }
         book?.reveal()
+        resolvePlots(&race)
         playBots(&race)
     }
 
-    func bet(_ slips: [BetSlip], by player: PlayerID) throws -> RoomView {
+    /// 24.4, 24.5: drugs and sabotage are revealed before the first move; bribes wait for their briber (24.3.2).
+    private func resolvePlots(_ race: inout Race) {
+        guard let book, let plots = book.plots else { return }
+        for (player, plot) in plots.sorted(by: { $0.key < $1.key }) {
+            guard let target = plot.target else { continue }
+            let guarded = book.security(of: race.chariot(target).owner)
+            if let drug = plot.drug, drug > 0 {
+                race.drug(target, by: player, spent: drug, security: guarded.drugs, horses: plot.drugHorses ?? [0, 1, 2, 3])
+            }
+            if let sabotage = plot.sabotage, sabotage > 0 {
+                race.sabotage(target, by: player, spent: sabotage, security: guarded.sabotage, left: plot.sabotageLeft ?? true, dice: &dice)
+            }
+        }
+    }
+
+    /// 24.3.2: any time in the race, once.
+    func revealBribe(by player: PlayerID) throws -> RaceView {
+        present(player)
+        guard let book, let plot = book.plots?[player], plot.hasBribe, let target = plot.target, let kind = plot.bribe else {
+            throw Abort(.conflict, reason: "You have no bribe to reveal")
+        }
+        guard plot.revealed != true else { throw Abort(.conflict, reason: "That bribe is already revealed") }
+        let guarded = book.security(of: (try race()).chariot(target).owner)
+        let view = try act { race in
+            if case .over = race.stage { throw Abort(.conflict, reason: "The race is over") }
+            let own = Set(race.chariots.filter { $0.owner == player }.map(\.faction))
+            race.bribe(target, kind, by: player, spent: plot.bribeAmount ?? 0, security: guarded.bribery, protecting: own, dice: &dice)
+            return nil
+        }
+        self.book?.plots?[player]?.revealed = true
+        changed()
+        return view
+    }
+
+    func bet(_ slips: [BetSlip], plot: Plot? = nil, by player: PlayerID) throws -> RoomView {
         guard case .racing(var race) = phase, var book else { throw Abort(.conflict, reason: "Betting is closed") }
         guard book.bettor(player) != nil else { throw Abort(.forbidden, reason: "Only the season's players bet") }
         let own = Set(race.chariots.filter { $0.owner == player }.map(\.faction))
         let field = Set(race.chariots.map(\.faction))
         try book.check(slips, by: player, own: book.bettor(player)!.bettorOnly ? [] : own, field: field)
+        if let plot, plot.cost > 0 {
+            try book.check(plot, by: player, own: own, field: field, betting: slips.reduce(0) { $0 + $1.stake })
+            book.plots = (book.plots ?? [:]).merging([player: plot]) { _, new in new }
+        }
         _ = book.place(slips, by: player)
         self.book = book
         closeSealedBets(&race)
@@ -972,13 +1012,14 @@ actor Room {
             view.race?.auto = autoPlayed.filter { $0[1] > from }
         }
         if let book {
-            var standings: [Faction]?, field: [Faction] = []
+            var standings: [Faction]?, field: [Faction] = [], foulPlay: [FoulPlay] = []
             if case .racing(let race) = phase, case .over = race.stage {
                 standings = race.standings
                 field = race.outcomes.map(\.faction)
+                foulPlay = race.events.compactMap { if case .foulPlay(let f) = $0 { f } else { nil } }
             }
             view.book = BookView(book, for: player, racers: racers, standings: standings, field: field,
-                                 members: Dictionary(members.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a }))
+                                 members: Dictionary(members.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a }), foulPlay: foulPlay)
         }
         view.carryOver = carryOver
         return view

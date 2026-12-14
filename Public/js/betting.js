@@ -11,6 +11,7 @@ let summaryOpen = false;
 /// says where things stand and reopens the field.
 export function renderBook(panel, room, view, names, { onOpenField, onError, onChange }) {
   const book = room.book;
+  const label = chariotLabel(view, names);
   const open = book.window && book.bettor && !book.placed;
   const yours = Object.entries(book.yours.reduce((m, b) => ({ ...m, [b.selections[0]]: (m[b.selections[0]] ?? 0) + b.stake }), {}))
     .map(([f, n]) => `${esc(who(f))} ${money(n)}${book.odds?.win?.[f] ? ` at ${book.odds.win[f]}-1` : ""}`).join(" · ");
@@ -23,21 +24,23 @@ export function renderBook(panel, room, view, names, { onOpenField, onError, onC
       : "Your bets for this lap are in."
     : "";
   const over = view.stage.kind === "over";
-  const label = chariotLabel(view, names);
   const canSide = book.bettor && !over && Object.keys(book.names).some((id) => id !== room.you && isPlayer(id));
   const mine = (book.sideBets ?? []).filter((b) => b.from === room.you || b.taker === room.you);
   const sides = mine.filter((b) => b.state === "accepted" || b.state === "offered").map((b) => sideLine(b, room.you, book.names, over, label)).join("");
   const sideCount = mine.filter((b) => b.state === "accepted" || b.state === "offered").length;
   const incoming = over ? [] : (book.sideBets ?? []).filter((b) => b.state === "offered" && b.from !== room.you && (b.to == null || b.to === room.you) && book.bettor);
+  const live = !book.window || book.window !== "pre";
+  const bribeReady = live && view.stage.kind !== "over" && book.plot?.bribeAmount && !book.plot.revealed;
   const html = `<div class="controls book"><h2>${book.window ? WINDOW[book.window] : "Bets"}</h2>
     ${book.window === "pre" ? steps(open ? 0 : 1) : ""}
     ${next ? `<p class="bet-next">${next}</p>` : ""}
     ${yours ? `<p>Yours: ${yours}</p>` : ""}
     ${sides ? `<div class="side-bets">${sides}</div>` : ""}
+    ${plotLine(book.plot, label, live && view.stage.kind !== "over")}
     <p><button type="button" data-open-field${open ? ` class="primary"` : ""}>${open ? "Bet on the field" : "Show the field"}</button>
       ${canSide ? `<button type="button" data-side-offer>Side bet…</button>` : ""}</p></div>`;
   if (book.window === "pre") panel.innerHTML = html;
-  else panel.insertAdjacentHTML("afterbegin", `<details class="book-summary"${summaryOpen || open ? " open" : ""}><summary>Bets${open ? ` · ${WINDOW[book.window].toLowerCase()} open` : ""}${sideCount ? ` · ${sideCount} side bet${sideCount === 1 ? "" : "s"}` : ""}</summary>${html}</details>`);
+  else panel.insertAdjacentHTML("afterbegin", `<details class="book-summary"${summaryOpen || open ? " open" : ""}><summary>Bets${open ? ` · ${WINDOW[book.window].toLowerCase()} open` : ""}${sideCount ? ` · ${sideCount} side bet${sideCount === 1 ? "" : "s"}` : ""}${bribeReady ? " · bribe ready to reveal" : ""}</summary>${html}</details>`);
   if (starting) {
     const banner = `<div class="bet-banner">${steps(3)}<p class="bet-next"><b>Odds fixed.</b> The race starts now: choose your Turn Speed.${yours ? ` <span class="hint">Yours: ${yours}</span>` : ""}</p></div>`;
     const orders = panel.querySelector(".controls:not(.book)");
@@ -58,17 +61,15 @@ export function renderBook(panel, room, view, names, { onOpenField, onError, onC
     btn.disabled = true;
     api.sideBet(btn.closest("[data-side]").dataset.side, btn.dataset.sideAction).then(onChange).catch((e) => { btn.disabled = false; onError(e); });
   }));
+  panel.querySelector("[data-reveal-bribe]")?.addEventListener("click", (e) => {
+    e.target.disabled = true;
+    api.revealBribe().then(onChange).catch((err) => { e.target.disabled = false; onError(err); });
+  });
 }
 
 const isPlayer = (id) => /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id);
 const proposition = (b, label) => b.proposition === "wins"
   ? `<b>${label(b.selections[0])}</b> wins` : `<b>${label(b.selections[0])}</b> finishes ahead of <b>${label(b.selections[1])}</b>`;
-/// Stables often share chariot names, so the owner tells them apart.
-const chariotLabel = (view, names) => (f) => {
-  const owner = names[view.chariots.find((c) => c.faction === f)?.owner];
-  return `${esc(who(f))}${owner && owner !== who(f) ? ` <span class="hint">(${esc(owner)})</span>` : ""}`;
-};
-
 function sideLine(b, you, names, over, label) {
   const backed = b.from === you;
   const other = backed ? (b.taker ? names[b.taker] : b.to ? names[b.to] : "anyone") : names[b.from];
@@ -114,6 +115,12 @@ function openSideBet(room, view, names, { onError, onChange }) {
   });
 }
 
+/// Stables often share chariot names, so the owner tells them apart.
+const chariotLabel = (view, names) => (f) => {
+  const owner = names[view.chariots.find((c) => c.faction === f)?.owner];
+  return `${esc(who(f))}${owner && owner !== who(f) ? ` <span class="hint">(${esc(owner)})</span>` : ""}`;
+};
+
 const STEPS = ["Place bets", "Bets revealed", "Odds fixed", "Turn Speeds"];
 const steps = (at) => `<ol class="bet-steps">${STEPS.map((s, i) => `<li class="${i < at ? "done" : i === at ? "now" : ""}"${i === at ? ` aria-current="step"` : ""}>${s}</li>`).join("")}</ol>`;
 
@@ -137,12 +144,76 @@ export function openFieldBets(room, view, names, laneOf, { onError, onChange }) 
   const { el, close } = dialog("reveal field-bets", "The field", `<form id="field-bets"><h2>The field</h2>
     <p class="hint">Every chariot as prepared, by starting lane.${book.odds ? " Odds are fixed (26.2)." : ""} ${open ? `You have ${money(book.purse)} to bet. ${rule}` : ""}</p>
     <div class="builds">${cards}</div>
+    ${open && book.window === "pre" ? plotHTML(room, view, names, own) : ""}
     <p class="scene-close">${open ? `<button type="submit">Place bets</button>` : ""}<button type="button" data-close-scene>${open ? "Later" : "Close"}</button></p></form>`);
   el.querySelector("form").addEventListener("submit", (e) => {
     e.preventDefault();
-    const bets = [...new FormData(e.target)].map(([f, v]) => ({ market: "win", selections: [f], stake: Number(v) })).filter((b) => b.stake > 0);
-    api.bet(bets).then(() => { close(); onChange(); }).catch(onError);
+    const factions = new Set(view.chariots.map((c) => c.faction));
+    const bets = [...new FormData(e.target)].filter(([f]) => factions.has(f))
+      .map(([f, v]) => ({ market: "win", selections: [f], stake: Number(v) })).filter((b) => b.stake > 0);
+    api.bet(bets, readPlot(e.target)).then(() => { close(); onChange(); }).catch(onError);
   });
+  const form = el.querySelector("form");
+  const total = () => {
+    const out = el.querySelector("[data-plot-total]");
+    const p = readPlot(form);
+    if (out) out.textContent = p ? `${money(cost(p))} spent whatever happens` : "Nothing planned";
+  };
+  form.addEventListener("input", total);
+  form.addEventListener("change", total);
+  total();
+}
+
+const n = (form, name) => Number(form.elements[name]?.value || 0);
+const cost = (p) => (p.bribeAmount ?? 0) + (p.drug ?? 0) + (p.sabotage ?? 0) + p.security.bribery + p.security.drugs + p.security.sabotage;
+
+/// 24, 25: one rival, up to three devices, and security for your own chariots; written with the bets.
+function plotHTML(room, view, names, own) {
+  const label = chariotLabel(view, names);
+  const rivals = view.chariots.filter((c) => !own.has(c.faction)).map((c) => `<option value="${c.faction}">${label(c.faction).replace(/<[^>]+>/g, "")}</option>`).join("");
+  const num = (name, min) => `<input type="number" name="${name}" min="0" step="100" value="0"${min ? ` placeholder="${min}+"` : ""}>`;
+  return `<details class="plot"><summary>Skullduggery and security <span class="hint">(24, 25) · secret · optional</span></summary>
+    <p class="hint">Everything here is spent whatever happens (24.3.1, 25.4). Drugs and sabotage are revealed before the first move; a bribe works only when you reveal it during the race.</p>
+    <fieldset><legend>Security for your chariots</legend>
+      <label>Bribery ${num("secBribery")}</label><label>Drugs ${num("secDrugs")}</label><label>Sabotage ${num("secSabotage")}</label></fieldset>
+    <fieldset><legend>Against one rival (24.1)</legend>
+      <label>Target <select name="target"><option value="">None</option>${rivals}</select></label>
+      <label>Bribe <select name="bribe"><option value="">—</option>${own.size ? `<option value="noAttack">not to attack you</option>` : ""}<option value="slow">to slow down</option></select> ${num("bribeAmount", 500)}</label>
+      <label>Drugs ${num("drug", 500)} <select name="drugHorses"><option value="0,1,2,3">spread</option>${[1, 2, 3, 4].map((h) => `<option value="${h - 1}">horse ${h}</option>`).join("")}</select></label>
+      <label>Sabotage ${num("sabotage", 1000)} <select name="sabotageLeft"><option value="true">left wheel</option><option value="false">right wheel</option></select></label>
+    </fieldset>
+    <p class="hint" data-plot-total></p></details>`;
+}
+
+function readPlot(form) {
+  if (!form.elements.target) return null;
+  const p = {
+    target: form.target.value || null,
+    bribe: n(form, "bribeAmount") ? form.bribe.value || null : null,
+    bribeAmount: n(form, "bribeAmount") || null,
+    drug: n(form, "drug") || null,
+    drugHorses: form.drugHorses.value.split(",").map(Number),
+    sabotage: n(form, "sabotage") || null,
+    sabotageLeft: form.sabotageLeft.value === "true",
+    security: { bribery: n(form, "secBribery"), drugs: n(form, "secDrugs"), sabotage: n(form, "secSabotage") },
+  };
+  return cost(p) > 0 ? p : null;
+}
+
+const DEVICE = { noAttack: "not to attack you", slow: "to slow down" };
+
+/// Your plans for this race, and the bribe you can still reveal (24.3.2).
+function plotLine(plot, label, live) {
+  if (!plot) return "";
+  const s = plot.security ?? {};
+  const parts = [
+    plot.bribeAmount && `bribe ${label(plot.target)} ${DEVICE[plot.bribe]}, ${money(plot.bribeAmount)}${plot.revealed ? " (revealed)" : ""}`,
+    plot.drug && `drugs ${money(plot.drug)}`,
+    plot.sabotage && `sabotage ${money(plot.sabotage)}`,
+    (s.bribery || s.drugs || s.sabotage) && `security ${[s.bribery && `bribery ${money(s.bribery)}`, s.drugs && `drugs ${money(s.drugs)}`, s.sabotage && `sabotage ${money(s.sabotage)}`].filter(Boolean).join(", ")}`,
+  ].filter(Boolean);
+  const reveal = live && plot.bribeAmount && !plot.revealed ? ` <button type="button" class="primary" data-reveal-bribe>Reveal bribe</button>` : "";
+  return `<p class="plot-line"><span class="hint">Your plans:</span> ${parts.join(" · ")}${reveal}</p>`;
 }
 
 const clock = (ms) => {

@@ -175,6 +175,50 @@ import VaporTesting
         }
     }
 
+    @Test func skullduggeryIsPlannedWithTheBetsAndPaidAtTheFinish() async throws {
+        try await withApp { app in
+            let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp()
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 1), as: SeasonView.self))
+            try await bo.call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self)
+            let lobby = try #require(try await ann.call(.POST, "api/seasons/\(season.id)/next", Empty()))
+            try await ann.call(.POST, "api/rooms/\(lobby.code)/start", Empty())
+            let room = try #require(try await ann.call(.GET, "api/rooms/\(lobby.code)"))
+            let race = try #require(room.race)
+            let boID = room.members[1].id
+            let annFaction = try #require(race.chariots.first { $0.owner == room.host }).faction
+            let boFaction = try #require(race.chariots.first { $0.owner == boID }).faction
+            let bet = [BetSlip(selections: [annFaction], stake: 1_000)]
+
+            let own = Plot(target: annFaction, drug: 500, drugHorses: [0])
+            try await ann.call(.POST, "api/rooms/\(lobby.code)/bets", BetsRequest(bets: bet, plot: own), status: .badRequest)
+            let plot = Plot(target: boFaction, bribe: .slow, bribeAmount: 3_000, drug: 2_000, drugHorses: [0, 1, 2, 3],
+                            security: .init(bribery: 500))
+            try await ann.call(.POST, "api/rooms/\(lobby.code)/bets", BetsRequest(bets: bet, plot: plot))
+            #expect(try await ann.call(.GET, "api/rooms/\(lobby.code)")?.book?.purse == 10_000 - 1_000 - 5_500)
+            try await ann.call(.POST, "api/rooms/\(lobby.code)/bribe", Empty(), status: .conflict)
+            try await bo.call(.POST, "api/rooms/\(lobby.code)/bets",
+                              BetsRequest(bets: [.init(selections: [boFaction], stake: 1_000)], plot: Plot(security: .init(drugs: 1_000))))
+
+            // 2,000 against 1,000 of security: two drug points, before the first move (24.4).
+            let drugged = try #require(try await ann.call(.GET, "api/rooms/\(lobby.code)")?.race?.chariots.first { $0.faction == boFaction })
+            #expect(drugged.stats.team.horses.reduce(0) { $0 + $1.damage } == 2)
+            try await bo.call(.POST, "api/rooms/\(lobby.code)/bribe", Empty(), status: .conflict)
+            try await ann.call(.POST, "api/rooms/\(lobby.code)/bribe", Empty(), as: RaceView.self)
+            try await ann.call(.POST, "api/rooms/\(lobby.code)/bribe", Empty(), status: .conflict)
+
+            let over = try await finish(app, lobby.code, order: [annFaction, boFaction])
+            let settled = try #require(await over.view(for: room.host, since: nil).book?.settlement)
+            #expect(settled.foulPlay.map(\.device) == [.drug, .slow] && settled.purses.first { $0.bettor == room.host }?.plotted == 5_500)
+            let ledger = try #require(try await ann.call(.GET, "api/seasons/\(season.id)/ledger", as: LedgerView.self))
+            #expect(ledger.plotted == 5_500 && ledger.rows.contains { $0.kind == "skullduggery" && $0.amount == -5_000 && $0.faction == boFaction })
+            let boLedger = try #require(try await bo.call(.GET, "api/seasons/\(season.id)/ledger", as: LedgerView.self))
+            #expect(boLedger.rows.contains { $0.kind == "security" && $0.amount == -1_000 })
+            let stables = try await Stable.query(on: app.db).filter(\.$season == season.id).all().map { try $0.requireID() }
+            let raced = try await StableEntry.query(on: app.db).filter(\.$stable.$id ~~ stables).all().filter { $0.races == 1 }
+            #expect(raced.count == 2 && raced.allSatisfy { $0.chariot.team.horses.allSatisfy { $0.drugged == nil } && $0.chariot.team.bribed == nil })
+        }
+    }
+
     @Test func anUnracedStableIsBuiltAgainWithItsPurseKept() async throws {
         try await withApp { app in
             let ann = try await Client(app).signedUp()
