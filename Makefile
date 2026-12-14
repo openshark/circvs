@@ -2,7 +2,7 @@
 CACHE := /Volumes/mini ext/dev/.swiftpm-cache
 SWIFT_FLAGS := --cache-path "$(CACHE)"
 
-.PHONY: build test run simqa
+.PHONY: build test run simrun simqa probe qa-speedrun
 
 build:
 	swift build $(SWIFT_FLAGS)
@@ -13,6 +13,16 @@ test:
 run:
 	swift run $(SWIFT_FLAGS) App serve --hostname 127.0.0.1 --port 8080
 
-simqa:
-	SIM_QA=$${SIM_QA:-20} swift test $(SWIFT_FLAGS) --filter SimQA
+SIMRUN = "$(shell swift build -c release $(SWIFT_FLAGS) --show-bin-path)/SimRun"
+
+simrun:
+	swift build -c release $(SWIFT_FLAGS) --product SimRun
+
+simqa: simrun
+	$(SIMRUN) audit --races $${RACES:-20}
 	python3 -I qa/audit.py
+
+probe: simrun
+	$(SIMRUN) probe --races $${PROBE:-200} --field $${FIELD:-basic}
+
+qa-speedrun: simqa probe
