@@ -179,6 +179,18 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
             return await room.view(for: me, since: nil)
         }
     }
+    room.post("pause") { req in
+        try await handle(req) { room, me in
+            try await room.pause(by: me)
+            return await room.view(for: me, since: nil)
+        }
+    }
+    room.post("resume") { req in
+        try await handle(req) { room, me in
+            try await room.resume(by: me)
+            return await room.view(for: me, since: nil)
+        }
+    }
     room.post("back") { req in
         try await handle(req) { room, me in
             try await room.back(me)

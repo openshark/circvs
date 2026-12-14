@@ -799,15 +799,32 @@ const handlers = { onError: fail, onChange: () => loadRoom() };
 /// Rule 11 countdown for whoever the race waits on, and the way back for a player marked away.
 const turnTimer = document.getElementById("turn-timer");
 const awayBanner = document.getElementById("away-banner");
+const pauseBanner = document.getElementById("pause-banner");
+const pauseButton = document.getElementById("pause-race");
 let timerEnds = null;
+const clockTime = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+/// Issue 105: the server holds the pause; the timer shows the seconds it froze with.
+function drawPause() {
+  const p = room?.pause;
+  document.body.classList.toggle("paused", !!p);
+  pauseBanner.hidden = !p;
+  if (p) {
+    pauseBanner.querySelector("p").innerHTML = `<b>Paused</b> by ${esc(p.name)} at ${clockTime(p.at)}${p.until ? `, resumes by itself at ${clockTime(p.until)}` : ""}. Nothing can be played until it resumes.`;
+    pauseBanner.querySelector(".resume").hidden = !(me && (me.id === p.by || me.id === room.host));
+  }
+  pauseButton.hidden = !!p || room?.pausesLeft == null || room.pausesLeft <= 0;
+  pauseButton.textContent = `Pause (${room?.pausesLeft ?? 0} left)`;
+}
 setInterval(() => drawTimer(), 250);
 function drawTimer() {
   drawCountdown();
   const over = room?.race?.stage?.kind === "over";
   const mine = over ? null : room?.members.find((m) => m.id === me?.id);
-  const left = timerEnds == null ? null : Math.max(0, Math.ceil((timerEnds - Date.now()) / 1000));
+  const frozen = room?.pause ? room.pause.timerLeft : undefined;
+  const left = frozen !== undefined ? (frozen == null ? null : Math.ceil(frozen))
+    : timerEnds == null ? null : Math.max(0, Math.ceil((timerEnds - Date.now()) / 1000));
   turnTimer.hidden = left == null;
-  turnTimer.querySelector(".left").textContent = left == null ? "" : `⏱ ${left}s`;
+  turnTimer.querySelector(".left").textContent = left == null ? "" : `${frozen !== undefined ? "⏸" : "⏱"} ${left}s`;
   turnTimer.classList.toggle("urgent", left != null && left <= 10);
   awayBanner.hidden = !mine?.away;
 }
@@ -817,7 +834,7 @@ function drawCountdown() {
   const controls = panel.querySelector(".controls:not(.book-summary .controls)");
   // Side-bet offers sit at the top of the decision but aren't it.
   const decides = controls?.querySelector("button:not([disabled]):not([hidden]):not([data-side-action]), form#orders");
-  const left = timerEnds == null ? null : Math.max(0, (timerEnds - Date.now()) / 1000);
+  const left = room?.pause ? room.pause.timerLeft ?? null : timerEnds == null ? null : Math.max(0, (timerEnds - Date.now()) / 1000);
   let bar = controls?.querySelector(".countdown");
   // Only a decision of this player's, or the Turn Speeds everyone writes at once; not another mover's clock.
   const ours = !playback && !rewind && latest && (latest.stage.kind === "orders" || waitingOnMe(latest)[0]);
@@ -836,6 +853,8 @@ function drawCountdown() {
   bar.classList.toggle("urgent", left <= Math.min(10, total / 3));
 }
 awayBanner.querySelector(".back").addEventListener("click", () => api.back().then(() => loadRoom()).catch(fail));
+pauseButton.addEventListener("click", () => api.pause().then(() => loadRoom()).catch(fail));
+pauseBanner.querySelector(".resume").addEventListener("click", () => api.resume().then(() => loadRoom()).catch(fail));
 const syncOnTimeout = () => {
   const mine = room?.members.find((m) => m.id === me?.id && !m.bot);
   if (mine && room.phase !== "lobby" && (mine.onTimeout ?? "book") !== settings.onTimeout) api.onTimeout(settings.onTimeout).catch(() => {});
@@ -845,7 +864,8 @@ document.addEventListener("ontimeout", syncOnTimeout);
 async function loadRoom() {
   const fresh = await api.room(seen ?? undefined);
   room = fresh;
-  timerEnds = fresh.timerLeft == null ? null : Date.now() + fresh.timerLeft * 1000;
+  timerEnds = fresh.timerLeft == null || fresh.pause ? null : Date.now() + fresh.timerLeft * 1000;
+  drawPause();
   drawTimer();
   syncOnTimeout();
   await useTrack(fresh.trackID);

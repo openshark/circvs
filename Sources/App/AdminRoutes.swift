@@ -31,4 +31,12 @@ func adminRoutes(_ app: Application, registry: RoomRegistry, token: String? = En
         req.logger.notice("Admin ended race \(code.uppercased())")
         return .noContent
     }
+    admin.post("races", ":code", "pause") { req -> HTTPStatus in
+        try await registry.room(req.parameters.get("code") ?? "").pause(by: nil)
+        return .noContent
+    }
+    admin.post("races", ":code", "resume") { req -> HTTPStatus in
+        try await registry.room(req.parameters.get("code") ?? "").resume(by: nil)
+        return .noContent
+    }
 }

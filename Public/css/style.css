@@ -741,6 +741,14 @@ main.rules .links a { color: var(--label); }
   display: flex; align-items: center; gap: 1rem; padding: 0.75rem 1rem; border-radius: 10px;
   background: var(--label); color: #1b1206; box-shadow: 0 8px 28px #000a; }
 #away-banner[hidden] { display: none; }
+#pause-banner { position: fixed; z-index: 41; left: 50%; top: 4.5rem; transform: translateX(-50%); width: min(34rem, calc(100vw - 2rem));
+  display: flex; align-items: center; gap: 1rem; padding: 0.75rem 1rem; border-radius: 10px;
+  background: var(--panel, #222); border: 2px solid var(--label); box-shadow: 0 8px 28px #000a; }
+#pause-banner[hidden], #pause-banner .resume[hidden], #pause-race[hidden] { display: none; }
+#pause-banner p { margin: 0; flex: 1; }
+#pause-banner .resume { flex: none; font-weight: 700; }
+body.paused #turn-timer .left { opacity: 0.6; }
+body.paused .controls :is(button, input, select) { pointer-events: none; opacity: 0.5; }
 #away-banner p { margin: 0; flex: 1; }
 #away-banner .back { flex: none; font-size: 1.1rem; font-weight: 700; padding: 0.55rem 1.3rem; border-radius: 8px;
   background: #1b1206; color: var(--label); border: none; cursor: pointer; }

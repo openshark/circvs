@@ -14,6 +14,10 @@ struct Member: Content, Hashable {
     var timeouts: Int?
     /// Two timeouts in a row: decisions are made at once until the player is back.
     var away: Bool?
+    /// Since when a timed race has been waiting on this player, or they have been away, with no action from them.
+    var idle: Date?
+    /// Left by the abandon timer rather than by choice.
+    var abandoned: Bool?
     /// Chariots picked from their stable, in the order they race.
     var stableEntries: [UUID]?
 
@@ -30,6 +34,8 @@ struct Member: Content, Hashable {
         var m = self
         m.timeouts = nil
         m.away = nil
+        m.idle = nil
+        m.abandoned = nil
         m.stableEntries = nil
         return m
     }
@@ -154,6 +160,25 @@ struct RaceRules: Content, Equatable {
     }
 }
 
+/// Issue 105: a pause freezes the turn timer, auto-play, bots and the abandon clock.
+struct Pause: Content, Equatable {
+    static let perPlayer = 2
+    static let length: TimeInterval = 10 * 60
+
+    var id = UUID()
+    /// nil: the admin page.
+    var by: PlayerID?
+    var name: String
+    var at: Date
+    /// Auto-resume; nil for the admin.
+    var until: Date?
+    var turn: Int
+    var timerKey: String?
+    var timerLeft: Double?
+    var resumed: Date?
+    var resumedBy: String?
+}
+
 struct RoomView: Content {
     enum Phase: String, Content {
         case lobby, setup, racing
@@ -175,6 +200,10 @@ struct RoomView: Content {
     var rematch: String?
     var book: BookView?
     var carryOver: [CarryOver]?
+    var pause: Pause?
+    var pauses: [Pause]?
+    /// Pauses the viewer may still call; nil when they can't pause this race.
+    var pausesLeft: Int?
 }
 
 /// One online race from lobby to finish. All rules decisions stay in the engine; the room
@@ -210,6 +239,8 @@ actor Room {
         var stablePicks: [PlayerID: [StablePick]]?
         var stableFactions: [Faction: UUID]?
         var book: Book?
+        var pause: Pause?
+        var pauses: [Pause]?
     }
 
     struct StablePick: Codable, Sendable, Hashable {
@@ -249,6 +280,11 @@ actor Room {
     /// Event ranges the server decided (timeouts, away players, bots): playback shows them even on the owner's screen.
     private var autoPlayed: [[Int]] = []
     private let clock: any TurnClock
+    private(set) var pause: Pause?
+    /// Ended pauses, oldest first.
+    private var pauses: [Pause] = []
+    private var abandonCheck: UUID?
+    static let abandonAfter: TimeInterval = 5 * 60
 
     init(code: String, track: Track, host: Member, seats: Int, rules: RaceRules = RaceRules(), seed: UInt64, store: RaceStore?,
          clock: any TurnClock = LiveClock()) {
@@ -286,14 +322,16 @@ actor Room {
         stablePicks = saved.stablePicks ?? [:]
         stableFactions = saved.stableFactions ?? [:]
         book = saved.book
+        pause = saved.pause
+        pauses = saved.pauses ?? []
         self.store = store
     }
 
-    private var snapshot: Snapshot {
+    var snapshot: Snapshot {
         Snapshot(code: code, trackID: track.id, host: host, seats: seats, members: members, phase: phase, dice: dice,
                  version: version, created: created, rules: rules, rematch: rematch, updated: updated,
                  stablePicks: stablePicks.isEmpty ? nil : stablePicks, stableFactions: stableFactions.isEmpty ? nil : stableFactions,
-                 book: book)
+                 book: book, pause: pause, pauses: pauses.isEmpty ? nil : pauses)
     }
 
     var status: Status {
@@ -326,7 +364,7 @@ actor Room {
                            players: members.map(\.name), entrants: members.map(\.entrant), status: status, turn: turn,
                            created: created, winner: winner, winnerEntrant: winnerEntrant, rules: rules, results: results,
                            bets: results == nil ? nil : book?.bets, sideBets: results == nil ? nil : book?.acceptedSideBets,
-                           plots: results == nil ? nil : book?.plots)
+                           plots: results == nil ? nil : book?.plots, paused: pause == nil ? nil : true)
     }
 
     func isMember(_ player: PlayerID) -> Bool {
@@ -354,6 +392,7 @@ actor Room {
     private func changed() {
         if case .racing(let race) = phase { book?.follow(race) }
         scheduleTimer()
+        trackIdle()
         version += 1
         updated = Date()
         store?.save(code, kind: .room, version: version, state: snapshot)
@@ -374,6 +413,8 @@ actor Room {
             if members[i].left == true {
                 members[i].left = nil
                 members[i].bot = nil
+                members[i].abandoned = nil
+                members[i].idle = nil
                 changed()
             }
             return
@@ -428,6 +469,12 @@ actor Room {
         }
         members[i].left = true
         members[i].bot = rules.walkAway.stand
+        members[i].idle = nil
+        handOverChariots()
+        changed()
+    }
+
+    private func handOverChariots() {
         switch phase {
         case .lobby: break
         case .setup(var setup): advance(&setup)
@@ -435,7 +482,6 @@ actor Room {
             playBots(&race)
             phase = .racing(race)
         }
-        changed()
     }
 
     // MARK: Turn timer (rule 11)
@@ -459,6 +505,7 @@ actor Room {
         guard let i = members.firstIndex(where: { $0.id == player }) else { return }
         members[i].timeouts = nil
         members[i].away = nil
+        members[i].idle = nil
     }
 
     /// Plotting a move is activity too: the player gets a fresh timer for the decision they are working on.
@@ -489,13 +536,17 @@ actor Room {
     }
 
     private func scheduleTimer() {
-        guard let turn = rules.turnTimer, turn > 0, let (key, _) = timedDecision() else { timer = nil; return }
+        guard pause == nil, let turn = rules.turnTimer, turn > 0, let (key, _) = timedDecision() else { timer = nil; return }
         if timer?.key == key { return }
         // Ruling: betting gets longer than one decision.
         var seconds = key == "bets" ? max(turn * Book.timerTurns, 60) : turn
         // The end-of-turn pause plays on clients before the Turn Speed form shows.
         if key.hasPrefix("orders-"), key != "orders-1" { seconds += rules.roundPause }
-        let id = UUID(), deadline = clock.now.addingTimeInterval(Double(seconds))
+        startTimer(key, seconds: Double(seconds))
+    }
+
+    private func startTimer(_ key: String, seconds: Double) {
+        let id = UUID(), deadline = clock.now.addingTimeInterval(seconds)
         timer = (key, id, deadline)
         clock.schedule(at: deadline) { [weak self] in await self?.expire(id) }
     }
@@ -503,7 +554,9 @@ actor Room {
     /// Restarts the timer after a server restart.
     func resumeTimer() {
         timer = nil
+        if let pause { schedulePauseEnd(pause) }
         scheduleTimer()
+        trackIdle()
     }
 
     /// By the book, a player's own timeout choice gives way to the 11.3 and 11.7 penalties.
@@ -551,6 +604,143 @@ actor Room {
         changed()
     }
 
+    // MARK: Pause (issue 105)
+
+    private func requireRunning() throws {
+        if pause != nil { throw Abort(.conflict, reason: "The race is paused") }
+    }
+
+    private var pausable: Bool {
+        switch phase {
+        case .lobby: false
+        case .setup: true
+        case .racing(let race): race.stage != .over
+        }
+    }
+
+    private func canPause(_ player: PlayerID) -> Bool {
+        guard pausable else { return false }
+        return player == host || members.contains { $0.id == player && $0.bot == nil && $0.left != true && $0.filler != true }
+    }
+
+    private func pausesUsed(by player: PlayerID) -> Int {
+        (pauses + (pause.map { [$0] } ?? [])).filter { $0.by == player }.count
+    }
+
+    /// A nil player is the admin page: no limit and no auto-resume.
+    func pause(by player: PlayerID?) throws {
+        guard pausable else { throw Abort(.conflict, reason: "Only a race under way can be paused") }
+        guard pause == nil else { throw Abort(.conflict, reason: "The race is already paused") }
+        if let player {
+            guard canPause(player) else { throw Abort(.forbidden, reason: "Only someone racing can pause") }
+            guard pausesUsed(by: player) < Pause.perPlayer else {
+                throw Abort(.conflict, reason: "You've used your \(Pause.perPlayer) pauses in this race")
+            }
+        }
+        var turn = 0
+        if case .racing(let race) = phase { turn = race.turn }
+        let now = clock.now
+        let next = Pause(by: player, name: player.flatMap { p in members.first { $0.id == p }?.name } ?? "The admin", at: now,
+                         until: player == nil ? nil : now.addingTimeInterval(Pause.length), turn: turn,
+                         timerKey: timer?.key, timerLeft: timer.map { max($0.deadline.timeIntervalSince(now), 0) })
+        pause = next
+        timer = nil
+        abandonCheck = nil
+        schedulePauseEnd(next)
+        changed()
+    }
+
+    func resume(by player: PlayerID?) throws {
+        guard let current = pause else { throw Abort(.conflict, reason: "The race is not paused") }
+        if let player, player != host, player != current.by {
+            throw Abort(.forbidden, reason: "Only \(current.name) or the host can resume")
+        }
+        end(current, by: player.flatMap { p in members.first { $0.id == p }?.name } ?? "The admin")
+    }
+
+    private func schedulePauseEnd(_ p: Pause) {
+        guard let until = p.until else { return }
+        clock.schedule(at: until) { [weak self] in await self?.pauseRanOut(p.id) }
+    }
+
+    private func pauseRanOut(_ id: UUID) {
+        guard let current = pause, current.id == id else { return }
+        end(current, by: "Time")
+    }
+
+    private func end(_ current: Pause, by name: String) {
+        let now = clock.now
+        var ended = current
+        ended.resumed = now
+        ended.resumedBy = name
+        pauses.append(ended)
+        pause = nil
+        let paused = now.timeIntervalSince(current.at)
+        for i in members.indices { members[i].idle = members[i].idle?.addingTimeInterval(paused) }
+        if let key = current.timerKey, let left = current.timerLeft, timedDecision()?.key == key {
+            startTimer(key, seconds: left)
+        }
+        switch phase {
+        case .lobby: break
+        case .setup(var setup): advance(&setup)
+        case .racing(var race):
+            playBots(&race)
+            phase = .racing(race)
+        }
+        changed()
+    }
+
+    // MARK: Abandon timer
+
+    /// ttt: a bot takes over, the player's own timeout pick first; by the book the leaver misses every countdown.
+    private func abandonStand(_ m: Member) -> BotKind {
+        rules.byTheBook ? .book : m.onTimeout.flatMap { BotKind.presets.contains($0) ? $0 : nil } ?? .steady
+    }
+
+    /// Players a timed race is waiting on, and players away.
+    private var needed: Set<PlayerID> {
+        var ids = Set(members.filter { $0.away == true }.map(\.id))
+        switch phase {
+        case .lobby: break
+        case .setup(let setup): ids.formUnion(setup.entrants.filter { setup.waitingFor.contains($0.faction) }.map(\.owner))
+        case .racing(let race): if race.stage != .over, let (_, players) = timedDecision() { ids.formUnion(players) }
+        }
+        return ids.intersection(members.filter { $0.bot == nil && $0.left != true }.map(\.id))
+    }
+
+    private func trackIdle() {
+        guard pause == nil, (rules.turnTimer ?? 0) > 0, status != .finished else { abandonCheck = nil; return }
+        let now = clock.now, waiting = needed
+        for i in members.indices {
+            if waiting.contains(members[i].id) {
+                if members[i].idle == nil { members[i].idle = now }
+            } else if members[i].away != true {
+                members[i].idle = nil
+            }
+        }
+        guard let first = members.compactMap(\.idle).min() else { abandonCheck = nil; return }
+        let id = UUID()
+        abandonCheck = id
+        clock.schedule(at: first.addingTimeInterval(Self.abandonAfter)) { [weak self] in await self?.abandonIdle(id) }
+    }
+
+    private func abandonIdle(_ id: UUID) {
+        guard abandonCheck == id, pause == nil else { return }
+        let cutoff = clock.now.addingTimeInterval(-Self.abandonAfter)
+        let gone = members.indices.filter { i in members[i].idle.map { $0 <= cutoff } ?? false }
+        guard !gone.isEmpty else { return trackIdle() }
+        for i in gone {
+            members[i].left = true
+            members[i].abandoned = true
+            members[i].bot = abandonStand(members[i])
+            members[i].idle = nil
+            members[i].away = nil
+            members[i].timeouts = nil
+        }
+        handOverChariots()
+        changed()
+    }
+
     // MARK: Bots
 
     private func markAuto(from start: Int, _ race: Race) {
@@ -586,7 +776,7 @@ actor Room {
             m.bot.map { (m.id, $0.driver) } ?? (m.away == true ? (m.id, timeoutDriver(m)) : nil)
         })
         let bots = Dictionary(uniqueKeysWithValues: race.chariots.compactMap { c in drivers[c.owner].map { (c.faction, $0) } })
-        guard !bots.isEmpty, book?.window != .pre else { return }
+        guard !bots.isEmpty, book?.window != .pre, pause == nil else { return }
         let start = race.events.count
         defer { markAuto(from: start, race) }
         do {
@@ -659,6 +849,7 @@ actor Room {
     // MARK: Setup
 
     func prepare(_ preparation: Preparation, for faction: Faction, by player: PlayerID) throws {
+        try requireRunning()
         guard case .setup(var setup) = phase else { throw Abort(.conflict, reason: "Not in setup") }
         try setup.submit(preparation, for: faction, by: player)
         advance(&setup)
@@ -729,6 +920,7 @@ actor Room {
 
     /// 24.3.2: any time in the race, once.
     func revealBribe(by player: PlayerID) throws -> RaceView {
+        try requireRunning()
         present(player)
         guard let book, let plot = book.plots?[player], plot.hasBribe, let target = plot.target, let kind = plot.bribe else {
             throw Abort(.conflict, reason: "You have no bribe to reveal")
@@ -747,6 +939,7 @@ actor Room {
     }
 
     func bet(_ slips: [BetSlip], plot: Plot? = nil, by player: PlayerID) throws -> RoomView {
+        try requireRunning()
         guard case .racing(var race) = phase, var book else { throw Abort(.conflict, reason: "Betting is closed") }
         guard book.bettor(player) != nil else { throw Abort(.forbidden, reason: "Only the season's players bet") }
         let own = Set(race.chariots.filter { $0.owner == player }.map(\.faction))
@@ -838,6 +1031,7 @@ actor Room {
     }
 
     func orders(_ speeds: [String: Int], strain: [String] = [], by player: PlayerID) throws -> RaceView {
+        try requireRunning()
         present(player)
         return try act { race in
             for (name, speed) in speeds {
@@ -850,6 +1044,7 @@ actor Room {
     }
 
     func begin(strain: Bool, boost: Bool, by player: PlayerID) throws -> RaceView {
+        try requireRunning()
         present(player)
         let race = try race()
         try requireOwner(mover, player, race)
@@ -860,6 +1055,7 @@ actor Room {
     }
 
     func preview(_ path: [MoveAction], by player: PlayerID) throws -> RaceView {
+        try requireRunning()
         try forbidPlotting()
         let race = try race()
         try requireOwner(mover, player, race)
@@ -869,6 +1065,7 @@ actor Room {
     }
 
     func route(from path: [MoveAction], to square: SquareID, by player: PlayerID) throws -> RouteResponse {
+        try requireRunning()
         try forbidPlotting()
         let race = try race()
         try requireOwner(mover, player, race)
@@ -885,6 +1082,7 @@ actor Room {
     }
 
     func commit(_ path: [MoveAction], by player: PlayerID) throws -> RaceView {
+        try requireRunning()
         if rules.byTheBook, path.count > 1 { throw Abort(.forbidden, reason: "By the book: one step at a time (11.2)") }
         present(player)
         let before = try race()
@@ -904,6 +1102,7 @@ actor Room {
     }
 
     func undo(by player: PlayerID) throws -> RaceView {
+        try requireRunning()
         let race = try race()
         try requireOwner(mover, player, race)
         guard rules.undo else { throw Abort(.forbidden, reason: "Undo is off for this race") }
@@ -919,6 +1118,7 @@ actor Room {
     }
 
     func attack(_ request: AttackRequest, by player: PlayerID) throws -> RaceView {
+        try requireRunning()
         present(player)
         let race = try race()
         try requireOwner(mover, player, race)
@@ -929,6 +1129,7 @@ actor Room {
     }
 
     func weapon(_ request: WeaponRequest, by player: PlayerID) throws -> RaceView {
+        try requireRunning()
         present(player)
         let race = try race()
         try requireOwner(mover, player, race)
@@ -939,6 +1140,7 @@ actor Room {
     }
 
     func defend(_ request: DefendRequest, by player: PlayerID) throws -> RaceView {
+        try requireRunning()
         present(player)
         let race = try race()
         try requireOwner(race.currentPhase?.pendingAttack?.defender ?? race.pendingWreckRam?.defender, player, race)
@@ -988,7 +1190,10 @@ actor Room {
     func view(for player: PlayerID, since: Int?) -> RoomView {
         var view = RoomView(code: code, trackID: track.id, phase: .lobby, seats: seats, rules: rules, host: host, you: player,
                             members: members, version: version, rematch: rematch)
-        view.timerLeft = timer.map { max($0.deadline.timeIntervalSince(clock.now), 0) }
+        view.timerLeft = pause.map(\.timerLeft) ?? timer.map { max($0.deadline.timeIntervalSince(clock.now), 0) }
+        view.pause = pause
+        view.pauses = pauses.isEmpty ? nil : pauses
+        if canPause(player) { view.pausesLeft = Pause.perPlayer - pausesUsed(by: player) }
         switch phase {
         case .lobby:
             break
