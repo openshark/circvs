@@ -38,6 +38,15 @@ public struct Spec: Codable, Sendable, Hashable {
         self.rightBlades = rightBlades
     }
 
+    /// The same build with 27.2 weapons bought.
+    public static func armed(_ spec: Spec, dust: Bool = false, knife: Bool = false, spear: Bool = false) -> Spec {
+        var s = spec
+        s.dust = dust ? true : nil
+        s.knife = knife ? true : nil
+        s.spear = spear ? true : nil
+        return s
+    }
+
     var bladeCost: Int {
         if let l = leftBlades, l == rightBlades { return l == .regular ? 7 : 11 }
         return [leftBlades, rightBlades].map { switch $0 { case .regular: 4; case .long: 6; case nil: 0 } }.reduce(0, +)

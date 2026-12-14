@@ -5,8 +5,10 @@ public struct Weather: Codable, Sendable, Hashable {
     /// 27.7 "2 Clear**": the initial column is rolled again at the start of each lap.
     public var unsettled = false
     public var lapChecked = 1
-    /// The leader's corners entered when the rain began, for the turn to mud.
+    /// Races saved before `rainCorners`: the leader's corners entered when the rain began.
     public var rainFrom: Int?
+    /// Each chariot's corners entered when the rain began, for the turn to mud.
+    public var rainCorners: [Faction: Int]?
 }
 
 extension Race {
@@ -42,7 +44,7 @@ extension Race {
             if roll == 1 {
                 w.raining = true
                 w.unsettled = false
-                w.rainFrom = leaderCorners
+                w.rainCorners = Dictionary(uniqueKeysWithValues: chariots.map { ($0.faction, $0.cornersEntered) })
                 if self.roll(1, &dice) == 1 { w.mud = true }
             } else {
                 w.unsettled = roll == 2
@@ -53,18 +55,17 @@ extension Race {
             if roll == 1 {
                 w.raining = false
                 w.rainFrom = nil
+                w.rainCorners = nil
             }
             report(w, roll: roll)
         }
-        // 27.7: rain lasting until the leader has come through a third corner turns the track to mud.
-        if w.raining, !w.mud, let from = w.rainFrom, leaderCorners - from >= 3, !leaderInCorner { w.mud = true }
+        // 27.7: mud once the first chariot comes through its third corner of rain; a tied leader still in a corner doesn't hold it off.
+        if w.raining, !w.mud, w.rainCorners != nil || w.rainFrom != nil,
+           onTrack.contains(where: { $0.cornersEntered - (w.rainCorners?[$0.faction] ?? w.rainFrom ?? 0) >= 3 && track.square($0.team).safeSpeed == nil }) {
+            w.mud = true
+        }
         if w != weather { weather = w }
         for i in chariots.indices { chariots[i].stats.team.weather = w.mud ? 2 : w.raining ? 1 : nil }
-    }
-
-    private var leaderInCorner: Bool {
-        guard let leader = chariots.max(by: { $0.cornersEntered < $1.cornersEntered }) else { return false }
-        return track.square(leader.team).safeSpeed != nil
     }
 
     private mutating func report(_ w: Weather, roll: Int) {

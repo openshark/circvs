@@ -14,7 +14,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from advanced import AdvancedMixin  # noqa: E402
+from advanced import AdvancedMixin
+from optional import OptionalMixin  # noqa: E402
 from rules import (CAR_COST, CAR_MOD, DEAD_HORSE_SHARE, DRIVER_HITS, ENDURANCE, RULES, TEAM_SPEED,  # noqa: E402
                    car_damage, corner_strain, horse_injury, lash_result, wheel_damage)
 
@@ -39,7 +40,9 @@ class Track:
         return self.kind[self.sq[i]["segment"]]
 
     def safe(self, i):
-        return self.sq[i].get("safeSpeed")
+        s = self.sq[i].get("safeSpeed")
+        # 27.9.3: mud takes three off every safe speed.
+        return s - 3 if s is not None and getattr(self, "mud", False) else s
 
     def beside(self, i, side):
         s = self.sq[i]
@@ -114,6 +117,8 @@ class Chariot:
         self.cut_free_turn = None
         self.dragged = False
         self.arm_wound = False
+        self.weather_loss = 0
+        self.blind_speed = None
         self.flip_path = None
         self.flip_turn = None
 
@@ -122,13 +127,16 @@ class Chariot:
         self.dm, self.cdm = d["modifier"], d["currentModifier"]
         self.hits, self.hits_taken, self.whip = d["hits"], d["hitsTaken"], d["hasWhip"]
         self.car_type = c["type"]
+        self.boxes = {"left": c.get("leftBoxes") or 10, "right": c.get("rightBoxes") or 10}
+        self.long_whip = bool(d.get("longWhip"))
+        self.blades = {"left": c.get("leftBlades"), "right": c.get("rightBlades")}
         self.wheels = {"left": c["leftWheelDamage"], "right": c["rightWheelDamage"]}
         self.horses = [[h["speed"], h["damage"]] for h in t["horses"]]
         self.endurance, self.start_endurance = t["endurance"], t["startingEndurance"]
         self.fatigue, self.horses_lost = t["fatigue"], t["horsesLost"]
 
     def team_speed(self):
-        return max(sum(max(s - d, 0) for s, d in self.horses) - self.fatigue, 0)
+        return max(sum(max(s - d, 0) for s, d in self.horses) - self.fatigue - self.weather_loss, 0)
 
     def max_turn_speed(self):
         return max(self.team_speed() + self.cdm, 0)
@@ -137,7 +145,7 @@ class Chariot:
         return any(d >= s for s, d in self.horses)
 
 
-class Audit(AdvancedMixin):
+class Audit(AdvancedMixin, OptionalMixin):
     def __init__(self):
         self.checked = collections.Counter()
         self.violations = collections.defaultdict(list)
@@ -157,6 +165,7 @@ class Audit(AdvancedMixin):
         self.t = track
         self.adv = rec.get("ruleset") == "advanced"
         self.adv_reset()
+        self.opt_reset(rec)
         race = rec["race"]
         self.ev, self.dice = race["events"], race["eventDice"]
         setup = rec["setup"]
@@ -202,6 +211,9 @@ class Audit(AdvancedMixin):
             self.ok("3.2", lanes[e["lane"]] == 1 and e["car"] == s["car"] and e["team"] == s["team"]
                     and self.t.sq[e["car"]]["isStart"] and self.t.sq[e["car"]].get("previous") is None
                     and self.t.sq[e["car"]]["next"] == e["team"], "%s placed %s/%s" % (e["faction"], e["team"], e["car"]))
+        if setup.get("detailed"):
+            self.detailed_setup(setup)
+            return
         preps = dict(zip(setup["preparations"][::2], setup["preparations"][1::2]))
         rolls = [rec["dice"][k][1] + 1 for k in rec["revealDice"]]
         order = ["yellow", "red", "blue", "green", "purple", "black", "brown", "white"]
@@ -336,12 +348,16 @@ class Audit(AdvancedMixin):
                 self.ok("7.3.1", b["points"] == points, "%s strain points %s, want %d (speed %d)" % (c.f, b["points"], points, speed))
                 self.ok("6.5.1.1", b["enduranceLost"] == lost, "%s strain endurance %s, want %d" % (c.f, b["enduranceLost"], lost))
             roll = sum(self.faces(0))
-            self.strain_readings[(b["result"] == corner_strain(roll - c.cdm, b["points"]),
-                                  b["result"] == transposed(roll - c.cdm, b["points"]))] += 1
+            wet = self.strain_weather(c) + (2 if self.lopsided(c) else 0)
+            if wet:
+                self.ok("27.8" if self.wet() else "27.1 c", True)
+            net = roll - c.cdm + wet
+            self.strain_readings[(b["result"] == corner_strain(net, b["points"]),
+                                  b["result"] == transposed(net, b["points"]))] += 1
             self.ok("7.3.2", len(self.faces(0)) == 3 and b["roll"] == roll
-                    and b["result"] == corner_strain(roll - c.cdm, b["points"]),
-                    "%s strain roll %d cdm %d points %d gave %s, want %s" % (c.f, roll, c.cdm, b["points"], b["result"],
-                                                                             corner_strain(roll - c.cdm, b["points"])))
+                    and b["result"] == corner_strain(net, b["points"]),
+                    "%s strain roll %d cdm %d wet +%d points %d gave %s, want %s" % (c.f, roll, c.cdm, wet, b["points"], b["result"],
+                                                                                    corner_strain(net, b["points"])))
             self.strain_result(c, b["result"])
         self.expect("cornerStrain", c.f, cause_rule, check)
         self.lose_endurance(c, lost)
@@ -454,6 +470,7 @@ class Audit(AdvancedMixin):
             c.corners += 1
             if marker and c.corners > self.max_count:
                 self.max_count = c.corners
+                self.leader = c.f
                 egg = c.corners % 2 == 0
                 if egg:
                     self.markers["eggs"] -= 1
@@ -485,11 +502,11 @@ class Audit(AdvancedMixin):
         c.finish_remaining = b["remaining"]
         self.finishers.append((self.turn, remaining, self.order.index(c.f) if c.f in self.order else 99, c.f))
 
-    def injure(self, c, b, horse, mod, rule):
-        """9.5, 9.5.1, 9.5.2."""
-        total = sum(self.faces(0)) + mod
+    def injure(self, c, b, horse, mod, rule, points=None):
+        """9.5, 9.5.1, 9.5.2; `points` given for hits that come with no roll of their own (27.4)."""
+        total = sum(self.faces(0)) + mod if points is None else b["roll"]
         h = c.horses[b["horse"] - 1]
-        want = min(horse_injury(total), h[0] - h[1])
+        want = min(horse_injury(total) if points is None else points, h[0] - h[1])
         self.ok(rule, b["roll"] == total and b["points"] == want,
                 "%s horse roll %s pts %s, want total %d pts %d" % (c.f, b["roll"], b["points"], total, want))
         self.ok("9.5.1", b["horse"] == horse, "%s horse %s hit, want %d" % (c.f, b["horse"], horse))
@@ -525,6 +542,7 @@ class Audit(AdvancedMixin):
                 self.ok("5.5", f in self.moved_this_turn, "%s never moved in turn %d" % (f, prev))
         if self.adv:
             self.ok("12.1", not self.falling, "wrecks still falling at turn %d: %s" % (b["turn"], self.falling))
+        self.weather_at_draw(b["turn"])
         self.turn = b["turn"]
         self.ok("10.2", self.final_turn is None, "turn %d started after the final turn" % self.turn)
         if self.turn > 1:
@@ -540,7 +558,10 @@ class Audit(AdvancedMixin):
         self.ok("3.9", len(set(b["order"])) == len(b["order"]))
         self.order = b["order"]
         self.moved_this_turn = []
-        self.orders_max = {f: c.max_turn_speed() for f, c in self.c.items()}
+        # Orders were written before the draw's weather check.
+        pre = getattr(self, "orders_max_pre", {})
+        self.orders_max = {f: max(c.max_turn_speed(), pre.get(f, 0)) for f, c in self.c.items()}
+        self.orders_max_pre = {}
 
     def start_phase(self, d):
         f = d["faction"]
@@ -555,6 +576,9 @@ class Audit(AdvancedMixin):
         loss = c.next["speedLoss"]
         if loss:
             base = min(base, max(c.max_turn_speed() - loss, 0))
+        if c.blind_speed is not None:
+            self.ok("27.2", True)
+            base = min(c.blind_speed, c.max_turn_speed())
         self.phase = {"f": f, "w": w, "base": base, "strain": 0, "forced": 0, "optional": 0,
                       "used": 0, "checked": 99, "strain_loss": 0, "squares": set(), "moved": False,
                       "stopped": False, "cap": None, "stuck": False, "start_wheels": dict(c.wheels),
@@ -567,7 +591,11 @@ class Audit(AdvancedMixin):
             self.phase["forced"], self.phase["optional"] = self.phase["lash"]
         c.next = {"speedLoss": 0, "forcedBoost": 0, "optionalBoost": 0}
         c.evasion_carry = 0
-        if self.turn == 1:
+        if self.has("voluntaryStraining"):
+            self.strain_order(c, d)
+        if self.turn == 1 and self.has("firstTurnAcceleration"):
+            self.expect_acceleration(c, self.phase)
+        elif self.turn == 1:
             def ss(b, p=self.phase):
                 fa = self.faces(0)
                 self.ok("6.9", len(fa) == 1 and fa[0] == b["roll"], "standing start die %s vs %s" % (fa, b["roll"]))
@@ -694,7 +722,8 @@ class Audit(AdvancedMixin):
         """7.4.3."""
         c = self.c[b["_0"]]
         w = "left" if b["left"] else "right"
-        roll = sum(self.faces(0))
+        # 27.1.2c: a lopsided car's wheel rolls are one lower.
+        roll = sum(self.faces(0)) - (1 if self.lopsided(c) else 0)
         self.ok("7.4.3", b["roll"] == roll and b["damage"] == c.wheels[w], "%s wheel check %s, damage %d" % (c.f, b, c.wheels[w]))
         if self.phase and self.phase["f"] == c.f and self.phase["prelude"]:
             self.phase.setdefault("wheel_checks", []).append(w)
@@ -711,6 +740,9 @@ class Audit(AdvancedMixin):
 
     def on_strained(self, kind, b):
         p, c = self.phase, self.c[b["_0"]]
+        if self.has("voluntaryStraining"):
+            self.take_pending("strained", c.f)
+            self.ok("27.6", p is not None and p.get("strain_order"), "%s strained with no S written" % c.f)
         self.ok("6.5.2.2", p is not None and p["f"] == c.f and p["used"] == 0 and p["prelude"], "%s whipped after moving" % c.f)
         self.ok("6.5.2", c.whip, "%s whipped without a whip" % c.f)
         self.ok("6.5.2.1", c.endurance > 0 and not self.strain_banned(c) and not (p and p["cutting"]),
@@ -788,6 +820,8 @@ class Audit(AdvancedMixin):
             self.ok(rule, (b["team"], b["car"]) == (tgt, ncar), "%s lane change %s to %s/%s, want %s/%s" % (c.f, side, b["team"], b["car"], tgt, ncar))
             self.ok("6.4.5", not self.occupied(b["team"], c.f) and not self.occupied(b["car"], c.f), "%s lane change into occupied squares" % c.f)
             self.ok("6.4", True)
+            if self.adv:
+                self.expect_skid(c, side)
         elif t == "sideslip":
             side = a["side"]
             self.ok("6.7", self.blocked(c), "%s sideslipped while not blocked" % c.f)
@@ -987,12 +1021,12 @@ class Audit(AdvancedMixin):
             self.expect("lashedDriver", dfn.f, "9.4.2", lambda e: self.lash_driver(att, dfn, e, acdm, dcdm, a))
         elif a["target"] == "team":
             horse = 1 if a["side"] == "inside" else len(dfn.horses)
-            mod = CAR_MOD[att.car_type]
+            mod = CAR_MOD[att.car_type] + (0 if a.get("fromAhead") or a.get("fromWreck") else self.blade(att, a, attacker=True))
             if a.get("fromAhead"):
                 self.expect("horseInjured", dfn.f, "9.6.1",
-                            lambda e: self.injure(dfn, e, e["horse"], mod, "9.5"))
+                            lambda e: self.horse_ram(dfn, e, e["horse"], mod, "9.5"))
             else:
-                self.expect("horseInjured", dfn.f, "9.5", lambda e: self.injure(dfn, e, horse, mod, "9.5"))
+                self.expect("horseInjured", dfn.f, "9.5", lambda e: self.horse_ram(dfn, e, horse, mod, "9.5"))
         else:
             self.expect("carRam", att.f, "9.5.4", lambda e: self.car_ram(att, dfn, e, acdm, dcdm, a))
         self.attack = None
@@ -1028,7 +1062,10 @@ class Audit(AdvancedMixin):
         else:
             fa, fd, fr = self.faces(0), self.faces(1), self.faces(2)
             at, dt = sum(fa) + acdm, sum(fd) + dcdm
-            factor = max(-4, min(5, at - dt))
+            # 27.1.2b: a long whip moves the lash two columns right on the table (ruling: at the driver only).
+            factor = min(5, max(-4, min(5, at - dt)) + (2 if att.long_whip else 0))
+            if att.long_whip:
+                self.ok("27.1 b", True)
             roll = sum(fr)
             want = lash_result(roll, factor)
             self.ok("9.4.2", e["attackerTotal"] == at and e["defenderTotal"] == dt and e["factor"] == factor and e["roll"] == roll and e["result"] == want,
@@ -1096,6 +1133,19 @@ class Audit(AdvancedMixin):
                 self.expect_movement_loss(c)
         self.expect("wounded", c.f, "9.4.3", w)
 
+    def lopsided(self, c):
+        return c.blades["left"] != c.blades["right"]
+
+    def blade(self, c, a, attacker):
+        """27.1.2c: +2 or +4 from the blades on the wheel facing the other chariot (ruling: side rams only)."""
+        att = self.c[a["attacker"]]
+        facing = ("outside" if a["side"] == "inside" else "inside") if attacker else a["side"]
+        left = (facing == "inside") == self.t.inside_left[self.t.sq[c.car]["segment"]]
+        b = c.blades["left" if left else "right"]
+        if b:
+            self.ok("27.1 c", True)
+        return {"regular": 2, "long": 4}.get(b, 0)
+
     def car_ram(self, att, dfn, e, acdm, dcdm, a):
         fa = self.faces(0)
         total = sum(fa) + acdm - dcdm
@@ -1107,17 +1157,18 @@ class Audit(AdvancedMixin):
         for victim in hit:
             opp = dfn if victim is att else att
             wheel_left = (a["side"] == "inside") if victim is dfn else (a["side"] == "outside")
+            bonus = 0 if a.get("fromWreck") else self.blade(opp, a, attacker=opp is att)
             self.expect("wheelDamaged", victim.f, "9.5.5",
-                        lambda b, v=victim, o=opp, wl=wheel_left: self.wheel_damage(v, o, b, wl))
+                        lambda b, v=victim, o=opp, wl=wheel_left, bonus=bonus: self.wheel_damage(v, o, b, wl, bonus))
 
-    def wheel_damage(self, v, o, b, wheel_left):
+    def wheel_damage(self, v, o, b, wheel_left, bonus=0):
         fa = self.faces(0)
-        total = sum(fa) + CAR_MOD[o.car_type]
+        total = sum(fa) + CAR_MOD[o.car_type] + bonus
         self.ok("9.5.5", len(fa) == 2 and b["roll"] == total and b["points"] == wheel_damage(total) and b["left"] == wheel_left,
                 "wheel %s dice %s opp %s want total %d pts %d left %s" % (b, fa, o.car_type, total, wheel_damage(total), wheel_left))
         w = "left" if b["left"] else "right"
         v.wheels[w] += b["points"]
-        if v.wheels[w] >= 10:
+        if v.wheels[w] >= v.boxes[w]:
             self.ok("3.6.2", True)
             self.expect("flipped", v.f, "9.5.6", lambda e: e["_1"] == "wheel")
         elif b["points"] >= 2:
@@ -1187,6 +1238,7 @@ class Audit(AdvancedMixin):
             for rule, what, mine, theirs in checks:
                 self.ok(rule, mine == theirs, "%s %s: rulebook %s, engine %s" % (c.f, what, mine, theirs))
             self.ok("8.3", t["endurance"] <= c.start_endurance)
+            self.weather_reconcile(c, t.get("weather") or 0)
             c.load(s)
             c.status = r["status"] if r["status"] in ("racing", "flipped", "finished", "runaway") else c.status
             c.corners = min(r["cornersEntered"], 5)
@@ -1203,6 +1255,7 @@ CONSEQUENCES = {
     "swerved": "9.4.3", "movementLoss": "9.4.3", "wounded": "9.4.3", "whipGrabbed": "9.4.3", "carRam": "9.5.4",
     "wheelDamaged": "9.5.5", "markerRemoved": "10.1", "finalTurn": "10.2", "finished": "10.3", "exhausted": "8.4.4",
     "flipped": "7.3.3", "attacked": "9.6", "criticalHit": "13.1", "whipTangle": "13.1", "draggedRam": "16.5",
+    "skid": "27.8", "criticalHorseHit": "27.4", "acceleration": "27.5", "weaponHit": "27.2",
 }
 
 
@@ -1231,7 +1284,8 @@ def key(rule):
 
 def write_report(audit, seeds, mix, out):
     span = "%d to %d" % (min(seeds), max(seeds)) if seeds == list(range(min(seeds), max(seeds) + 1)) else ", ".join(map(str, seeds))
-    lines = ["# Simulation QA: %s Game, by the book" % ("Advanced" if audit.adv else "Basic"), "",
+    game = ("Advanced" if audit.adv else "Basic") + " Game" + (" with optional rules" if audit.opts else "")
+    lines = ["# Simulation QA: %s, by the book" % game, "",
              "Seeds %s; eight bots per race, seats overall: %s. Reproduce a race with `make simrun`, then "
              "`.build/release/SimRun audit --races 1 --seed <seed>` (add `--bots random` for a random field), then "
              "`python3 -I qa/audit.py`." % (span, ", ".join("%s %d" % kv for kv in sorted(mix.items()))), "",

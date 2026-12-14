@@ -538,6 +538,25 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         #expect(r.safeSpeed(corner) == corner.safeSpeed! - 3)
     }
 
+    @Test func mudComesWhenAnyChariotIsThroughItsThirdCornerOfRain() throws {
+        // Red, first in the list and tied on corners, is still in a corner; blue is back on a straight.
+        var red = chariot(.red, lane: 4, at: 10)
+        red.team = oval.squares(lane: 4, segment: "turn1")[3].id
+        red.car = oval.squares(lane: 4, segment: "turn1")[2].id
+        var blue = chariot(.blue, lane: 6, at: 10)
+        red.cornersEntered = 3
+        blue.cornersEntered = 3
+        var r = Race(track: oval, chariots: [red, blue], turn: 9)
+        r.ruleset = .advanced
+        r.optionals = [.weather]
+        r.weather = Weather(raining: true, rainCorners: [.red: 0, .blue: 0])
+        try r.submitTurnSpeed(5, for: .red, by: "p")
+        try r.submitTurnSpeed(5, for: .blue, by: "p")
+        var dice = ScriptedDice([1, 2])
+        r.startTurnIfReady(dice: &dice)
+        #expect(r.weather?.mud == true)
+    }
+
     @Test func aTwoIsClearButRolledAgainEachLap() throws {
         var r = race()
         try r.submitTurnSpeed(10, for: .red, by: "p")
