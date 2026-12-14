@@ -248,8 +248,11 @@ actor Room {
     private var timer: (key: String, id: UUID, deadline: Date)?
     /// Event ranges the server decided (timeouts, away players, bots): playback shows them even on the owner's screen.
     private var autoPlayed: [[Int]] = []
+    private let clock: any TurnClock
 
-    init(code: String, track: Track, host: Member, seats: Int, rules: RaceRules = RaceRules(), seed: UInt64, store: RaceStore?) {
+    init(code: String, track: Track, host: Member, seats: Int, rules: RaceRules = RaceRules(), seed: UInt64, store: RaceStore?,
+         clock: any TurnClock = LiveClock()) {
+        self.clock = clock
         self.code = code
         self.track = track
         self.host = host.id
@@ -265,7 +268,8 @@ actor Room {
             dice: SeededDice(seed: seed), version: 0, created: created, rules: rules))
     }
 
-    init(_ saved: Snapshot, store: RaceStore?) throws {
+    init(_ saved: Snapshot, store: RaceStore?, clock: any TurnClock = LiveClock()) throws {
+        self.clock = clock
         guard let track = Tracks.track(id: saved.trackID) else { throw Abort(.internalServerError, reason: "Unknown track") }
         code = saved.code
         self.track = track
@@ -490,12 +494,9 @@ actor Room {
         var seconds = key == "bets" ? max(turn * Book.timerTurns, 60) : turn
         // The end-of-turn pause plays on clients before the Turn Speed form shows.
         if key.hasPrefix("orders-"), key != "orders-1" { seconds += rules.roundPause }
-        let id = UUID()
-        timer = (key, id, Date().addingTimeInterval(Double(seconds)))
-        Task { [weak self] in
-            try? await Task.sleep(for: .seconds(seconds))
-            await self?.expire(id)
-        }
+        let id = UUID(), deadline = clock.now.addingTimeInterval(Double(seconds))
+        timer = (key, id, deadline)
+        clock.schedule(at: deadline) { [weak self] in await self?.expire(id) }
     }
 
     /// Restarts the timer after a server restart.
@@ -918,7 +919,7 @@ actor Room {
     func view(for player: PlayerID, since: Int?) -> RoomView {
         var view = RoomView(code: code, trackID: track.id, phase: .lobby, seats: seats, rules: rules, host: host, you: player,
                             members: members, version: version, rematch: rematch)
-        view.timerLeft = timer.map { max($0.deadline.timeIntervalSinceNow, 0) }
+        view.timerLeft = timer.map { max($0.deadline.timeIntervalSince(clock.now), 0) }
         switch phase {
         case .lobby:
             break
@@ -968,10 +969,12 @@ actor RoomRegistry {
     private let store: RaceStore?
     nonisolated let directory: RaceDirectory?
     private let logger = Logger(label: "circvs.rooms")
+    private let clock: any TurnClock
 
-    init(store: RaceStore? = nil, directory: RaceDirectory? = nil) {
+    init(store: RaceStore? = nil, directory: RaceDirectory? = nil, clock: any TurnClock = LiveClock()) {
         self.store = store
         self.directory = directory
+        self.clock = clock
     }
 
     func restore() async throws -> Int {
@@ -981,7 +984,7 @@ actor RoomRegistry {
             let room: Room, host: PlayerID
             do {
                 let saved = try SnapshotFormat.decode(Room.Snapshot.self, from: data)
-                room = try Room(saved, store: store)
+                room = try Room(saved, store: store, clock: clock)
                 host = saved.host
             } catch SnapshotFormat.Failure.newer(let schema) {
                 // A rollback: leave the race for the newer server to pick up again.
@@ -1063,7 +1066,7 @@ actor RoomRegistry {
         repeat {
             code = String((0..<6).map { _ in Self.alphabet.randomElement()! })
         } while rooms[code] != nil
-        let room = Room(code: code, track: track, host: host, seats: seats, rules: rules, seed: .random(in: 1 ... .max), store: store)
+        let room = Room(code: code, track: track, host: host, seats: seats, rules: rules, seed: .random(in: 1 ... .max), store: store, clock: clock)
         if let directory {
             try await directory.record(await room.summary, host: host.id)
             do {
