@@ -181,7 +181,7 @@ extension Race {
 
     /// The speed a forced or defensive inside move is judged at (9.3.1.2, 9.4.3 S).
     func movingSpeed(_ c: RaceChariot) -> Int {
-        if let phase = currentPhase, phase.faction == c.faction { return phase.speed }
+        if let phase = currentPhase, phase.faction == c.faction { return phase.strainSpeed }
         return c.lastSpeed
     }
 
@@ -247,6 +247,7 @@ extension Race {
         chariots[i].team = team
         chariots[i].car = car
         chariots[i].next.speedLoss += MoveAction.laneChange(side).cost
+        chariots[i].next.evaded = (chariots[i].next.evaded ?? 0) + MoveAction.laneChange(side).cost
         events.append(.evaded(chariots[i].faction, team: team, car: car))
         if passedMarker(i) { return }
         // 15.2.4: a runaway has no car to strain.

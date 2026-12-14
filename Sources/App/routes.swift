@@ -22,7 +22,7 @@ func routes(_ app: Application) async throws {
     app.get("api", "tables") { _ in
         TablesView(lash: LashFactorChart.table, carRam: CarDamageTable.bands, wheel: WheelDamageChart.bands,
                    horse: HorseInjuryTable.bands,
-                   corner: (1...20).map { points in (1...9).map { CornerStrainChart.result(points: points, column: $0) } },
+                   corner: CornerStrainChart.rows.map { row in (1...9).map { CornerStrainChart.result(row: row, points: $0) } },
                    driverHits: SetupTables.driverHits, teamSpeed: SetupTables.teamSpeed, endurance: SetupTables.endurance,
                    cars: CarType.allCases.map {
                        .init(type: $0, cost: Preparation(driver: 0, car: $0, teamSpeed: 0, endurance: 0).carCost,

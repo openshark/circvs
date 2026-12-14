@@ -10,25 +10,27 @@ public enum CornerStrainResult: String, Codable, Sendable, CaseIterable {
 
 /// 7.3.2.
 public enum CornerStrainChart {
-    /// Columns 1...9+ are 3 dice minus CDM. Each row is the same run of results, starting
-    /// one column further left for each extra strain point; 5 points first bites in column 9.
-    public static func result(points: Int, column: Int) -> CornerStrainResult {
-        let col = min(max(column, 1), 9)
-        let step = col - (14 - points)
+    /// Rows are 3 dice minus CDM, 4 or less to 18 or more; columns are strain points, 1 to 9+
+    /// (read off the printed board, ttt 2026-12-14).
+    public static let rows = 4...18
+
+    public static func result(row: Int, points: Int) -> CornerStrainResult {
+        guard points > 0 else { return .none }
+        let step = min(points, 9) - 14 + min(max(row, rows.lowerBound), rows.upperBound)
         guard step >= 0 else { return .none }
         let run: [CornerStrainResult] = [.sideslip, .doubleSideslip, .jostle, .leftHorse, .rightHorse]
         return step < run.count ? run[step] : .flip
     }
 
-    public static func column(roll: Int, modifier: Int) -> Int {
-        min(max(roll - modifier, 1), 9)
+    public static func row(roll: Int, modifier: Int) -> Int {
+        min(max(roll - modifier, rows.lowerBound), rows.upperBound)
     }
 
     /// Chance of each result for a chariot with this many points and CDM.
     public static func odds(points: Int, modifier: Int) -> [CornerStrainResult: Double] {
         var counts: [CornerStrainResult: Int] = [:]
         for a in 1...6 { for b in 1...6 { for c in 1...6 {
-            counts[result(points: points, column: column(roll: a + b + c, modifier: modifier)), default: 0] += 1
+            counts[result(row: row(roll: a + b + c, modifier: modifier), points: points), default: 0] += 1
         } } }
         return counts.mapValues { Double($0) / 216 }
     }
