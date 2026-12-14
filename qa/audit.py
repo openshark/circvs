@@ -224,6 +224,31 @@ class Audit:
                 return c.f
         return None
 
+    def no_moves(self, c, rest):
+        """No forward step or lane change: occupied, or (ruling 7.3.3) refused while barred from straining."""
+        # 6.7.1: a chariot ahead blocks lane changes too, as they start with the step forward (6.4.1).
+        if rest <= 0 or self.blocked(c):
+            return True
+        p = self.phase
+        speed = (p["cap"] if p["cap"] is not None else self.avail()) + p["evasion"]
+        nxt = self.t.sq[c.team]["next"]
+        moves = [[nxt, c.team]] + [[t, self.t.car_behind(t, c.car)] for t in
+                                    (self.t.lane_change_target(c.team, side) for side in ("inside", "outside")) if t is not None]
+
+        def possible(m):
+            if any(x is not None and self.occupied(x, c.f) for x in m):
+                return False
+            return not (self.strain_banned(c) and self.strain_trigger(c, [x for x in m if x is not None], speed, p["checked"]))
+        return not any(possible(m) for m in moves)
+
+    def slip_barred(self, c, side, rest):
+        if not self.strain_banned(c):
+            return False
+        p = self.phase
+        speed = (p["cap"] if p["cap"] is not None else self.avail()) + p["evasion"]
+        t = self.t.sideslip_target(c.team, side)
+        return self.strain_trigger(c, [x for x in (t, self.t.car_behind(t, c.car)) if x is not None], speed, p["checked"]) is not None
+
     def blocked(self, c):
         return self.occupied(self.t.sq[c.team]["next"], c.f) is not None
 
@@ -276,18 +301,6 @@ class Audit:
         if speed > safe and safe < checked:
             return safe, sq
         return None
-
-    def took_optional(self, c, speed, offer, checked):
-        """9.4.1: the won-contest MF is taken or not at the start of the phase, unlogged; a strain check shows which."""
-        without = self.strain_trigger(c, [c.team, c.car], speed, checked)
-        with_opt = self.strain_trigger(c, [c.team, c.car], speed + offer, checked)
-        if with_opt is None:
-            return False
-        nxt = self.ev[self.i + 1] if self.i + 1 < len(self.ev) else {}
-        b = nxt.get("cornerStrain")
-        if not b or b["_0"] != c.f:
-            return False
-        return without is None or b["points"] == speed + offer - with_opt[0]
 
     def expect_strain(self, c, sq, safe, speed, loss_so_far, cause_rule, evasion=0):
         points = speed - safe
@@ -429,7 +442,9 @@ class Audit:
 
     def finishing(self, c, old_team, team):
         """10.2, 10.3: five corners entered and the team leaves the back straight."""
-        return c.corners >= 5 and self.t.sq[old_team]["segment"] == self.t.finish and self.t.sq[team]["segment"] != self.t.finish
+        backwards = self.t.sq[team]["next"] == old_team
+        return (c.corners >= 5 and not backwards
+                and self.t.sq[old_team]["segment"] == self.t.finish and self.t.sq[team]["segment"] != self.t.finish)
 
     def finish(self, c, remaining):
         if self.final_turn is None:
@@ -460,10 +475,10 @@ class Audit:
         p = self.phase
         if p and p["f"] == c.f:
             now = p["cap"] if p["cap"] is not None else self.avail()
-            # 7.3.5.2: the cap is team speed plus CDM; strain MFs ride on top.
-            limit = c.max_turn_speed() + p["strain"]
-            if limit < now:
-                p["cap"] = limit
+            # 9.5.1 cuts the written Turn Speed to team speed plus CDM (7.3.5.2); strain MFs ride on top, lash MFs are lost.
+            if p["base"] > c.max_turn_speed():
+                p["base"] = c.max_turn_speed()
+                p["cap"] = max(p["used"], min(now, p["base"] + p["strain"]))
                 self.ok("9.5.1", True)
         self.ok("9.5.2", b["dead"] == dead, "%s dead flag %s want %s" % (c.f, b["dead"], dead))
         if dead:
@@ -514,13 +529,16 @@ class Audit:
         loss = c.next["speedLoss"]
         if loss:
             base = min(base, max(c.max_turn_speed() - loss, 0))
-        self.phase = {"f": f, "w": w, "base": base, "strain": 0, "forced": 0, "optional": 0, "opt_offer": 0,
+        self.phase = {"f": f, "w": w, "base": base, "strain": 0, "forced": 0, "optional": 0,
                       "used": 0, "checked": 99, "strain_loss": 0, "squares": set(), "moved": False,
                       "stopped": False, "cap": None, "stuck": False, "start_wheels": dict(c.wheels),
                       "evasion": c.evasion_carry, "prelude": True, "cutting": c.dead_horse()}
+        # 9.4.1: the won-contest MFs count only if the driver took them, as logged with the Turn Speed.
+        taken = d.get("optionalMFs") or 0
+        self.ok("9.4.1", taken in (0, c.next["optionalBoost"]), "%s took %d optional MFs of %d" % (f, taken, c.next["optionalBoost"]))
+        self.phase["lash"] = (c.next["forcedBoost"], taken)
         if not c.dead_horse():
-            self.phase["forced"] = c.next["forcedBoost"]
-            self.phase["opt_offer"] = c.next["optionalBoost"]
+            self.phase["forced"], self.phase["optional"] = self.phase["lash"]
         c.next = {"speedLoss": 0, "forcedBoost": 0, "optionalBoost": 0}
         c.evasion_carry = 0
         if self.turn == 1:
@@ -556,14 +574,13 @@ class Audit:
         cap = p["cap"]
         normal = c.status == "racing" and not p["stopped"] and not p["stuck"] and not p["cutting"]
         if cap is not None:
-            self.ok("7.3.5.3", spent <= cap, "%s spent %d after jostle cap %d" % (f, spent, cap))
+            self.ok("7.3.5.3", spent <= cap, "%s spent %d over its cut speed %d" % (f, spent, cap))
             if normal:
-                self.ok("6.2.2", spent == cap, "%s spent %d of %d (jostled)" % (f, spent, cap))
+                self.ok("6.2.2", spent == cap, "%s spent %d of its cut speed %d" % (f, spent, cap))
         elif normal:
-            ok = spent in (avail, avail + p["opt_offer"])
-            self.ok("6.2.2", ok, "%s spent %d of %d MFs (+%d optional)" % (f, spent, avail, p["opt_offer"]))
+            self.ok("6.2.2", spent == avail, "%s spent %d of %d MFs" % (f, spent, avail))
         else:
-            self.ok("6.2.2", spent <= avail + p["opt_offer"], "%s spent %d of %d" % (f, spent, avail))
+            self.ok("6.2.2", spent <= avail, "%s spent %d of %d" % (f, spent, avail))
         c.last_speed = spent
         self.phase = None
 
@@ -585,6 +602,9 @@ class Audit:
         self.pending.remove(match)
         result = match["check"](b) if match["check"] else None
         self.ok(match["rule"], result is not False, "%s %s" % (kind, json.dumps(b)))
+        if kind == "flipped":
+            # A flip ends what the chariot still owed, e.g. the strain roll after a wheel check flips it (7.4.1).
+            self.pending = [p for p in self.pending if p["f"] != f]
         self.after_consequence(kind, b)
 
     def apply_unexpected(self, kind, b):
@@ -667,7 +687,8 @@ class Audit:
                 p["base"] = 0 if c.dead_horse() else left
                 if not c.dead_horse():
                     p["cutting"] = False
-                    p["forced"] = 0
+                    # Ruling (engine): lash MFs owed still apply once the last dead horse is cut free.
+                    p["forced"], p["optional"] = p["lash"]
             else:
                 p["base"] = 0
 
@@ -724,7 +745,7 @@ class Audit:
         self.ok("6.2.1", cost is not None and cost > 0)
         p["used"] += cost
         p["moved"] = True
-        limit = p["cap"] if p["cap"] is not None else self.avail() + p["opt_offer"]
+        limit = p["cap"] if p["cap"] is not None else self.avail()
         self.ok("6.2.2", p["used"] <= limit, "%s used %d of %d" % (c.f, p["used"], limit))
         if t == "brake":
             return
@@ -736,9 +757,6 @@ class Audit:
             self.finish(c, (p["cap"] if p["cap"] is not None else self.avail()) - p["used"])
             return
         speed = p["cap"] if p["cap"] is not None else self.avail()
-        if p["opt_offer"] and p["cap"] is None and self.took_optional(c, speed + p["evasion"], p["opt_offer"], p["checked"]):
-            p["optional"], p["opt_offer"] = p["opt_offer"], 0
-            speed = self.avail()
         trig = self.strain_trigger(c, [c.team, c.car], speed + p["evasion"], p["checked"])
         if trig:
             safe, sq = trig
@@ -773,7 +791,7 @@ class Audit:
             p["squares"].add(att.car)
             self.ok("6.8", True)
             self.ok("9.1.2", True)
-            limit = p["cap"] if p["cap"] is not None else self.avail() + p["opt_offer"]
+            limit = p["cap"] if p["cap"] is not None else self.avail()
             self.ok("6.2.2", p["used"] <= limit, "%s attack exceeds MFs" % att.f)
             self.ok("9.5.2", not p["cutting"] and not att.dead_horse(), "%s attacked while cutting free" % att.f)
         tgt_sq = dfn.team if a["target"] == "team" else dfn.car
@@ -854,7 +872,8 @@ class Audit:
         self.resolve_attack(a)
 
     def defensive_brake(self, c, e):
-        want = (self.t.sq[c.team].get("previous"), self.t.sq[c.car].get("previous"))
+        # The team backs into the car's square: off the gray boxes the track's "previous" is the circuit, not the box.
+        want = (c.car, self.t.sq[c.car].get("previous"))
         self.ok("6.6.2", (e["team"], e["car"]) == want, "%s braked to %s/%s want %s" % (c.f, e["team"], e["car"], want))
         before = c.endurance
         self.lose_endurance(c, 2)
@@ -913,7 +932,11 @@ class Audit:
         sub = {"brake": "B", "swerve": "S", "movementLoss": "M", "wound": "W", "whipGrabbed": "G"}.get(r)
         if sub:
             self.ok("9.4.3 " + sub, True)
-        if r == "brake":
+        if r in ("brake", "swerve") and dfn.dead_horse():
+            # 9.5.2: forced movement is ignored; ruling: a forced brake still costs its two endurance.
+            if r == "brake":
+                self.lose_endurance(dfn, 2)
+        elif r == "brake":
             behind = self.t.sq[dfn.car].get("previous")
             if dfn.endurance >= 2 and behind is not None and not self.occupied(behind, dfn.f) and not dfn.dead_horse():
                 self.expect("braked", dfn.f, "9.4.3", lambda b: self.defensive_brake(dfn, b))
@@ -986,19 +1009,26 @@ class Audit:
             self.expect("wheelCheck", v.f, "7.4", lambda e, w=w: e["left"] == (w == "left"))
 
     def on_stuck(self, kind, b):
-        """6.7.4: blocked, no sideslip and not enough endurance to brake the rest."""
+        """6.7.4: no move, no sideslip and no way to brake the rest."""
         c, p = self.c[b["_0"]], self.phase
         rest = (p["cap"] if p["cap"] is not None else self.avail()) - p["used"]
-        can_slip = any(self.t.sideslip_target(c.team, s) is not None and rest >= 3
-                       and not self.occupied(self.t.sideslip_target(c.team, s), c.f)
-                       and not self.occupied(self.t.car_behind(self.t.sideslip_target(c.team, s), c.car) or -1, c.f)
-                       for s in ("inside", "outside"))
-        self.ok("6.7.4", self.blocked(c) and not can_slip and c.endurance < rest,
+        # Ruling (6.7): sideslip only while blocked; a barred chariot can't slip into a new strain check either.
+        can_slip = self.blocked(c) and any(
+            self.t.sideslip_target(c.team, s) is not None and rest >= 3
+            and not self.occupied(self.t.sideslip_target(c.team, s), c.f)
+            and not self.occupied(self.t.car_behind(self.t.sideslip_target(c.team, s), c.car) or -1, c.f)
+            and not self.slip_barred(c, s, rest) for s in ("inside", "outside"))
+        # 9.5.2: no braking on the turn it cuts a horse free; ruling (ttt, 2026-12-14): those MFs are just lost.
+        cutting = c.cut_free_turn == self.turn
+        self.ok("6.7.4", self.no_moves(c, rest) and not can_slip and (cutting or c.endurance < rest),
                 "%s stuck with %d MFs left, endurance %d, blocked %s, sideslip %s" % (c.f, rest, c.endurance, self.blocked(c), can_slip))
-        self.ok("6.7.4", b["enduranceLost"] == max(c.endurance, 0), "%s stuck lost %s of %d" % (c.f, b["enduranceLost"], c.endurance))
+        want = 0 if cutting else max(c.endurance, 0)
+        self.ok("6.7.4", b["enduranceLost"] == want, "%s stuck lost %s, want %d" % (c.f, b["enduranceLost"], want))
         self.lose_endurance(c, b["enduranceLost"])
         p["stuck"] = True
         ahead = self.occupied(self.t.sq[c.team]["next"], c.f)
+        if ahead is None or cutting:
+            return
         self.expect("attacked", c.f, "6.7.4", lambda a: self.ok("6.7.4", a["_0"]["attacker"] == ahead and a["_0"]["target"] == "team" and a["_0"]["involuntary"], "stuck ram %s" % a) and self.set_attack(a))
 
     def set_attack(self, a):
@@ -1067,12 +1097,13 @@ def main():
     track = Track(json.load(open(os.path.join(runs, "track-oval.json"))))
     audit = Audit()
     files = sorted(glob.glob(os.path.join(runs, "race-*.json")), key=lambda p: int(p.rsplit("-", 1)[1].split(".")[0]))
-    seeds = []
+    seeds, mix = [], collections.Counter()
     for fn in files:
         rec = json.load(open(fn))
         seeds.append(rec["seed"])
+        mix.update(rec["bots"].values())
         audit.race(rec, track)
-    write_report(audit, seeds, out)
+    write_report(audit, seeds, mix, out)
     total = sum(len(v) for v in audit.violations.values())
     print("audited %d races: %d checks, %d violations in %d rules" % (len(seeds), sum(audit.checked.values()), total, len(audit.violations)))
 
@@ -1083,10 +1114,12 @@ def key(rule):
     return nums + [-1] * (5 - len(nums)), sub
 
 
-def write_report(audit, seeds, out):
+def write_report(audit, seeds, mix, out):
+    span = "%d to %d" % (min(seeds), max(seeds)) if seeds == list(range(min(seeds), max(seeds) + 1)) else ", ".join(map(str, seeds))
     lines = ["# Simulation QA: Basic Game, by the book", "",
-             "Seeds %s; eight bots (two of each preset) per race. Reproduce a race with "
-             "`make simrun`, then `.build/release/SimRun audit --races 1 --seed <seed>`, then `python3 -I qa/audit.py`." % ", ".join(map(str, seeds)), "",
+             "Seeds %s; eight bots per race, seats overall: %s. Reproduce a race with `make simrun`, then "
+             "`.build/release/SimRun audit --races 1 --seed <seed>` (add `--bots random` for a random field), then "
+             "`python3 -I qa/audit.py`." % (span, ", ".join("%s %d" % kv for kv in sorted(mix.items()))), "",
              "## Coverage", "",
              "| Rule | Title | Checkable | Checks passed | Violations | Never exercised |",
              "|---|---|---|---|---|---|"]

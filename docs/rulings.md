@@ -90,6 +90,8 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Involuntary rams (9.6): when the forced chariot's car would enter an occupied square, its car rams whatever is there (9.6.2, with the CDM penalty). Otherwise its team ran into the other chariot, which counts as the other car ramming its horses (9.6.1, also used when team meets team). The forced chariot loses one speed next phase (9.6.3). A ram from the chariot ahead of a stuck chariot (6.7.4) carries no penalty, and the defender picks the horse.
 - Wounds (9.4.3 W): the modifier drops once when half or more of the hit boxes are gone, and once more at one third or fewer left. The current modifier drops with it.
 - Dead horses (9.5.2, 9.5.3): a death stops the chariot for the rest of its phase. Cutting free is rolled automatically at the start of the next movement phase. One dead horse is removed per success, and the next horse becomes the outside one. A forced brake (lash B) on a chariot held by a dead horse costs its two endurance without moving. A chariot that cuts its last horse free is out of the race; in the Advanced Game its car stays as a wreck. The rules stop at a third lost horse.
+- Cut-free turn (9.5.2, 6.7.4): the chariot can't brake that turn, so MFs it can't spend are lost, with no endurance loss and no ram (ttt, 2026-12-14).
+- Lash MFs after a horse injury (9.4.1, 9.5.1): an injury that cuts the Turn Speed discards any lash MFs owed in that phase (ttt, 2026-12-14).
 
 ## Race end (10)
 

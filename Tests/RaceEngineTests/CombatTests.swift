@@ -151,6 +151,15 @@ private func attacked(_ race: Race, _ kind: AttackKind, _ target: AttackTarget =
         let race = try moving([chariot(.red, lane: 4, at: 2), blue], mover: .blue, speed: 10, boost: true)
         #expect(race.currentPhase?.totalSpeed == 14)
         #expect(race.chariot(.blue).next == NextPhase())
+        #expect(race.declared.last?.optionalMFs == 1)
+    }
+
+    @Test func aDeclinedLashBoostIsNotLogged() throws {
+        var blue = chariot(.blue, lane: 5, at: 9)
+        blue.next = NextPhase(speedLoss: 0, forcedBoost: 0, optionalBoost: 1)
+        let race = try moving([chariot(.red, lane: 4, at: 2), blue], mover: .blue, speed: 10, boost: false)
+        #expect(race.currentPhase?.totalSpeed == 10)
+        #expect(race.declared.last?.optionalMFs == nil)
     }
 
     @Test func exhaustedTeamIgnoresLashes() throws {
@@ -266,6 +275,25 @@ private func attacked(_ race: Race, _ kind: AttackKind, _ target: AttackTarget =
         #expect(race.chariot(.blue).stats.team.horses.count == 3)
         #expect(race.attackOptions().isEmpty)
         #expect(race.check(.brake(1)) == .notEnoughEndurance)
+    }
+
+    @Test func blockedOnTheCutFreeTurnLosesItsMFsButNoEndurance() throws {
+        var blue = chariot(.blue, lane: 5, at: 9, speeds: [1, 4, 4, 5])
+        blue.stats.team.horses[0].damage = 1
+        let others = [chariot(.red, lane: 5, at: 10), chariot(.green, lane: 4, at: 9), chariot(.yellow, lane: 6, at: 9)]
+        var race = Race(track: oval, chariots: others + [blue], turn: 2)
+        for f in [Faction.red, .green, .yellow] { try race.submitTurnSpeed(0, for: f, by: "p") }
+        try race.submitTurnSpeed(10, for: .blue, by: "p")
+        var order = ScriptedDice(Array(repeating: 1, count: 20))
+        race.startTurnIfReady(dice: &order)
+        var none = ScriptedDice([])
+        while race.stage != .awaitingStart(.blue) { try race.beginMove(strain: false, dice: &none) }
+        let endurance = race.chariot(.blue).stats.team.endurance
+        var dice = ScriptedDice([2, 2, 2])
+        try race.beginMove(strain: false, dice: &dice)
+        #expect(race.events.contains(.stuck(.blue, enduranceLost: 0)))
+        #expect(race.chariot(.blue).stats.team.endurance == endurance)
+        #expect(!race.events.contains { if case .attacked = $0 { true } else { false } })
     }
 
     @Test func failedCutFreeLeavesNoMovement() throws {

@@ -69,6 +69,8 @@ public struct DeclaredSpeed: Codable, Sendable, Hashable {
     public var faction: Faction
     public var speed: Int
     public var square: SquareID
+    /// 9.4.1: the won-contest lash MFs the driver chose to take.
+    public var optionalMFs: Int?
 }
 
 public struct DragCheck: Codable, Sendable, Hashable {
@@ -606,6 +608,7 @@ public struct Race: Codable, Sendable {
         }
         if !chariots[i].stats.team.hasDeadHorse {
             phase.lashAdded = next.forcedBoost + (boost ? next.optionalBoost : 0)
+            if boost, next.optionalBoost > 0, declared.last?.faction == faction { declared[declared.count - 1].optionalMFs = next.optionalBoost }
         }
         phase.remaining = phase.totalSpeed
         stage = .moving(phase)
@@ -1128,12 +1131,14 @@ public struct Race: Codable, Sendable {
         if phase.remaining > 0 {
             guard legalActions().isEmpty else { return }
             let i = index(of: phase.faction)
-            let lost = max(chariots[i].stats.team.endurance, 0)
+            // Ruling (ttt, 2026-12-14): braking is barred on the cut-free turn (9.5.2), so the MFs it can't spend are just lost.
+            let lost = phase.cuttingFree ? 0 : max(chariots[i].stats.team.endurance, 0)
             events.append(.stuck(phase.faction, enduranceLost: lost))
             loseEndurance(i, lost)
             phase.remaining = 0
             stage = .moving(phase)
-            if let ahead = occupant(track.square(chariots[i].team).next, ignoring: phase.faction), chariot(ahead).status == .racing {
+            if !phase.cuttingFree, let ahead = occupant(track.square(chariots[i].team).next, ignoring: phase.faction),
+               chariot(ahead).status == .racing {
                 announceInvoluntary(Attack(attacker: ahead, defender: phase.faction, kind: .ram, target: .team,
                                            side: .outside, involuntary: true, fromAhead: true))
                 return
