@@ -277,6 +277,18 @@ class Audit:
             return safe, sq
         return None
 
+    def took_optional(self, c, speed, offer, checked):
+        """9.4.1: the won-contest MF is taken or not at the start of the phase, unlogged; a strain check shows which."""
+        without = self.strain_trigger(c, [c.team, c.car], speed, checked)
+        with_opt = self.strain_trigger(c, [c.team, c.car], speed + offer, checked)
+        if with_opt is None:
+            return False
+        nxt = self.ev[self.i + 1] if self.i + 1 < len(self.ev) else {}
+        b = nxt.get("cornerStrain")
+        if not b or b["_0"] != c.f:
+            return False
+        return without is None or b["points"] == speed + offer - with_opt[0]
+
     def expect_strain(self, c, sq, safe, speed, loss_so_far, cause_rule, evasion=0):
         points = speed - safe
         lost = max(points - loss_so_far, 0)
@@ -724,6 +736,9 @@ class Audit:
             self.finish(c, (p["cap"] if p["cap"] is not None else self.avail()) - p["used"])
             return
         speed = p["cap"] if p["cap"] is not None else self.avail()
+        if p["opt_offer"] and p["cap"] is None and self.took_optional(c, speed + p["evasion"], p["opt_offer"], p["checked"]):
+            p["optional"], p["opt_offer"] = p["opt_offer"], 0
+            speed = self.avail()
         trig = self.strain_trigger(c, [c.team, c.car], speed + p["evasion"], p["checked"])
         if trig:
             safe, sq = trig
