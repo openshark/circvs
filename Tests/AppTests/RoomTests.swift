@@ -38,8 +38,9 @@ extension Client {
 struct Empty: Encodable {}
 
 @Suite struct RoomTests {
-    private func withApp(_ test: (Application) async throws -> Void) async throws {
+    private func withApp(clock: (any TurnClock)? = nil, _ test: (Application) async throws -> Void) async throws {
         let app = try await Application.make(.testing)
+        if let clock { app.turnClock = clock }
         do {
             try await configure(app)
             try await test(app)
@@ -135,7 +136,8 @@ struct Empty: Encodable {}
     }
 
     @Test func timedOutDecisionsAreTakenForThePlayerWhoGoesAway() async throws {
-        try await withApp { app in
+        let clock = ManualClock()
+        try await withApp(clock: clock) { app in
             let ann = Client(app), bo = Client(app)
             let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 2, teams: .oneEach, turnTimer: 1)))
             let base = "api/rooms/\(room.code)"
@@ -152,12 +154,12 @@ struct Empty: Encodable {}
             #expect(ordered.stage.kind == "orders")
             #expect(try await ann.call(.GET, base)?.timerLeft ?? 0 > 0)
 
-            try await Task.sleep(for: .milliseconds(1300))
+            await clock.advance(by: 1.3)
             let late = try #require(try await ann.call(.GET, base))
             #expect(late.race?.stage.kind != "orders")
             #expect(late.members.first { $0.id == boID }?.timeouts == 1)
 
-            try await Task.sleep(for: .milliseconds(3500))
+            await clock.advance(by: 3.5)
             let away = try #require(try await ann.call(.GET, base))
             #expect(away.members.first { $0.id == boID }?.away == true)
             #expect(away.race?.auto.isEmpty == false, "auto-decided moves are marked so the owner's screen plays them")
@@ -166,10 +168,11 @@ struct Empty: Encodable {}
         }
     }
 
-    /// Every action gives a fresh timer: an undo or a plotted step restarts it, and a sleep left from an
+    /// Every action gives a fresh timer: an undo or a plotted step restarts it, and a wait left from an
     /// earlier start of the same decision does not cut the new one short.
     @Test func undoAndPlottingRestartTheTimer() async throws {
-        try await withApp { app in
+        let clock = ManualClock()
+        try await withApp(clock: clock) { app in
             let ann = Client(app), bo = Client(app)
             let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 2, undo: true, teams: .oneEach, turnTimer: 2)))
             let base = "api/rooms/\(room.code)"
@@ -190,21 +193,21 @@ struct Empty: Encodable {}
 
             try await owner.call(.POST, "\(base)/begin", BeginRequest(strain: false), as: RaceView.self)
             try await owner.call(.POST, "\(base)/commit", PathRequest(path: [.forward]), as: RaceView.self)
-            try await Task.sleep(for: .milliseconds(1200))
-            // Back to the decision the first timer ran on; that timer's sleep ends at 2s and must not count.
+            await clock.advance(by: 1.2)
+            // Back to the decision the first timer ran on; that timer's wait ends at 2s and must not count.
             try await owner.call(.POST, "\(base)/undo", Empty(), as: RaceView.self)
-            try await Task.sleep(for: .milliseconds(1300))
+            await clock.advance(by: 1.3)
             let undone = try #require(try await ann.call(.GET, base))
             #expect(moving(undone) && timeouts(undone) == nil)
 
             // Plotting a step is activity: the timer starts over.
             try await owner.call(.POST, "\(base)/preview", PathRequest(path: [.forward]), as: RaceView.self)
             #expect(try #require(try await ann.call(.GET, base)?.timerLeft) > 1.5)
-            try await Task.sleep(for: .milliseconds(1200))
+            await clock.advance(by: 1.2)
             let plotted = try #require(try await ann.call(.GET, base))
             #expect(moving(plotted) && timeouts(plotted) == nil)
 
-            try await Task.sleep(for: .milliseconds(1300))
+            await clock.advance(by: 1.3)
             let late = try #require(try await ann.call(.GET, base))
             #expect(!moving(late) && timeouts(late) == 1)
         }
@@ -212,9 +215,9 @@ struct Empty: Encodable {}
 
     /// "I'm back" starts the decision's timer afresh, without the old one firing early.
     @Test func comingBackGivesAFullTimer() async throws {
-        let ann = Member(id: "p1", name: "P1")
+        let ann = Member(id: "p1", name: "P1"), clock = ManualClock()
         let room = Room(code: "BACK01", track: Tracks.oval, host: ann, seats: 2,
-                        rules: RaceRules(teams: .oneEach, turnTimer: 2), seed: 1, store: nil)
+                        rules: RaceRules(teams: .oneEach, turnTimer: 2), seed: 1, store: nil, clock: clock)
         try await room.join(Member(id: "p2", name: "P2"))
         try await room.start(by: "p1")
         let prep = Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1)
@@ -222,9 +225,9 @@ struct Empty: Encodable {}
             try await room.prepare(prep, for: e.faction, by: e.owner)
         }
         #expect(await room.view(for: "p1", since: nil).race?.stage.kind == "orders")
-        try await Task.sleep(for: .milliseconds(1200))
+        await clock.advance(by: 1.2)
         try await room.back("p1")
-        try await Task.sleep(for: .milliseconds(1300))
+        await clock.advance(by: 1.3)
         let view = await room.view(for: "p1", since: nil)
         #expect(view.race?.stage.kind == "orders")
         #expect(view.members.allSatisfy { $0.timeouts == nil })
