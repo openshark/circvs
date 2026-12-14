@@ -167,6 +167,7 @@ struct RoomView: Content {
     var setup: SetupView?
     var race: RaceView?
     var rematch: String?
+    var book: BookView?
 }
 
 /// One online race from lobby to finish. All rules decisions stay in the engine; the room
@@ -201,6 +202,7 @@ actor Room {
         var schema = SnapshotFormat.current
         var stablePicks: [PlayerID: [StablePick]]?
         var stableFactions: [Faction: UUID]?
+        var book: Book?
     }
 
     struct StablePick: Codable, Sendable, Hashable {
@@ -225,6 +227,8 @@ actor Room {
     private var stablePicks: [PlayerID: [StablePick]] = [:]
     /// Set at the start: the stable chariot each faction races.
     private(set) var stableFactions: [Faction: UUID] = [:]
+    /// Season races only (26).
+    private var book: Book?
     let created: Date
     private var listeners: [UUID: @Sendable (Int) -> Void] = [:]
     private let store: RaceStore?
@@ -266,13 +270,15 @@ actor Room {
         rematch = saved.rematch
         stablePicks = saved.stablePicks ?? [:]
         stableFactions = saved.stableFactions ?? [:]
+        book = saved.book
         self.store = store
     }
 
     private var snapshot: Snapshot {
         Snapshot(code: code, trackID: track.id, host: host, seats: seats, members: members, phase: phase, dice: dice,
                  version: version, created: created, rules: rules, rematch: rematch, updated: updated,
-                 stablePicks: stablePicks.isEmpty ? nil : stablePicks, stableFactions: stableFactions.isEmpty ? nil : stableFactions)
+                 stablePicks: stablePicks.isEmpty ? nil : stablePicks, stableFactions: stableFactions.isEmpty ? nil : stableFactions,
+                 book: book)
     }
 
     var status: Status {
@@ -303,7 +309,8 @@ actor Room {
         }
         return RaceSummary(code: code, host: members.first { $0.id == host }?.name ?? "", track: track.name, seats: seats,
                            players: members.map(\.name), entrants: members.map(\.entrant), status: status, turn: turn,
-                           created: created, winner: winner, winnerEntrant: winnerEntrant, rules: rules, results: results)
+                           created: created, winner: winner, winnerEntrant: winnerEntrant, rules: rules, results: results,
+                           bets: results == nil ? nil : book?.bets)
     }
 
     func isMember(_ player: PlayerID) -> Bool {
@@ -327,6 +334,7 @@ actor Room {
     }
 
     private func changed() {
+        if case .racing(let race) = phase { book?.follow(race) }
         scheduleTimer()
         version += 1
         updated = Date()
@@ -444,7 +452,9 @@ actor Room {
 
     /// The decision the timer runs on, and the people it waits for. A new step in a move restarts it (11.6).
     private func timedDecision() -> (key: String, players: Set<PlayerID>)? {
-        guard case .racing(let race) = phase, let (faction, decision) = race.nextDecision else { return nil }
+        guard case .racing(let race) = phase else { return nil }
+        if book?.window == .pre, let waiting = book?.waitingFor(racers: racers(race)), !waiting.isEmpty { return ("bets", waiting) }
+        guard let (faction, decision) = race.nextDecision else { return nil }
         let people = Set(members.filter { $0.bot == nil && $0.away != true }.map(\.id))
         switch decision {
         case .defend where rules.byTheBook:
@@ -461,8 +471,10 @@ actor Room {
     }
 
     private func scheduleTimer() {
-        guard let seconds = rules.turnTimer, seconds > 0, let (key, _) = timedDecision() else { timer = nil; return }
+        guard let turn = rules.turnTimer, turn > 0, let (key, _) = timedDecision() else { timer = nil; return }
         if timer?.key == key { return }
+        // Ruling: betting gets longer than one decision.
+        let seconds = key == "bets" ? max(turn * Book.timerTurns, 60) : turn
         let id = UUID()
         timer = (key, id, Date().addingTimeInterval(Double(seconds)))
         Task { [weak self] in
@@ -483,8 +495,15 @@ actor Room {
     }
 
     private func expire(_ id: UUID) {
-        guard timer?.id == id, case .racing(var race) = phase, let (_, players) = timedDecision() else { return }
+        guard timer?.id == id, case .racing(var race) = phase, let (key, players) = timedDecision() else { return }
         timer = nil
+        if key == "bets" {
+            defaultBets(players, race)
+            closeSealedBets(&race)
+            phase = .racing(race)
+            changed()
+            return
+        }
         let late = members.filter { players.contains($0.id) }
         for m in late {
             let i = members.firstIndex(of: m)!
@@ -527,6 +546,7 @@ actor Room {
         setup.revealIfComplete(dice: &dice)
         guard setup.phase == .ready else { phase = .setup(setup); return }
         var race = race(from: setup)
+        if book != nil { openBets(race) }
         playBots(&race)
         phase = .racing(race)
     }
@@ -541,7 +561,7 @@ actor Room {
             m.bot.map { (m.id, $0.driver) } ?? (m.away == true ? (m.id, timeoutDriver(m)) : nil)
         })
         let bots = Dictionary(uniqueKeysWithValues: race.chariots.compactMap { c in drivers[c.owner].map { (c.faction, $0) } })
-        guard !bots.isEmpty else { return }
+        guard !bots.isEmpty, book?.window != .pre else { return }
         do {
             if try race.play(bots: bots, dice: &dice) { undoable = [] }
         } catch {
@@ -618,6 +638,66 @@ actor Room {
         changed()
     }
 
+    // MARK: Betting
+
+    /// Season races: who may bet, with their purses. Before the start.
+    func openBook(_ bettors: [Book.Bettor]) throws {
+        guard case .lobby = phase else { throw Abort(.conflict, reason: "This race has already started") }
+        book = Book(bettors: bettors)
+        changed()
+    }
+
+    private func racers(_ race: Race) -> Set<PlayerID> {
+        Set(race.chariots.map(\.owner).filter { UUID(uuidString: $0) != nil })
+    }
+
+    private var racers: Set<PlayerID> {
+        guard case .racing(let race) = phase else { return [] }
+        return racers(race)
+    }
+
+    /// 26.2: the field is known; bots stake on their own chariots at once.
+    private func openBets(_ race: Race) {
+        book?.window = .pre
+        for c in race.chariots where UUID(uuidString: c.owner) == nil {
+            let slip = BetSlip(selections: [c.faction], stake: Book.botStake)
+            let placed = PlacedBet(id: UUID(), bettor: c.owner, market: slip.market, selections: slip.selections, stake: slip.stake, timing: .pre)
+            book?.sealed[c.owner, default: []].append(placed)
+        }
+        if book?.waitingFor(racers: racers(race)).isEmpty == true { book?.reveal() }
+    }
+
+    private func defaultBets(_ late: Set<PlayerID>, _ race: Race) {
+        guard var book else { return }
+        for id in late {
+            let own = race.chariots.filter { $0.owner == id }.map(\.faction)
+            let cost = own.count * Book.defaultStake
+            guard let purse = book.bettor(id)?.purse, cost <= purse else { book.sealed[id] = []; continue }
+            book.sealed[id] = own.map { PlacedBet(id: UUID(), bettor: id, market: WinMarket.id, selections: [$0], stake: Book.defaultStake, timing: .pre) }
+        }
+        self.book = book
+    }
+
+    private func closeSealedBets(_ race: inout Race) {
+        guard book?.window == .pre, book?.waitingFor(racers: racers(race)).isEmpty == true else { return }
+        book?.reveal()
+        playBots(&race)
+    }
+
+    func bet(_ slips: [BetSlip], by player: PlayerID) throws -> RoomView {
+        guard case .racing(var race) = phase, var book else { throw Abort(.conflict, reason: "Betting is closed") }
+        guard book.bettor(player) != nil else { throw Abort(.forbidden, reason: "Only the season's players bet") }
+        let own = Set(race.chariots.filter { $0.owner == player }.map(\.faction))
+        let field = Set(race.chariots.map(\.faction))
+        try book.check(slips, by: player, own: book.bettor(player)!.bettorOnly ? [] : own, field: field)
+        _ = book.place(slips, by: player)
+        self.book = book
+        closeSealedBets(&race)
+        phase = .racing(race)
+        changed()
+        return view(for: player, since: nil)
+    }
+
     // MARK: Racing
 
     private func race(from setup: RaceSetup) -> Race {
@@ -629,6 +709,7 @@ actor Room {
 
     private func race() throws -> Race {
         guard case .racing(let race) = phase else { throw Abort(.conflict, reason: "The race has not started") }
+        guard book?.window != .pre else { throw Abort(.conflict, reason: "Bets first (26.2)") }
         return race
     }
 
@@ -821,6 +902,11 @@ actor Room {
             view.phase = .racing
             view.race = RaceView(race, since: since)
             view.race?.canUndo = !undoable.isEmpty
+        }
+        if let book {
+            var standings: [Faction]?
+            if case .racing(let race) = phase, case .over = race.stage { standings = race.standings }
+            view.book = BookView(book, for: player, racers: racers, standings: standings)
         }
         return view
     }

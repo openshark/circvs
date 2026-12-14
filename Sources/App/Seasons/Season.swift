@@ -35,13 +35,16 @@ final class SeasonEntrant: Model, @unchecked Sendable {
     @ID(key: .id) var id: UUID?
     @Field(key: "season_id") var season: UUID
     @Field(key: "player_id") var player: UUID
+    /// 26.5: bets with a purse but races no chariots.
+    @Field(key: "bettor") var bettor: Bool
     @Timestamp(key: "joined_at", on: .create) var joinedAt: Date?
 
     init() {}
 
-    init(season: UUID, player: UUID) {
+    init(season: UUID, player: UUID, bettor: Bool = false) {
         self.season = season
         self.player = player
+        self.bettor = bettor
     }
 }
 
@@ -97,11 +100,26 @@ struct CreateSeasons: AsyncMigration {
     }
 }
 
+struct AddSeasonBettors: AsyncMigration {
+    func prepare(on db: Database) async throws {
+        try await db.schema(SeasonEntrant.schema).field("bettor", .bool, .required, .sql(.default(false))).update()
+    }
+
+    func revert(on db: Database) async throws {
+        try await db.schema(SeasonEntrant.schema).deleteField("bettor").update()
+    }
+}
+
+struct JoinSeasonRequest: Content {
+    var bettor: Bool?
+}
+
 struct SeasonView: Content, Equatable {
     struct Standing: Content, Equatable {
         var player: UUID
         var name: String
         var stable: String
+        var bettor: Bool
         var coins: Int
         /// Chariots fit to race now.
         var ready: Int
@@ -169,14 +187,19 @@ enum Seasons {
         return season
     }
 
-    /// Entrants join before the first race, each with a fresh stable and purse for this season (20.1).
-    static func join(_ season: Season, _ player: Player, on db: any Database) async throws {
+    /// Entrants join before the first race, each with a fresh stable and purse for this season (20.1);
+    /// a bettor gets the purse alone (26.5).
+    static func join(_ season: Season, _ player: Player, bettor: Bool = false, on db: any Database) async throws {
         let id = try player.requireID(), seasonID = try season.requireID()
         guard try await SeasonEntrant.query(on: db).filter(\.$season == seasonID).filter(\.$player == id).count() == 0 else { return }
         guard season.status == .forming else { throw Abort(.conflict, reason: "This season has already started") }
         try await db.transaction { db in
-            try await SeasonEntrant(season: seasonID, player: id).create(on: db)
-            _ = try await Stables.create(for: player, season: seasonID, CreateStableRequest(), on: db)
+            try await SeasonEntrant(season: seasonID, player: id, bettor: bettor).create(on: db)
+            if bettor {
+                try await Ledger.post(.starting, Stable.startingCoins, to: id, season: seasonID, reference: "bettor", on: db)
+            } else {
+                _ = try await Stables.create(for: player, season: seasonID, CreateStableRequest(), on: db)
+            }
         }
     }
 
@@ -211,7 +234,7 @@ enum Seasons {
             let ready: Int = stable?.entries.filter { !$0.outOfAction }.count ?? 0
             let points: Int = places.map { placePoints[$0] ?? 0 }.reduce(0, +)
             standings.append(SeasonView.Standing(
-                player: entrant.player, name: names[entrant.player] ?? "?", stable: stable?.name ?? "", coins: coins,
+                player: entrant.player, name: names[entrant.player] ?? "?", stable: stable?.name ?? "", bettor: entrant.bettor, coins: coins,
                 ready: ready, starts: mine.count, wins: places.filter { $0 == 1 }.count,
                 placed: places.filter { (2...4).contains($0) }.count, points: points))
         }
@@ -247,16 +270,25 @@ enum Seasons {
         let room = try await registry.create(track: Tracks.oval, host: host.member, seats: 8, rules: rules)
         let entrants = try await SeasonEntrant.query(on: db).filter(\.$season == seasonID).sort(\.$joinedAt).all()
         let players = try await Player.query(on: db).filter(\.$id ~~ entrants.map(\.player)).all()
+        let bettorsOnly = Set(entrants.filter(\.bettor).map(\.player))
+        var bettors: [Book.Bettor] = []
         for player in players {
             let id = try player.requireID()
-            let picks = try await Stables.fittest(1, of: id, season: seasonID, on: db)
-            // No chariot fit to race, or busy in another race: this one is sat out (20.2.1).
-            if id != hostID {
-                guard !picks.isEmpty else { continue }
-                do { try await registry.join(room, player.member) } catch { continue }
+            let purse = try await Ledger.balance(of: id, season: seasonID, on: db)
+            var seated = false
+            if !bettorsOnly.contains(id) {
+                let picks = try await Stables.fittest(1, of: id, season: seasonID, on: db)
+                // No chariot fit to race, or busy in another race: this one is sat out (20.2.1), betting only.
+                if id == hostID {
+                    seated = true
+                } else if !picks.isEmpty, (try? await registry.join(room, player.member)) != nil {
+                    seated = true
+                }
+                if seated { try await room.enter(picks, by: id.uuidString) }
             }
-            try await room.enter(picks, by: id.uuidString)
+            bettors.append(.init(id: id.uuidString, name: player.name, purse: purse, bettorOnly: !seated))
         }
+        try await room.openBook(bettors)
         try await SeasonRace(season: seasonID, number: view.schedule.count + 1, race: room.code).create(on: db)
         if season.status == .forming {
             season.status = .running
@@ -303,7 +335,8 @@ func seasonRoutes(_ app: Application, registry: RoomRegistry) {
     }
     one.post("join") { req -> SeasonView in
         let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
-        try await Seasons.join(season, try req.player, on: req.db)
+        let bettor = (try? req.content.decode(JoinSeasonRequest.self))?.bettor ?? false
+        try await Seasons.join(season, try req.player, bettor: bettor, on: req.db)
         return try await Seasons.view(season, for: try req.player.requireID(), on: req.db)
     }
     one.post("next") { req -> RoomView in

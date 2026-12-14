@@ -39,6 +39,8 @@ public func configure(_ app: Application) async throws {
     app.migrations.add(CreateSeasons())
     app.migrations.add(ScopeStablesBySeason())
     app.migrations.add(CreateCoinLedger())
+    app.migrations.add(CreateBets())
+    app.migrations.add(AddSeasonBettors())
     if let clientID = Environment.get("GOOGLE_CLIENT_ID") { app.googleSignIn = GoogleSignIn(clientID: clientID) }
     try await app.autoMigrate()
 

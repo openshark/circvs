@@ -861,3 +861,27 @@ body.motion-low #panel .countdown .bar i { transition: none; }
 #panel #new-season label { display: block; margin: 0.4rem 0; }
 #panel .home-grid.season { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 @media (max-width: 700px) { #panel .home-grid.season { grid-template-columns: 1fr; } }
+#panel .book form { display: block; }
+#panel .book input[type="number"] { width: 5.5rem; }
+#panel .book .season-table td { vertical-align: middle; }
+#panel .book-summary { margin-bottom: 0.5rem; }
+#panel .book-summary > summary { cursor: pointer; font-weight: 600; }
+/* Tote board: a trackside totalisator, lamp digits on a dark board. */
+.tote { background: #0b0c0e; border: 3px solid #3a3d44; border-radius: 6px; padding: 0.6rem; font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  color: var(--label); text-transform: uppercase; letter-spacing: 0.06em; box-shadow: inset 0 0 18px rgb(0 0 0 / 0.8); }
+.tote-head { display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--muted); border-bottom: 1px solid #2a2d33; padding-bottom: 0.3rem; }
+.tote-status { margin: 0.4rem 0; font-size: 0.85rem; color: var(--text); }
+.tote-status.open { color: #7ee07e; }
+.tote-rows { width: 100%; border-collapse: collapse; }
+.tote-rows th { font-size: 0.7rem; color: var(--muted); font-weight: normal; text-align: left; padding: 0.2rem 0.3rem; }
+.tote-rows td { padding: 0.3rem; border-top: 1px solid #1c1e22; font-size: 1rem; text-shadow: 0 0 6px rgb(242 193 78 / 0.55); white-space: nowrap; }
+.tote-rows .num { text-align: right; font-variant-numeric: tabular-nums; }
+.tote-rows .prog { color: var(--text); width: 2ch; }
+.tote-rows .odds { font-size: 1.25rem; }
+.tote-rows .owner { display: block; font-size: 0.65rem; color: var(--muted); text-shadow: none; letter-spacing: 0.02em; text-transform: none; }
+.tote-rows tr.won td { background: rgb(242 193 78 / 0.14); }
+.tote-rows .swatch { vertical-align: -0.15em; }
+.tote-total { display: flex; justify-content: space-between; align-items: baseline; border-top: 2px solid #3a3d44; margin-top: 0.3rem; padding-top: 0.4rem; }
+.tote-total b { font-size: 1.4rem; text-shadow: 0 0 8px rgb(242 193 78 / 0.6); font-variant-numeric: tabular-nums; }
+.tote-result { margin-top: 0.4rem; color: #7ee07e; font-size: 0.85rem; text-transform: none; }
+@media (max-width: 480px) { .tote-rows td { font-size: 0.85rem; } .tote-rows .odds { font-size: 1rem; } }

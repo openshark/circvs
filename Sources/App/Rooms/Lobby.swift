@@ -129,6 +129,7 @@ struct RaceSummary: Content, Equatable {
     var rules: RaceRules
     /// Set once the race is finished.
     var results: [Placing]? = nil
+    var bets: [PlacedBet]? = nil
 }
 
 struct Placing: Content, Equatable {
@@ -254,6 +255,8 @@ struct RaceDirectory: Sendable {
             }
             try await RaceResult.query(on: db).filter(\.$race == summary.code).delete()
             for placing in results { try await RaceResult(race: summary.code, placing: placing).create(on: db) }
+            let standings = results.filter { $0.place != nil }.sorted { $0.place! < $1.place! }.map(\.faction)
+            try await Bookmaker.record(summary.bets ?? [], race: summary.code, season: summary.rules.season, standings: standings, on: db)
         }
     }
 }
