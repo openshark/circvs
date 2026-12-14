@@ -1,4 +1,4 @@
-"""Rulebook data for the auditor, transcribed from the rules text (Basic Game 3-10, Advanced Game 12-17).
+"""Rulebook data for the auditor, transcribed from the rules text (Basic Game 3-10, Advanced Game 12-17, optional rules 27).
 
 Interpretations the text leaves open come from docs/rulings.md and docs/player-notes.md and
 are marked "ruling" where used.
@@ -142,6 +142,30 @@ RULES = {
     "17.2": ("Driver on foot movement", True, "one square per two unmarked hits, no diagonals"),
     "17.3": ("Jumping the wall", True, "even die on a wall square, one roll per square along the wall"),
     "17.4": ("Running down a driver on foot", True, "the driver dies; a chariot loses a die of MFs"),
+    "27.1": ("A more detailed specification", True, "32 points off the Specification Chart, built as bought, nothing rolled"),
+    "27.1 a": ("Horse order", True, "horse four no faster than one, two no faster than four, three no faster than two"),
+    "27.1 b": ("Long whip", True, "lash at the driver moved two columns right"),
+    "27.1 c": ("Scythe blades", True, "+2/+4 to side-ram damage from the facing wheel; lopsided: strain +2, wheel rolls -1"),
+    "27.2": ("Special weapons", True, "only bought when the host allows them"),
+    "27.2 thrownOut": ("Weapon result: thrownOut", True, "seen at least once"),
+    "27.2 swerveInto": ("Weapon result: swerveInto", True, "seen at least once"),
+    "27.2 eyeWound": ("Weapon result: eyeWound", True, "seen at least once"),
+    "27.2 sideslip": ("Weapon result: sideslip", True, "seen at least once"),
+    "27.2 blinded": ("Weapon result: blinded", True, "seen at least once"),
+    "27.2 blowback": ("Weapon result: blowback", True, "seen at least once"),
+    "27.2 killed": ("Weapon result: killed", True, "seen at least once"),
+    "27.2 majorWound": ("Weapon result: majorWound", True, "seen at least once"),
+    "27.2 minorWound": ("Weapon result: minorWound", True, "seen at least once"),
+    "27.2 horseWound": ("Weapon result: horseWound", True, "seen at least once"),
+    "27.2 majorHorseWound": ("Weapon result: majorHorseWound", True, "seen at least once"),
+    "27.2 horseKilled": ("Weapon result: horseKilled", True, "seen at least once"),
+    "27.3": ("Horse carcasses", True, "left where a dead horse is cut free; jumped as a wreck at -1"),
+    "27.4": ("Critical horse hits", True, "two dice after a ram on the team: 9-11 more hits, 12 kills"),
+    "27.5": ("First turn acceleration", True, "two dice less the driver modifier off turn 1's Turn Speed"),
+    "27.6": ("Voluntary straining", True, "only with an S written with the Turn Speed; ruling: it then strains"),
+    "27.7": ("Weather", True, "initial roll, rain rechecks on even turns, lap rechecks after an initial 2"),
+    "27.8": ("Rain", True, "team speed -1, wet strain modifiers, skids on lane changes"),
+    "27.9": ("Mud", True, "after three corners of rain: speed -2, safe speed -3, a third of the drag hits"),
 }
 
 # 3.6.1: index die + modifier, 1..8.

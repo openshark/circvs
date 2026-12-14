@@ -71,6 +71,8 @@ public struct DeclaredSpeed: Codable, Sendable, Hashable {
     public var square: SquareID
     /// 9.4.1: the won-contest lash MFs the driver chose to take.
     public var optionalMFs: Int?
+    /// 27.6: the S written with the Turn Speed.
+    public var strainOrder: Bool?
 }
 
 public struct DragCheck: Codable, Sendable, Hashable {
@@ -562,7 +564,8 @@ public struct Race: Codable, Sendable {
         // 27.6: the S written with the Turn Speed decides; the button at the start of the move doesn't.
         let strain = !blind && (has(.voluntaryStraining) ? strainOrders.contains(faction) && !cutting && canStrain(faction) : strain)
         if strain, cutting || !canStrain(faction) { throw Failure.cannotStrain }
-        declared.append(DeclaredSpeed(at: events.count, turn: turn, faction: faction, speed: orders[faction]!, square: chariots[i].team))
+        declared.append(DeclaredSpeed(at: events.count, turn: turn, faction: faction, speed: orders[faction]!, square: chariots[i].team,
+                                      strainOrder: has(.voluntaryStraining) ? strainOrders.contains(faction) : nil))
         // 9.5.1, 9.4.3: injuries since the order was written cap it.
         let written = min(orders[faction]!, chariots[i].stats.maximumTurnSpeed)
         var phase = MovementPhase(faction: faction, turnSpeed: written, remaining: 0, path: [chariots[i].team])

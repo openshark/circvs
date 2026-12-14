@@ -56,10 +56,16 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
                      spec: Spec(horses: [6, 5, 5, 6], driver: 1, hits: 8, whip: .none, leftWheel: 8, rightWheel: 8, endurance: 20), wheelCaution: 4)
         case .brawler:
             StyleBot(build: Preparation(driver: 0, car: .heavy, teamSpeed: 2, endurance: 0), lane: nil, whip: .always, attacks: .any, risk: 0,
-                     spec: Spec(horses: [7, 5, 5, 6], driver: 1, hits: 6, whip: .none, leftWheel: 8, rightWheel: 8, endurance: 20), wheelCaution: 4)
+                     spec: Spec(horses: [7, 5, 5, 6], driver: 1, hits: 6, whip: .none, leftWheel: 8, rightWheel: 8, endurance: 20), wheelCaution: 4,
+                     armedSpec: .armed(Spec(horses: [6, 4, 4, 5], driver: 0, hits: 4, whip: .none, leftWheel: 6, rightWheel: 6, endurance: 20,
+                                            rightBlades: .long), spear: true))
         case .veteran:
-            StyleBot(build: Preparation(driver: 2, car: .light, teamSpeed: 1, endurance: 1), lane: nil, whip: .always, attacks: .tactical, risk: 2, wheelCaution: 4)
-        case .daredevil: StyleBot(build: Preparation(driver: 1, car: .light, teamSpeed: 1, endurance: 2), lane: nil, whip: .always, risk: 3, cutsInside: true)
+            StyleBot(build: Preparation(driver: 2, car: .light, teamSpeed: 1, endurance: 1), lane: nil, whip: .always, attacks: .tactical, risk: 2, wheelCaution: 4,
+                     armedSpec: Spec(horses: [6, 5, 4, 5], driver: 1, hits: 4, whip: .long, leftWheel: 8, rightWheel: 8, endurance: 20))
+        case .daredevil:
+            StyleBot(build: Preparation(driver: 1, car: .light, teamSpeed: 1, endurance: 2), lane: nil, whip: .always, risk: 3, cutsInside: true,
+                     armedSpec: .armed(Spec(horses: [6, 5, 4, 5], driver: 1, hits: 4, whip: .regular, leftWheel: 8, rightWheel: 6, endurance: 20),
+                                       dust: true, knife: true))
         case .holding: StyleBot(build: .walkAway, lane: nil, speed: .hold)
         case .coasting: StyleBot(build: .walkAway, lane: nil, speed: .coast)
         case .book: StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .hold, contest: false)
@@ -126,6 +132,8 @@ public struct StyleBot: BotDriver {
 
     /// Wheel damage at which it stays under 14 MFs, the speed that calls for a wheel check (7.4.1); nil never.
     var wheelCaution: Int?
+    /// The 27.1 build when special weapons are allowed too; it carries the blades, long whip and weapons.
+    var armedSpec: Spec?
 
     /// Below this endurance, whipping and corner risk stop: 8.4.1 flips an exhausted team in any corner over safe speed.
     static let reserve = 8
@@ -145,7 +153,8 @@ public struct StyleBot: BotDriver {
     }
 
     public func prepare(_ setup: RaceSetup, for faction: Faction) -> Preparation {
-        setup.detailed == true ? Preparation(detail: spec) : build
+        guard setup.detailed == true else { return build }
+        return Preparation(detail: setup.weapons == true ? armedSpec ?? spec : spec)
     }
 
     public func turnSpeed(_ race: Race, for faction: Faction) -> (speed: Int, strain: Bool) {
@@ -186,6 +195,7 @@ public struct StyleBot: BotDriver {
     }
 
     public func move(_ race: Race, for faction: Faction) -> BotMove {
+        if let weapon = pickWeapon(race) { return weapon }
         if let attack = pickAttack(race, faction) { return attack }
         let c = race.chariot(faction)
         let here = race.track.square(c.team).lane
@@ -209,6 +219,15 @@ public struct StyleBot: BotDriver {
         guard let risk = risk(race, faction) else { return .steps(legal) }
         let calm = legal.filter { race.strainPoints($0) <= risk }
         return .steps(calm + legal.filter { !calm.contains($0) })
+    }
+
+    /// Bought weapons go at the driver: a spear whenever it reaches, dust and the knife (from two squares) once.
+    /// The small knife is kept for cutting free.
+    func pickWeapon(_ race: Race) -> BotMove? {
+        let remaining = race.currentPhase?.remaining ?? 0
+        let o = race.weaponOptions().filter { $0.target == .car && $0.weapon != .smallKnife && remaining > $0.weapon.cost }
+            .first { $0.weapon != .knife || ($0.range ?? 99) <= 2 }
+        return o.map { .weapon($0.weapon, defender: $0.defender, target: $0.target) }
     }
 
     func pickAttack(_ race: Race, _ faction: Faction) -> BotMove? {

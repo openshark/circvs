@@ -49,14 +49,17 @@ class AdvancedMixin:
 
     def adv_flipped(self, c, cause):
         """12.1, 15.1, 16.1: the car wrecks, the team runs on dragging the driver."""
-        self.falling[c.f] = c.car
+        # Ruling 27.2: a driver thrown out or slain leaves the car with the team, so no wreck falls.
+        if cause not in ("thrownOut", "slain"):
+            self.falling[c.f] = c.car
         driver_alive = c.hits_taken < c.hits
         if c.dead_horse():
             # Ruling: a team held by a dead horse leaves the race where it flipped.
             c.status = "flipped"
             return
         c.status = "runaway"
-        c.dragged = driver_alive and cause not in ("thrownOut", "slain")
+        # Ruling: a slain driver is cut loose at once; one thrown out is dragged.
+        c.dragged = driver_alive and cause != "slain"
         c.flip_path = [c.car]
         c.flip_turn = self.turn
         if self.phase and self.phase["f"] == c.f:
@@ -111,7 +114,7 @@ class AdvancedMixin:
             self.ok("14.3", len(fa) == 1 and e["points"] == pts, "%s jump wheel damage %s die %s" % (c.f, e, fa))
             w = "left" if e["left"] else "right"
             c.wheels[w] += e["points"]
-            if c.wheels[w] >= 10:
+            if c.wheels[w] >= c.boxes[w]:
                 self.expect("flipped", c.f, "9.5.6", lambda x: x["_1"] == "wheel")
         for _ in range(2):
             self.expect("wheelDamaged", c.f, "14.3", wd, required=False)
@@ -122,6 +125,8 @@ class AdvancedMixin:
         path = p.get("path", []) if p and p["f"] == c.f else []
         jumped = p.setdefault("jumped", set()) if p and p["f"] == c.f else set()
         # The last wreck the team left this phase, even sideways, not yet jumped.
+        # 27.3: a carcass never trips the chariot that cut it loose (ruling).
+        jumped |= {s for s, f in self.carcass_of.items() if f == c.f}
         hit = next((s for s in reversed(path) if s in self.wrecks and s not in jumped), None)
         hit = hit or next((s for s in (c.team, c.car) if s in self.wrecks), None)
         jumped.add(hit)
@@ -170,7 +175,8 @@ class AdvancedMixin:
         """16.3."""
         c = self.c[b["_0"]]
         fa = self.faces(0)
-        self.ok("16.3", c.dragged and len(fa) == 1 and b["roll"] == fa[0] and b["hits"] == math.ceil(fa[0] / 2),
+        # 27.9.5: a third in mud.
+        self.ok("16.3", c.dragged and len(fa) == 1 and b["roll"] == fa[0] and b["hits"] == self.mud_hits(fa[0]),
                 "%s dragged %s die %s, dragging %s" % (c.f, b, fa, c.dragged))
         p = self.phase
         if p and p["f"] == c.f:
@@ -238,7 +244,7 @@ class AdvancedMixin:
         if d is None:
             return
         path = b["path"]
-        reach = math.ceil((c.hits - c.hits_taken) / 2)
+        reach = self.foot_reach(c.hits - c.hits_taken)
         steps = [d["sq"]] + path
         self.ok("17.2", len(path) <= reach and all(self.adjacent(x, y) for x, y in zip(steps, steps[1:])),
                 "%s ran %s from %s with reach %d" % (f, path, d["sq"], reach))
