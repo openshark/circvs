@@ -299,6 +299,12 @@ enum Stables {
 
     static func afterRace(_ chariot: Chariot, fate: ChariotOutcome.Fate) -> (chariot: Chariot, driverKilled: Bool, carLost: Bool) {
         var chariot = chariot
+        // 24.4.3: drugged horses recover, even a collapsed one; a bribe lasts the race.
+        for h in chariot.team.horses.indices {
+            chariot.team.horses[h].damage -= chariot.team.horses[h].drugged ?? 0
+            chariot.team.horses[h].drugged = nil
+        }
+        chariot.team.bribed = nil
         // 22.3: a car still running is fully repaired; a wrecked one is lost.
         let lost = [.flipped, .wrecked, .driverKilled].contains(fate)
         if !lost {

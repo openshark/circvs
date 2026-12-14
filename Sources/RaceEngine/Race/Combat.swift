@@ -65,7 +65,8 @@ extension Race {
         else { return [] }
         let kinds: [AttackKind] = a.stats.driver.hasWhip ? [.lash, .ram] : [.ram]
         var options: [AttackOption] = []
-        for d in onTrack where d.faction != a.faction && d.status == .runaway {
+        let bribed = Set(a.wontAttack ?? [])
+        for d in onTrack where d.faction != a.faction && d.status == .runaway && !bribed.contains(d.faction) {
             // 16.5: the only attack a team makes, from the dragged driver's own square.
             if d.dragging == true, track.cell(a.team) == track.cell(d.car) {
                 options.append(AttackOption(defender: d.faction, target: .car, side: .outside, kinds: [.ram]))
@@ -76,7 +77,7 @@ extension Race {
             let side: Track.Side = track.square(a.car).lane < track.square(d.team).lane ? .inside : .outside
             options.append(AttackOption(defender: d.faction, target: .team, side: side, kinds: kinds))
         }
-        for d in racing where d.faction != a.faction {
+        for d in racing where d.faction != a.faction && !bribed.contains(d.faction) {
             for (target, square) in [(AttackTarget.team, d.team), (.car, d.car)] {
                 let relation = track.relation(of: a.car, to: square)
                 guard relation == .parallel || relation == .partiallyAhead else { continue }
@@ -109,6 +110,7 @@ extension Race {
         phase.pendingAttack = attack
         stage = .moving(phase)
         events.append(.attacked(attack))
+        breakBribe(attacker: a.faction, defender: defender)
     }
 
     /// 9.6: a forced move into another chariot becomes a ram attack.

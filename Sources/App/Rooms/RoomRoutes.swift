@@ -24,6 +24,8 @@ struct BotRequest: Content {
 
 struct BetsRequest: Content {
     var bets: [BetSlip]
+    /// 24, 25: written with the pre-race bets.
+    var plot: Plot? = nil
 }
 
 struct HandOverRequest: Content {
@@ -123,7 +125,8 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     room.post("bets") { req in
         _ = try await req.account
         return try await handle(req) { room, me in
-            try await room.bet(try req.content.decode(BetsRequest.self).bets, by: me)
+            let body = try req.content.decode(BetsRequest.self)
+            return try await room.bet(body.bets, plot: body.plot, by: me)
         }
     }
     room.post("sidebets") { req in
@@ -138,6 +141,10 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
             guard let id = req.parameters.get("bet", as: UUID.self) else { throw Abort(.badRequest) }
             return try await handle(req) { room, me in try await room.sideBet(id, action, by: me) }
         }
+    }
+    room.post("bribe") { req in
+        _ = try await req.account
+        return try await handle(req) { room, me in try await room.revealBribe(by: me) }
     }
     room.post("leave") { req in
         try await handle(req) { room, me in

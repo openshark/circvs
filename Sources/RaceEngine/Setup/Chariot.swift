@@ -98,6 +98,8 @@ public struct Horse: Codable, Sendable, Hashable {
     /// Also the horse's number of damage boxes (3.5).
     public var speed: Int
     public var damage = 0
+    /// 24.4.3: drug injury, part of `damage`, gone after the race.
+    public var drugged: Int?
 
     public init(speed: Int) {
         self.speed = speed
@@ -118,6 +120,8 @@ public struct Team: Codable, Sendable, Hashable {
     public var horsesLost = 0
     /// 27.8, 27.9: speed lost to rain or mud.
     public var weather: Int?
+    /// 24.3.2.2: speed a bribed driver gives up.
+    public var bribed: Int?
 
     public init(speeds: [Int], endurance: Int) {
         horses = speeds.map(Horse.init)
@@ -125,7 +129,7 @@ public struct Team: Codable, Sendable, Hashable {
         self.endurance = endurance
     }
 
-    public var speed: Int { max(horses.reduce(0) { $0 + $1.currentSpeed } - fatigue - (weather ?? 0), 0) }
+    public var speed: Int { max(horses.reduce(0) { $0 + $1.currentSpeed } - fatigue - (weather ?? 0) - (bribed ?? 0), 0) }
     public var hasDeadHorse: Bool { horses.contains(where: \.isDead) }
 }
 

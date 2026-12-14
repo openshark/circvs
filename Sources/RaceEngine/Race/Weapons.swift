@@ -26,9 +26,10 @@ extension Race {
         let a = chariot(phase.faction)
         guard !track.square(a.team).isStart, !track.square(a.car).isStart else { return [] }
         let arms = a.stats.driver.arms ?? Arms()
+        let bribed = Set(a.wontAttack ?? [])
         let reach = 3 + max(a.stats.driver.currentModifier, 0)
         var options: [WeaponOption] = []
-        for d in racing where d.faction != a.faction {
+        for d in racing where d.faction != a.faction && !bribed.contains(d.faction) {
             for (target, square) in [(AttackTarget.car, d.car), (.team, d.team)] {
                 let relation = track.relation(of: a.car, to: square)
                 let adjacent = relation == .parallel || relation == .partiallyAhead
@@ -93,6 +94,7 @@ extension Race {
         }
         chariots[ai].stats.driver.arms = arms
         events.append(.weaponThrown(chariots[ai].faction, weapon: weapon, at: defender, roll: roll, total: total, hit: hit))
+        breakBribe(attacker: chariots[ai].faction, defender: defender)
         if hit {
             let side: Track.Side = track.square(chariots[ai].car).lane < track.square(chariots[di].car).lane ? .inside : .outside
             weaponHit(weapon, ai, di, side: side, dice: &dice)

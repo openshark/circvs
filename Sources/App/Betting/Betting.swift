@@ -99,12 +99,14 @@ struct Book: Codable, Sendable {
     var odds: [String: [String: Int]]?
     /// Side bets between players (26.1); optional so snapshots from before them still load.
     var side: [SideBet]?
+    /// 24, 25: each player's secret plan; optional so snapshots from before it still load.
+    var plots: [PlayerID: Plot]?
 
     func bettor(_ id: PlayerID) -> Bettor? { bettors.first { $0.id == id } }
 
     func staked(by id: PlayerID) -> Int {
         (bets + (sealed[id] ?? [])).filter { $0.bettor == id }.reduce(0) { $0 + $1.stake }
-            + sideBets.reduce(0) { $0 + $1.held(by: id) }
+            + sideBets.reduce(0) { $0 + $1.held(by: id) } + (plots?[id]?.cost ?? 0)
     }
 
     /// Racers must bet; bettor-only players may (26.5).
@@ -307,9 +309,10 @@ struct BookView: Content {
     var settlement: Settlement?
     /// Yours, and open offers anyone may take; others' side bets stay between them.
     var sideBets: [SideBet]
+    var plot: Plot?
 
     init(_ book: Book, for player: PlayerID, racers: Set<PlayerID>, standings: [Faction]? = nil, field: [Faction] = [],
-         members: [PlayerID: String] = [:]) {
+         members: [PlayerID: String] = [:], foulPlay: [FoulPlay] = []) {
         window = book.window
         let me = book.bettor(player)
         bettor = me != nil
@@ -324,12 +327,13 @@ struct BookView: Content {
         pool = book.bets.reduce(0) { $0 + $1.stake }
         names = Dictionary(book.bettors.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
         sideBets = book.sideBets.filter { $0.involves(player) || ($0.to == nil && $0.state == .offered) }
+        plot = book.plots?[player]
         betsIn = book.sealed.count
         sealedPool = book.sealed.values.joined().reduce(0) { $0 + $1.stake }
         if let standings {
             winner = standings.first
             paid = Bookmaker.settle(book.bets, standings: standings).values.reduce(0, +)
-            settlement = Settlement(book, field: field, standings: standings, names: members)
+            settlement = Settlement(book, field: field, standings: standings, names: members, foulPlay: foulPlay)
         }
     }
 }
@@ -361,6 +365,8 @@ struct Settlement: Content, Equatable {
         var won: Int
         /// Net of side bets (26.1).
         var side: Int
+        /// On skullduggery and security (24, 25).
+        var plotted: Int
         /// Nil for bots, who keep no purse.
         var before: Int?
         var after: Int?
@@ -387,7 +393,11 @@ struct Settlement: Content, Equatable {
         var amount: Int
     }
 
-    init(_ book: Book, field factions: [Faction], standings: [Faction], names: [PlayerID: String]) {
+    /// Revealed attempts (24), in race order.
+    var foulPlay: [FoulPlay]
+
+    init(_ book: Book, field factions: [Faction], standings: [Faction], names: [PlayerID: String], foulPlay: [FoulPlay] = []) {
+        self.foulPlay = foulPlay
         let wins = book.bets.filter { $0.market == WinMarket.id }
         let paid = Bookmaker.settle(book.bets, standings: standings)
         pool = book.bets.reduce(0) { $0 + $1.stake }
@@ -416,8 +426,9 @@ struct Settlement: Content, Equatable {
                 default: n
                 }
             }
-            return .init(bettor: id, name: name(id), staked: staked, won: won, side: side, before: before,
-                         after: before.map { $0 - staked + won + side })
+            let plotted = book.plots?[id]?.cost ?? 0
+            return .init(bettor: id, name: name(id), staked: staked, won: won, side: side, plotted: plotted, before: before,
+                         after: before.map { $0 - staked + won + side - plotted })
         }
         moneyChangers = pool - paid.values.reduce(0, +)
         sideBets = book.acceptedSideBets.map { b in

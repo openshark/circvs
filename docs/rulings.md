@@ -194,7 +194,7 @@ Read from rules 20–23. Loans (21.2), buying whole new teams (21.4), skulldugge
 
 ## Betting (26)
 
-Season races only. Skullduggery is not built.
+Season races only.
 
 - **26.1 Who bets**: every player racing bets before the race: at least 100 on each of their chariots, in 100s, and the total on other chariots can't exceed the total on their own. Season entrants sitting the race out, and players who joined as bettors (26.5, with their own 10,000), may bet on any chariot but aren't waited for.
 - **26.2 Secret, then revealed**: no one moves until every racer has bet; then all bets show and the odds are fixed. The timer allows three times the turn timer, at least a minute: a racer who lets it run out stakes 100 on each of their chariots if they can afford it, nothing otherwise (ruling).
@@ -217,3 +217,17 @@ The book allows side bets "between themselves" and sets no terms; these are ruli
 - **Terms**: the offerer sets both stakes, in 100s, at any ratio, to one player or to anyone in the race. The money at risk is held against the purse (21.3) from the offer until the finish.
 - **When**: from the start (the field is known) until the finish, between turns too; the race never waits for an answer. An offer can be withdrawn or, when made to one player, declined; an offer nobody takes lapses at the finish. Once taken it can't be withdrawn (26.1).
 - **Settling**: at the finish the loser pays the winner the amount the loser risked, through the ledger; a void race moves nothing. Only the two players see a side bet; open offers show to everyone who could take them.
+
+### Skullduggery and security (24, 25)
+
+Season races only. Rulings where online play needs one:
+
+- **When it's planned**: with the pre-race bets, in the same secret window and on the same timer (25.1). It is optional and nobody waits for it; a racer whose bets default on the timer plans nothing.
+- **Who**: any season player, racer or bettor (26.5). Bots neither plot nor buy security. A bettor can bribe a driver to slow down but not to spare them, having no chariot to spare (24.3.2.1).
+- **Sums**: in 100s. A bribe is at least 500, since nothing less can take (24.3.2); drugs at least 500 (24.4); sabotage at least 1,000 (24.5).
+- **Security** is bought per type and covers all of the player's chariots in the race (25.2, 25.5).
+- **Drugs and sabotage** resolve as soon as the bets are revealed, before anyone writes a Turn Speed: the book's "just before the first move" without stopping the race to ask. The drugger names the horse, or spreads the points round all four; the saboteur names the wheel. Both are chosen when planned.
+- **Bribes** wait for their briber, who can reveal one at any moment in the race with a button; the race doesn't stop for it. An attack the bribed driver has announced on the briber and not yet resolved is cancelled (24.3.2.1). Not revealed by the finish, it is spent for nothing (24.3.2).
+- **"The faction which bribed him"** is all of the briber's chariots in the race; any of them attacking the bribed driver, by lash, ram or weapon, calls the bribe off.
+- **Drug injury** is part of the horse's damage in the race (a horse can collapse) and is taken off again when the stable is written back (24.4.3). A speed bribe ends with the race.
+- **Money**: everything planned is spent whatever happens (24.3.1, 25.4), posted to the ledger when the race finishes, like bets; a void race moves nothing.

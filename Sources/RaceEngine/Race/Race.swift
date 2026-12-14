@@ -38,6 +38,8 @@ public struct RaceChariot: Codable, Sendable, Hashable {
     public var boltRolled: Bool?
     /// 28.4.1: bolted onto the crossing leg against the race direction.
     public var wrongWay: Bool?
+    /// 24.3.2.1: factions this driver was bribed not to attack.
+    public var wontAttack: [Faction]?
 }
 
 /// A chariot's status-table data after a move, so looking back can show the table as it was.
@@ -286,6 +288,10 @@ public enum RaceEvent: Codable, Sendable, Hashable {
     case bolted(Faction, roll: Int, left: Bool?, team: SquareID, car: SquareID)
     case cutFree(Faction, roll: Int, success: Bool)
     case markerRemoved(Faction, egg: Bool, eggs: Int, dolphins: Int)
+    /// 24: a skullduggery attempt revealed and resolved.
+    case foulPlay(FoulPlay)
+    /// 24.3.2.1: the briber attacked the bribed driver.
+    case bribeOff(Faction, by: Faction)
     case finalTurn(Faction, turn: Int)
     case finished(Faction, remaining: Int)
     case raceOver(standings: [Faction])
@@ -1023,7 +1029,7 @@ public struct Race: Codable, Sendable {
         if extra > 0 { hurtHorse(i, horse: horse, points: extra, roll: crit) }
     }
 
-    mutating func hurtHorse(_ i: Int, horse: Int, points: Int, roll: Int) {
+    mutating func hurtHorse(_ i: Int, horse: Int, points: Int, roll: Int, announce: Bool = true) {
         var team = chariots[i].stats.team
         let wasDead = team.horses[horse].isDead
         let points = min(points, team.horses[horse].speed - team.horses[horse].damage)
@@ -1037,7 +1043,9 @@ public struct Race: Codable, Sendable {
             lost = max(chariots[i].stats.team.endurance, 0) / fraction
             capSpeed(i, to: 0)
         }
-        events.append(.horseInjured(chariots[i].faction, horse: horse + 1, roll: roll, points: points, dead: dead, enduranceLost: lost))
+        if announce || dead {
+            events.append(.horseInjured(chariots[i].faction, horse: horse + 1, roll: roll, points: points, dead: dead, enduranceLost: lost))
+        }
         loseEndurance(i, lost)
         // 9.5.1: Turn Speed falls with team speed.
         if var phase = currentPhase, phase.faction == chariots[i].faction {
