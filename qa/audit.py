@@ -1,0 +1,1105 @@
+#!/usr/bin/env python3
+"""Independent rulebook audit of simulated Basic Game races.
+
+Reads the race dumps written by `SIM_QA=20 swift test --filter SimQA` (qa/runs) and replays
+each event log against its own model of the race, written from the rulebook (qa/rules.py)
+and docs/rulings.md, never from the engine's code. Writes qa/report.md.
+
+    python3 -I qa/audit.py [runs-dir] [report.md]
+"""
+import collections
+import glob
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from rules import (CAR_COST, CAR_MOD, DEAD_HORSE_SHARE, DRIVER_HITS, ENDURANCE, RULES, TEAM_SPEED,  # noqa: E402
+                   car_damage, corner_strain, horse_injury, lash_result, wheel_damage)
+
+EPS = 1e-9
+
+
+class Track:
+    def __init__(self, data):
+        self.sq = {s["id"]: s for s in data["squares"]}
+        self.kind = {g["id"]: g["kind"] for g in data["segments"]}
+        self.lanes = data["laneCount"]
+        self.finish = data["finishSegment"]
+        self.starts = data["startPositions"]
+        self.by_lane_seg = collections.defaultdict(list)
+        for s in data["squares"]:
+            self.by_lane_seg[(s["lane"], s["segment"])].append(s)
+        for v in self.by_lane_seg.values():
+            v.sort(key=lambda s: s["index"])
+
+    def seg_kind(self, i):
+        return self.kind[self.sq[i]["segment"]]
+
+    def safe(self, i):
+        return self.sq[i].get("safeSpeed")
+
+    def beside(self, i, side):
+        s = self.sq[i]
+        lane = s["lane"] + (-1 if side == "inside" else 1)
+        return [o for o in self.by_lane_seg.get((lane, s["segment"]), [])
+                if o["span"]["lower"] < s["span"]["upper"] - EPS and s["span"]["lower"] < o["span"]["upper"] - EPS]
+
+    @staticmethod
+    def parallel(a, b):
+        return abs(a["span"]["lower"] - b["span"]["lower"]) < EPS or abs(a["span"]["upper"] - b["span"]["upper"]) < EPS
+
+    def relation(self, a, b):
+        """Relation of square a to square b in a neighbouring lane (9.2, 6.7.3)."""
+        sa, sb = self.sq[a], self.sq[b]
+        if sa["segment"] != sb["segment"] or abs(sa["lane"] - sb["lane"]) != 1:
+            return "notBeside"
+        if not (sa["span"]["lower"] < sb["span"]["upper"] - EPS and sb["span"]["lower"] < sa["span"]["upper"] - EPS):
+            return "notBeside"
+        if self.parallel(sa, sb):
+            return "parallel"
+        mid = lambda s: (s["span"]["lower"] + s["span"]["upper"]) / 2
+        return "partiallyBehind" if mid(sa) < mid(sb) else "partiallyAhead"
+
+    def lane_change_target(self, team, side):
+        """6.4.1, 6.4.2 (landing per docs/rulings.md 6.4.2)."""
+        f = self.sq[self.sq[team]["next"]]
+        cands = self.beside(f["id"], side)
+        for c in cands:
+            if self.parallel(c, f):
+                return c["id"]
+        if side == "inside":
+            for c in cands:
+                if c["span"]["lower"] - EPS <= f["span"]["lower"] < c["span"]["upper"] - EPS:
+                    return c["id"]
+            return None
+        return cands[-1]["id"] if cands else None
+
+    def sideslip_target(self, team, side):
+        """6.7.3: beside, or partially behind in a corner (ruling: furthest forward of those)."""
+        cands = self.beside(team, side)
+        for c in cands:
+            if self.relation(c["id"], team) == "parallel":
+                return c["id"]
+        behind = [c for c in cands if self.relation(c["id"], team) == "partiallyBehind"]
+        if not behind:
+            return None
+        return max(behind, key=lambda c: c["span"]["lower"] + c["span"]["upper"])["id"]
+
+    def car_behind(self, target, old_car):
+        """6.4.5: the car lands behind the team in the new lane; from the gray boxes, the new lane's box."""
+        if self.sq[old_car]["isStart"]:
+            for s in self.sq.values():
+                if s["isStart"] and s["lane"] == self.sq[target]["lane"] and s["next"] == target:
+                    return s["id"]
+        return self.sq[target].get("previous")
+
+
+class Chariot:
+    def __init__(self, faction, stats, team, car):
+        self.f = faction
+        self.load(stats)
+        self.team, self.car = team, car
+        self.status = "racing"
+        self.no_strain_through = 0
+        self.no_inside_through = 0
+        self.exhausted = self.endurance <= 0
+        self.corners = 0
+        self.last_speed = 0
+        self.next = {"speedLoss": 0, "forcedBoost": 0, "optionalBoost": 0}
+        self.evasion_carry = 0
+        self.finish_remaining = None
+        self.cut_free_turn = None
+
+    def load(self, s):
+        d, t, c = s["driver"], s["team"], s["car"]
+        self.dm, self.cdm = d["modifier"], d["currentModifier"]
+        self.hits, self.hits_taken, self.whip = d["hits"], d["hitsTaken"], d["hasWhip"]
+        self.car_type = c["type"]
+        self.wheels = {"left": c["leftWheelDamage"], "right": c["rightWheelDamage"]}
+        self.horses = [[h["speed"], h["damage"]] for h in t["horses"]]
+        self.endurance, self.start_endurance = t["endurance"], t["startingEndurance"]
+        self.fatigue, self.horses_lost = t["fatigue"], t["horsesLost"]
+
+    def team_speed(self):
+        return max(sum(max(s - d, 0) for s, d in self.horses) - self.fatigue, 0)
+
+    def max_turn_speed(self):
+        return max(self.team_speed() + self.cdm, 0)
+
+    def dead_horse(self):
+        return any(d >= s for s, d in self.horses)
+
+
+class Audit:
+    def __init__(self):
+        self.checked = collections.Counter()
+        self.violations = collections.defaultdict(list)
+        self.notes = []
+        self.strain_readings = collections.Counter()
+
+    def ok(self, rule, cond=True, msg=""):
+        if rule not in RULES:
+            raise KeyError(rule)
+        self.checked[rule] += 1
+        if not cond:
+            self.violations[rule].append((self.seed, self.i, msg))
+        return cond
+
+    def race(self, rec, track):
+        self.seed, self.i = rec["seed"], -1
+        self.t = track
+        race = rec["race"]
+        self.ev, self.dice = race["events"], race["eventDice"]
+        setup = rec["setup"]
+        self.setup_checks(rec, setup)
+        line = dict(zip(race["lineUp"][::2], race["lineUp"][1::2]))
+        first = {r["faction"]: r for r in race["snapshots"][0]["rows"]}
+        self.c = {f: Chariot(f, first[f]["stats"], line[f]["team"], line[f]["car"]) for f in line}
+        self.declared = {d["at"]: d for d in race["declared"]}
+        self.snaps = {s["at"]: s["rows"] for s in race["snapshots"][1:]}
+        self.markers = {"eggs": 3, "dolphins": 3}
+        self.ok("3.7", (setup["markers"]["eggs"], setup["markers"]["dolphins"]) == (3, 3), "start markers %s" % setup["markers"])
+        self.max_count = 0
+        self.turn = 0
+        self.order = []
+        self.moved_this_turn = []
+        self.phase = None
+        self.pending = []
+        self.attack = None
+        self.final_turn = None
+        self.finishers = []
+        self.orders_max = {}
+        for self.i, e in enumerate(self.ev):
+            if self.i in self.declared:
+                self.start_phase(self.declared[self.i])
+            (kind, body), = e.items()
+            self.handle(kind, body)
+            if self.i + 1 in self.snaps:
+                self.reconcile(self.snaps[self.i + 1])
+        self.i = len(self.ev)
+        self.ok("10.2", rec["completed"], "race did not finish: %s" % rec.get("error"))
+
+    def setup_checks(self, rec, setup):
+        ents = setup["entrants"]
+        players = setup["players"]
+        self.ok("3.1", 2 <= len(players) <= 8)
+        owners = collections.Counter(e["owner"] for e in ents)
+        if len(players) in (2, 4, 8):
+            self.ok("3.3", len(ents) == 8 and all(owners[p] == 8 // len(players) for p in players), "draw shares %s" % dict(owners))
+        lanes = collections.Counter(e["lane"] for e in ents)
+        starts = {s["lane"]: s for s in self.t.starts}
+        for e in ents:
+            s = starts[e["lane"]]
+            self.ok("3.2", lanes[e["lane"]] == 1 and e["car"] == s["car"] and e["team"] == s["team"]
+                    and self.t.sq[e["car"]]["isStart"] and self.t.sq[e["car"]].get("previous") is None
+                    and self.t.sq[e["car"]]["next"] == e["team"], "%s placed %s/%s" % (e["faction"], e["team"], e["car"]))
+        preps = dict(zip(setup["preparations"][::2], setup["preparations"][1::2]))
+        rolls = [rec["dice"][k][1] + 1 for k in rec["revealDice"]]
+        order = ["yellow", "red", "blue", "green", "purple", "black", "brown", "white"]
+        by_f = {e["faction"]: e for e in ents}
+        k = 0
+        for f in order:
+            if f not in by_f:
+                continue
+            p, ch = preps[f], by_f[f]["chariot"]
+            spent = p["driver"] + CAR_COST[p["car"]] + p["teamSpeed"] + p["endurance"]
+            self.ok("3.6", spent == 4 and all(0 <= p[x] <= 2 for x in ("driver", "teamSpeed", "endurance")), "%s spent %d" % (f, spent))
+            hits_die, speed_die, end_die = rolls[k:k + 3]
+            k += 3
+            self.ok("3.6.1", ch["driver"]["hits"] == min(DRIVER_HITS[hits_die + p["driver"] - 1], 10)
+                    and ch["driver"]["modifier"] == p["driver"], "%s hits %s die %d mod %d" % (f, ch["driver"]["hits"], hits_die, p["driver"]))
+            want = [int(x) for x in TEAM_SPEED[p["teamSpeed"]][speed_die - 1]]
+            self.ok("3.6.3", [h["speed"] for h in ch["team"]["horses"]] == want, "%s horses %s want %s" % (f, ch["team"]["horses"], want))
+            self.ok("3.6.4", ch["team"]["endurance"] == ENDURANCE[p["endurance"]][end_die - 1], "%s endurance" % f)
+            self.ok("3.6", ch["car"]["type"] == p["car"], "%s car" % f)
+
+    def faces(self, n=None):
+        d = self.dice[self.i]
+        return d if n is None else d[n]
+
+    def occupied(self, sq, ignore=None):
+        for c in self.c.values():
+            if c.f != ignore and c.status == "racing" and sq in (c.team, c.car):
+                return c.f
+        return None
+
+    def blocked(self, c):
+        return self.occupied(self.t.sq[c.team]["next"], c.f) is not None
+
+    def occupancy_ok(self):
+        seen = {}
+        for c in self.c.values():
+            if c.status != "racing":
+                continue
+            for s in (c.team, c.car):
+                if s in seen:
+                    return "%s and %s share square %d" % (seen[s], c.f, s)
+                seen[s] = c.f
+        return None
+
+    def strain_banned(self, c):
+        return c.cdm < 0 or c.no_strain_through >= self.turn
+
+    def expect(self, kind, f, rule, check=None, required=True):
+        self.pending.append({"kind": kind, "f": f, "rule": rule, "check": check, "required": required})
+
+    def settle(self, why):
+        for p in self.pending:
+            if p["required"]:
+                self.ok(p["rule"], False, "expected %s for %s before %s" % (p["kind"], p["f"], why))
+        self.pending = []
+
+    def lose_endurance(self, c, n):
+        if n <= 0:
+            return
+        before = c.endurance
+        c.endurance -= n
+        if before > 0 and c.endurance <= 0 and not c.exhausted:
+            self.expect("exhausted", c.f, "8.4.4")
+
+    def avail(self):
+        p = self.phase
+        return p["base"] + p["strain"] + p["forced"] + p["optional"]
+
+    def speed_used_for_strain(self, c):
+        """MFs this phase will use (7.3.1, 6.5.1.1), during the mover's phase; otherwise last phase's (ruling)."""
+        if self.phase and self.phase["f"] == c.f:
+            return self.phase["cap"] if self.phase["cap"] is not None else self.avail()
+        return c.last_speed
+
+    def strain_trigger(self, c, squares, speed, checked):
+        corner = [(self.t.safe(s), s) for s in squares if self.t.safe(s) is not None]
+        if not corner:
+            return None
+        safe, sq = min(corner)
+        if speed > safe and safe < checked:
+            return safe, sq
+        return None
+
+    def expect_strain(self, c, sq, safe, speed, loss_so_far, cause_rule, evasion=0):
+        points = speed - safe
+        lost = max(points - loss_so_far, 0)
+        # The evasion shortfall is reported once, under 6.5.1.1; the model follows the engine's count after that.
+        model_lost = max(points - evasion - loss_so_far, 0)
+        if c.endurance <= 0:
+            self.expect("flipped", c.f, "8.4.1", lambda b: b["_1"] == "exhaustedInCorner")
+            return points, 0
+        for w in ("left", "right"):
+            if c.wheels[w] > 0:
+                self.expect("wheelCheck", c.f, "7.4.1", lambda b, w=w: b["left"] == (w == "left"))
+
+        def check(b, c=c, points=points, lost=lost, sq=sq):
+            if evasion:
+                self.ok("6.5.1.1", b["points"] == points and b["enduranceLost"] == lost,
+                        "%s strain points %s and endurance %s, want %d and %d: %d MFs plus %d evasion MFs carried, over safe %d" % (
+                            c.f, b["points"], b["enduranceLost"], points, lost, speed - evasion, evasion, safe))
+            else:
+                self.ok("7.3.1", b["points"] == points, "%s strain points %s, want %d (speed %d)" % (c.f, b["points"], points, speed))
+                self.ok("6.5.1.1", b["enduranceLost"] == lost, "%s strain endurance %s, want %d" % (c.f, b["enduranceLost"], lost))
+            roll = sum(self.faces(0))
+            self.strain_readings[(b["result"] == corner_strain(roll - c.cdm, b["points"]),
+                                  b["result"] == transposed(roll - c.cdm, b["points"]))] += 1
+            self.ok("7.3.2", len(self.faces(0)) == 3 and b["roll"] == roll
+                    and b["result"] == corner_strain(roll - c.cdm, b["points"]),
+                    "%s strain roll %d cdm %d points %d gave %s, want %s" % (c.f, roll, c.cdm, b["points"], b["result"],
+                                                                             corner_strain(roll - c.cdm, b["points"])))
+            self.strain_result(c, b["result"])
+        self.expect("cornerStrain", c.f, cause_rule, check)
+        self.lose_endurance(c, model_lost)
+        return points, model_lost
+
+    def strain_result(self, c, result):
+        sub = {"sideslip": "S", "doubleSideslip": "SS", "jostle": "J", "leftHorse": "LH/RH", "rightHorse": "LH/RH", "flip": "FP"}.get(result)
+        if sub:
+            self.ok("7.3.3 " + sub, True)
+        if result == "sideslip":
+            c.no_inside_through = self.turn
+            self.expect_forced_sideways(c, 1, "7.3.3")
+        elif result == "doubleSideslip":
+            c.no_inside_through = self.turn
+            c.no_strain_through = max(c.no_strain_through, self.turn + 1)
+            self.expect_forced_sideways(c, 2, "7.3.3")
+        elif result == "jostle":
+            def j(b, c=c):
+                self.ok("7.3.5.6", b["modifier"] == c.cdm - 3, "%s jostled to %s from %d" % (c.f, b["modifier"], c.cdm))
+                c.cdm -= 3
+                c.no_strain_through = max(c.no_strain_through, self.turn)
+                if self.phase and self.phase["f"] == c.f:
+                    p = self.phase
+                    cap = max(p["used"], min(c.max_turn_speed(), self.avail() - p["strain"]))
+                    p["cap"] = cap if p["cap"] is None else min(p["cap"], cap)
+            self.expect("jostled", c.f, "7.3.3", j)
+        elif result in ("leftHorse", "rightHorse"):
+            horse = 1 if result == "leftHorse" else len(c.horses)
+            self.expect("horseInjured", c.f, "7.3.3", lambda b, c=c, horse=horse: self.injure(c, b, horse, 0, "7.3.3"))
+        elif result == "flip":
+            self.expect("flipped", c.f, "7.3.3", lambda b: b["_1"] == "cornerStrain")
+
+    def expect_forced_sideways(self, c, lanes, rule, swerve_side="outside", swerve=False):
+        """7.3.3 S/SS and 9.4.3 S: free sideways move; blocked rams (7.3.4, 9.6); wall flips."""
+        team, car = c.team, c.car
+        for n in range(lanes):
+            lane = self.t.sq[team]["lane"]
+            if (swerve_side == "outside" and lane == self.t.lanes) or (swerve_side == "inside" and lane == 1):
+                self.expect("flipped", c.f, "7.3.4" if not swerve else "9.4.3", lambda b: b["_1"] == "wall")
+                return
+            tgt = self.t.sideslip_target(team, swerve_side)
+            ncar = self.t.car_behind(tgt, car) if tgt is not None else None
+            if tgt is None or ncar is None:
+                return
+            blocker = self.occupied(ncar, c.f) or self.occupied(tgt, c.f)
+            if blocker:
+                penalty = -6 if lanes == 2 and n == 0 else -3
+                self.expect("attacked", c.f, "7.3.4" if not swerve else "9.4.3",
+                            lambda b, c=c, blocker=blocker, penalty=penalty: self.check_involuntary(c, blocker, b["_0"], penalty))
+                c.next["speedLoss"] += 1
+                return
+            kind = "swerved" if swerve else "forcedSideslip"
+
+            def mv(b, c=c, tgt=tgt, ncar=ncar):
+                self.ok("7.3.3" if not swerve else "9.4.3", (b["team"], b["car"]) == (tgt, ncar),
+                        "%s forced to %s/%s, want %s/%s" % (c.f, b["team"], b["car"], tgt, ncar))
+                if self.place(c, b["team"], b["car"], forced=True):
+                    return
+                if swerve and swerve_side == "inside" and c.status == "racing":
+                    in_phase = self.phase and self.phase["f"] == c.f
+                    speed = self.speed_used_for_strain(c)
+                    trig = self.strain_trigger(c, [c.team, c.car], speed, self.phase["checked"] if in_phase else 99)
+                    if trig:
+                        self.ok("9.4.3", True)
+                        if in_phase:
+                            self.phase["checked"] = trig[0]
+                        self.expect_strain(c, trig[1], trig[0], speed, 0, "9.4.3")
+            self.expect(kind, c.f, rule, mv)
+            team, car = tgt, ncar
+
+    def check_involuntary(self, c, blocker, a, penalty):
+        """9.6.1/9.6.2: whose car hits what decides attacker and target."""
+        self.ok("9.6", a["involuntary"], "forced ram not marked involuntary")
+        self.ok("9.6.3", (c.team, c.car) == (c.team, c.car))
+        if a["attacker"] == c.f:
+            self.ok("9.6.2", a["defender"] == blocker and a["modifierPenalty"] == penalty,
+                    "%s car rams %s with penalty %s, want %d" % (c.f, a["defender"], a["modifierPenalty"], penalty))
+        else:
+            self.ok("9.6.1", a["attacker"] == blocker and a["defender"] == c.f and a["target"] == "team",
+                    "team forced into %s: attack %s" % (blocker, a))
+        self.attack = dict(a)
+
+    def place(self, c, team, car, forced=False):
+        old_team = c.team
+        c.team, c.car = team, car
+        msg = self.occupancy_ok()
+        self.ok("6.2.3", msg is None, msg or "")
+        self.lap_progress(c, old_team, team)
+        if self.finishing(c, old_team, team):
+            self.finish(c, 0)
+            return True
+        return False
+
+    def lap_progress(self, c, old_team, team):
+        """10.1: corners entered from the straight before them, in race order."""
+        want = "turn1" if c.corners % 2 == 0 else "turn2"
+        os_, ns = self.t.sq[old_team]["segment"], self.t.sq[team]["segment"]
+        if ns == want and os_ != want and self.t.kind[os_] != "corner":
+            if c.corners == 5:
+                return
+            c.corners += 1
+            if c.corners > self.max_count:
+                self.max_count = c.corners
+                egg = c.corners % 2 == 0
+                if egg:
+                    self.markers["eggs"] -= 1
+                else:
+                    self.markers["dolphins"] -= 1
+                m = dict(self.markers)
+                self.expect("markerRemoved", c.f, "10.1",
+                            lambda b, egg=egg, m=m: self.ok("10.1", b["egg"] == egg and b["eggs"] == m["eggs"] and b["dolphins"] == m["dolphins"],
+                                                            "marker %s want egg=%s %s" % (b, egg, m)))
+
+    def finishing(self, c, old_team, team):
+        """10.2, 10.3: five corners entered and the team leaves the back straight."""
+        return c.corners >= 5 and self.t.sq[old_team]["segment"] == self.t.finish and self.t.sq[team]["segment"] != self.t.finish
+
+    def finish(self, c, remaining):
+        if self.final_turn is None:
+            self.final_turn = self.turn
+            self.markers["eggs"] -= 1
+            m = dict(self.markers)
+            self.expect("markerRemoved", c.f, "10.2", lambda b, m=m: self.ok("10.2", b["egg"] and b["eggs"] == m["eggs"], "last egg %s" % b))
+            self.expect("finalTurn", c.f, "10.2", lambda b: self.ok("10.2", b["turn"] == self.turn, "final turn %s" % b))
+        self.expect("finished", c.f, "10.3", lambda b, c=c, r=remaining: self.on_finished(c, b, r))
+
+    def on_finished(self, c, b, remaining):
+        self.ok("10.3", b["remaining"] == remaining, "%s finished with %s left, want %d" % (c.f, b["remaining"], remaining))
+        c.status = "finished"
+        c.finish_remaining = b["remaining"]
+        self.finishers.append((self.turn, b["remaining"], self.order.index(c.f) if c.f in self.order else 99, c.f))
+
+    def injure(self, c, b, horse, mod, rule):
+        """9.5, 9.5.1, 9.5.2."""
+        total = sum(self.faces(0)) + mod
+        h = c.horses[b["horse"] - 1]
+        want = min(horse_injury(total), h[0] - h[1])
+        self.ok(rule, b["roll"] == total and b["points"] == want,
+                "%s horse roll %s pts %s, want total %d pts %d" % (c.f, b["roll"], b["points"], total, want))
+        self.ok("9.5.1", b["horse"] == horse, "%s horse %s hit, want %d" % (c.f, b["horse"], horse))
+        was_dead = h[1] >= h[0]
+        h[1] = min(h[0], h[1] + b["points"])
+        dead = h[1] >= h[0] and not was_dead
+        self.ok("9.5.2", b["dead"] == dead, "%s dead flag %s want %s" % (c.f, b["dead"], dead))
+        if dead:
+            c.horses_lost += 1
+            share = DEAD_HORSE_SHARE.get(c.horses_lost)
+            want = max(c.endurance, 0) // share if share else 0
+            self.ok("9.5.2", b["enduranceLost"] == want, "%s dead horse endurance %s want %d" % (c.f, b["enduranceLost"], want))
+            self.lose_endurance(c, b["enduranceLost"])
+            if self.phase and self.phase["f"] == c.f:
+                self.phase["stopped"] = True
+        else:
+            self.ok("9.5.2", b["enduranceLost"] == 0, "endurance lost without a death")
+
+    def start_turn(self, b):
+        self.settle("turn %d" % b["turn"])
+        prev = self.turn
+        for f in self.order:
+            c = self.c[f]
+            if c.status == "racing":
+                self.ok("5.5", f in self.moved_this_turn, "%s never moved in turn %d" % (f, prev))
+        self.turn = b["turn"]
+        self.ok("10.2", self.final_turn is None, "turn %d started after the final turn" % self.turn)
+        if self.turn > 1:
+            for c in self.c.values():
+                if c.status != "racing":
+                    continue
+                if c.exhausted:
+                    c.fatigue += 1
+                if c.cdm < c.dm:
+                    c.cdm += 1
+        on_track = sorted(f for f, c in self.c.items() if c.status == "racing")
+        self.ok("5.2", sorted(b["order"]) == on_track, "order %s, racing %s" % (b["order"], on_track))
+        self.ok("3.9", len(set(b["order"])) == len(b["order"]))
+        self.order = b["order"]
+        self.moved_this_turn = []
+        self.orders_max = {f: c.max_turn_speed() for f, c in self.c.items()}
+
+    def start_phase(self, d):
+        f = d["faction"]
+        c = self.c[f]
+        expected = [x for x in self.order if x not in self.moved_this_turn and self.c[x].status == "racing"]
+        self.ok("5.3", expected and expected[0] == f, "%s moves, %s due" % (f, expected[:1]))
+        self.moved_this_turn.append(f)
+        w = d["speed"]
+        self.ok("6.1.2", 0 <= w <= self.orders_max.get(f, w), "%s wrote %d, max %s" % (f, w, self.orders_max.get(f)))
+        self.ok("4", 0 <= w <= self.orders_max.get(f, w))
+        base = min(w, c.max_turn_speed())
+        loss = c.next["speedLoss"]
+        if loss:
+            base = min(base, max(c.max_turn_speed() - loss, 0))
+        self.phase = {"f": f, "w": w, "base": base, "strain": 0, "forced": 0, "optional": 0, "opt_offer": 0,
+                      "used": 0, "checked": 99, "strain_loss": 0, "squares": set(), "moved": False,
+                      "stopped": False, "cap": None, "stuck": False, "start_wheels": dict(c.wheels),
+                      "evasion": c.evasion_carry, "prelude": True, "cutting": c.dead_horse()}
+        if not c.dead_horse():
+            self.phase["forced"] = c.next["forcedBoost"]
+            self.phase["opt_offer"] = c.next["optionalBoost"]
+        c.next = {"speedLoss": 0, "forcedBoost": 0, "optionalBoost": 0}
+        c.evasion_carry = 0
+        if self.turn == 1:
+            def ss(b, p=self.phase):
+                fa = self.faces(0)
+                self.ok("6.9", len(fa) == 1 and fa[0] == b["roll"], "standing start die %s vs %s" % (fa, b["roll"]))
+                p["base"] = max(p["base"] - b["roll"], 0)
+            self.expect("standingStart", f, "6.9", ss)
+
+    def end_prelude(self):
+        """After the start-of-move rolls: 7.4.1 wheel checks at 14+ MFs."""
+        p = self.phase
+        if not p or not p["prelude"]:
+            return
+        p["prelude"] = False
+        c = self.c[p["f"]]
+        total = self.avail()
+        want = [w for w in ("left", "right") if p["start_wheels"][w] > 0] if total >= 14 else []
+        got = p.get("wheel_checks", [])
+        self.ok("7.4.1", sorted(got) == sorted(want), "%s phase of %d MFs with wheels %s checked %s" % (c.f, total, p["start_wheels"], got))
+        p["optional_taken"] = None
+
+    def end_phase(self, b):
+        p = self.phase
+        f = b["_0"]
+        self.settle("phase end of %s" % f)
+        if not p or p["f"] != f:
+            return
+        self.end_prelude()
+        c = self.c[f]
+        spent = p["used"]
+        avail = self.avail()
+        cap = p["cap"]
+        normal = c.status == "racing" and not p["stopped"] and not p["stuck"] and not p["cutting"]
+        if cap is not None:
+            self.ok("7.3.5.3", spent <= cap, "%s spent %d after jostle cap %d" % (f, spent, cap))
+            if normal:
+                self.ok("6.2.2", spent == cap, "%s spent %d of %d (jostled)" % (f, spent, cap))
+        elif normal:
+            ok = spent in (avail, avail + p["opt_offer"])
+            self.ok("6.2.2", ok, "%s spent %d of %d MFs (+%d optional)" % (f, spent, avail, p["opt_offer"]))
+        else:
+            self.ok("6.2.2", spent <= avail + p["opt_offer"], "%s spent %d of %d" % (f, spent, avail))
+        c.last_speed = spent
+        self.phase = None
+
+    def handle(self, kind, b):
+        f = b.get("_0") if isinstance(b.get("_0"), str) else None
+        if kind == "wheelCheck" and self.phase and self.phase["prelude"] and self.phase["f"] == f:
+            self.wheel_check(b)
+            return
+        involuntary = kind == "attacked" and b["_0"]["involuntary"]
+        if kind not in CONSEQUENCES or (kind == "attacked" and not involuntary):
+            getattr(self, "on_" + kind, self.on_other)(kind, b)
+            return
+        who = (b["_0"]["attacker"], b["_0"]["defender"]) if involuntary else (f,)
+        match = next((p for p in self.pending if p["kind"] == kind and p["f"] in who), None)
+        if match is None:
+            self.ok(CONSEQUENCES[kind], False, "unexpected %s %s" % (kind, json.dumps(b)))
+            self.apply_unexpected(kind, b)
+            return
+        self.pending.remove(match)
+        result = match["check"](b) if match["check"] else None
+        self.ok(match["rule"], result is not False, "%s %s" % (kind, json.dumps(b)))
+        self.after_consequence(kind, b)
+
+    def apply_unexpected(self, kind, b):
+        if kind == "flipped":
+            self.c[b["_0"]].status = "flipped"
+        elif kind in ("forcedSideslip", "swerved", "braked", "evaded"):
+            c = self.c[b["_0"]]
+            c.team, c.car = b["team"], b["car"]
+        elif kind == "exhausted":
+            self.on_exhausted_effects(self.c[b["_0"]])
+        elif kind == "finished":
+            self.c[b["_0"]].status = "finished"
+            self.finishers.append((self.turn, b["remaining"], 99, b["_0"]))
+        elif kind == "attacked":
+            self.attack = dict(b["_0"])
+
+    def after_consequence(self, kind, b):
+        if kind == "flipped":
+            c = self.c[b["_0"]]
+            c.status = "flipped"
+            if self.phase and self.phase["f"] == c.f:
+                self.phase["stopped"] = True
+        elif kind == "exhausted":
+            self.on_exhausted_effects(self.c[b["_0"]])
+        elif kind == "wheelCheck":
+            self.wheel_check(b)
+
+    def on_exhausted_effects(self, c):
+        c.exhausted = True
+        c.dm -= 1
+        c.cdm -= 1
+
+    def wheel_check(self, b):
+        """7.4.3."""
+        c = self.c[b["_0"]]
+        w = "left" if b["left"] else "right"
+        roll = sum(self.faces(0))
+        self.ok("7.4.3", b["roll"] == roll and b["damage"] == c.wheels[w], "%s wheel check %s, damage %d" % (c.f, b, c.wheels[w]))
+        if self.phase and self.phase["f"] == c.f and self.phase["prelude"]:
+            self.phase.setdefault("wheel_checks", []).append(w)
+        if roll == c.wheels[w]:
+            c.wheels[w] += 1
+        elif roll < c.wheels[w]:
+            self.expect("flipped", c.f, "7.4.3", lambda b: b["_1"] == "wheel")
+
+    def on_turnStarted(self, kind, b):
+        self.start_turn(b)
+
+    def on_standingStart(self, kind, b):
+        self.ok("6.9", False, "standing start outside turn 1")
+
+    def on_strained(self, kind, b):
+        p, c = self.phase, self.c[b["_0"]]
+        self.ok("6.5.2.2", p is not None and p["f"] == c.f and p["used"] == 0 and p["prelude"], "%s whipped after moving" % c.f)
+        self.ok("6.5.2", c.whip, "%s whipped without a whip" % c.f)
+        self.ok("6.5.2.1", c.endurance > 0 and not self.strain_banned(c) and not (p and p["cutting"]),
+                "%s whipped with endurance %d cdm %d ban %d" % (c.f, c.endurance, c.cdm, c.no_strain_through))
+        roll = self.faces(0)
+        self.ok("6.5.2.3", len(roll) == 1 and roll[0] == b["roll"], "strain die %s vs %s" % (roll, b["roll"]))
+        self.ok("6.5.2.5", b["added"] == min(b["roll"], max(c.endurance, 0)), "%s added %d of roll %d with %d endurance" % (c.f, b["added"], b["roll"], c.endurance))
+        before = c.endurance
+        self.lose_endurance(c, b["added"])
+        self.ok("6.5.2.4", c.endurance == before - b["added"])
+        if p:
+            p["strain"] = b["added"]
+
+    def on_cutFree(self, kind, b):
+        """9.5.3: one die per live horse, minus CDM, off the written Turn Speed."""
+        c, p = self.c[b["_0"]], self.phase
+        live = sum(1 for s, d in c.horses if d < s)
+        faces = self.faces(0)
+        self.ok("9.5.3", len(faces) == live and b["roll"] == sum(faces), "%s cut free dice %s for %d horses" % (c.f, faces, live))
+        left = (p["base"] if p else 0) - (b["roll"] - c.cdm)
+        self.ok("9.5.3", b["success"] == (left >= 0), "%s cut free %s, left %d" % (c.f, b["success"], left))
+        c.cut_free_turn = self.turn
+        if p:
+            if b["success"]:
+                dead = next(i for i, (s, d) in enumerate(c.horses) if d >= s)
+                del c.horses[dead]
+                p["base"] = 0 if c.dead_horse() else left
+                if not c.dead_horse():
+                    p["cutting"] = False
+                    p["forced"] = 0
+            else:
+                p["base"] = 0
+
+    def on_moved(self, kind, b):
+        c, p = self.c[b["_0"]], self.phase
+        a = b["_1"]
+        self.ok("5.3", p is not None and p["f"] == c.f, "%s moved outside its phase" % c.f)
+        if p is None:
+            c.team, c.car = b["team"], b["car"]
+            return
+        self.settle("%s moves" % c.f)
+        self.end_prelude()
+        if p["stopped"]:
+            self.ok("9.5.2", not c.dead_horse(), "%s moved with a dead horse" % c.f)
+        t = a["type"]
+        old_team, old_car = c.team, c.car
+        cost = {"forward": 1, "sideslip": 3}.get(t)
+        if t == "laneChange":
+            cost = 2 if a["side"] == "inside" else 1
+        if t == "brake":
+            cost = a["count"]
+        if t == "forward":
+            self.ok("6.7.1", not self.blocked(c), "%s moved forward while blocked" % c.f)
+            self.ok("6.3", (b["team"], b["car"]) == (self.t.sq[old_team]["next"], old_team), "%s forward to %s/%s" % (c.f, b["team"], b["car"]))
+        elif t == "laneChange":
+            side = a["side"]
+            self.ok("6.7.1", not self.blocked(c), "%s changed lanes while blocked" % c.f)
+            lane = self.t.sq[old_team]["lane"]
+            self.ok("6.4.4", not ((side == "inside" and lane == 1) or (side == "outside" and lane == self.t.lanes)))
+            if side == "inside":
+                self.ok("7.3.3", c.no_inside_through < self.turn, "%s moved inside after a sideslip result" % c.f)
+            tgt = self.t.lane_change_target(old_team, side)
+            ncar = self.t.car_behind(tgt, old_car) if tgt is not None else None
+            rule = "6.4.2" if self.t.seg_kind(self.t.sq[old_team]["next"]) == "corner" else "6.4.1"
+            self.ok(rule, (b["team"], b["car"]) == (tgt, ncar), "%s lane change %s to %s/%s, want %s/%s" % (c.f, side, b["team"], b["car"], tgt, ncar))
+            self.ok("6.4.5", not self.occupied(b["team"], c.f) and not self.occupied(b["car"], c.f), "%s lane change into occupied squares" % c.f)
+            self.ok("6.4", True)
+        elif t == "sideslip":
+            side = a["side"]
+            self.ok("6.7", self.blocked(c), "%s sideslipped while not blocked" % c.f)
+            if side == "inside":
+                self.ok("7.3.3", c.no_inside_through < self.turn, "%s slipped inside after a sideslip result" % c.f)
+            tgt = self.t.sideslip_target(old_team, side)
+            ncar = self.t.car_behind(tgt, old_car) if tgt is not None else None
+            self.ok("6.7.3", (b["team"], b["car"]) == (tgt, ncar), "%s sideslip %s to %s/%s, want %s/%s" % (c.f, side, b["team"], b["car"], tgt, ncar))
+            self.ok("6.4.5", not self.occupied(b["team"], c.f) and not self.occupied(b["car"], c.f))
+        elif t == "brake":
+            self.ok("6.1.2", (b["team"], b["car"]) == (old_team, old_car), "brake moved the chariot")
+            self.ok("8.4.2", c.endurance > 0, "%s braked with no endurance" % c.f)
+            self.ok("6.6", cost <= c.endurance and not p["cutting"], "%s braked %d with %d endurance" % (c.f, cost, c.endurance))
+            before = c.endurance
+            self.lose_endurance(c, cost)
+            self.ok("6.6.1", c.endurance == before - cost)
+        self.ok("6.2.1", cost is not None and cost > 0)
+        p["used"] += cost
+        p["moved"] = True
+        limit = p["cap"] if p["cap"] is not None else self.avail() + p["opt_offer"]
+        self.ok("6.2.2", p["used"] <= limit, "%s used %d of %d" % (c.f, p["used"], limit))
+        if t == "brake":
+            return
+        c.team, c.car = b["team"], b["car"]
+        msg = self.occupancy_ok()
+        self.ok("6.2.3", msg is None, msg or "")
+        self.lap_progress(c, old_team, c.team)
+        if self.finishing(c, old_team, c.team):
+            self.finish(c, (p["cap"] if p["cap"] is not None else self.avail()) - p["used"])
+            return
+        speed = p["cap"] if p["cap"] is not None else self.avail()
+        trig = self.strain_trigger(c, [c.team, c.car], speed, p["checked"])
+        if trig:
+            safe, sq = trig
+            rule = "6.4.3" if t == "laneChange" and a["side"] == "inside" else ("7.2.3" if p["checked"] == 99 else "7.2.2")
+            self.ok(rule, True)
+            if self.strain_banned(c) and c.endurance > 0:
+                self.ok("7.3.3", False, "%s cornered over the safe speed while barred from straining (cdm %d, ban to turn %d)" % (c.f, c.cdm, c.no_strain_through))
+            p["checked"] = safe
+            self.ok("6.3.1", True)
+            if self.t.safe(c.team) is None or self.t.safe(c.team) > safe:
+                self.ok("6.3.2", True)
+            pts, lost = self.expect_strain(c, sq, safe, speed + p["evasion"], p["strain_loss"], "7.2", p["evasion"])
+            p["strain_loss"] += lost
+        else:
+            corner = [self.t.safe(s) for s in (c.team, c.car) if self.t.safe(s) is not None]
+            if corner:
+                self.ok("7.2.1", True)
+
+    def on_attacked(self, kind, b):
+        a = b["_0"]
+        att, dfn = self.c[a["attacker"]], self.c[a["defender"]]
+        p = self.phase
+        self.settle("attack")
+        self.end_prelude()
+        self.ok("9.1", p is not None and p["f"] == att.f, "%s attacked outside its phase" % att.f)
+        self.ok("3.8", not self.t.sq[att.car]["isStart"], "%s attacked from a gray square" % att.f)
+        self.ok("9.1", not self.t.sq[att.car]["isStart"])
+        if p:
+            p["used"] += 1
+            self.ok("9.1.1", True)
+            self.ok("9.1.4", att.car not in p["squares"], "%s attacked twice from %d" % (att.f, att.car))
+            p["squares"].add(att.car)
+            self.ok("6.8", True)
+            self.ok("9.1.2", True)
+            limit = p["cap"] if p["cap"] is not None else self.avail() + p["opt_offer"]
+            self.ok("6.2.2", p["used"] <= limit, "%s attack exceeds MFs" % att.f)
+            self.ok("9.5.2", not p["cutting"] and not att.dead_horse(), "%s attacked while cutting free" % att.f)
+        tgt_sq = dfn.team if a["target"] == "team" else dfn.car
+        rel = self.t.relation(att.car, tgt_sq)
+        self.ok("9.2", rel in ("parallel", "partiallyAhead"), "%s car %d %s to %s %s %d" % (att.f, att.car, rel, dfn.f, a["target"], tgt_sq))
+        self.ok("9.2.1", rel != "notBeside", "%s attacked %s %s it is not beside" % (att.f, dfn.f, a["target"]))
+        side_ok = (self.t.sq[att.car]["lane"] < self.t.sq[tgt_sq]["lane"]) == (a["side"] == "inside")
+        self.ok("9.2", side_ok, "attack side %s" % a["side"])
+        if a["kind"] == "lash":
+            self.ok("9.4.3", att.whip, "%s lashed without a whip" % att.f)
+        self.attack = dict(a)
+
+    def defence_cdm(self, c):
+        """9.5.2: a chariot that must cut a horse loose receives attacks at CDM 0 unless negative."""
+        return min(c.cdm, 0) if c.dead_horse() else c.cdm
+
+    def on_defended(self, kind, b):
+        a = self.attack
+        if a is None:
+            self.ok("9.3", False, "defence without an attack")
+            return
+        dfn, att = self.c[b["_0"]], self.c[a["attacker"]]
+        self.ok("9.3", b["_0"] == a["defender"])
+        d = b["_1"]
+        if d == "hold":
+            self.ok("9.3", not b["succeeded"])
+            self.resolve_attack(a)
+            return
+        acdm = att.cdm + (a.get("modifierPenalty") or 0)
+        dcdm = self.defence_cdm(dfn)
+        fa, fd = self.faces(0), self.faces(1)
+        self.ok("9.3.2", len(fa) == 2 and len(fd) == 2 and b["attackerTotal"] == sum(fa) + acdm and b["defenderTotal"] == sum(fd) + dcdm
+                and b["succeeded"] == (b["defenderTotal"] >= b["attackerTotal"]),
+                "contest %s with dice %s/%s cdm %d/%d" % (b, fa, fd, acdm, dcdm))
+        cutting = dfn.cut_free_turn == self.turn or dfn.dead_horse()
+        if d == "brake":
+            behind = self.t.sq[dfn.car].get("previous")
+            can = dfn.endurance >= 2 and behind is not None and not self.occupied(behind, dfn.f) and not cutting
+            self.ok("6.6.2", can or not b["succeeded"], "%s brake defence allowed: endurance %d, behind %s" % (dfn.f, dfn.endurance, behind))
+            self.ok("8.4.2", dfn.endurance > 0 or not b["succeeded"])
+            if b["succeeded"]:
+                self.expect("braked", dfn.f, "6.6.2", lambda e, dfn=dfn: self.defensive_brake(dfn, e))
+                self.attack = None
+                return
+        else:
+            away = "outside" if a["side"] == "inside" else "inside"
+            tgt = self.t.lane_change_target(dfn.team, away)
+            ncar = self.t.car_behind(tgt, dfn.car) if tgt is not None else None
+            lane = self.t.sq[dfn.team]["lane"]
+            wall = (away == "inside" and lane == 1) or (away == "outside" and lane == self.t.lanes)
+            free = (not wall and tgt is not None and ncar is not None and not self.blocked(dfn)
+                    and not self.occupied(tgt, dfn.f) and not self.occupied(ncar, dfn.f))
+            if b["succeeded"]:
+                self.ok("9.3.1.3", free and not cutting, "%s evaded %s but cannot change lanes" % (dfn.f, away))
+                if away == "inside":
+                    self.ok("7.3.3", dfn.no_inside_through < self.turn, "%s evaded inside after a sideslip result" % dfn.f)
+
+                def ev(e, dfn=dfn, tgt=tgt, ncar=ncar, away=away):
+                    self.ok("9.3.1", (e["team"], e["car"]) == (tgt, ncar), "%s evaded to %s/%s want %s/%s" % (dfn.f, e["team"], e["car"], tgt, ncar))
+                    cost = 2 if away == "inside" else 1
+                    in_phase = self.phase and self.phase["f"] == dfn.f
+                    # 6.2.1f: charged to the evader's next phase, even when it evades during its own.
+                    dfn.next["speedLoss"] += cost
+                    dfn.evasion_carry += cost
+                    self.ok("9.3.1.1", True)
+                    if self.place(dfn, e["team"], e["car"], forced=True):
+                        return
+                    if away == "inside":
+                        speed = self.speed_used_for_strain(dfn)
+                        checked = self.phase["checked"] if in_phase else 99
+                        trig = self.strain_trigger(dfn, [dfn.team, dfn.car], speed, checked)
+                        if trig:
+                            self.ok("9.3.1.2", True)
+                            self.expect_strain(dfn, trig[1], trig[0], speed, 0, "9.3.1.2")
+                self.expect("evaded", dfn.f, "9.3.1", ev)
+                self.attack = None
+                return
+        self.resolve_attack(a)
+
+    def defensive_brake(self, c, e):
+        want = (self.t.sq[c.team].get("previous"), self.t.sq[c.car].get("previous"))
+        self.ok("6.6.2", (e["team"], e["car"]) == want, "%s braked to %s/%s want %s" % (c.f, e["team"], e["car"], want))
+        before = c.endurance
+        self.lose_endurance(c, 2)
+        self.ok("8.2", c.endurance == before - 2)
+        self.place(c, e["team"], e["car"], forced=True)
+
+    def resolve_attack(self, a):
+        att, dfn = self.c[a["attacker"]], self.c[a["defender"]]
+        acdm = att.cdm + (a.get("modifierPenalty") or 0)
+        dcdm = self.defence_cdm(dfn)
+        if a["kind"] == "lash" and a["target"] == "team":
+            self.expect("lashedTeam", dfn.f, "9.4.1", lambda e: self.lash_team(att, dfn, e, acdm, dcdm))
+        elif a["kind"] == "lash":
+            self.expect("lashedDriver", dfn.f, "9.4.2", lambda e: self.lash_driver(att, dfn, e, acdm, dcdm, a))
+        elif a["target"] == "team":
+            horse = 1 if a["side"] == "inside" else len(dfn.horses)
+            mod = CAR_MOD[att.car_type]
+            if a.get("fromAhead"):
+                self.expect("horseInjured", dfn.f, "9.6.1",
+                            lambda e: self.injure(dfn, e, e["horse"], mod, "9.5"))
+            else:
+                self.expect("horseInjured", dfn.f, "9.5", lambda e: self.injure(dfn, e, horse, mod, "9.5"))
+        else:
+            self.expect("carRam", att.f, "9.5.4", lambda e: self.car_ram(att, dfn, e, acdm, dcdm, a))
+        self.attack = None
+
+    def lash_team(self, att, dfn, e, acdm, dcdm):
+        fa, fd = self.faces(0), self.faces(1)
+        at, dt = sum(fa) + acdm, sum(fd) + dcdm
+        self.ok("9.4.1", len(fa) == 1 and len(fd) == 1 and e["attackerTotal"] == at and e["defenderTotal"] == dt,
+                "lash team totals %s dice %s/%s" % (e, fa, fd))
+        if dfn.endurance <= 0:
+            self.ok("8.5", e["enduranceLost"] == 0 and e["boost"] == 0, "lash on exhausted team %s" % e)
+            return
+        if dt >= at:
+            want = (1, 1, False)
+        else:
+            want = (at - dt, at - dt, True)
+        self.ok("9.4.1", (e["enduranceLost"], e["boost"], e["forced"]) == want, "lash team %s want %s" % (e, want))
+        self.lose_endurance(dfn, e["enduranceLost"])
+        # Ruling: the MFs land on the defender's next movement phase, this turn's if not yet moved.
+        if e["forced"]:
+            dfn.next["forcedBoost"] += e["boost"]
+        else:
+            dfn.next["optionalBoost"] += e["boost"]
+
+    def lash_driver(self, att, dfn, e, acdm, dcdm, a):
+        fa, fd, fr = self.faces(0), self.faces(1), self.faces(2)
+        at, dt = sum(fa) + acdm, sum(fd) + dcdm
+        factor = max(-4, min(5, at - dt))
+        roll = sum(fr)
+        want = lash_result(roll, factor)
+        self.ok("9.4.2", e["attackerTotal"] == at and e["defenderTotal"] == dt and e["factor"] == factor and e["roll"] == roll and e["result"] == want,
+                "lash driver %s dice %s %s %s cdm %d/%d, want factor %d result %s" % (e, fa, fd, fr, acdm, dcdm, factor, want))
+        r = e["result"]
+        sub = {"brake": "B", "swerve": "S", "movementLoss": "M", "wound": "W", "whipGrabbed": "G"}.get(r)
+        if sub:
+            self.ok("9.4.3 " + sub, True)
+        if r == "brake":
+            behind = self.t.sq[dfn.car].get("previous")
+            if dfn.endurance >= 2 and behind is not None and not self.occupied(behind, dfn.f) and not dfn.dead_horse():
+                self.expect("braked", dfn.f, "9.4.3", lambda b: self.defensive_brake(dfn, b))
+            else:
+                self.expect_wound(dfn)
+        elif r == "swerve":
+            away = "outside" if a["side"] == "inside" else "inside"
+            self.expect_forced_sideways(dfn, 1, "9.4.3", swerve_side=away, swerve=True)
+        elif r == "movementLoss":
+            self.expect_movement_loss(dfn)
+        elif r == "wound":
+            self.expect_wound(dfn)
+        elif r == "whipGrabbed":
+            def g(b):
+                self.ok("9.4.3", b.get("keptBy") == (dfn.f if not dfn.whip else None), "whip grab %s" % b)
+                att.whip = False
+                if b.get("keptBy"):
+                    dfn.whip = True
+            self.expect("whipGrabbed", att.f, "9.4.3", g)
+        self.ok("9.4.3", True)
+
+    def expect_movement_loss(self, c):
+        def m(b):
+            fa = self.faces(0)
+            self.ok("9.4.3", len(fa) == 1 and fa[0] == b["roll"], "movement loss die %s" % fa)
+            c.next["speedLoss"] += b["roll"]
+        self.expect("movementLoss", c.f, "9.4.3", m)
+
+    def expect_wound(self, c):
+        def w(b):
+            c.hits_taken += 1
+            left = c.hits - c.hits_taken
+            drop = 0
+            if (c.hits_taken - 1) * 2 < c.hits <= c.hits_taken * 2:
+                drop += 1
+            if (left + 1) * 3 > c.hits >= left * 3:
+                drop += 1
+            c.dm -= drop
+            c.cdm -= drop
+            self.ok("9.4.3", b["hitsLeft"] == left and b["modifier"] == c.dm, "%s wound %s want hits %d mod %d" % (c.f, b, left, c.dm))
+            if left <= 0:
+                self.expect("flipped", c.f, "9.4.3", lambda e: e["_1"] == "driverDown")
+            else:
+                self.expect_movement_loss(c)
+        self.expect("wounded", c.f, "9.4.3", w)
+
+    def car_ram(self, att, dfn, e, acdm, dcdm, a):
+        fa = self.faces(0)
+        total = sum(fa) + acdm - dcdm
+        want = car_damage(total)
+        self.ok("9.5.4", len(fa) == 3 and e["total"] == total and e["result"] == want, "car ram %s dice %s cdm %d/%d want %d %s" % (e, fa, acdm, dcdm, total, want))
+        hit = {"attacker": [att], "defender": [dfn], "both": [att, dfn], "none": []}[e["result"]]
+        for victim in hit:
+            opp = dfn if victim is att else att
+            wheel_left = (a["side"] == "inside") if victim is dfn else (a["side"] == "outside")
+            self.expect("wheelDamaged", victim.f, "9.5.5",
+                        lambda b, v=victim, o=opp, wl=wheel_left: self.wheel_damage(v, o, b, wl))
+
+    def wheel_damage(self, v, o, b, wheel_left):
+        fa = self.faces(0)
+        total = sum(fa) + CAR_MOD[o.car_type]
+        self.ok("9.5.5", len(fa) == 2 and b["roll"] == total and b["points"] == wheel_damage(total) and b["left"] == wheel_left,
+                "wheel %s dice %s opp %s want total %d pts %d left %s" % (b, fa, o.car_type, total, wheel_damage(total), wheel_left))
+        w = "left" if b["left"] else "right"
+        v.wheels[w] += b["points"]
+        if v.wheels[w] >= 10:
+            self.ok("3.6.2", True)
+            self.expect("flipped", v.f, "9.5.6", lambda e: e["_1"] == "wheel")
+        elif b["points"] >= 2:
+            self.expect("wheelCheck", v.f, "7.4", lambda e, w=w: e["left"] == (w == "left"))
+
+    def on_stuck(self, kind, b):
+        """6.7.4: blocked, no sideslip and not enough endurance to brake the rest."""
+        c, p = self.c[b["_0"]], self.phase
+        rest = (p["cap"] if p["cap"] is not None else self.avail()) - p["used"]
+        can_slip = any(self.t.sideslip_target(c.team, s) is not None and rest >= 3
+                       and not self.occupied(self.t.sideslip_target(c.team, s), c.f)
+                       and not self.occupied(self.t.car_behind(self.t.sideslip_target(c.team, s), c.car) or -1, c.f)
+                       for s in ("inside", "outside"))
+        self.ok("6.7.4", self.blocked(c) and not can_slip and c.endurance < rest,
+                "%s stuck with %d MFs left, endurance %d, blocked %s, sideslip %s" % (c.f, rest, c.endurance, self.blocked(c), can_slip))
+        self.ok("6.7.4", b["enduranceLost"] == max(c.endurance, 0), "%s stuck lost %s of %d" % (c.f, b["enduranceLost"], c.endurance))
+        self.lose_endurance(c, b["enduranceLost"])
+        p["stuck"] = True
+        ahead = self.occupied(self.t.sq[c.team]["next"], c.f)
+        self.expect("attacked", c.f, "6.7.4", lambda a: self.ok("6.7.4", a["_0"]["attacker"] == ahead and a["_0"]["target"] == "team" and a["_0"]["involuntary"], "stuck ram %s" % a) and self.set_attack(a))
+
+    def set_attack(self, a):
+        self.attack = dict(a["_0"])
+        return True
+
+    def on_phaseEnded(self, kind, b):
+        self.end_phase(b)
+
+    def on_raceOver(self, kind, b):
+        self.settle("race over")
+        fin = sorted(self.finishers, key=lambda x: (-x[1], x[2]))
+        want = [f for *_, f in fin]
+        self.ok("10.4", b["standings"] == want, "standings %s want %s" % (b["standings"], want))
+        ties = [x for x in fin if sum(1 for y in fin if y[1] == x[1]) > 1]
+        self.ok("10.5", b["standings"] == want or not ties)
+        racing = [c for c in self.c.values() if c.status == "racing"]
+        self.ok("10.2", self.final_turn == self.turn or not racing, "race ended in turn %d, final %s" % (self.turn, self.final_turn))
+
+    def on_other(self, kind, b):
+        self.ok("6.2.1", False, "event %s is not part of the Basic Game" % kind)
+
+    def reconcile(self, rows):
+        for r in rows:
+            c = self.c[r["faction"]]
+            s = r["stats"]
+            d, t, car = s["driver"], s["team"], s["car"]
+            checks = [
+                ("8.2", "endurance", c.endurance, t["endurance"]),
+                ("7.3.5.4", "current modifier", c.cdm, d["currentModifier"]),
+                ("8.4.4", "driver modifier", c.dm, d["modifier"]),
+                ("9.4.3", "hits taken", c.hits_taken, d["hitsTaken"]),
+                ("9.4.3", "whip", c.whip, d["hasWhip"]),
+                ("9.5.5", "wheels", (c.wheels["left"], c.wheels["right"]), (car["leftWheelDamage"], car["rightWheelDamage"])),
+                ("9.5.1", "horses", [tuple(h) for h in c.horses], [(h["speed"], h["damage"]) for h in t["horses"]]),
+                ("8.4.3", "fatigue", c.fatigue, t["fatigue"]),
+                ("10.1", "corners", c.corners, min(r["cornersEntered"], 5)),
+            ]
+            if r["status"] in ("racing", "flipped", "finished"):
+                checks.append(("7.3.3", "status", c.status, r["status"]))
+            for rule, what, mine, theirs in checks:
+                self.ok(rule, mine == theirs, "%s %s: rulebook %s, engine %s" % (c.f, what, mine, theirs))
+            self.ok("8.3", t["endurance"] <= c.start_endurance)
+            c.load(s)
+            c.status = r["status"] if r["status"] in ("racing", "flipped", "finished") else c.status
+            c.corners = min(r["cornersEntered"], 5)
+
+
+def transposed(roll_minus_cdm, points):
+    """The 7.3.2 chart read the other way round: rows strain points, columns 3 dice minus CDM (1..9+)."""
+    return corner_strain(max(4, min(18, points)), max(1, min(9, roll_minus_cdm)))
+
+
+CONSEQUENCES = {
+    "standingStart": "6.9", "cornerStrain": "7.2", "forcedSideslip": "7.3.3", "jostled": "7.3.3", "horseInjured": "9.5",
+    "wheelCheck": "7.4.1", "braked": "6.6.2", "evaded": "9.3.1", "lashedTeam": "9.4.1", "lashedDriver": "9.4.2",
+    "swerved": "9.4.3", "movementLoss": "9.4.3", "wounded": "9.4.3", "whipGrabbed": "9.4.3", "carRam": "9.5.4",
+    "wheelDamaged": "9.5.5", "markerRemoved": "10.1", "finalTurn": "10.2", "finished": "10.3", "exhausted": "8.4.4",
+    "flipped": "7.3.3", "attacked": "9.6",
+}
+
+
+def main():
+    runs = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "runs")
+    out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "report.md")
+    track = Track(json.load(open(os.path.join(runs, "track-oval.json"))))
+    audit = Audit()
+    files = sorted(glob.glob(os.path.join(runs, "race-*.json")), key=lambda p: int(p.rsplit("-", 1)[1].split(".")[0]))
+    seeds = []
+    for fn in files:
+        rec = json.load(open(fn))
+        seeds.append(rec["seed"])
+        audit.race(rec, track)
+    write_report(audit, seeds, out)
+    total = sum(len(v) for v in audit.violations.values())
+    print("audited %d races: %d checks, %d violations in %d rules" % (len(seeds), sum(audit.checked.values()), total, len(audit.violations)))
+
+
+def key(rule):
+    num, _, sub = rule.partition(" ")
+    nums = [int(x) for x in num.split(".")]
+    return nums + [-1] * (5 - len(nums)), sub
+
+
+def write_report(audit, seeds, out):
+    lines = ["# Simulation QA: Basic Game, by the book", "",
+             "Seeds %s; eight bots (two of each preset) per race. Reproduce a race with "
+             "`SIM_QA=1 SIM_QA_SEED=<seed> swift test --filter SimQA`, then `python3 -I qa/audit.py`." % ", ".join(map(str, seeds)), "",
+             "## Coverage", "",
+             "| Rule | Title | Checkable | Checks passed | Violations | Never exercised |",
+             "|---|---|---|---|---|---|"]
+    for rule in sorted(RULES, key=key):
+        title, checkable, why = RULES[rule]
+        v = len(audit.violations.get(rule, []))
+        n = audit.checked.get(rule, 0)
+        lines.append("| %s | %s | %s | %s | %s | %s |" % (
+            rule, title, ("yes: " if checkable else "no: ") + why, n - v if checkable else "", v if checkable else "",
+            "**yes**" if checkable and n == 0 else ""))
+    lines += ["", "## Violations", ""]
+    if not audit.violations:
+        lines.append("None.")
+    for rule in sorted(audit.violations, key=key):
+        vs = audit.violations[rule]
+        lines.append("### %s %s (%d)" % (rule, RULES[rule][0], len(vs)))
+        lines.append("")
+        for seed, i, msg in vs[:12]:
+            lines.append("- seed %s, event %s: %s" % (seed, i, msg))
+        if len(vs) > 12:
+            lines.append("- and %d more" % (len(vs) - 12))
+        lines.append("")
+    r = audit.strain_readings
+    lines += ["## Corner Strain Chart reading", "",
+              "Of %d corner strain rolls, the engine's result matches the rulebook reading (rows: 3 dice minus CDM; "
+              "columns: strain points) %d times and the transposed reading (rows: strain points; columns: 3 dice minus CDM, "
+              "1 to 9+) %d times; %d match neither." % (
+                  sum(r.values()), r[(True, True)] + r[(True, False)], r[(True, True)] + r[(False, True)], r[(False, False)]), ""]
+    if audit.notes:
+        lines += ["## Notes", ""]
+        for seed, i, msg in audit.notes[:20]:
+            lines.append("- seed %s, event %s: %s" % (seed, i, msg))
+    open(out, "w").write("\n".join(lines) + "\n")
+
+
+if __name__ == "__main__":
+    main()

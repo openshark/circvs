@@ -8,3 +8,6 @@ dist/
 # Local player database
 circvs.sqlite*
 dev.sqlite*
+
+# Simulation QA race dumps
+qa/runs/
