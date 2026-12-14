@@ -52,7 +52,7 @@ export function renderHostSetup(host, { onError }) {
       `<label class="game"><input type="radio" name="game" value="${k}"><b>${name}<i class="custom"></i></b><span>${what}</span></label>`).join("")}</div>
     <label class="book-switch quick-switch"><input type="checkbox" name="quick" role="switch"><span class="switch" aria-hidden="true"></span>
       <span><b>Quick race</b><small>One team per player and bots in every other lane. No player count to set: start whenever you like, even alone.</small></span></label>
-    <label class="book-switch"><input type="checkbox" name="byTheBook" role="switch"><span class="switch" aria-hidden="true"></span>
+    <label class="book-switch by-book"><input type="checkbox" name="byTheBook" role="switch"><span class="switch" aria-hidden="true"></span>
       <span><b>By the book</b><small class="book-what"></small></span></label>
     <fieldset><legend>Race</legend>
       <label class="seats">Players <select name="seats">${[2, 3, 4, 5, 6, 7, 8].map((n) => `<option>${n}</option>`).join("")}</select></label>
@@ -147,7 +147,7 @@ export function renderHostSetup(host, { onError }) {
     optionals.querySelector("summary").textContent = `Optional rules (27) · ${now.optionals.length === 0 ? "none"
       : now.optionals.length === Object.keys(OPTIONALS).length ? `all ${now.optionals.length}` : `${now.optionals.length} of ${Object.keys(OPTIONALS).length}`}`;
     const book = now.byTheBook;
-    form.querySelector(".book-switch").classList.toggle("on", book);
+    form.querySelector(".by-book").classList.toggle("on", book);
     form.querySelector(".book-what").textContent = book
       ? `${TIMERS[now.turnTimer]} to write a Turn Speed, start a move or take each step (the book says 5 s; pick the pace below); time out and the book decides (11.3–11.7). Steps are final (11.2). No plotting ahead (11.4). Other house options follow the book.`
       : "Exact rule timing and penalties. No undo, no plotting ahead.";
