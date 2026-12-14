@@ -23,12 +23,14 @@ export function renderHome(panel, me, { onError }) {
     <div class="hero">${heroArt()}<div class="hero-text"><h2>CIRCVS</h2>
       <p>Chariot racing in the great arena, for 2 to 8 players. Write your speed in secret, whip your team through the corners, and ram or lash anyone in your way.</p></div></div>
     <div class="home-grid">
-      <section class="home-card"><h2>Race</h2>
+      <section class="home-card"><h2>Enter a race</h2>
         <div id="yours"></div>
-        <div id="host"></div>
         <form id="join"><label>Join with a code <input name="code" maxlength="6" autocomplete="off" placeholder="ABC123"></label>
           <button type="submit">Go</button></form>
         <h3>Open races</h3><ul id="open" class="races"></ul></section>
+      <section class="home-card"><h2>Start a race</h2>
+        <p id="host-busy" class="hint" hidden>You're already in a race. Finish or end it to host another.</p>
+        <div id="host"></div></section>
       <section class="home-card"><h2>History</h2>
         <h3>Your record</h3><p id="record" class="record">…</p>
         <h3>Running now</h3><ul id="running" class="races"></ul>
@@ -72,6 +74,7 @@ export function renderHome(panel, me, { onError }) {
       }
     });
     panel.querySelector("#host").hidden = Boolean(yours);
+    panel.querySelector("#host-busy").hidden = !yours;
     panel.querySelector("#open").innerHTML = lobby.open.map((r) => `<li>
       <span><strong>${esc(r.host)}</strong> · ${r.rules?.quick ? `quick race · ${r.players.length} in` : `${r.players.length} of ${r.seats} players`} · ${esc(r.track)}${r.rules?.teams && r.rules.teams !== "byTheBook" && !r.rules.quick ? ` · ${TEAMS[r.rules.teams][0].toLowerCase()}` : ""}${r.rules?.ruleset === "advanced" ? " · advanced" : ""}${r.rules?.byTheBook ? " · by the book" : r.rules?.undo === false ? " · no undo" : ""} · ${ago(r.created)}</span>
       ${r.code === yours ? `<a href="/r/${r.code}">Return</a>`
