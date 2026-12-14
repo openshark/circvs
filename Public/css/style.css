@@ -358,6 +358,10 @@ button.attack { border-color: #ff6b5b; }
 #panel form#orders label { display: grid; grid-template-columns: 1.1em 6.5em 3.25rem 2.4em auto; gap: 0.3rem; white-space: nowrap; }
 #panel form#orders input { width: 3.25rem; margin-left: 0; }
 #panel form#orders .max { color: var(--muted); font-variant-numeric: tabular-nums; }
+#panel p.speed.locked { display: flex; align-items: center; gap: 0.4rem; margin: 0.3rem 0; font: inherit; }
+#panel p.speed.locked .name { min-width: 6.5em; font-weight: 700; }
+#panel .locked-speed { min-width: 2ch; font-variant-numeric: tabular-nums; }
+#panel .lock-tag { padding: 0.05rem 0.5rem; border-radius: 999px; background: color-mix(in srgb, var(--label) 22%, transparent); font-size: 0.85rem; }
 #panel .warn { color: var(--label); font-size: 0.8rem; border-left: 2px solid var(--label); padding-left: 0.4rem; }
 
 /* Charts behind a roll, inside the result card */

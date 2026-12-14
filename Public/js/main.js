@@ -295,17 +295,24 @@ async function fail(err) {
   }
 }
 
+/// Speeds stay secret on the server until the turn resolves, so the client remembers what it sent.
+let lockedIn = { turn: 0, speeds: {} };
+
 function renderOrders(view) {
   const due = view.chariots.filter((c) => c.status === "racing" && mine(view, c.faction) && view.awaitingOrders.includes(c.faction));
   if (!due.length) {
     const others = [...new Set(view.awaitingOrders.map((f) => nameOf(view, f)))];
-    panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Turn ${view.turn}: Turn Speeds</h2>
-      <p class="hint">${watching() ? "" : "Yours are in. "}Waiting for ${others.join(", ")}.</p></div>`;
+    const speeds = lockedIn.turn === view.turn ? lockedIn.speeds : {};
+    const locked = watching() ? [] : view.chariots.filter((c) => c.status === "racing" && mine(view, c.faction));
+    panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Turn ${view.turn}: Speed locked in</h2>
+      ${locked.map((c) => `<p class="speed locked faction-${c.faction}"><span class="swatch"></span><span class="name">${who(c.faction)}</span>
+        ${speeds[c.faction] != null ? `<b class="locked-speed">${speeds[c.faction]}</b>` : ""}<span class="lock-tag">🔒 Locked in for turn ${view.turn}</span></p>`).join("")}
+      <p class="hint">Waiting for ${others.join(", ")}.</p></div>`;
     return;
   }
   const writeS = view.optionals?.includes("voluntaryStraining");
-  panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Turn ${view.turn}: write Turn Speeds</h2>
-    <p class="hint">${online() ? "Secret until everyone has written theirs" : "Hot seat: each faction's speed"}: 0 up to team speed plus driver modifier (6.1.2).</p>
+  panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Turn ${view.turn}: Lock in Speed</h2>
+    <p class="hint">${online() ? "Secret until everyone has locked theirs in" : "Hot seat: each faction's speed"}: 0 up to team speed plus driver modifier (6.1.2).</p>
     <form id="orders">${due.map((c) => {
       const { max, title } = speedBreakdown(c.stats);
       const tags = nextTags(c.next).map((t) => `<span class="next-tag ${t.cls}" title="${t.title}">${t.text}</span>`).join(" ");
@@ -313,12 +320,16 @@ function renderOrders(view) {
         <input type="checkbox" data-strain="${c.faction}"> Strain (S)</label>` : "";
       return `<label class="speed faction-${c.faction}"><span class="swatch"></span><span class="name" title="${who(c.faction)}">${who(c.faction)}</span>
         <input type="number" name="${c.faction}" min="0" max="${max}" value="${max}"><span class="max calc" title="${title}">/ ${max}</span>${s}<span class="tags">${tags}</span></label>`;
-    }).join("")}<button type="submit">Set Turn Speeds</button></form></div>`;
+    }).join("")}<button type="submit">Lock in Speed</button></form></div>`;
   panel.querySelector("form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const speeds = Object.fromEntries([...new FormData(e.target)].map(([k, v]) => [k, Number(v)]));
     const strain = [...e.target.querySelectorAll("[data-strain]:checked")].map((b) => b.dataset.strain);
-    try { await refresh(await api.orders(speeds, strain)); } catch (err) { fail(err); }
+    try {
+      const next = await api.orders(speeds, strain);
+      lockedIn = { turn: view.turn, speeds: { ...(lockedIn.turn === view.turn ? lockedIn.speeds : {}), ...speeds } };
+      await refresh(next);
+    } catch (err) { fail(err); }
   });
 }
 
