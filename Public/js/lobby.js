@@ -47,7 +47,7 @@ export function renderHome(panel, me, { onError }) {
         <section class="home-card"><h2>How to play</h2>
           <ol class="howto">
             <li><b>Build a chariot.</b> Spend points on driver, car, horses and endurance. Nobody sees yours until all are ready.</li>
-            <li><b>Write a Turn Speed.</b> Everyone writes theirs in secret, then chariots move in a random draw.</li>
+            <li><b>Write a Turn Speed.</b> Everyone writes theirs in secret, then chariots move in a random order.</li>
             <li><b>Take the corners.</b> Faster than the safe speed strains the team: endurance goes, and the chariot may slide or flip.</li>
             <li><b>Fight for position.</b> Ram wheels and horses, lash drivers, and steer around wrecks.</li>
             <li><b>Finish three laps.</b> The eggs and dolphins on the spina count the laps down.</li>
