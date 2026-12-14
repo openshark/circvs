@@ -994,3 +994,8 @@ main.about .about-cta .button { text-decoration: none; }
 main.about .closer .hint { margin-top: 1.4rem; font-size: 0.8rem; }
 main.about .button { border: 1px solid var(--muted); border-radius: 4px; padding: 0.3rem 0.8rem; background: var(--lane-a); color: var(--text); }
 main.about .button.primary { background: var(--label); border-color: var(--label); color: #1b1206; font-weight: 700; }
+main.rules .tldr { border: 1px solid var(--label); border-radius: 8px; padding: 0.9rem 1.2rem; margin: 0.6rem 0 1.2rem; background: var(--lane-a); }
+main.rules .tldr-title { margin: 0 0 0.4rem; font-size: 1.15rem; font-weight: 700; color: var(--label); }
+main.rules .tldr ol { margin: 0; padding-left: 1.4rem; font-size: 1.2rem; line-height: 1.7; }
+main.rules .tldr kbd { font-size: 1rem; }
+main.rules .tldr-note { margin: 0.5rem 0 0; color: var(--muted); }
