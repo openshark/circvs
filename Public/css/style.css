@@ -887,3 +887,9 @@ body.motion-low #panel .countdown .bar i { transition: none; }
 @media (max-width: 480px) { .tote-rows td { font-size: 0.85rem; } .tote-rows .odds { font-size: 1rem; } }
 .sign-in-prompt { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; color: var(--muted); }
 .sign-in-prompt button { width: auto; margin: 0; }
+.scene .build footer.bet { margin-top: 0.5rem; border-top: 1px solid #3a3d44; padding-top: 0.45rem; }
+.scene .build footer.bet p { margin: 0 0 0.35rem; color: var(--muted); font-size: 0.85rem; }
+.scene .build footer.bet .odds { color: var(--label); font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.scene .build .stake { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; }
+.scene .build .stake input { width: 100%; min-width: 0; font-size: 1rem; }
+.scene.field-bets .scene-close button[type="submit"] { font-weight: 700; }

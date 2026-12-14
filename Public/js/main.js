@@ -18,7 +18,7 @@ import { report, reportContext } from "./report.js";
 import { setChariotNames, who } from "./names.js";
 import { revealBuilds, winnerScene } from "./scenes.js";
 import { recapHTML } from "./recap.js";
-import { renderBook, toteBoard, tickTote } from "./betting.js";
+import { renderBook, openFieldBets, toteBoard, tickTote } from "./betting.js";
 
 initSettings(document.getElementById("settings"));
 initDicePreview(document.getElementById("settings"));
@@ -484,8 +484,8 @@ async function refresh(view, instant = false) {
   drawn = view;
   if (!chartsPanel.hidden) showCharts(true);
   if (!tote.el.hidden) tote.show(true);
-  // The tote comes up by itself once, when the pre-race betting opens, or when the season page sent you here for it.
-  if (room?.book && toteShown !== room.code && (room.book.window === "pre" || new URLSearchParams(location.search).has("tote"))) {
+  // The tote comes up by itself once: for a watcher when betting opens, or when the season page sent you here for it.
+  if (room?.book && toteShown !== room.code && ((room.book.window === "pre" && !room.book.bettor) || new URLSearchParams(location.search).has("tote"))) {
     toteShown = room.code;
     tote.show(true);
   }
@@ -504,10 +504,19 @@ async function refresh(view, instant = false) {
     // Squares are a few pixels wide on a phone's whole-track view: too small to tap.
     if (phone.matches) zoom.follow(3);
   }
-  if (room?.book && !replayMode) renderBook(panel, room, view, names, { onError: fail, onChange: () => loadRoom().catch(fail) });
+  if (room?.book && !replayMode) {
+    const field = () => openFieldBets(room, view, names, startLane, { onError: fail, onChange: () => loadRoom().catch(fail) });
+    renderBook(panel, room, view, names, { onOpenField: field });
+    // The field comes up as the betting form once per window, until bets are placed or it's closed.
+    const due = room.book.window && room.book.bettor && !room.book.placed;
+    if (due && fieldShown !== `${room.code}:${room.book.window}`) {
+      fieldShown = `${room.code}:${room.book.window}`;
+      field();
+    }
+  }
   const key = room?.code ?? `demo${demoRace}`;
   if (view.stage.kind === "over") winnerScene(view, key, view.standings.map((f) => view.chariots.find((c) => c.faction === f)));
-  else if (view.turn === 1 && view.stage.kind === "orders") revealBuilds(view, key, (c) => track.squares[c.team].lane);
+  else if (view.turn === 1 && view.stage.kind === "orders" && !room?.book) revealBuilds(view, key, (c) => track.squares[c.team].lane);
 }
 
 /// 10.1: corners count in race order, so backing out of one and re-entering it counts once.
@@ -727,6 +736,7 @@ const tote = drawer("tote", "tote-button", () => toteBoard(room, latest, names, 
 /// Program numbers are the starting lanes.
 const startLane = (c) => track.squares[latest?.lineUp?.[c.faction]?.team ?? c.team]?.lane ?? 0;
 let toteShown = null;
+let fieldShown = null;
 setInterval(tickTote, 500);
 const showCharts = charts.show;
 const chartsPanel = charts.el;

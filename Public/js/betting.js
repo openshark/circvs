@@ -1,48 +1,56 @@
 import { api } from "./api.js";
 import { esc } from "./lobby.js";
 import { who } from "./names.js";
+import { build, dialog } from "./scenes.js";
 
 const WINDOW = { pre: "Bets before the race", lap1: "Bets after lap one", lap2: "Bets after lap two" };
 const money = (n) => `${n.toLocaleString()} s`;
 let summaryOpen = false;
 
-/// Rule 26 betting for a season race. Before the race it takes the whole panel, beside the field;
-/// later a summary of the odds and your bets, with a form while a lap window is open.
-export function renderBook(panel, room, view, names, { onError, onChange }) {
+/// Rule 26 betting for a season race. Stakes go on the field's cards (`openFieldBets`); the side panel
+/// says where things stand and reopens the field.
+export function renderBook(panel, room, view, names, { onOpenField }) {
   const book = room.book;
-  const odds = (f) => book.odds?.win?.[f];
-  const mine = (f) => book.yours.filter((b) => b.selections[0] === f).reduce((n, b) => n + b.stake, 0);
-  const beforeOn = (f) => book.yours.filter((b) => b.timing === "pre" && b.selections[0] === f).reduce((n, b) => n + b.stake, 0);
-  const own = new Set(view.chariots.filter((c) => c.owner === room.you).map((c) => c.faction));
   const open = book.window && book.bettor && !book.placed;
-  const field = view.chariots.map((c) => {
-    const s = c.stats, speed = s.team.horses.reduce((n, h) => n + h.speed - h.damage, 0);
-    const cap = book.window === "pre" ? "" : ` max="${beforeOn(c.faction)}"`;
-    const input = open && (book.window === "pre" || beforeOn(c.faction) > 0)
-      ? `<input type="number" name="${c.faction}" min="0" step="100" value="${book.window === "pre" && own.has(c.faction) ? 100 : 0}"${cap}>` : "";
-    return `<tr class="faction-${c.faction}"><td><span class="swatch"></span> ${esc(who(c.faction))}${own.has(c.faction) ? " · yours" : ""}
-      <div class="hint">driver ${s.driver.modifier >= 0 ? "+" : ""}${s.driver.modifier} · ${s.car.type} · speed ${speed} · endurance ${s.team.startingEndurance}</div></td>
-      <td class="num">${odds(c.faction) ? `${odds(c.faction)}-1` : "—"}</td><td class="num">${mine(c.faction) ? money(mine(c.faction)) : ""}</td><td>${input}</td></tr>`;
-  }).join("");
+  const yours = Object.entries(book.yours.reduce((m, b) => ({ ...m, [b.selections[0]]: (m[b.selections[0]] ?? 0) + b.stake }), {}))
+    .map(([f, n]) => `${esc(who(f))} ${money(n)}${book.odds?.win?.[f] ? ` at ${book.odds.win[f]}-1` : ""}`).join(" · ");
   const waiting = book.waitingFor.map((id) => esc(book.names[id] ?? names[id] ?? id)).join(", ");
-  const rule = book.window === "pre"
-    ? (book.bettorOnly ? "Bet on any chariot, in 100s (26.5)." : "Bet in 100s on each of your chariots; bets on others can't exceed those (26.1). Secret until everyone has bet.")
-    : "Up to your pre-race bet on each chariot, at the same odds (26.3).";
   const html = `<div class="controls book"><h2>${book.window ? WINDOW[book.window] : "Bets"}</h2>
-    <p class="hint">${book.odds ? `Pool ${money(book.pool)}. Odds are the pool over the bets on each chariot, rounded down; only the winner pays (26.4).` : "Odds are set once every racer's bets are in."}
-      ${book.bettor ? ` You have ${money(book.purse)} to bet.` : ""}</p>
-    <form id="bets"><div class="table-scroll"><table class="season-table"><thead><tr><th>Chariot</th><th class="num">Odds</th><th class="num">Yours</th><th>${open ? "Stake" : ""}</th></tr></thead>
-      <tbody>${field}</tbody></table></div>
-      ${open ? `<p class="hint">${rule}</p><button type="submit">Place bets</button>` : ""}
-      ${book.window === "pre" && book.placed ? `<p class="hint">Yours are in. ${waiting ? `Waiting for ${waiting}.` : ""}</p>` : ""}
-      ${book.window === "pre" && !book.bettor ? `<p class="hint">Waiting for ${waiting} to bet.</p>` : ""}</form></div>`;
+    ${open ? `<p class="hint">Put your stakes on the chariots' cards. You have ${money(book.purse)} to bet.</p>` : ""}
+    ${yours ? `<p>Yours: ${yours}</p>` : ""}
+    ${book.window === "pre" && waiting ? `<p class="hint">Waiting for ${waiting} to bet.</p>` : ""}
+    <p><button type="button" data-open-field>${open ? "Bet on the field" : "Show the field"}</button></p></div>`;
   if (book.window === "pre") panel.innerHTML = html;
-  else panel.insertAdjacentHTML("afterbegin", `<details class="book-summary"${summaryOpen || (book.window && open) ? " open" : ""}><summary>Bets${book.window && open ? ` · ${WINDOW[book.window].toLowerCase()} open` : ""}</summary>${html}</details>`);
+  else panel.insertAdjacentHTML("afterbegin", `<details class="book-summary"${summaryOpen || open ? " open" : ""}><summary>Bets${open ? ` · ${WINDOW[book.window].toLowerCase()} open` : ""}</summary>${html}</details>`);
   panel.querySelector(".book-summary")?.addEventListener("toggle", (e) => { summaryOpen = e.target.open; });
-  panel.querySelector("#bets")?.addEventListener("submit", (e) => {
+  panel.querySelector("[data-open-field]")?.addEventListener("click", onOpenField);
+}
+
+/// "The field" with a stake box on every card while a window is open, and the odds once they're fixed.
+export function openFieldBets(room, view, names, laneOf, { onError, onChange }) {
+  const book = room.book;
+  const open = book.window && book.bettor && !book.placed;
+  const own = new Set(view.chariots.filter((c) => c.owner === room.you).map((c) => c.faction));
+  const on = (f, timing) => book.yours.filter((b) => b.selections[0] === f && (!timing || b.timing === timing)).reduce((n, b) => n + b.stake, 0);
+  const cards = [...view.chariots].sort((a, b) => laneOf(a) - laneOf(b)).map((c) => {
+    const odds = book.odds?.win?.[c.faction];
+    const cap = book.window === "pre" ? null : on(c.faction, "pre");
+    const box = open && (cap === null || cap > 0)
+      ? `<label class="stake">Stake <input type="number" name="${c.faction}" min="0" step="100"${cap ? ` max="${cap}"` : ""} value="${book.window === "pre" && own.has(c.faction) ? 100 : 0}"></label>` : "";
+    const line = [odds ? `<span class="odds">${odds}-1</span>` : book.odds ? `<span class="odds">—</span>` : "", on(c.faction) ? `yours ${money(on(c.faction))}` : ""].filter(Boolean).join(" · ");
+    return build({ ...c, ownerName: names[c.owner] ?? c.owner }, laneOf(c), `<footer class="bet">${line ? `<p>${line}</p>` : ""}${box}</footer>`);
+  }).join("");
+  const rule = book.window === "pre"
+    ? (book.bettorOnly ? "Bet on any chariot, in 100s (26.5)." : "In 100s, on each of your chariots; bets on the others can't exceed those (26.1). Secret until every racer has bet.")
+    : book.window ? "Up to your pre-race bet on each chariot, at the same odds (26.3)." : "";
+  const { el, close } = dialog("reveal field-bets", "The field", `<form id="field-bets"><h2>The field</h2>
+    <p class="hint">Every chariot as prepared, by starting lane.${book.odds ? " Odds are fixed (26.2)." : ""} ${open ? `You have ${money(book.purse)} to bet. ${rule}` : ""}</p>
+    <div class="builds">${cards}</div>
+    <p class="scene-close">${open ? `<button type="submit">Place bets</button>` : ""}<button type="button" data-close-scene>${open ? "Later" : "Close"}</button></p></form>`);
+  el.querySelector("form").addEventListener("submit", (e) => {
     e.preventDefault();
     const bets = [...new FormData(e.target)].map(([f, v]) => ({ market: "win", selections: [f], stake: Number(v) })).filter((b) => b.stake > 0);
-    api.bet(bets).then(onChange).catch(onError);
+    api.bet(bets).then(() => { close(); onChange(); }).catch(onError);
   });
 }
 
