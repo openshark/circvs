@@ -19,7 +19,7 @@ public enum WreckJumpResult: String, Codable, Sendable {
     case none, jostle, carDamaged, flip
 }
 
-/// 12.2: lanes to the driver's left (negative) or right, then squares forward.
+/// 12.2: squares forward, then lanes to the driver's left (negative) or right.
 public enum WreckLocationChart {
     public static func offset(roll: Int) -> (lanes: Int, forward: Int) {
         switch roll {
@@ -89,7 +89,9 @@ extension Race {
     /// 12.3: a lane shift past the wall stops in the edge lane; the forward travel still happens.
     func wreckLanding(from start: SquareID, _ offset: (lanes: Int, forward: Int)) -> SquareID {
         var id = start
-        let rightSide: Track.Side = track.isLeft(.inside, at: start) ? .outside : .inside
+        // Ruling: forward first, then the lane shift. In a corner the order changes the square.
+        for _ in 0..<offset.forward { id = track.square(id).next }
+        let rightSide: Track.Side = track.isLeft(.inside, at: id) ? .outside : .inside
         let side = offset.lanes < 0 ? rightSide.opposite : rightSide
         for _ in 0..<abs(offset.lanes) {
             let here = track.square(id)
@@ -97,7 +99,6 @@ extension Race {
             guard let next = beside.first(where: { $0.span.contains(here.span.mid) }) ?? beside.first else { break }
             id = next.id
         }
-        for _ in 0..<offset.forward { id = track.square(id).next }
         return id
     }
 

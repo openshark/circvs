@@ -113,6 +113,7 @@ class Chariot:
         self.finish_remaining = None
         self.cut_free_turn = None
         self.dragged = False
+        self.arm_wound = False
         self.flip_path = None
         self.flip_turn = None
 
@@ -227,9 +228,13 @@ class Audit(AdvancedMixin):
 
     def occupied(self, sq, ignore=None):
         for c in self.c.values():
-            if c.f != ignore and self.on_track(c) and sq in (c.team, c.car):
+            if c.f != ignore and self.on_track(c) and sq in self.counters(c):
                 return c.f
         return None
+
+    def counters(self, c):
+        # Ruling 16.5: a dragged driver doesn't hold his square, so a runaway holds only its team's.
+        return (c.team,) if c.status == "runaway" else (c.team, c.car)
 
     def no_moves(self, c, rest):
         """No forward step or lane change: occupied, or (ruling 7.3.3) refused while barred from straining."""
@@ -267,7 +272,7 @@ class Audit(AdvancedMixin):
         for c in self.c.values():
             if not self.on_track(c):
                 continue
-            for s in {c.team, c.car}:
+            for s in self.counters(c):
                 if s in seen:
                     return "%s and %s share square %d" % (seen[s], c.f, s)
                 seen[s] = c.f
@@ -421,11 +426,20 @@ class Audit(AdvancedMixin):
 
     def place(self, c, team, car, forced=False):
         old_team = c.team
+        if self.phase and self.phase["f"] == c.f:
+            self.phase.setdefault("path", []).append(old_team)
         c.team, c.car = team, car
+        if c.status == "runaway" and c.flip_path is not None and c.flip_turn == self.turn:
+            c.flip_path.append(car)
         msg = self.occupancy_ok()
         self.ok("6.2.3", msg is None, msg or "")
-        self.lap_progress(c, old_team, team)
+        driverless = c.status == "runaway" and not c.dragged
+        self.lap_progress(c, old_team, team, marker=not driverless)
         if self.finishing(c, old_team, team):
+            if driverless:
+                # Ruling: a runaway with no driver leaves the track at the finish.
+                self.expect("teamLeft", c.f, "16.4", lambda e: True)
+                return True
             self.finish(c, 0)
             return True
         return False
@@ -570,6 +584,9 @@ class Audit(AdvancedMixin):
         total = self.avail()
         want = [w for w in ("left", "right") if p["start_wheels"][w] > 0] if total >= 14 else []
         got = p.get("wheel_checks", [])
+        if self.adv and got != want and total >= 14:
+            # 12.4: a wreck jumped as the move starts can damage a wheel before the checks.
+            want = [w for w in ("left", "right") if p["start_wheels"][w] > 0 or c.wheels[w] > 0]
         if c.status != "racing" and got:
             want = want[:want.index(got[-1]) + 1] if got[-1] in want else want
         self.ok("7.4.1", got == want, "%s phase of %d MFs with wheels %s checked %s" % (c.f, total, p["start_wheels"], got))
@@ -615,6 +632,16 @@ class Audit(AdvancedMixin):
             return
         who = (b["_0"]["attacker"], b["_0"]["defender"]) if involuntary else (f,)
         match = next((p for p in self.pending if p["kind"] == kind and p["f"] in who), None)
+        if match is None and kind == "flipped" and self.adv and b["_1"] == "wreck" and self.c[f].team in self.wrecks:
+            # Ruling 14.2: a team that ends its move on a wreck flips.
+            self.ok("14.2", True)
+            self.after_consequence(kind, b)
+            return
+        if match is None and kind == "exhausted" and self.adv and self.i + 1 < len(self.ev) \
+                and self.ev[self.i + 1].get("wreckJump", {}).get("_0") == f:
+            # 14.2: the jump's endurance die is rolled, and can exhaust the team, before the jump's own event.
+            self.on_exhausted_effects(self.c[f])
+            return
         if match is None:
             self.ok(CONSEQUENCES[kind], False, "unexpected %s %s" % (kind, json.dumps(b)))
             self.apply_unexpected(kind, b)
@@ -689,7 +716,9 @@ class Audit(AdvancedMixin):
         self.ok("6.5.2.1", c.endurance > 0 and not self.strain_banned(c) and not (p and p["cutting"]),
                 "%s whipped with endurance %d cdm %d ban %d" % (c.f, c.endurance, c.cdm, c.no_strain_through))
         roll = self.faces(0)
-        self.ok("6.5.2.3", len(roll) == 1 and roll[0] == b["roll"], "strain die %s vs %s" % (roll, b["roll"]))
+        # 13.1 arm wound: voluntary strain rolls are halved, rounded up.
+        die = -(-roll[0] // 2) if roll and c.arm_wound else (roll[0] if roll else None)
+        self.ok("6.5.2.3", len(roll) == 1 and die == b["roll"], "strain die %s vs %s" % (roll, b["roll"]))
         self.ok("6.5.2.5", b["added"] == min(b["roll"], max(c.endurance, 0)), "%s added %d of roll %d with %d endurance" % (c.f, b["added"], b["roll"], c.endurance))
         before = c.endurance
         self.lose_endurance(c, b["added"])
@@ -782,7 +811,10 @@ class Audit(AdvancedMixin):
         self.ok("6.2.2", p["used"] <= limit, "%s used %d of %d" % (c.f, p["used"], limit))
         if t == "brake":
             return
+        p.setdefault("path", []).append(c.team)
         c.team, c.car = b["team"], b["car"]
+        if self.adv:
+            self.check_ran_into(c)
         msg = self.occupancy_ok()
         self.ok("6.2.3", msg is None, msg or "")
         self.lap_progress(c, old_team, c.team)
@@ -815,11 +847,22 @@ class Audit(AdvancedMixin):
         p = self.phase
         self.settle("attack")
         self.end_prelude()
+        if a.get("fromWreck"):
+            # 12.4: the falling wreck rams whatever it lands on; it has no driver, so no modifier.
+            self.ok("12.4", att.f in self.landing_on and self.landing_on.pop(att.f) == dfn.f, "wreck ram %s" % a)
+            self.attack = dict(a)
+            return
         self.ok("9.1", p is not None and p["f"] == att.f, "%s attacked outside its phase" % att.f)
         if self.adv:
             self.ok("15.2.3", att.status == "racing", "runaway %s attacked" % att.f)
-            if dfn.status == "runaway":
-                self.ok("15.2.5", a["target"] == "team", "%s attacked runaway %s's %s" % (att.f, dfn.f, a["target"]))
+            if dfn.status == "runaway" and a["target"] == "car":
+                # 16.5: the attacking team rams the dragged driver from his own square.
+                self.ok("16.5", dfn.dragged and a["kind"] == "ram" and att.team == dfn.car,
+                        "%s rammed %s's dragged driver from %s, driver at %s" % (att.f, dfn.f, att.team, dfn.car))
+                if p:
+                    p["used"] += 1
+                self.attack = dict(a)
+                return
         self.ok("3.8", not self.t.sq[att.car]["isStart"], "%s attacked from a gray square" % att.f)
         self.ok("9.1", not self.t.sq[att.car]["isStart"])
         if p:
@@ -860,7 +903,8 @@ class Audit(AdvancedMixin):
             self.ok("9.3", not b["succeeded"])
             self.resolve_attack(a)
             return
-        acdm = att.cdm + (a.get("modifierPenalty") or 0)
+        self.ok("16.5", not (dfn.status == "runaway" and a["target"] == "car"), "dragged driver %s defended %s" % (dfn.f, d))
+        acdm = 0 if a.get("fromWreck") else att.cdm + (a.get("modifierPenalty") or 0)
         dcdm = self.defence_cdm(dfn)
         fa, fd = self.faces(0), self.faces(1)
         self.ok("9.3.2", len(fa) == 2 and len(fd) == 2 and b["attackerTotal"] == sum(fa) + acdm and b["defenderTotal"] == sum(fd) + dcdm
@@ -888,11 +932,16 @@ class Audit(AdvancedMixin):
             free = (not wall and tgt is not None and ncar is not None and not self.blocked(dfn)
                     and not self.occupied(tgt, dfn.f) and not self.occupied(ncar, dfn.f))
             if b["succeeded"]:
-                self.ok("9.3.1.3", free and not cutting, "%s evaded %s but cannot change lanes" % (dfn.f, away))
+                self.ok("9.3.1.3", a.get("fromWreck") or (free and not cutting), "%s evaded %s but cannot change lanes" % (dfn.f, away))
                 if away == "inside":
                     self.ok("7.3.3", dfn.no_inside_through < self.turn, "%s evaded inside after a sideslip result" % dfn.f)
 
                 def ev(e, dfn=dfn, tgt=tgt, ncar=ncar, away=away):
+                    if a.get("fromWreck") and e["team"] != tgt:
+                        # 12.4: a wreck falls from above, so the defender may evade to either side.
+                        away = "inside" if away == "outside" else "outside"
+                        tgt = self.t.lane_change_target(dfn.team, away)
+                        ncar = self.t.car_behind(tgt, dfn.car) if tgt is not None else None
                     self.ok("9.3.1", (e["team"], e["car"]) == (tgt, ncar), "%s evaded to %s/%s want %s/%s" % (dfn.f, e["team"], e["car"], tgt, ncar))
                     cost = 2 if away == "inside" else 1
                     in_phase = self.phase and self.phase["f"] == dfn.f
@@ -928,9 +977,11 @@ class Audit(AdvancedMixin):
 
     def resolve_attack(self, a):
         att, dfn = self.c[a["attacker"]], self.c[a["defender"]]
-        acdm = att.cdm + (a.get("modifierPenalty") or 0)
+        acdm = 0 if a.get("fromWreck") else att.cdm + (a.get("modifierPenalty") or 0)
         dcdm = self.defence_cdm(dfn)
-        if a["kind"] == "lash" and a["target"] == "team":
+        if dfn.status == "runaway" and a["target"] == "car":
+            self.expect("draggedRam", dfn.f, "16.5", lambda e: self.dragged_ram(dfn, e))
+        elif a["kind"] == "lash" and a["target"] == "team":
             self.expect("lashedTeam", dfn.f, "9.4.1", lambda e: self.lash_team(att, dfn, e, acdm, dcdm))
         elif a["kind"] == "lash":
             self.expect("lashedDriver", dfn.f, "9.4.2", lambda e: self.lash_driver(att, dfn, e, acdm, dcdm, a))
@@ -1051,6 +1102,8 @@ class Audit(AdvancedMixin):
         want = car_damage(total)
         self.ok("9.5.4", len(fa) == 3 and e["total"] == total and e["result"] == want, "car ram %s dice %s cdm %d/%d want %d %s" % (e, fa, acdm, dcdm, total, want))
         hit = {"attacker": [att], "defender": [dfn], "both": [att, dfn], "none": []}[e["result"]]
+        if a.get("fromWreck"):
+            hit = [v for v in hit if v is dfn]
         for victim in hit:
             opp = dfn if victim is att else att
             wheel_left = (a["side"] == "inside") if victim is dfn else (a["side"] == "outside")
@@ -1089,7 +1142,7 @@ class Audit(AdvancedMixin):
         self.lose_endurance(c, b["enduranceLost"])
         p["stuck"] = True
         ahead = self.occupied(self.t.sq[c.team]["next"], c.f)
-        if ahead is None or cutting:
+        if ahead is None or cutting or self.c[ahead].status != "racing":
             return
         self.expect("attacked", c.f, "6.7.4", lambda a: self.ok("6.7.4", a["_0"]["attacker"] == ahead and a["_0"]["target"] == "team" and a["_0"]["involuntary"], "stuck ram %s" % a) and self.set_attack(a))
 
@@ -1149,7 +1202,7 @@ CONSEQUENCES = {
     "wheelCheck": "7.4.1", "braked": "6.6.2", "evaded": "9.3.1", "lashedTeam": "9.4.1", "lashedDriver": "9.4.2",
     "swerved": "9.4.3", "movementLoss": "9.4.3", "wounded": "9.4.3", "whipGrabbed": "9.4.3", "carRam": "9.5.4",
     "wheelDamaged": "9.5.5", "markerRemoved": "10.1", "finalTurn": "10.2", "finished": "10.3", "exhausted": "8.4.4",
-    "flipped": "7.3.3", "attacked": "9.6", "criticalHit": "13.1", "whipTangle": "13.1",
+    "flipped": "7.3.3", "attacked": "9.6", "criticalHit": "13.1", "whipTangle": "13.1", "draggedRam": "16.5",
 }
 
 
