@@ -14,6 +14,8 @@ final class CoinTransaction: Model, @unchecked Sendable {
 
         /// 20.1
         static let starting: Kind = "starting"
+        /// 21.4–21.6
+        static let purchase: Kind = "purchase"
     }
 
     @ID(key: .id) var id: UUID?

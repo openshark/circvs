@@ -160,16 +160,22 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 
 ## Stables (Campaign, 19–26)
 
-Read from rules 20–23. Money, purchases (21), healing (22.2), experience earning (23.1) and spending, skullduggery (24, 25) and betting (26) are not built yet; the stable has fields for experience, and its sesterces are a ledger.
+Read from rules 20–23. Loans (21.2), buying whole new teams (21.4), skullduggery (24, 25) and betting (26) are not built yet; sesterces are a ledger.
 
 - **20.1 Starting stable**: 10,000 sesterces and five chariots made as in the Basic Game, 4 Preparation Points each (3.6). A player may send their own builds; the default is driver +1, normal car, team +1, endurance +1.
 - **20.1, 21.7 One record per chariot**: driver, team and car are never interchanged, so a stable entry keeps them together (ttt, 2026-12-13: no split; a split would need a cost and quality economy).
-- **22.2 Injuries carry over**: driver hits and horse damage stay after a race. Recovery of one point per race comes with healing.
+- **22.2 Injuries carry over and heal**: driver hits and horse damage stay after a race, then one point comes back to the driver and to each living horse. Every chariot in a stable that raced heals, benched ones too; in a season, every entrant's stable heals after each counted race, sat out or not. Dead horses don't heal.
+- **Not in the book, ruled here**: 13.1 arm and eye wounds heal with the driver's last hit.
 - **22.3 Cars**: a car still running at the end (finished, still racing, or retired) is fully repaired; a car that flipped or was wrecked is lost and the entry can't race until a car is bought (21.6).
 - **21.5 Killed drivers**: the entry can't race until a driver is bought. A team that lost a horse waits for a replacement horse (21.4) the same way.
 - **22.4 Injured chariots**: a player may enter an injured chariot only if no fitter one can race, and then the least injured (driver hits plus horse damage).
 - **Not in the book, ruled here**: spent endurance, fatigue, weather and dazes reset between races; a lost whip is replaced (there is no whip purchase).
-- **23.2 Experience**: kept for driver and team separately, nothing earned yet.
+- **23.1, 23.2 Experience**: first to fourth earn 14, 8, 4 or 1, plus the 6+ and 11+ square gap bonuses, for the driver and the team alike. The gap is in MFs to the next finisher. With no chariot left behind the bonuses apply. A chariot still short of the line counts as one square behind the last finisher's leftover MFs (not in the book).
+- **23.2 example**: the book gives the team 20 where the driver gets 22 for the same win; read as a misprint, and both get 22.
+- **23.4–23.6 Spending**: 25 driver points for +1 modifier (hits unchanged); 10 team points for +1 to one horse (none above 8 until all are 6, none above 10) or for two dice of endurance. Spent from the season (or standalone) stable page, never while the player is in a race.
+- **21.4–21.6 Replacements**: a lost car 500 (same class); a killed or injured driver 1,500 / 2,500 / 4,000 for +0 / +1 / +2, hits rolled as at setup, the team loses a die of endurance; a dead horse 500–4,000 in steps of 500 on the New Horse Speed Chart, the team loses a die of endurance. Paid from that stable's purse, never overdrawn (21.3).
+- **21.4.1 chart**: the column headed 4,500 sits between 3,000 and 4,000 and is read as 3,500.
+- **Not in the book, ruled here**: a new driver starts with no experience; endurance never drops below 1 from replacements.
 - **Races with stable chariots** give each player one team; a season race allows two (20.2.2, see Seasons).
 - **One standalone stable per player**, for races outside a season; each season gives its entrants their own (see Seasons).
 - **Guest to account** (ttt, 2026-12-13): signing in keeps the account's stables, seasons and money; each of the guest's (standalone, or per season) moves over only if the account has none there, otherwise it is dropped with the guest.

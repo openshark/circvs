@@ -854,6 +854,10 @@ body.motion-low #panel .countdown .bar i { transition: none; }
 #panel .season-table tr.you td { font-weight: 600; }
 #panel .season-table .hint { font-weight: normal; font-size: 0.8em; }
 #panel .stable-picks label { display: block; margin: 0.25rem 0; }
+#panel .races.stable-list > li { display: block; }
+#panel .home-grid.season .stable-card { grid-column: 1 / -1; }
+#panel .stable-actions { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.3rem; }
+#panel .stable-actions button, #panel .stable-actions select { font-size: 0.85rem; padding: 0.2rem 0.5rem; }
 #panel #new-season label { display: block; margin: 0.4rem 0; }
 #panel .home-grid.season { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 @media (max-width: 700px) { #panel .home-grid.season { grid-template-columns: 1fr; } }

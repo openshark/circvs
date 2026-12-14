@@ -34,7 +34,7 @@ export async function renderSeason(panel, id, me, { onError }) {
   const s = await api.season(id);
   const isHost = s.host === me.id;
   const rows = s.standings.map((r, i) => `<tr${r.player === me.id ? ` class="you"` : ""}>
-    <td>${i + 1}</td><td>${esc(r.name)}<div class="hint">${esc(r.stable)} · ${r.ready} of 5 fit</div></td>
+    <td>${i + 1}</td><td>${esc(r.name)}<div class="hint">${esc(r.stable)} · ${r.ready} of 5 can race</div></td>
     <td class="num">${r.coins.toLocaleString()}</td><td class="num">${r.points}</td><td class="num">${r.wins}</td><td class="num">${r.placed}</td><td class="num">${r.starts}</td></tr>`).join("");
   const races = Array.from({ length: Math.max(s.racesPlanned, s.schedule.length) }, (_, i) => s.schedule[i]);
   panel.innerHTML = `<div class="home"><div class="home-grid season">
@@ -53,6 +53,12 @@ export async function renderSeason(panel, id, me, { onError }) {
       : `<li class="hint">Race ${i + 1}</li>`).join("")}</ol>
       <p class="home-links"><a class="button" href="/seasons">All seasons</a> <a class="button" href="/lobby">Lobby</a></p></section>
   </div></div>`;
+  if (s.joined) {
+    const card = document.createElement("section");
+    card.className = "home-card stable-card";
+    panel.querySelector(".home-grid").append(card);
+    await renderStable(card, id, { onError, onChange: () => renderSeason(panel, id, me, { onError }) });
+  }
   panel.querySelector("#join-season")?.addEventListener("click", () => api.joinSeason(id).then(() => renderSeason(panel, id, me, { onError })).catch(onError));
   panel.querySelector("#next-race")?.addEventListener("click", () => api.nextSeasonRace(id).then((room) => { location.href = `/r/${room.code}`; }).catch(onError));
 }
@@ -75,5 +81,51 @@ export async function renderStablePicker(el, room, me, { onError, onChange }) {
     const ids = new FormData(e.target).getAll("entry").map(String);
     if (ids.length > max) return onError(new Error(`Up to ${max} chariots`));
     api.enterStable(ids).then(onChange).catch(onError);
+  });
+}
+
+const SPENDS = [500, 1000, 1500, 2000, 2500, 3000, 3500, 4000];
+
+/// The season stable: injuries, recovery, experience to spend (23.4–23.6) and replacements to buy (21.4–21.6).
+async function renderStable(el, season, { onError, onChange }) {
+  const stable = await api.stable(season).catch(() => null);
+  if (!stable) { el.innerHTML = ""; return; }
+  const horses = (e) => e.chariot.team.horses.map((h) => h.damage >= h.speed ? "✝" : h.damage ? `${h.speed - h.damage}/${h.speed}` : `${h.speed}`).join(" · ");
+  const status = (e) => e.driverKilled ? "driver killed" : e.carLost ? "car lost" : e.chariot.team.horses.some((h) => h.damage >= h.speed) ? "horse lost"
+    : e.recovery ? `injured · fit in ${e.recovery} race${e.recovery === 1 ? "" : "s"}` : "fit";
+  const row = (e) => {
+    const d = e.chariot.driver, dead = e.chariot.team.horses.map((h, i) => [h, i]).filter(([h]) => h.damage >= h.speed);
+    const living = e.chariot.team.horses.map((h, i) => [h, i]).filter(([h]) => h.damage < h.speed);
+    const train = [
+      e.driverExperience >= 25 && !e.driverKilled ? `<button type="button" data-train="driver">Driver +1 <span class="hint">25</span></button>` : "",
+      e.teamExperience >= 10 ? `<select data-horse>${living.map(([h, i]) => `<option value="${i}">Horse ${i + 1} (${h.speed})</option>`).join("")}</select>
+        <button type="button" data-train="horse">Horse +1 <span class="hint">10</span></button>
+        <button type="button" data-train="endurance">Endurance +2 dice <span class="hint">10</span></button>` : "",
+    ].join("");
+    const buy = [
+      e.carLost ? `<button type="button" data-buy="car">New ${e.chariot.car.type} car <span class="hint">500</span></button>` : "",
+      e.driverKilled || d.hitsTaken > 0 ? `<select data-modifier><option value="0">+0 · 1,500</option><option value="1">+1 · 2,500</option><option value="2">+2 · 4,000</option></select>
+        <button type="button" data-buy="driver">${e.driverKilled ? "Hire a driver" : "Replace the driver"}</button>` : "",
+      dead.length ? `<select data-dead>${dead.map(([, i]) => `<option value="${i}">Horse ${i + 1}</option>`).join("")}</select>
+        <select data-spend>${SPENDS.map((n) => `<option value="${n}">${n.toLocaleString()}</option>`).join("")}</select>
+        <button type="button" data-buy="horse">Buy a horse</button>` : "",
+    ].join("");
+    return `<li data-entry="${e.id}"><div><strong>${esc(e.name)}</strong> <span class="hint">${status(e)} · ${e.races} race${e.races === 1 ? "" : "s"}</span></div>
+      <div class="hint">Driver +${d.modifier} · ${d.hits - d.hitsTaken}/${d.hits} hits · ${e.chariot.car.type} car · horses ${horses(e)} · endurance ${e.chariot.team.startingEndurance}</div>
+      <div class="hint">Experience: driver ${e.driverExperience}, team ${e.teamExperience}</div>
+      ${train ? `<div class="stable-actions">${train}</div>` : ""}${buy ? `<div class="stable-actions">${buy}</div>` : ""}</li>`;
+  };
+  el.innerHTML = `<h2>Your stable</h2><p class="hint">${esc(stable.name)} · ${stable.coins.toLocaleString()} sesterces. A point of injury heals after each race (22.2).</p>
+    <ul class="races stable-list">${stable.entries.map(row).join("")}</ul>`;
+  el.querySelectorAll("li[data-entry]").forEach((li) => {
+    const entry = li.dataset.entry, again = onChange;
+    li.querySelectorAll("[data-train]").forEach((b) => b.addEventListener("click", () =>
+      api.train(entry, b.dataset.train, Number(li.querySelector("[data-horse]")?.value)).then(again).catch(onError)));
+    li.querySelectorAll("[data-buy]").forEach((b) => b.addEventListener("click", () => {
+      const item = b.dataset.buy;
+      const extra = item === "driver" ? { modifier: Number(li.querySelector("[data-modifier]").value) }
+        : item === "horse" ? { horse: Number(li.querySelector("[data-dead]").value), spend: Number(li.querySelector("[data-spend]").value) } : {};
+      api.buy(entry, item, extra).then(again).catch(onError);
+    }));
   });
 }

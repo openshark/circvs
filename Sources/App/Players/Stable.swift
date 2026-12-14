@@ -152,6 +152,8 @@ struct StableView: Content, Equatable {
         var driverKilled: Bool
         var carLost: Bool
         var injury: Int
+        /// Races until recovered (22.2).
+        var recovery: Int
         var driverExperience: Int
         var teamExperience: Int
     }
@@ -166,6 +168,24 @@ struct CreateStableRequest: Content {
     var name: String?
     /// One per entry, up to the starting size; the rest use the default build.
     var builds: [Preparation]?
+}
+
+struct TrainRequest: Content {
+    enum Target: String, Codable { case driver, horse, endurance }
+    var target: Target
+    /// Index in the team, for `horse`.
+    var horse: Int?
+}
+
+struct BuyRequest: Content {
+    enum Item: String, Codable { case car, driver, horse }
+    var item: Item
+    /// Driver Modifier, for `driver`.
+    var modifier: Int?
+    /// Index of the dead horse, for `horse`.
+    var horse: Int?
+    /// Sesterces, for `horse`.
+    var spend: Int?
 }
 
 struct EntryRequest: Content {
@@ -189,7 +209,7 @@ enum Stables {
         let coins = try await Ledger.balance(of: player, season: season, on: db)
         return StableView(id: try stable.requireID(), name: stable.name, coins: coins, entries: try entries.map {
             .init(id: try $0.requireID(), name: $0.name, chariot: $0.chariot, races: $0.races, driverKilled: $0.driverKilled,
-                  carLost: $0.carLost, injury: $0.injury, driverExperience: $0.driverExperience, teamExperience: $0.teamExperience)
+                  carLost: $0.carLost, injury: $0.injury, recovery: $0.chariot.racesToRecover, driverExperience: $0.driverExperience, teamExperience: $0.teamExperience)
         })
     }
 
@@ -249,8 +269,10 @@ enum Stables {
             .prefix(count).map { Room.StablePick(id: $0.id!, chariot: $0.racing) }
     }
 
-    /// After a finished race: the end state goes back to each stable chariot that raced.
+    /// After a finished race: the end state and experience go back to each stable chariot that raced,
+    /// then every chariot in those stables (in a season, every entrant's) recovers a point (22.2).
     static func writeBack(_ results: [Placing], on db: any Database) async throws {
+        var stables: Set<UUID> = []
         for placing in results {
             guard let id = StableEntry.id(fromEntrant: placing.entrant), let row = try await StableEntry.find(id, on: db) else { continue }
             var chariot = placing.state.chariot
@@ -264,9 +286,113 @@ enum Stables {
                 chariot.car.leftWheelDamage = 0
                 chariot.car.rightWheelDamage = 0
             }
+            let points = Experience.points(place: placing.place, margin: placing.margin)
+            row.driverExperience += points
+            row.teamExperience += points
             row.chariot = chariot
             try await row.update(on: db)
+            stables.insert(row.$stable.id)
         }
+        guard !stables.isEmpty else { return }
+        let seasons = try await Stable.query(on: db).filter(\.$id ~~ stables).all().compactMap(\.season)
+        if !seasons.isEmpty {
+            for stable in try await Stable.query(on: db).filter(\.$season ~~ seasons).all() { stables.insert(try stable.requireID()) }
+        }
+        for row in try await StableEntry.query(on: db).filter(\.$stable.$id ~~ stables).all() {
+            row.chariot = row.chariot.recovered
+            try await row.update(on: db)
+        }
+    }
+
+    /// One of `player`'s chariots, while none of theirs is in a race.
+    private static func ownEntry(_ id: UUID, of player: UUID, directory: RaceDirectory?, on db: any Database) async throws -> (StableEntry, Stable) {
+        guard let row = try await StableEntry.find(id, on: db), let stable = try await Stable.find(row.$stable.id, on: db), stable.player == player else {
+            throw Abort(.notFound, reason: "No such chariot in your stable")
+        }
+        if let race = try await directory?.current(player.uuidString) {
+            throw Abort(.conflict, reason: "Change your stable once race \(race) is over")
+        }
+        return (row, stable)
+    }
+
+    /// 23.4–23.6: spends the driver's or the team's own experience.
+    static func train(_ id: UUID, _ request: TrainRequest, of player: UUID, directory: RaceDirectory?, on db: any Database) async throws -> StableView {
+        let (row, stable) = try await ownEntry(id, of: player, directory: directory, on: db)
+        guard !row.driverKilled || request.target != .driver else { throw Abort(.conflict, reason: "\(row.name)'s driver was killed") }
+        var chariot = row.chariot
+        switch request.target {
+        case .driver:
+            guard row.driverExperience >= Experience.driverCost else { throw Abort(.conflict, reason: "Needs \(Experience.driverCost) driver experience") }
+            chariot.trainDriver()
+            row.driverExperience -= Experience.driverCost
+        case .horse, .endurance:
+            guard row.teamExperience >= Experience.teamCost else { throw Abort(.conflict, reason: "Needs \(Experience.teamCost) team experience") }
+            if request.target == .horse {
+                do { try chariot.trainHorse(request.horse ?? -1) } catch {
+                    let reason = switch error {
+                    case .horseAtTen: "No horse goes above 10"
+                    case .othersBelowSix: "No horse goes above 8 until every horse is 6 or more"
+                    case .horseDead: "That horse is dead"
+                    default: "Pick a horse"
+                    }
+                    throw Abort(.conflict, reason: reason + " (23.5)")
+                }
+            } else {
+                var dice = SeededDice(seed: .random(in: 1 ... .max))
+                chariot.trainEndurance(dice: &dice)
+            }
+            row.teamExperience -= Experience.teamCost
+        }
+        row.chariot = chariot
+        try await row.update(on: db)
+        return try await view(of: player, season: stable.season, on: db)!
+    }
+
+    /// 21.4–21.6: replacements, paid from the stable's purse; it may never go below zero (21.3).
+    static func buy(_ id: UUID, _ request: BuyRequest, of player: UUID, directory: RaceDirectory?, on db: any Database) async throws -> StableView {
+        let (row, stable) = try await ownEntry(id, of: player, directory: directory, on: db)
+        var chariot = row.chariot
+        var dice = SeededDice(seed: .random(in: 1 ... .max))
+        let cost: Int
+        switch request.item {
+        case .car:
+            guard row.carLost else { throw Abort(.conflict, reason: "Cars are bought only to replace a wrecked one (21.6)") }
+            cost = Purchase.car
+            chariot.replaceCar()
+        case .driver:
+            guard row.driverKilled || chariot.driver.hitsTaken > 0 else {
+                throw Abort(.conflict, reason: "Drivers are bought only to replace a killed or injured one (21.5)")
+            }
+            let modifier = request.modifier ?? 0
+            guard let price = Purchase.drivers[modifier] else { throw Abort(.badRequest, reason: "Drivers come at +0, +1 or +2") }
+            cost = price
+            try? chariot.replaceDriver(modifier: modifier, dice: &dice)
+        case .horse:
+            let spend = request.spend ?? 0
+            guard Purchase.horseSpends.contains(spend) else { throw Abort(.badRequest, reason: "Spend 500 to 4,000 in steps of 500 (21.4.1)") }
+            do { try chariot.replaceHorse(request.horse ?? -1, spend: spend, dice: &dice) } catch {
+                throw Abort(.conflict, reason: "Horses are bought only to replace a dead one (21.4)")
+            }
+            cost = spend
+        }
+        let bought = chariot
+        try await db.transaction { db in
+            guard try await Ledger.balance(of: player, season: stable.season, on: db) >= cost else {
+                throw Abort(.conflict, reason: "Not enough sesterces (21.3)")
+            }
+            try await Ledger.post(.purchase, -cost, to: player, stable: stable.requireID(), season: stable.season,
+                                  reference: "\(request.item.rawValue):\(id.uuidString)", on: db)
+            switch request.item {
+            case .car: row.carLost = false
+            case .driver:
+                row.driverKilled = false
+                row.driverExperience = 0
+            case .horse: break
+            }
+            row.chariot = bought
+            try await row.update(on: db)
+        }
+        return try await view(of: player, season: stable.season, on: db)!
     }
 
     /// A guest signing in brings each stable along unless the account has one for the same season (ttt: account wins).
@@ -279,7 +405,7 @@ enum Stables {
     }
 }
 
-func stableRoutes(_ app: Application) {
+func stableRoutes(_ app: Application, directory: RaceDirectory?) {
     let api = app.grouped("api", "stable").grouped(GuestMiddleware())
     api.get { req -> StableView in
         let season = try req.query.get(UUID?.self, at: "season")
@@ -290,5 +416,14 @@ func stableRoutes(_ app: Application) {
     }
     api.post { req -> StableView in
         try await Stables.create(for: try req.player, try req.content.decode(CreateStableRequest.self), on: req.db)
+    }
+    let entry = api.grouped("entries", ":entry")
+    entry.post("train") { req -> StableView in
+        guard let id = req.parameters.get("entry", as: UUID.self) else { throw Abort(.notFound) }
+        return try await Stables.train(id, try req.content.decode(TrainRequest.self), of: try req.player.requireID(), directory: directory, on: req.db)
+    }
+    entry.post("buy") { req -> StableView in
+        guard let id = req.parameters.get("entry", as: UUID.self) else { throw Abort(.notFound) }
+        return try await Stables.buy(id, try req.content.decode(BuyRequest.self), of: try req.player.requireID(), directory: directory, on: req.db)
     }
 }
