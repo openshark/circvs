@@ -19,7 +19,7 @@
       <a href="#turn">A turn</a>
       <a href="#moving">Moving</a>
       <a href="#controls">Controls and undo</a>
-      <a href="#move-examples">Mouse and key examples</a>
+      <a href="/rules/moving">Mouse and key examples</a>
       <a href="#corners">Corners and endurance</a>
       <a href="#corner-lanes">Inside and outside in corners</a>
       <a href="#combat">Combat</a>
@@ -90,26 +90,7 @@
         </tbody>
       </table>
       <p>The route filled in by a click ahead uses only forward steps and lane changes. Check the steps listed in the Move panel before you send it: the cheapest route may take a corner in a lane with a lower safe speed than you meant. The arrow keys put each lane change exactly where you want it.</p>
-      <h3 id="move-examples">Examples</h3>
-      <p><b>On the straight.</b> You are in Lane 4 with a Turn Speed of 6 and want to be in Lane 3 for the coming corner. A lane change inside costs 2 MF and also carries you one square forward, so 6 MF takes you five squares up the track and one lane in.</p>
-      <ul>
-        <li><b>Mouse</b>: click the Lane 3 square five squares ahead. The cheapest route there is filled in: one change inside and four steps forward, 6 MF. The Move panel lists the steps; press End move.</li>
-        <li><b>Keys</b>: <kbd>↑</kbd> <kbd>↑</kbd> <kbd>↑</kbd> <kbd>↑</kbd> <kbd>←</kbd>, then <kbd>Enter</kbd>. Same cost, same square, but you chose to hold Lane 4 until the last step, perhaps to stay clear of a chariot beside you.</li>
-        <li>A wrong key is no harm: <kbd>Backspace</kbd> takes back the last step, as does clicking your team.</li>
-      </ul>
-      <p><b>A single step in a corner</b> (the figure under <a href="#corner-lanes">Inside and outside in corners</a>). Your chariot is in Lane 3 in the middle of a corner.</p>
-      <ul>
-        <li><kbd>↑</kbd> or a click on F: one step forward, 1 MF.</li>
-        <li><kbd>←</kbd> or a click on the square marked "in": into Lane 2, landing a little behind F, 2 MF.</li>
-        <li><kbd>→</kbd> or a click on the square marked "out": into Lane 4, landing a little ahead of F, 1 MF.</li>
-      </ul>
-      <p><b>Through a corner.</b> You reach the corner in Lane 3 (safe speed 12) with a Turn Speed of 11 and click a Lane 2 square deep in the bend. The cheapest route drops inside early. Lane 2's safe speed is 9, so the corner squares are marked as strain risks and the Move panel shows 2 strain points.</p>
-      <ul>
-        <li>Press <kbd>Backspace</kbd> until the route is back at the corner entry, or click your team.</li>
-        <li>Then press <kbd>↑</kbd> once per square to stay in Lane 3: 11 is under 12, so there is no strain. If you still want Lane 2, press <kbd>←</kbd> after the last corner square, where its safe speed no longer applies.</li>
-        <li>With the mouse, click one Lane 3 square at a time. A click further ahead may still find a cheaper route that cuts inside, because inner lanes take the bend in fewer squares.</li>
-      </ul>
-      <p><b>By the book</b>, each click or arrow is one step, sent at once and final, and a click further ahead does nothing (11.2, 11.4).</p>
+      <p class="more"><a href="/rules/moving">Worked examples: moving with the mouse and the arrow keys ›</a></p>
       <h3>Undo</h3>
       <ul>
         <li><b>Plotted steps can always be taken back.</b> Until you press Move so far, End move or <kbd>Enter</kbd>, the steps are only a plan. Corner risks shown while plotting are forecasts, and no dice are rolled.</li>
