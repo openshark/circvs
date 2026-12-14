@@ -1154,7 +1154,7 @@ public struct Race: Codable, Sendable {
     /// 10.1–10.3: counts a corner entered in race order, removes a marker for the first chariot
     /// there, and finishes a chariot leaving the last stretch. Returns true if it finished.
     @discardableResult
-    mutating func passedMarker(_ i: Int) -> Bool {
+    mutating func passedMarker(_ i: Int, remaining runawayLeft: Int? = nil) -> Bool {
         let c = chariots[i]
         guard enteringCorner(c, team: c.team) else { return false }
         chariots[i].cornersEntered += 1
@@ -1176,7 +1176,8 @@ public struct Race: Codable, Sendable {
             events.append(.teamLeft(c.faction))
             return true
         }
-        let remaining = currentPhase.flatMap { $0.faction == c.faction ? $0.remaining : nil } ?? 0
+        // A runaway counts its own MFs: in its flip phase the phase's remaining stopped at the flip.
+        let remaining = runawayLeft ?? currentPhase.flatMap { $0.faction == c.faction ? $0.remaining : nil } ?? 0
         chariots[i].status = .finished
         chariots[i].finishRemaining = remaining
         events.append(.finished(c.faction, remaining: remaining))

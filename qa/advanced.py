@@ -1,0 +1,353 @@
+"""Advanced Game (rules 12-17) for the auditor: wrecks, runaway teams, dragged drivers, drivers on foot.
+
+Written from the rules text and docs/rulings.md, never from the engine's code.
+"""
+import math
+
+from rules import WRECK_LOCATION, critical_hit, wreck_jump
+
+EPS = 1e-9
+
+
+class AdvancedMixin:
+    def adv_reset(self):
+        self.wrecks = {}
+        self.falling = {}
+        self.foot = {}
+        self.last_lash = None
+
+    # Track geometry
+
+    def shift(self, sq, lanes):
+        """Lanes to the driver's right (12.2); 12.3: stops at the edge lane."""
+        right_is_outside = self.t.inside_left[self.t.sq[sq]["segment"]]
+        side = "outside" if (lanes > 0) == right_is_outside else "inside"
+        for _ in range(abs(lanes)):
+            cands = self.t.beside(sq, side)
+            if not cands:
+                self.ok("12.3", True)
+                break
+            s = self.t.sq[sq]
+            overlap = lambda o: min(o["span"]["upper"], s["span"]["upper"]) - max(o["span"]["lower"], s["span"]["lower"])
+            sq = max(cands, key=overlap)["id"]
+        return sq
+
+    def forward(self, sq, n):
+        for _ in range(n):
+            sq = self.t.sq[sq]["next"]
+        return sq
+
+    def adjacent(self, a, b):
+        sa, sb = self.t.sq[a], self.t.sq[b]
+        if sa["next"] == b or sb["next"] == a:
+            return True
+        return any(o["id"] == b for side in ("inside", "outside") for o in self.t.beside(a, side))
+
+    def wreck_ahead(self, c):
+        return self.t.sq[c.team]["next"] in self.wrecks
+
+    # State changes
+
+    def adv_flipped(self, c, cause):
+        """12.1, 15.1, 16.1: the car wrecks, the team runs on dragging the driver."""
+        self.falling[c.f] = c.car
+        driver_alive = c.hits_taken < c.hits
+        if c.dead_horse():
+            # Ruling: a team held by a dead horse leaves the race where it flipped.
+            c.status = "flipped"
+            return
+        c.status = "runaway"
+        c.dragged = driver_alive and cause not in ("thrownOut", "slain")
+        c.flip_path = [c.car, c.team]
+        c.flip_turn = self.turn
+        if self.phase and self.phase["f"] == c.f:
+            self.ok("15.1", True)
+
+    def on_wreckLanded(self, kind, b):
+        f = b["_0"]
+        start = self.falling.pop(f, None)
+        self.ok("12.1", start is not None, "%s wreck landed without a flip" % f)
+        if start is None:
+            return
+        fa = self.faces(0)
+        roll = sum(fa)
+        lanes, fwd = WRECK_LOCATION[roll]
+        want = self.forward(self.shift(start, lanes), fwd)
+        self.ok("12.2", len(fa) == 2 and b["roll"] == roll and b["square"] == want,
+                "%s wreck roll %s dice %s landed %s, want %s from %s" % (f, b["roll"], fa, b["square"], want, start))
+        self.wrecks[b["square"]] = 0
+        if b.get("on"):
+            self.ok("12.4", True)
+
+    def on_wreckJump(self, kind, b):
+        """14.2, 14.3."""
+        c = self.c[b["_0"]]
+        e_roll, roll = self.faces(0), self.faces(1)
+        paid = min(sum(e_roll), max(c.endurance, 0))
+        mod = max((self.wrecks.get(s, 0) for s in self.recent_squares(c)), default=0)
+        total = sum(roll) - c.cdm + (sum(e_roll) - paid) + mod
+        self.ok("14.2", len(e_roll) == 1 and b["enduranceRoll"] == sum(e_roll) and b["enduranceLost"] == paid,
+                "%s wreck jump endurance %s/%s want %d of %s" % (c.f, b["enduranceLost"], b["enduranceRoll"], paid, e_roll))
+        self.ok("14.3", len(roll) == 3 and b["roll"] == sum(roll) and b["total"] == total and b["result"] == wreck_jump(total),
+                "%s wreck jump %s dice %s cdm %d +%d, want total %d %s" % (c.f, b, roll, c.cdm, mod, total, wreck_jump(total)))
+        self.ok("14.1", any(s in self.wrecks for s in self.recent_squares(c)), "%s jumped no wreck" % c.f)
+        self.lose_endurance(c, b["enduranceLost"])
+        r = b["result"]
+        if r == "jostle":
+            self.strain_result(c, "jostle")
+        elif r == "flip":
+            self.expect("flipped", c.f, "14.3", lambda e: e["_1"] == "wreck")
+        elif r == "carDamaged":
+            self.expect_jump_damage(c)
+
+    def expect_jump_damage(self, c):
+        def wd(e, c=c):
+            fa = self.faces(0)
+            pts = max(sum(fa) - 3, 0)
+            self.ok("14.3", len(fa) == 1 and e["points"] == pts, "%s jump wheel damage %s die %s" % (c.f, e, fa))
+            w = "left" if e["left"] else "right"
+            c.wheels[w] += e["points"]
+            if c.wheels[w] >= 10:
+                self.expect("flipped", c.f, "9.5.6", lambda x: x["_1"] == "wheel")
+        for _ in range(2):
+            self.expect("wheelDamaged", c.f, "14.3", wd, required=False)
+
+    def recent_squares(self, c):
+        p = self.phase
+        return (p.get("path", []) if p and p["f"] == c.f else []) + [c.team, c.car]
+
+    def on_cutLoose(self, kind, b):
+        """16.2."""
+        c = self.c[b["_0"]]
+        fa = self.faces(0)
+        total = sum(fa) - c.dm
+        left = c.hits - c.hits_taken
+        self.ok("16.2", len(fa) == 2 and b["roll"] == sum(fa) and b["total"] == total and b["freed"] == (total <= left),
+                "%s cut loose %s dice %s dm %d hits left %d" % (c.f, b, fa, c.dm, left))
+        self.ok("16.1", c.dragged, "%s cut loose with no driver dragged" % c.f)
+        c.cut_loose_turn = self.turn
+        if b["freed"]:
+            c.dragged = False
+            # Dragged from the car square, at most as far as the team ran after the flip.
+            path = c.flip_path or [c.car, c.team]
+            want = path[min(max(total, 0), len(path) - 2)]
+            self.expect("onFoot", c.f, "16.2", lambda e, want=want: self.set_foot(e) and self.ok(
+                "16.2", e["square"] == want, "%s freed at %s, want %s along %s" % (c.f, e["square"], want, path)))
+
+    def set_foot(self, e):
+        self.foot[e["_0"]] = {"sq": e["square"], "turn": self.turn}
+        return True
+
+    def take_pending(self, kind, f):
+        match = next((p for p in self.pending if p["kind"] == kind and p["f"] == f), None)
+        if match:
+            self.pending.remove(match)
+        return match
+
+    def on_onFoot(self, kind, b):
+        match = self.take_pending("onFoot", b["_0"])
+        if match:
+            match["check"](b)
+            return
+        # Ruling: a runaway with a dead horse frees the driver still tied to it, on foot in his square.
+        c = self.c[b["_0"]]
+        self.ok("15.2.5", c.status == "flipped" and c.team == b["square"], "%s on foot at %s without coming free" % (c.f, b["square"]))
+        self.set_foot(b)
+
+    def on_dragged(self, kind, b):
+        """16.3."""
+        c = self.c[b["_0"]]
+        fa = self.faces(0)
+        self.ok("16.3", c.dragged and len(fa) == 1 and b["roll"] == fa[0] and b["hits"] == math.ceil(fa[0] / 2),
+                "%s dragged %s die %s, dragging %s" % (c.f, b, fa, c.dragged))
+        p = self.phase
+        if p and p["f"] == c.f:
+            p["drag_done"] = True
+        left = c.hits - c.hits_taken
+        for n in range(min(b["hits"], left)):
+            self.expect("wounded", c.f, "16.3", lambda e, c=c: self.take_hit(c, e, "16.3"))
+        if b["hits"] >= left:
+            self.expect("driverKilled", c.f, "16.3", lambda e: not e["overWreck"])
+
+    def take_hit(self, c, b, rule):
+        c.hits_taken += 1
+        left = c.hits - c.hits_taken
+        drop = self.wound_drop(c, left)
+        c.dm -= drop
+        c.cdm -= drop
+        return self.ok(rule, b["hitsLeft"] == left and b["modifier"] == c.dm, "%s hit %s want hits %d mod %d" % (c.f, b, left, c.dm))
+
+    def on_driverKilled(self, kind, b):
+        c = self.c[b["_0"]]
+        match = self.take_pending("driverKilled", c.f)
+        self.ok(match["rule"] if match else "16.3", match is not None and match["check"](b) is not False,
+                "%s driver killed unexpectedly %s" % (c.f, b))
+        if b["overWreck"]:
+            self.ok("16.6", c.dragged and any(s in self.wrecks for s in self.recent_squares(c)), "%s killed over a wreck %s" % (c.f, b))
+        c.dragged = False
+        c.hits_taken = c.hits
+
+    def on_teamDown(self, kind, b):
+        """15.2.5 ruling: a runaway with a dead horse stays as a wreck, jumped at +3."""
+        c = self.c[b["_0"]]
+        self.ok("15.2.5", c.status == "runaway" and c.dead_horse(), "%s team down %s" % (c.f, c.horses))
+        self.wrecks[c.team] = 3
+        c.status = "flipped"
+        c.dragged = False
+
+    def on_teamLeft(self, kind, b):
+        c = self.c[b["_0"]]
+        c.status = "flipped"
+        c.dragged = False
+
+    def on_ranForCover(self, kind, b):
+        """17.2."""
+        f = b["_0"]
+        c, d = self.c[f], self.foot.get(f)
+        self.ok("17.1", d is not None and d["turn"] < self.turn, "%s ran before the turn after coming free" % f)
+        if d is None:
+            return
+        path = b["path"]
+        reach = math.ceil((c.hits - c.hits_taken) / 2)
+        steps = [d["sq"]] + path
+        self.ok("17.2", len(path) <= reach and all(self.adjacent(x, y) for x, y in zip(steps, steps[1:])),
+                "%s ran %s from %s with reach %d" % (f, path, d["sq"], reach))
+        wall = [s for s in steps if self.t.sq[s]["lane"] in (1, self.t.lanes)]
+        d["climbs"] = max(len(wall) - 1, 0) if wall else 0
+        d["sq"] = path[-1] if path else d["sq"]
+        # The wall-climb dice come with the run, one per climbedWall that follows.
+        d["dice"] = [x[0] for x in self.faces()]
+
+    def on_climbedWall(self, kind, b):
+        """17.3."""
+        f = b["_0"]
+        d = self.foot.get(f)
+        die = d["dice"].pop(0) if d and d.get("dice") else None
+        self.ok("17.3", d is not None and self.t.sq[d["sq"]]["lane"] in (1, self.t.lanes)
+                and b["roll"] == die and b["escaped"] == (die % 2 == 0),
+                "%s climbed %s die %s from %s" % (f, b, die, d and d["sq"]))
+        if d is not None:
+            d["climbs"] = d.get("climbs", 0) - 1
+            self.ok("17.3", d["climbs"] >= 0, "%s rolled to climb more often than it moved along the wall" % f)
+            if b["escaped"]:
+                del self.foot[f]
+
+    def on_ranDown(self, kind, b):
+        """17.4."""
+        c, f = self.c[b["_0"]], b["driver"]
+        d = self.foot.pop(f, None)
+        self.ok("17.4", d is not None and d["sq"] in (c.team, self.t.sq[c.team]["next"]),
+                "%s ran down %s at %s from %s" % (c.f, f, d and d["sq"], c.team))
+        self.c[f].hits_taken = self.c[f].hits
+        c.run_down = c.status == "racing"
+
+    def on_runDownLoss(self, kind, b):
+        c = self.c[b["_0"]]
+        self.ok("17.4", getattr(c, "run_down", False), "%s lost MFs without running a driver down" % c.f)
+        c.run_down = False
+        self.run_down_loss(c, b)
+
+    def run_down_loss(self, c, e):
+        fa = self.faces(0)
+        self.ok("17.4", len(fa) == 1 and e["roll"] == fa[0], "%s run-down die %s" % (c.f, fa))
+        p = self.phase
+        if p and p["f"] == c.f:
+            limit = p["cap"] if p["cap"] is not None else self.avail()
+            p["cap"] = max(p["used"], limit - e["roll"])
+            # Ruling: what this phase can't absorb comes off the next.
+            c.next["speedLoss"] += max(e["roll"] - (limit - p["used"]), 0)
+        else:
+            c.next["speedLoss"] += e["roll"]
+        return True
+
+    def expect_critical(self, c):
+        def crit(e, c=c, lash=self.last_lash):
+            fa = self.faces(0)
+            want = critical_hit(sum(fa))
+            self.ok("13.1", len(fa) == 2 and e["roll"] == sum(fa) and e["result"] == want,
+                    "%s critical %s dice %s want %s" % (c.f, e, fa, want))
+            r = e["result"]
+            att = lash[0] if lash else None
+            if r == "severeWound":
+                c.dm -= 1
+                c.cdm -= 1
+            elif r == "deepWound":
+                self.expect("wounded", c.f, "13.1", lambda x: self.take_hit(c, x, "13.1"))
+            elif r == "pulledOut":
+                if att:
+                    att.whip = False
+                self.expect("flipped", c.f, "13.1", lambda x: x["_1"] == "pulledOut")
+            elif r == "entangled":
+                self.expect("whipTangle", c.f, "13.1", lambda x: self.whip_tangle(att, c, x))
+            elif r == "surprise" and lash:
+                att_, dfn, a, acdm, dcdm, factor = lash
+                self.expect("lashedDriver", c.f, "13.1", lambda x: self.lash_driver(att_, dfn, x, acdm, dcdm, a, surprise=factor))
+            return True
+        self.expect("criticalHit", c.f, "13.1", crit)
+
+    def whip_tangle(self, att, dfn, e):
+        fa, fd = self.faces(0), self.faces(1)
+        at = sum(fa) + (att.hits - att.hits_taken)
+        dt = sum(fd) + (dfn.hits - dfn.hits_taken)
+        want = att.f if dt > at else dfn.f if at > dt else None
+        self.ok("13.1", e["attackerTotal"] == at and e["defenderTotal"] == dt and e.get("pulledOut") == want,
+                "whip tangle %s dice %s/%s want %s" % (e, fa, fd, want))
+        att.whip = False
+        if want:
+            self.expect("flipped", want, "13.1", lambda x: x["_1"] == "pulledOut")
+        return True
+
+    # Runaway phases
+
+    def start_runaway_phase(self, c):
+        expected = [x for x in self.order if x not in self.moved_this_turn and self.on_track(self.c[x])]
+        self.ok("15.2", expected and expected[0] == c.f, "runaway %s moves, %s due" % (c.f, expected[:1]))
+        self.moved_this_turn.append(c.f)
+        self.phase = {"f": c.f, "runaway": True, "base": c.team_speed(), "strain": 0, "forced": 0, "optional": 0,
+                      "used": 0, "checked": 99, "strain_loss": 0, "squares": set(), "moved": False, "stopped": False,
+                      "cap": None, "stuck": False, "start_wheels": {}, "evasion": 0, "prelude": False, "cutting": False,
+                      "path": [], "drag_done": False}
+        # 15.2.2: full team speed, so speed losses owed (M results, evasions) lapse.
+        c.next = {"speedLoss": 0, "forcedBoost": 0, "optionalBoost": 0}
+
+    def runaway_move(self, c, b):
+        p = self.phase
+        t = b["_1"]["type"]
+        if t != "forward":
+            ahead = self.t.sq[c.team]["next"]
+            self.ok("15.2.1", self.occupied(ahead, c.f) is not None or ahead in self.wrecks,
+                    "runaway %s went %s with nothing ahead" % (c.f, b["_1"]))
+        self.ok("15.2.3", t != "brake", "runaway %s braked" % c.f)
+        cost = {"forward": 1, "sideslip": 3}.get(t) or (2 if b["_1"].get("side") == "inside" else 1)
+        p["used"] += cost
+        p["moved"] = True
+        old = c.team
+        c.team, c.car = b["team"], b["car"]
+        p["path"].append(c.team)
+        if c.flip_path is not None and c.flip_turn == self.turn:
+            c.flip_path.append(c.team)
+        msg = self.occupancy_ok()
+        self.ok("6.2.3", msg is None, msg or "")
+        # Ruling: a runaway with no driver behind it takes no lap marker.
+        self.lap_progress(c, old, c.team, marker=c.dragged)
+        if c.dragged:
+            if c.team in self.wrecks:
+                self.expect("driverKilled", c.f, "16.6", lambda e: e["overWreck"], required=False)
+            if self.finishing(c, old, c.team):
+                self.ok("16.4", True)
+                self.finish(c, self.avail() - p["used"])
+
+    def end_runaway_phase(self, c):
+        p = self.phase
+        self.ok("15.2.4", True)
+        if not p["stopped"] and c.status == "runaway":
+            full = self.avail()
+            stopped = self.occupied(self.t.sq[c.team]["next"], c.f) is not None
+            self.ok("15.2.2", p["used"] == full or (p["used"] < full and stopped),
+                    "runaway %s used %d of team speed %d" % (c.f, p["used"], full))
+        if c.dragged and p["moved"]:
+            self.ok("16.3", p["drag_done"], "runaway %s dragged its driver with no damage roll" % c.f)
+
+    def on_track(self, c):
+        return c.status == "racing" or (self.adv and c.status == "runaway")
+
