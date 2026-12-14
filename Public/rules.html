@@ -19,6 +19,7 @@
       <a href="#turn">A turn</a>
       <a href="#moving">Moving</a>
       <a href="#controls">Controls and undo</a>
+      <a href="/rules/moving">Mouse and key examples</a>
       <a href="#corners">Corners and endurance</a>
       <a href="#corner-lanes">Inside and outside in corners</a>
       <a href="#combat">Combat</a>
@@ -36,7 +37,7 @@
 
       <h2 id="setup">Building a chariot (3)</h2>
       <ul>
-        <li>Colours are drawn and placed at random in the start lanes. With fewer than eight players, some players run more than one chariot.</li>
+        <li>Colours are drawn and placed at random in the start lanes. With fewer than eight players, the host decides how the spare lanes are used: some players run more than one chariot, bots fill the empty lanes, or the lanes stay empty.</li>
         <li>Each chariot gets 4 points to spend across four categories, 0 to 2 points each: driver skill, car weight, team speed and endurance.</li>
         <li><b>Driver</b> points add to the driver modifier, which raises the top Turn Speed and helps most driving rolls. They also buy more hit boxes.</li>
         <li><b>Car</b>: light cars are cheap and fragile; heavy cars hit harder. The car type changes the damage dice when you ram someone.</li>
@@ -47,9 +48,9 @@
       <h2 id="turn">A turn (4–5)</h2>
       <ol>
         <li>Everyone writes a Turn Speed: from 0 up to team speed plus driver modifier.</li>
-        <li>Chariots are drawn one at a time. When drawn, a chariot makes its whole move.</li>
-        <li>On the first turn, a die comes off every Turn Speed for the standing start.</li>
-        <li>A driver may whip the team at the start of the move. A die is added to the speed, and the same comes off endurance.</li>
+        <li>The move order is set at random each turn. When its turn comes, a chariot makes its whole move.</li>
+        <li><b>First turn only: the standing start.</b> Each chariot rolls one die as it moves and loses that much from its Turn Speed, as the teams get going from a standstill.</li>
+        <li><b>Voluntary straining.</b> A driver may choose to whip the team at the start of the move. A die is added to the speed, and the same comes off endurance. It's allowed on most moves, the first-turn standing start included, but not once the team is out of endurance, the driver has lost the whip, or the driver modifier has dropped below zero.</li>
       </ol>
 
       <h2 id="moving">Moving (6)</h2>
@@ -61,14 +62,24 @@
       </ul>
 
       <h2 id="controls">Controls and undo</h2>
-      <p>When your chariot is drawn, the board highlights every square it can reach with its next step. You build the move one step at a time, see the cost and any corner risk in the Move panel, and nothing happens on the track until you send it.</p>
+      <div class="tldr" aria-label="Moving in short">
+        <p class="tldr-title">Moving, in short</p>
+        <ol>
+          <li><b>Click</b> a highlighted square, or press <kbd>↑</kbd> <kbd>←</kbd> <kbd>→</kbd>.</li>
+          <li><b>Changed your mind?</b> Click your team, or <kbd>Backspace</kbd>. Take back any steps (undo) until something happens: a dice roll, an attack, or the end of your move. <a href="#undo">Undo, in full</a></li>
+          <li><b>Done?</b> Click <b>End move</b>, or <kbd>Enter</kbd>.</li>
+        </ol>
+        <p class="tldr-note">That's it. The game counts the movement factors, finds the route, flags risky corners and rolls the dice. The rest of this section is for when you want the details.</p>
+      </div>
+      <p>When it's your chariot's turn to move, the board highlights every square it can reach with its next step. You build the move one step at a time, see the cost and any corner risk in the Move panel, and nothing happens on the track until you send it.</p>
+      <p>Moves can be entered with the mouse, with the arrow keys, or both in the same move: a click and a key press add to the same plan. The arrows are read from the driver's seat, not the screen. <kbd>↑</kbd> is always one square forward, <kbd>←</kbd> one lane inside (towards Lane 1 and the spina) and <kbd>→</kbd> one lane outside, whichever way the chariot is facing on the board.</p>
       <table class="keys">
         <thead><tr><th>To</th><th>Mouse</th><th>Keyboard</th><th>Touch</th></tr></thead>
         <tbody>
           <tr><td>Step forward</td><td rowspan="3">Click a highlighted square</td><td><kbd>↑</kbd></td><td rowspan="3">Tap a highlighted square (a near miss picks the closest one)</td></tr>
           <tr><td>Change lane inside</td><td><kbd>←</kbd></td></tr>
           <tr><td>Change lane outside</td><td><kbd>→</kbd></td></tr>
-          <tr><td>Plot several steps</td><td>Click a square further ahead: the cheapest route there in MF is filled in</td><td>Repeat the arrows</td><td>Tap a square further ahead</td></tr>
+          <tr><td>Plot several steps</td><td>Click a square further ahead: the cheapest route there in MF is filled in</td><td>Repeat the arrows, in the order you choose</td><td>Tap a square further ahead</td></tr>
           <tr><td>Take back a step</td><td>Click your team, or Undo</td><td><kbd>Backspace</kbd></td><td>Tap your team, or Undo</td></tr>
           <tr><td>Send the move</td><td>Move so far, or End move</td><td><kbd>Enter</kbd></td><td>Tap Move so far or End move, then tap it again to confirm</td></tr>
           <tr><td>Brake, sideslip, attack</td><td colspan="3">Buttons in the Move panel, shown only when they are possible</td></tr>
@@ -78,8 +89,9 @@
           <tr><td>Close Charts or Race info</td><td>Close</td><td><kbd>Esc</kbd></td><td>Close</td></tr>
         </tbody>
       </table>
-      <p>The route filled in by a click ahead uses only forward steps and lane changes. Check the steps listed in the Move panel before you send it: the cheapest route may take a corner in a lane with a lower safe speed than you meant.</p>
-      <h3>Undo</h3>
+      <p>The route filled in by a click ahead uses only forward steps and lane changes. Check the steps listed in the Move panel before you send it: the cheapest route may take a corner in a lane with a lower safe speed than you meant. The arrow keys put each lane change exactly where you want it.</p>
+      <p class="more"><a href="/rules/moving">Worked examples: moving with the mouse and the arrow keys ›</a></p>
+      <h3 id="undo">Undo</h3>
       <ul>
         <li><b>Plotted steps can always be taken back.</b> Until you press Move so far, End move or <kbd>Enter</kbd>, the steps are only a plan. Corner risks shown while plotting are forecasts, and no dice are rolled.</li>
         <li><b>Steps already sent with Move so far can be taken back too</b>, one send at a time, but only while all of these hold:
