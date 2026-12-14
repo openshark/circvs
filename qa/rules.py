@@ -1,4 +1,4 @@
-"""Rulebook data for the auditor, transcribed from the rules text (Basic Game, rules 3-10).
+"""Rulebook data for the auditor, transcribed from the rules text (Basic Game 3-10, Advanced Game 12-17).
 
 Interpretations the text leaves open come from docs/rulings.md and docs/player-notes.md and
 are marked "ruling" where used.
@@ -117,6 +117,31 @@ RULES = {
     "10.4": ("First tiebreak: most MFs left", True, "standings"),
     "10.5": ("Second tiebreak: draw order", True, "standings"),
     "11": ("Reaction time (by the book countdowns)", False, "a timing rule for people; bots answer instantly"),
+    "12.1": ("Flipped car stays as a wreck", True, "Advanced: each flip drops one wreck, landing after the mover's phase"),
+    "12.2": ("Wreck Location Chart", True, "2 dice, lanes and squares from the flip square"),
+    "12.3": ("Wreck landing outside the track", True, "clamped to the edge lane, then forward"),
+    "12.4": ("Wreck ram attack", True, "a wreck landing on a chariot rams it"),
+    "13.1": ("Critical Hits Table", True, "2 dice after each W from a driver lash"),
+    "14.1": ("Running over a wreck", True, "a jump only where a wreck lies"),
+    "14.2": ("Running over a wreck: endurance die", True, "one die of endurance, paid as far as the team can"),
+    "14.3": ("Running Over Wrecks Chart", True, "3 dice minus CDM plus unpaid endurance"),
+    "15.1": ("Runaway team completes its move", True, "the team runs on after its car flips"),
+    "15.2": ("Runaway teams move when drawn", True, "runaways stay in the draw and move in their turn"),
+    "15.2.1": ("Runaway lane changes only to avoid", True, "sideways only with a chariot, team or wreck ahead"),
+    "15.2.2": ("Runaway runs at full team speed", True, "MFs used = team speed unless stopped behind a chariot"),
+    "15.2.3": ("Runaway teams never attack or brake", True, "no attack or brake by a runaway"),
+    "15.2.4": ("Runaway ignores safe speeds", True, "no strain checks for a runaway"),
+    "15.2.5": ("Attacking a runaway team", True, "team only, defends at modifier 0, never brakes"),
+    "16.1": ("Flipped driver is dragged", True, "only a dragged driver cuts loose"),
+    "16.2": ("Cutting free", True, "2 dice minus driver modifier against unchecked hits; dragged that many squares"),
+    "16.3": ("Dragging damage", True, "one die, half rounded up, after each phase dragged"),
+    "16.4": ("Dragged driver can still finish", True, "a runaway dragging its driver can win"),
+    "16.5": ("Attacking a dragged driver", True, "team ram, chart points doubled"),
+    "16.6": ("Dragged over a wreck", True, "the driver is killed"),
+    "17.1": ("Driver on foot moves from the next turn", True, "runs for cover at turn ends after the one he came free in"),
+    "17.2": ("Driver on foot movement", True, "one square per two unmarked hits, no diagonals"),
+    "17.3": ("Jumping the wall", True, "even die on a wall square, one roll per square along the wall"),
+    "17.4": ("Running down a driver on foot", True, "the driver dies; a chariot loses a die of MFs"),
 }
 
 # 3.6.1: index die + modifier, 1..8.
@@ -203,3 +228,25 @@ def wheel_damage(total):
 
 # 9.5.2: share of remaining endurance lost on the first, second and third dead horse.
 DEAD_HORSE_SHARE = {1: 4, 2: 3, 3: 2}
+
+
+# 12.2 Wreck Location Chart: dice -> (lanes to the driver's right, squares forward).
+WRECK_LOCATION = {2: (-1, 3), 3: (2, 5), 4: (0, 0), 5: (0, 2), 6: (0, 1), 7: (1, 3), 8: (-1, 1),
+                  9: (1, 4), 10: (3, 2), 11: (4, 6), 12: (-3, 4)}
+
+
+def critical_hit(roll):
+    """13.1 Critical Hits Table."""
+    return {2: "pulledOut", 3: "severeWound", 4: "armWound", 5: "eyeWound", 6: "surprise",
+            7: "deepWound", 12: "entangled"}.get(roll, "none")
+
+
+def wreck_jump(total):
+    """14.3 Running Over Wrecks Chart; ruling: 12-16 read as car damaged."""
+    if total <= 8:
+        return "none"
+    if total <= 10:
+        return "jostle"
+    if total <= 16:
+        return "carDamaged"
+    return "flip"

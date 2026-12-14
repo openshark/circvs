@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independent rulebook audit of simulated Basic Game races.
+"""Independent rulebook audit of simulated races, Basic and Advanced Game.
 
 Reads the race dumps written by `SimRun audit` (`make simqa`, into qa/runs) and replays
 each event log against its own model of the race, written from the rulebook (qa/rules.py)
@@ -14,6 +14,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from advanced import AdvancedMixin  # noqa: E402
 from rules import (CAR_COST, CAR_MOD, DEAD_HORSE_SHARE, DRIVER_HITS, ENDURANCE, RULES, TEAM_SPEED,  # noqa: E402
                    car_damage, corner_strain, horse_injury, lash_result, wheel_damage)
 
@@ -24,6 +25,7 @@ class Track:
     def __init__(self, data):
         self.sq = {s["id"]: s for s in data["squares"]}
         self.kind = {g["id"]: g["kind"] for g in data["segments"]}
+        self.inside_left = {g["id"]: g.get("insideOnLeft", True) for g in data["segments"]}
         self.lanes = data["laneCount"]
         self.finish = data["finishSegment"]
         self.starts = data["startPositions"]
@@ -110,6 +112,9 @@ class Chariot:
         self.evasion_carry = 0
         self.finish_remaining = None
         self.cut_free_turn = None
+        self.dragged = False
+        self.flip_path = None
+        self.flip_turn = None
 
     def load(self, s):
         d, t, c = s["driver"], s["team"], s["car"]
@@ -131,7 +136,7 @@ class Chariot:
         return any(d >= s for s, d in self.horses)
 
 
-class Audit:
+class Audit(AdvancedMixin):
     def __init__(self):
         self.checked = collections.Counter()
         self.violations = collections.defaultdict(list)
@@ -149,6 +154,8 @@ class Audit:
     def race(self, rec, track):
         self.seed, self.i = rec["seed"], -1
         self.t = track
+        self.adv = rec.get("ruleset") == "advanced"
+        self.adv_reset()
         race = rec["race"]
         self.ev, self.dice = race["events"], race["eventDice"]
         setup = rec["setup"]
@@ -220,7 +227,7 @@ class Audit:
 
     def occupied(self, sq, ignore=None):
         for c in self.c.values():
-            if c.f != ignore and c.status == "racing" and sq in (c.team, c.car):
+            if c.f != ignore and self.on_track(c) and sq in (c.team, c.car):
                 return c.f
         return None
 
@@ -258,9 +265,9 @@ class Audit:
     def occupancy_ok(self):
         seen = {}
         for c in self.c.values():
-            if c.status != "racing":
+            if not self.on_track(c):
                 continue
-            for s in (c.team, c.car):
+            for s in {c.team, c.car}:
                 if s in seen:
                     return "%s and %s share square %d" % (seen[s], c.f, s)
                 seen[s] = c.f
@@ -423,7 +430,7 @@ class Audit:
             return True
         return False
 
-    def lap_progress(self, c, old_team, team):
+    def lap_progress(self, c, old_team, team, marker=True):
         """10.1: corners entered from the straight before them, in race order."""
         want = "turn1" if c.corners % 2 == 0 else "turn2"
         os_, ns = self.t.sq[old_team]["segment"], self.t.sq[team]["segment"]
@@ -431,7 +438,7 @@ class Audit:
             if c.corners == 5:
                 return
             c.corners += 1
-            if c.corners > self.max_count:
+            if marker and c.corners > self.max_count:
                 self.max_count = c.corners
                 egg = c.corners % 2 == 0
                 if egg:
@@ -462,7 +469,7 @@ class Audit:
         self.ok("10.3", b["remaining"] == remaining, "%s finished with %s left, want %d" % (c.f, b["remaining"], remaining))
         c.status = "finished"
         c.finish_remaining = b["remaining"]
-        self.finishers.append((self.turn, b["remaining"], self.order.index(c.f) if c.f in self.order else 99, c.f))
+        self.finishers.append((self.turn, remaining, self.order.index(c.f) if c.f in self.order else 99, c.f))
 
     def injure(self, c, b, horse, mod, rule):
         """9.5, 9.5.1, 9.5.2."""
@@ -500,8 +507,10 @@ class Audit:
         prev = self.turn
         for f in self.order:
             c = self.c[f]
-            if c.status == "racing":
+            if self.on_track(c):
                 self.ok("5.5", f in self.moved_this_turn, "%s never moved in turn %d" % (f, prev))
+        if self.adv:
+            self.ok("12.1", not self.falling, "wrecks still falling at turn %d: %s" % (b["turn"], self.falling))
         self.turn = b["turn"]
         self.ok("10.2", self.final_turn is None, "turn %d started after the final turn" % self.turn)
         if self.turn > 1:
@@ -512,7 +521,7 @@ class Audit:
                     c.fatigue += 1
                 if c.cdm < c.dm:
                     c.cdm += 1
-        on_track = sorted(f for f, c in self.c.items() if c.status == "racing")
+        on_track = sorted(f for f, c in self.c.items() if self.on_track(c))
         self.ok("5.2", sorted(b["order"]) == on_track, "order %s, racing %s" % (b["order"], on_track))
         self.ok("3.9", len(set(b["order"])) == len(b["order"]))
         self.order = b["order"]
@@ -522,7 +531,7 @@ class Audit:
     def start_phase(self, d):
         f = d["faction"]
         c = self.c[f]
-        expected = [x for x in self.order if x not in self.moved_this_turn and self.c[x].status == "racing"]
+        expected = [x for x in self.order if x not in self.moved_this_turn and self.on_track(self.c[x])]
         self.ok("5.3", expected and expected[0] == f, "%s moves, %s due" % (f, expected[:1]))
         self.moved_this_turn.append(f)
         w = d["speed"]
@@ -568,11 +577,18 @@ class Audit:
     def end_phase(self, b):
         p = self.phase
         f = b["_0"]
+        c = self.c[f]
+        if self.adv and c.status == "runaway" and (not p or p["f"] != f):
+            self.start_runaway_phase(c)
+            p = self.phase
         self.settle("phase end of %s" % f)
         if not p or p["f"] != f:
             return
+        if p.get("runaway"):
+            self.end_runaway_phase(c)
+            self.phase = None
+            return
         self.end_prelude()
-        c = self.c[f]
         spent = p["used"]
         avail = self.avail()
         cap = p["cap"]
@@ -613,7 +629,7 @@ class Audit:
 
     def apply_unexpected(self, kind, b):
         if kind == "flipped":
-            self.c[b["_0"]].status = "flipped"
+            self.flip(self.c[b["_0"]], b["_1"])
         elif kind in ("forcedSideslip", "swerved", "braked", "evaded"):
             c = self.c[b["_0"]]
             c.team, c.car = b["team"], b["car"]
@@ -628,13 +644,19 @@ class Audit:
     def after_consequence(self, kind, b):
         if kind == "flipped":
             c = self.c[b["_0"]]
-            c.status = "flipped"
+            self.flip(c, b["_1"])
             if self.phase and self.phase["f"] == c.f:
                 self.phase["stopped"] = True
         elif kind == "exhausted":
             self.on_exhausted_effects(self.c[b["_0"]])
         elif kind == "wheelCheck":
             self.wheel_check(b)
+
+    def flip(self, c, cause):
+        if self.adv:
+            self.adv_flipped(c, cause)
+        else:
+            c.status = "flipped"
 
     def on_exhausted_effects(self, c):
         c.exhausted = True
@@ -699,6 +721,13 @@ class Audit:
     def on_moved(self, kind, b):
         c, p = self.c[b["_0"]], self.phase
         a = b["_1"]
+        if self.adv and c.status == "runaway":
+            if not (p and p["f"] == c.f):
+                self.start_runaway_phase(c)
+            self.phase.setdefault("path", [])
+            self.settle("%s moves" % c.f)
+            self.runaway_move(c, b)
+            return
         self.ok("5.3", p is not None and p["f"] == c.f, "%s moved outside its phase" % c.f)
         if p is None:
             c.team, c.car = b["team"], b["car"]
@@ -787,6 +816,10 @@ class Audit:
         self.settle("attack")
         self.end_prelude()
         self.ok("9.1", p is not None and p["f"] == att.f, "%s attacked outside its phase" % att.f)
+        if self.adv:
+            self.ok("15.2.3", att.status == "racing", "runaway %s attacked" % att.f)
+            if dfn.status == "runaway":
+                self.ok("15.2.5", a["target"] == "team", "%s attacked runaway %s's %s" % (att.f, dfn.f, a["target"]))
         self.ok("3.8", not self.t.sq[att.car]["isStart"], "%s attacked from a gray square" % att.f)
         self.ok("9.1", not self.t.sq[att.car]["isStart"])
         if p:
@@ -811,6 +844,8 @@ class Audit:
 
     def defence_cdm(self, c):
         """9.5.2: a chariot that must cut a horse loose receives attacks at CDM 0 unless negative."""
+        if c.status == "runaway":
+            return 0
         return min(c.cdm, 0) if c.dead_horse() else c.cdm
 
     def on_defended(self, kind, b):
@@ -833,6 +868,7 @@ class Audit:
                 "contest %s with dice %s/%s cdm %d/%d" % (b, fa, fd, acdm, dcdm))
         cutting = dfn.cut_free_turn == self.turn or dfn.dead_horse()
         if d == "brake":
+            self.ok("15.2.5", dfn.status != "runaway" or not b["succeeded"], "runaway %s braked" % dfn.f)
             behind = self.t.sq[dfn.car].get("previous")
             can = dfn.endurance >= 2 and behind is not None and not self.occupied(behind, dfn.f) and not cutting
             self.ok("6.6.2", can or not b["succeeded"], "%s brake defence allowed: endurance %d, behind %s" % (dfn.f, dfn.endurance, behind))
@@ -845,6 +881,8 @@ class Audit:
             away = "outside" if a["side"] == "inside" else "inside"
             tgt = self.t.lane_change_target(dfn.team, away)
             ncar = self.t.car_behind(tgt, dfn.car) if tgt is not None else None
+            if dfn.status == "runaway" and not dfn.dragged:
+                ncar = tgt
             lane = self.t.sq[dfn.team]["lane"]
             wall = (away == "inside" and lane == 1) or (away == "outside" and lane == self.t.lanes)
             free = (not wall and tgt is not None and ncar is not None and not self.blocked(dfn)
@@ -858,13 +896,16 @@ class Audit:
                     self.ok("9.3.1", (e["team"], e["car"]) == (tgt, ncar), "%s evaded to %s/%s want %s/%s" % (dfn.f, e["team"], e["car"], tgt, ncar))
                     cost = 2 if away == "inside" else 1
                     in_phase = self.phase and self.phase["f"] == dfn.f
-                    # 6.2.1f: charged to the evader's next phase, even when it evades during its own.
-                    dfn.next["speedLoss"] += cost
-                    dfn.evasion_carry += cost
-                    self.ok("9.3.1.1", True)
+                    runaway = dfn.status == "runaway"
+                    if not runaway:
+                        # 6.2.1f: charged to the evader's next phase, even when it evades during its own.
+                        # Runaways aren't charged: they always run at full team speed (15.2.2).
+                        dfn.next["speedLoss"] += cost
+                        dfn.evasion_carry += cost
+                        self.ok("9.3.1.1", True)
                     if self.place(dfn, e["team"], e["car"], forced=True):
                         return
-                    if away == "inside":
+                    if away == "inside" and not runaway:
                         speed = self.speed_used_for_strain(dfn)
                         checked = self.phase["checked"] if in_phase else 99
                         trig = self.strain_trigger(dfn, [dfn.team, dfn.car], speed, checked)
@@ -925,14 +966,23 @@ class Audit:
         else:
             dfn.next["optionalBoost"] += e["boost"]
 
-    def lash_driver(self, att, dfn, e, acdm, dcdm, a):
-        fa, fd, fr = self.faces(0), self.faces(1), self.faces(2)
-        at, dt = sum(fa) + acdm, sum(fd) + dcdm
-        factor = max(-4, min(5, at - dt))
-        roll = sum(fr)
-        want = lash_result(roll, factor)
-        self.ok("9.4.2", e["attackerTotal"] == at and e["defenderTotal"] == dt and e["factor"] == factor and e["roll"] == roll and e["result"] == want,
-                "lash driver %s dice %s %s %s cdm %d/%d, want factor %d result %s" % (e, fa, fd, fr, acdm, dcdm, factor, want))
+    def lash_driver(self, att, dfn, e, acdm, dcdm, a, surprise=None):
+        if surprise is not None:
+            # Ruling 13.1 roll 6: the repeat keeps the factor less one and rolls only the chart.
+            fr = self.faces(0)
+            factor, roll = max(-4, surprise - 1), sum(fr)
+            want = lash_result(roll, factor)
+            self.ok("13.1", e["factor"] == factor and e["roll"] == roll and e["result"] == want,
+                    "surprise lash %s dice %s, want factor %d result %s" % (e, fr, factor, want))
+        else:
+            fa, fd, fr = self.faces(0), self.faces(1), self.faces(2)
+            at, dt = sum(fa) + acdm, sum(fd) + dcdm
+            factor = max(-4, min(5, at - dt))
+            roll = sum(fr)
+            want = lash_result(roll, factor)
+            self.ok("9.4.2", e["attackerTotal"] == at and e["defenderTotal"] == dt and e["factor"] == factor and e["roll"] == roll and e["result"] == want,
+                    "lash driver %s dice %s %s %s cdm %d/%d, want factor %d result %s" % (e, fa, fd, fr, acdm, dcdm, factor, want))
+        self.last_lash = (att, dfn, a, acdm, dcdm, factor)
         r = e["result"]
         sub = {"brake": "B", "swerve": "S", "movementLoss": "M", "wound": "W", "whipGrabbed": "G"}.get(r)
         if sub:
@@ -946,14 +996,14 @@ class Audit:
             if dfn.endurance >= 2 and behind is not None and not self.occupied(behind, dfn.f) and not dfn.dead_horse():
                 self.expect("braked", dfn.f, "9.4.3", lambda b: self.defensive_brake(dfn, b))
             else:
-                self.expect_wound(dfn)
+                self.expect_wound(dfn, critical=True)
         elif r == "swerve":
             away = "outside" if a["side"] == "inside" else "inside"
             self.expect_forced_sideways(dfn, 1, "9.4.3", swerve_side=away, swerve=True)
         elif r == "movementLoss":
             self.expect_movement_loss(dfn)
         elif r == "wound":
-            self.expect_wound(dfn)
+            self.expect_wound(dfn, critical=True)
         elif r == "whipGrabbed":
             def g(b):
                 self.ok("9.4.3", b.get("keptBy") == (dfn.f if not dfn.whip else None), "whip grab %s" % b)
@@ -970,15 +1020,22 @@ class Audit:
             c.next["speedLoss"] += b["roll"]
         self.expect("movementLoss", c.f, "9.4.3", m)
 
-    def expect_wound(self, c):
+    def wound_drop(self, c, left):
+        drop = 0
+        if (c.hits_taken - 1) * 2 < c.hits <= c.hits_taken * 2:
+            drop += 1
+        if (left + 1) * 3 > c.hits >= left * 3:
+            drop += 1
+        return drop
+
+    def expect_wound(self, c, critical=False):
+        if critical and self.adv:
+            self.expect_critical(c)
+
         def w(b):
             c.hits_taken += 1
             left = c.hits - c.hits_taken
-            drop = 0
-            if (c.hits_taken - 1) * 2 < c.hits <= c.hits_taken * 2:
-                drop += 1
-            if (left + 1) * 3 > c.hits >= left * 3:
-                drop += 1
+            drop = self.wound_drop(c, left)
             c.dm -= drop
             c.cdm -= drop
             self.ok("9.4.3", b["hitsLeft"] == left and b["modifier"] == c.dm, "%s wound %s want hits %d mod %d" % (c.f, b, left, c.dm))
@@ -1072,13 +1129,13 @@ class Audit:
                 ("8.4.3", "fatigue", c.fatigue, t["fatigue"]),
                 ("10.1", "corners", c.corners, min(r["cornersEntered"], 5)),
             ]
-            if r["status"] in ("racing", "flipped", "finished"):
+            if r["status"] in ("racing", "flipped", "finished", "runaway"):
                 checks.append(("7.3.3", "status", c.status, r["status"]))
             for rule, what, mine, theirs in checks:
                 self.ok(rule, mine == theirs, "%s %s: rulebook %s, engine %s" % (c.f, what, mine, theirs))
             self.ok("8.3", t["endurance"] <= c.start_endurance)
             c.load(s)
-            c.status = r["status"] if r["status"] in ("racing", "flipped", "finished") else c.status
+            c.status = r["status"] if r["status"] in ("racing", "flipped", "finished", "runaway") else c.status
             c.corners = min(r["cornersEntered"], 5)
 
 
@@ -1092,7 +1149,7 @@ CONSEQUENCES = {
     "wheelCheck": "7.4.1", "braked": "6.6.2", "evaded": "9.3.1", "lashedTeam": "9.4.1", "lashedDriver": "9.4.2",
     "swerved": "9.4.3", "movementLoss": "9.4.3", "wounded": "9.4.3", "whipGrabbed": "9.4.3", "carRam": "9.5.4",
     "wheelDamaged": "9.5.5", "markerRemoved": "10.1", "finalTurn": "10.2", "finished": "10.3", "exhausted": "8.4.4",
-    "flipped": "7.3.3", "attacked": "9.6",
+    "flipped": "7.3.3", "attacked": "9.6", "criticalHit": "13.1", "whipTangle": "13.1",
 }
 
 
@@ -1121,7 +1178,7 @@ def key(rule):
 
 def write_report(audit, seeds, mix, out):
     span = "%d to %d" % (min(seeds), max(seeds)) if seeds == list(range(min(seeds), max(seeds) + 1)) else ", ".join(map(str, seeds))
-    lines = ["# Simulation QA: Basic Game, by the book", "",
+    lines = ["# Simulation QA: %s Game, by the book" % ("Advanced" if audit.adv else "Basic"), "",
              "Seeds %s; eight bots per race, seats overall: %s. Reproduce a race with `make simrun`, then "
              "`.build/release/SimRun audit --races 1 --seed <seed>` (add `--bots random` for a random field), then "
              "`python3 -I qa/audit.py`." % (span, ", ".join("%s %d" % kv for kv in sorted(mix.items()))), "",

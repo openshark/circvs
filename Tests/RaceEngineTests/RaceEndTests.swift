@@ -87,6 +87,16 @@ private func play(_ race: inout Race, forward: [Faction: Int]) throws {
         #expect(race.standings == [.red])
     }
 
+    @Test func aRunawayDraggingItsDriverFinishesWithItsMFsLeft() throws {
+        var race = Race(track: oval, chariots: [chariot(.red, lane: 4, "back", at: 33, corners: 5)], turn: 2, markers: lastStretch)
+        race.ruleset = .advanced
+        race.chariots[0].status = .runaway
+        race.chariots[0].dragging = true
+        race.runaway(0, mfs: 10)
+        #expect(race.events.contains(.finished(.red, remaining: 9)))
+        #expect(race.chariot(.red).finishRemaining == 9)
+    }
+
     @Test func theFinalTurnIsPlayedOut() throws {
         var race = try ordered([chariot(.red, lane: 4, "back", at: 33, corners: 5), chariot(.blue, lane: 5, "back", at: 20, corners: 5)],
                                speeds: [.red: 3, .blue: 3], markers: lastStretch)
