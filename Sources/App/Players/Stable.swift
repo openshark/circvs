@@ -415,15 +415,15 @@ func stableRoutes(_ app: Application, directory: RaceDirectory?) {
         return view
     }
     api.post { req -> StableView in
-        try await Stables.create(for: try req.player, try req.content.decode(CreateStableRequest.self), on: req.db)
+        try await Stables.create(for: try await req.account, try req.content.decode(CreateStableRequest.self), on: req.db)
     }
     let entry = api.grouped("entries", ":entry")
     entry.post("train") { req -> StableView in
         guard let id = req.parameters.get("entry", as: UUID.self) else { throw Abort(.notFound) }
-        return try await Stables.train(id, try req.content.decode(TrainRequest.self), of: try req.player.requireID(), directory: directory, on: req.db)
+        return try await Stables.train(id, try req.content.decode(TrainRequest.self), of: try await req.account.requireID(), directory: directory, on: req.db)
     }
     entry.post("buy") { req -> StableView in
         guard let id = req.parameters.get("entry", as: UUID.self) else { throw Abort(.notFound) }
-        return try await Stables.buy(id, try req.content.decode(BuyRequest.self), of: try req.player.requireID(), directory: directory, on: req.db)
+        return try await Stables.buy(id, try req.content.decode(BuyRequest.self), of: try await req.account.requireID(), directory: directory, on: req.db)
     }
 }

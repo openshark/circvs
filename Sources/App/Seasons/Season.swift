@@ -324,7 +324,7 @@ func seasonRoutes(_ app: Application, registry: RoomRegistry) {
     let api = app.grouped("api", "seasons").grouped(GuestMiddleware())
     api.get { req in try await Seasons.list(on: req.db) }
     api.post { req -> SeasonView in
-        let me = try req.player
+        let me = try await req.account
         let season = try await Seasons.create(by: me, try req.content.decode(CreateSeasonRequest.self), on: req.db)
         return try await Seasons.view(season, for: try me.requireID(), on: req.db)
     }
@@ -336,12 +336,12 @@ func seasonRoutes(_ app: Application, registry: RoomRegistry) {
     one.post("join") { req -> SeasonView in
         let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
         let bettor = (try? req.content.decode(JoinSeasonRequest.self))?.bettor ?? false
-        try await Seasons.join(season, try req.player, bettor: bettor, on: req.db)
+        try await Seasons.join(season, try await req.account, bettor: bettor, on: req.db)
         return try await Seasons.view(season, for: try req.player.requireID(), on: req.db)
     }
     one.post("next") { req -> RoomView in
         let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
-        let me = try req.player
+        let me = try await req.account
         let room = try await Seasons.next(season, by: me, registry: registry, on: req.db)
         return await room.view(for: try me.requireID().uuidString, since: nil)
     }

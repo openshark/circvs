@@ -118,7 +118,8 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
         }
     }
     room.post("bets") { req in
-        try await handle(req) { room, me in
+        _ = try await req.account
+        return try await handle(req) { room, me in
             try await room.bet(try req.content.decode(BetsRequest.self).bets, by: me)
         }
     }

@@ -885,3 +885,5 @@ body.motion-low #panel .countdown .bar i { transition: none; }
 .tote-total b { font-size: 1.4rem; text-shadow: 0 0 8px rgb(242 193 78 / 0.6); font-variant-numeric: tabular-nums; }
 .tote-result { margin-top: 0.4rem; color: #7ee07e; font-size: 0.85rem; text-transform: none; }
 @media (max-width: 480px) { .tote-rows td { font-size: 0.85rem; } .tote-rows .odds { font-size: 1rem; } }
+.sign-in-prompt { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; color: var(--muted); }
+.sign-in-prompt button { width: auto; margin: 0; }

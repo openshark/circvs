@@ -70,7 +70,8 @@ struct CreateCoinLedger: AsyncMigration {
 enum Ledger {
     /// Each season keeps its own purse; nil is money outside any season.
     static func balance(of player: UUID, season: UUID?, on db: any Database) async throws -> Int {
-        try await CoinTransaction.query(on: db).filter(\.$player == player).filter(\.$season == season).sum(\.$amount) ?? 0
+        // Summed here, not with SQL SUM: Postgres returns NUMERIC for a bigint sum, which won't decode as Int.
+        try await CoinTransaction.query(on: db).filter(\.$player == player).filter(\.$season == season).all(\.$amount).reduce(0, +)
     }
 
     static func post(_ kind: CoinTransaction.Kind, _ amount: Int, to player: UUID, stable: UUID? = nil, season: UUID? = nil,
