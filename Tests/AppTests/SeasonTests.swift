@@ -137,6 +137,44 @@ import VaporTesting
         }
     }
 
+    @Test func sideBetsPassBetweenPlayersAtTheFinish() async throws {
+        try await withApp { app in
+            let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp()
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 1), as: SeasonView.self))
+            try await bo.call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self)
+            let lobby = try #require(try await ann.call(.POST, "api/seasons/\(season.id)/next", Empty()))
+            try await ann.call(.POST, "api/rooms/\(lobby.code)/sidebets", SideBetOffer(proposition: .wins, selections: [.red], stake: 100, against: 100), status: .conflict)
+            try await ann.call(.POST, "api/rooms/\(lobby.code)/start", Empty())
+            let room = try #require(try await ann.call(.GET, "api/rooms/\(lobby.code)"))
+            let race = try #require(room.race)
+            let boID = room.members[1].id
+            let annFaction = try #require(race.chariots.first { $0.owner == room.host }).faction
+            let boFaction = try #require(race.chariots.first { $0.owner == boID }).faction
+
+            let offered = try #require(try await ann.call(.POST, "api/rooms/\(lobby.code)/sidebets",
+                                                          SideBetOffer(to: boID, proposition: .beats, selections: [annFaction, boFaction], stake: 1_000, against: 500))?.book)
+            let bet = try #require(offered.sideBets.first)
+            #expect(bet.state == .offered && offered.purse == 9_000)
+            let seen = try #require(try await bo.call(.GET, "api/rooms/\(lobby.code)")?.book)
+            #expect(seen.sideBets.map(\.id) == [bet.id])
+            try await ann.call(.POST, "api/rooms/\(lobby.code)/sidebets/\(bet.id)/accept", Empty(), status: .forbidden)
+            try await bo.call(.POST, "api/rooms/\(lobby.code)/sidebets/\(bet.id)/accept", Empty())
+
+            try await ann.call(.POST, "api/rooms/\(lobby.code)/bets", BetsRequest(bets: [.init(selections: [annFaction], stake: 1_000)]))
+            try await bo.call(.POST, "api/rooms/\(lobby.code)/bets", BetsRequest(bets: [.init(selections: [boFaction], stake: 1_000)]))
+            let over = try await finish(app, lobby.code, order: [annFaction, boFaction])
+            let settled = try #require(await over.view(for: room.host, since: nil).book?.settlement)
+            #expect(settled.sideBets.count == 1 && settled.sideBets[0].amount == 500)
+
+            let boLedger = try #require(try await bo.call(.GET, "api/seasons/\(season.id)/ledger", as: LedgerView.self))
+            let lost = try #require(boLedger.rows.last)
+            #expect(lost.kind == "sideBet" && lost.amount == -500 && lost.backed == false && lost.proposition == .beats && boLedger.side == -500)
+            let annLedger = try #require(try await ann.call(.GET, "api/seasons/\(season.id)/ledger", as: LedgerView.self))
+            #expect(annLedger.rows.last?.kind == "sideBetWon" && annLedger.side == 500 && annLedger.rows.last?.counterparty != nil)
+            #expect(try await SideBetRecord.query(on: app.db).filter(\.$race == lobby.code).first()?.result == "proposer")
+        }
+    }
+
     @Test func anUnracedStableIsBuiltAgainWithItsPurseKept() async throws {
         try await withApp { app in
             let ann = try await Client(app).signedUp()

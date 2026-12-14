@@ -194,7 +194,7 @@ Read from rules 20–23. Loans (21.2), buying whole new teams (21.4), skulldugge
 
 ## Betting (26)
 
-Season races only. Side bets between players (26.1) and skullduggery are not built.
+Season races only. Skullduggery is not built.
 
 - **26.1 Who bets**: every player racing bets before the race: at least 100 on each of their chariots, in 100s, and the total on other chariots can't exceed the total on their own. Season entrants sitting the race out, and players who joined as bettors (26.5, with their own 10,000), may bet on any chariot but aren't waited for.
 - **26.2 Secret, then revealed**: no one moves until every racer has bet; then all bets show and the odds are fixed. The timer allows three times the turn timer, at least a minute: a racer who lets it run out stakes 100 on each of their chariots if they can afford it, nothing otherwise (ruling).
@@ -207,3 +207,13 @@ Season races only. Side bets between players (26.1) and skullduggery are not bui
 - **26.4 Payout** (ttt, 2026-12-13): a winning bet pays odds × stake; the stake is not returned on top.
 - **No bet on the winner** (ttt, 2026-12-13): the book's odds are undefined; nothing pays and the whole pool goes to the money-changers (26.4.2).
 - **Extensible markets** (ttt, 2026-12-13): the book's win bets with rounded-down pool odds (26.2) are the first market. Every bet carries a bettor (player id, not necessarily racing), market, ordered selections, stake, timing and odds; markets price and settle behind one interface, so place, show, exacta, trifecta, exact odds or spectator bets can be added as an optional module.
+
+### Side bets (26.1)
+
+The book allows side bets "between themselves" and sets no terms; these are rulings.
+
+- **Who**: any two of the race's season players, racers or bettors (26.5). Bots don't take side bets.
+- **What**: one chariot wins, or one chariot finishes ahead of another. A finisher beats a non-finisher; if neither finishes the bet is void and no money moves.
+- **Terms**: the offerer sets both stakes, in 100s, at any ratio, to one player or to anyone in the race. The money at risk is held against the purse (21.3) from the offer until the finish.
+- **When**: from the start (the field is known) until the finish, between turns too; the race never waits for an answer. An offer can be withdrawn or, when made to one player, declined; an offer nobody takes lapses at the finish. Once taken it can't be withdrawn (26.1).
+- **Settling**: at the finish the loser pays the winner the amount the loser risked, through the ledger; a void race moves nothing. Only the two players see a side bet; open offers show to everyone who could take them.

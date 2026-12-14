@@ -97,11 +97,14 @@ struct Book: Codable, Sendable {
     var bets: [PlacedBet] = []
     /// By market, then selection key.
     var odds: [String: [String: Int]]?
+    /// Side bets between players (26.1); optional so snapshots from before them still load.
+    var side: [SideBet]?
 
     func bettor(_ id: PlayerID) -> Bettor? { bettors.first { $0.id == id } }
 
     func staked(by id: PlayerID) -> Int {
         (bets + (sealed[id] ?? [])).filter { $0.bettor == id }.reduce(0) { $0 + $1.stake }
+            + sideBets.reduce(0) { $0 + $1.held(by: id) }
     }
 
     /// Racers must bet; bettor-only players may (26.5).
@@ -180,7 +183,7 @@ struct Book: Codable, Sendable {
 
     mutating func follow(laps: Int, turn: Int, over: Bool) {
         guard window != .pre else { return }
-        if over { window = nil; return }
+        if over { window = nil; lapseSideOffers(); return }
         if let opened = windowTurn, window != nil, turn > opened + 1 { window = nil }
         if window == nil, lapsOffered < 2, laps > lapsOffered {
             lapsOffered += 1
@@ -302,6 +305,8 @@ struct BookView: Content {
     var winner: Faction?
     var paid: Int?
     var settlement: Settlement?
+    /// Yours, and open offers anyone may take; others' side bets stay between them.
+    var sideBets: [SideBet]
 
     init(_ book: Book, for player: PlayerID, racers: Set<PlayerID>, standings: [Faction]? = nil, field: [Faction] = [],
          members: [PlayerID: String] = [:]) {
@@ -318,6 +323,7 @@ struct BookView: Content {
         odds = book.odds
         pool = book.bets.reduce(0) { $0 + $1.stake }
         names = Dictionary(book.bettors.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+        sideBets = book.sideBets.filter { $0.involves(player) || ($0.to == nil && $0.state == .offered) }
         betsIn = book.sealed.count
         sealedPool = book.sealed.values.joined().reduce(0) { $0 + $1.stake }
         if let standings {
@@ -353,6 +359,8 @@ struct Settlement: Content, Equatable {
         var name: String
         var staked: Int
         var won: Int
+        /// Net of side bets (26.1).
+        var side: Int
         /// Nil for bots, who keep no purse.
         var before: Int?
         var after: Int?
@@ -365,6 +373,19 @@ struct Settlement: Content, Equatable {
     var purses: [Purse]
     /// Left in the pool once every payoff is made (26.4.2).
     var moneyChangers: Int
+    var sideBets: [Side]
+
+    struct Side: Content, Equatable {
+        var proposer: String
+        var taker: String
+        var proposition: SideBet.Proposition
+        var selections: [Faction]
+        var stake: Int
+        var against: Int
+        /// The winner's name; nil when void.
+        var winner: String?
+        var amount: Int
+    }
 
     init(_ book: Book, field factions: [Faction], standings: [Faction], names: [PlayerID: String]) {
         let wins = book.bets.filter { $0.market == WinMarket.id }
@@ -386,8 +407,25 @@ struct Settlement: Content, Equatable {
             let mine = book.bets.filter { $0.bettor == id }
             let staked = mine.reduce(0) { $0 + $1.stake }, won = mine.reduce(0) { $0 + (paid[$1.id] ?? 0) }
             let before = book.bettor(id)?.purse
-            return .init(bettor: id, name: name(id), staked: staked, won: won, before: before, after: before.map { $0 - staked + won })
+            let side = book.acceptedSideBets.reduce(0) { n, b in
+                switch (b.outcome(standings: standings), b.from == id, b.taker == id) {
+                case (true?, true, _): n + b.against
+                case (false?, true, _): n - b.stake
+                case (true?, _, true): n - b.against
+                case (false?, _, true): n + b.stake
+                default: n
+                }
+            }
+            return .init(bettor: id, name: name(id), staked: staked, won: won, side: side, before: before,
+                         after: before.map { $0 - staked + won + side })
         }
         moneyChangers = pool - paid.values.reduce(0, +)
+        sideBets = book.acceptedSideBets.map { b in
+            let outcome = b.outcome(standings: standings)
+            let taker = b.taker.map(name) ?? ""
+            return .init(proposer: name(b.from), taker: taker, proposition: b.proposition, selections: b.selections, stake: b.stake,
+                         against: b.against, winner: outcome.map { $0 ? name(b.from) : taker },
+                         amount: outcome.map { $0 ? b.against : b.stake } ?? 0)
+        }
     }
 }

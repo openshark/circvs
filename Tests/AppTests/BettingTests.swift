@@ -91,4 +91,52 @@ import Vapor
         book.follow(laps: 3, turn: 12, over: false)
         #expect(book.window == .pre)
     }
+
+    @Test func sideBetsHoldTheMoneyAtRiskAndCantBeTakenBack() throws {
+        let a = UUID().uuidString, b = UUID().uuidString, c = UUID().uuidString
+        var book = Book(bettors: [.init(id: a, name: "A", purse: 1_000, bettorOnly: false), .init(id: b, name: "B", purse: 500, bettorOnly: false),
+                                  .init(id: c, name: "C", purse: 1_000, bettorOnly: true)])
+        let field: Set<Faction> = [.red, .blue]
+        let offer = { (to: String?, stake: Int, against: Int) in SideBetOffer(to: to, proposition: .beats, selections: [.red, .blue], stake: stake, against: against) }
+        #expect(throws: Abort.self) { try book.offer(offer(a, 100, 100), by: a, field: field) }
+        #expect(throws: Abort.self) { try book.offer(offer(b, 150, 100), by: a, field: field) }
+        #expect(throws: Abort.self) { try book.offer(offer(b, 1_100, 100), by: a, field: field) }
+        #expect(throws: Abort.self) { try book.offer(offer("bot", 100, 100), by: a, field: field) }
+        #expect(throws: Abort.self) { try book.offer(.init(proposition: .beats, selections: [.red, .red], stake: 100, against: 100), by: a, field: field) }
+        #expect(throws: Abort.self) { try book.offer(.init(proposition: .wins, selections: [.green], stake: 100, against: 100), by: a, field: field) }
+
+        let toB = try book.offer(offer(b, 600, 400), by: a, field: field)
+        #expect(book.staked(by: a) == 600)
+        #expect(throws: Abort.self) { try book.answer(toB.id, by: c, accept: true) }
+        let open = try book.offer(.init(proposition: .wins, selections: [.blue], stake: 400, against: 800), by: a, field: field)
+        #expect(throws: Abort.self) { try book.offer(offer(nil, 100, 100), by: a, field: field) }
+        try book.answer(toB.id, by: b, accept: true)
+        #expect(book.staked(by: b) == 400)
+        #expect(throws: Abort.self) { try book.answer(open.id, by: b, accept: true) }
+        #expect(throws: Abort.self) { try book.withdraw(toB.id, by: a) }
+        #expect(throws: Abort.self) { try book.answer(open.id, by: c, accept: false) }
+        try book.withdraw(open.id, by: a)
+        #expect(book.staked(by: a) == 600 && book.acceptedSideBets.map(\.taker) == [b])
+
+        _ = try book.offer(offer(nil, 100, 100), by: c, field: field)
+        book.follow(laps: 3, turn: 20, over: true)
+        #expect(book.sideBets.last?.state == .lapsed && book.staked(by: c) == 0)
+    }
+
+    @Test func sideBetsSettleOnTheFinishingOrder() {
+        let bet = { (p: SideBet.Proposition, s: [Faction]) in
+            SideBet(id: UUID(), from: "a", taker: "b", proposition: p, selections: s, stake: 300, against: 200, state: .accepted)
+        }
+        #expect(bet(.wins, [.red]).outcome(standings: [.red, .blue]) == true)
+        #expect(bet(.wins, [.red]).outcome(standings: []) == false)
+        #expect(bet(.beats, [.red, .blue]).outcome(standings: [.blue, .red]) == false)
+        #expect(bet(.beats, [.red, .blue]).outcome(standings: [.green, .red]) == true)
+        #expect(bet(.beats, [.red, .blue]).outcome(standings: [.green]) == nil)
+
+        var book = Book(bettors: [.init(id: "a", name: "A", purse: 1_000, bettorOnly: false), .init(id: "b", name: "B", purse: 1_000, bettorOnly: false)])
+        book.side = [bet(.wins, [.red]), bet(.beats, [.green, .blue])]
+        let s = Settlement(book, field: [.red, .blue, .green], standings: [.red], names: [:])
+        #expect(s.sideBets.map(\.winner) == ["A", nil] && s.sideBets.map(\.amount) == [200, 0])
+        #expect(s.purses.map(\.side) == [200, -200] && s.purses.map(\.after) == [1_200, 800])
+    }
 }

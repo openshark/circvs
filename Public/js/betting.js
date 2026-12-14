@@ -9,7 +9,7 @@ let summaryOpen = false;
 
 /// Rule 26 betting for a season race. Stakes go on the field's cards (`openFieldBets`); the side panel
 /// says where things stand and reopens the field.
-export function renderBook(panel, room, view, names, { onOpenField }) {
+export function renderBook(panel, room, view, names, { onOpenField, onError, onChange }) {
   const book = room.book;
   const open = book.window && book.bettor && !book.placed;
   const yours = Object.entries(book.yours.reduce((m, b) => ({ ...m, [b.selections[0]]: (m[b.selections[0]] ?? 0) + b.stake }), {}))
@@ -22,20 +22,96 @@ export function renderBook(panel, room, view, names, { onOpenField }) {
     : book.window ? open ? `Up to your pre-race stake on each chariot, at the same odds (26.3). Open until the end of this game turn; you have ${money(book.purse)}.`
       : "Your bets for this lap are in."
     : "";
+  const over = view.stage.kind === "over";
+  const label = chariotLabel(view, names);
+  const canSide = book.bettor && !over && Object.keys(book.names).some((id) => id !== room.you && isPlayer(id));
+  const mine = (book.sideBets ?? []).filter((b) => b.from === room.you || b.taker === room.you);
+  const sides = mine.filter((b) => b.state === "accepted" || b.state === "offered").map((b) => sideLine(b, room.you, book.names, over, label)).join("");
+  const sideCount = mine.filter((b) => b.state === "accepted" || b.state === "offered").length;
+  const incoming = over ? [] : (book.sideBets ?? []).filter((b) => b.state === "offered" && b.from !== room.you && (b.to == null || b.to === room.you) && book.bettor);
   const html = `<div class="controls book"><h2>${book.window ? WINDOW[book.window] : "Bets"}</h2>
     ${book.window === "pre" ? steps(open ? 0 : 1) : ""}
     ${next ? `<p class="bet-next">${next}</p>` : ""}
     ${yours ? `<p>Yours: ${yours}</p>` : ""}
-    <p><button type="button" data-open-field${open ? ` class="primary"` : ""}>${open ? "Bet on the field" : "Show the field"}</button></p></div>`;
+    ${sides ? `<div class="side-bets">${sides}</div>` : ""}
+    <p><button type="button" data-open-field${open ? ` class="primary"` : ""}>${open ? "Bet on the field" : "Show the field"}</button>
+      ${canSide ? `<button type="button" data-side-offer>Side bet…</button>` : ""}</p></div>`;
   if (book.window === "pre") panel.innerHTML = html;
-  else panel.insertAdjacentHTML("afterbegin", `<details class="book-summary"${summaryOpen || open ? " open" : ""}><summary>Bets${open ? ` · ${WINDOW[book.window].toLowerCase()} open` : ""}</summary>${html}</details>`);
+  else panel.insertAdjacentHTML("afterbegin", `<details class="book-summary"${summaryOpen || open ? " open" : ""}><summary>Bets${open ? ` · ${WINDOW[book.window].toLowerCase()} open` : ""}${sideCount ? ` · ${sideCount} side bet${sideCount === 1 ? "" : "s"}` : ""}</summary>${html}</details>`);
   if (starting) {
     const banner = `<div class="bet-banner">${steps(3)}<p class="bet-next"><b>Odds fixed.</b> The race starts now: choose your Turn Speed.${yours ? ` <span class="hint">Yours: ${yours}</span>` : ""}</p></div>`;
     const orders = panel.querySelector(".controls:not(.book)");
     if (orders) orders.insertAdjacentHTML("afterbegin", banner); else panel.insertAdjacentHTML("afterbegin", banner);
   }
+  if (incoming.length) {
+    const host = panel.querySelector(".controls:not(.book)") ?? panel;
+    host.insertAdjacentHTML("afterbegin", `<div class="bet-banner side-offers"><p class="bet-next"><b>Side bet offered</b> (26.1)</p>
+      ${incoming.map((b) => `<div class="side-offer" data-side="${b.id}"><p>${esc(book.names[b.from] ?? "A player")}${b.to ? "" : ` <span class="hint">to anyone</span>`}: ${proposition(b, label)}.
+        They risk ${money(b.stake)} against your ${money(b.against)}.</p>
+        <p><button type="button" class="primary" data-side-action="accept"${b.against > book.purse ? ` disabled title="You have ${money(book.purse)}"` : ""}>Take it</button>
+        ${b.to ? `<button type="button" data-side-action="decline">Decline</button>` : ""}</p></div>`).join("")}</div>`);
+  }
   panel.querySelector(".book-summary")?.addEventListener("toggle", (e) => { summaryOpen = e.target.open; });
   panel.querySelector("[data-open-field]")?.addEventListener("click", onOpenField);
+  panel.querySelector("[data-side-offer]")?.addEventListener("click", () => openSideBet(room, view, names, { onError, onChange }));
+  panel.querySelectorAll("[data-side-action]").forEach((btn) => btn.addEventListener("click", () => {
+    btn.disabled = true;
+    api.sideBet(btn.closest("[data-side]").dataset.side, btn.dataset.sideAction).then(onChange).catch((e) => { btn.disabled = false; onError(e); });
+  }));
+}
+
+const isPlayer = (id) => /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id);
+const proposition = (b, label) => b.proposition === "wins"
+  ? `<b>${label(b.selections[0])}</b> wins` : `<b>${label(b.selections[0])}</b> finishes ahead of <b>${label(b.selections[1])}</b>`;
+/// Stables often share chariot names, so the owner tells them apart.
+const chariotLabel = (view, names) => (f) => {
+  const owner = names[view.chariots.find((c) => c.faction === f)?.owner];
+  return `${esc(who(f))}${owner && owner !== who(f) ? ` <span class="hint">(${esc(owner)})</span>` : ""}`;
+};
+
+function sideLine(b, you, names, over, label) {
+  const backed = b.from === you;
+  const other = backed ? (b.taker ? names[b.taker] : b.to ? names[b.to] : "anyone") : names[b.from];
+  const risk = backed ? b.stake : b.against, win = backed ? b.against : b.stake;
+  const state = b.state === "offered"
+    ? ` <span class="hint">waiting for ${esc(other ?? "?")}</span> ${over ? "" : `<button type="button" data-side-action="withdraw">Withdraw</button>`}` : "";
+  return `<p data-side="${b.id}">Side bet${b.state === "accepted" ? ` with ${esc(other ?? "?")}` : ""}: ${proposition(b, label)}${backed ? "" : " <span class=\"hint\">(you bet against)</span>"} ·
+    risk ${money(risk)} to win ${money(win)}${state}</p>`;
+}
+
+/// 26.1: terms are the players' own; the money is held until the finish.
+function openSideBet(room, view, names, { onError, onChange }) {
+  const book = room.book;
+  const players = Object.entries(book.names).filter(([id]) => id !== room.you && isPlayer(id));
+  const chariots = view.chariots.map((c) => `<option value="${c.faction}">${esc(who(c.faction))}${names[c.owner] && names[c.owner] !== who(c.faction) ? ` (${esc(names[c.owner])})` : ""}</option>`).join("");
+  const { el, close } = dialog("reveal side-bet", "Side bet", `<form id="side-bet"><h2>Side bet</h2>
+    <p class="hint">A bet between players on terms you set (26.1). Your stake is held until the finish; an offer nobody takes lapses then, and a taken one can't be withdrawn. You have ${money(book.purse)}.</p>
+    <div class="side-form">
+      <label>With <select name="to"><option value="">Anyone</option>${players.map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join("")}</select></label>
+      <label>Bet <select name="a">${chariots}</select></label>
+      <label><select name="proposition"><option value="wins">wins the race</option><option value="beats">finishes ahead of</option></select></label>
+      <label class="side-b" hidden><select name="b">${chariots}</select></label>
+      <label>You risk <input type="number" name="stake" min="100" step="100" value="500"></label>
+      <label>They risk <input type="number" name="against" min="100" step="100" value="500"></label>
+    </div>
+    <p class="scene-close"><button type="submit" class="primary">Offer</button><button type="button" data-close-scene>Cancel</button></p></form>`);
+  const form = el.querySelector("form");
+  const sync = () => {
+    form.querySelector(".side-b").hidden = form.proposition.value !== "beats";
+    if (form.b.value === form.a.value) form.b.value = [...form.b.options].find((o) => o.value !== form.a.value)?.value ?? "";
+  };
+  form.a.value = view.chariots.find((c) => c.owner === room.you)?.faction ?? form.a.value;
+  form.addEventListener("change", sync);
+  sync();
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const beats = form.proposition.value === "beats";
+    api.offerSideBet({
+      to: form.to.value || null, proposition: form.proposition.value,
+      selections: beats ? [form.a.value, form.b.value] : [form.a.value],
+      stake: Number(form.stake.value), against: Number(form.against.value),
+    }).then(() => { close(); onChange(); }).catch(onError);
+  });
 }
 
 const STEPS = ["Place bets", "Bets revealed", "Odds fixed", "Turn Speeds"];

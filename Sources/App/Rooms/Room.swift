@@ -325,7 +325,7 @@ actor Room {
         return RaceSummary(code: code, host: members.first { $0.id == host }?.name ?? "", track: track.name, seats: seats,
                            players: members.map(\.name), entrants: members.map(\.entrant), status: status, turn: turn,
                            created: created, winner: winner, winnerEntrant: winnerEntrant, rules: rules, results: results,
-                           bets: results == nil ? nil : book?.bets)
+                           bets: results == nil ? nil : book?.bets, sideBets: results == nil ? nil : book?.acceptedSideBets)
     }
 
     func isMember(_ player: PlayerID) -> Bool {
@@ -720,6 +720,35 @@ actor Room {
         self.book = book
         closeSealedBets(&race)
         phase = .racing(race)
+        changed()
+        return view(for: player, since: nil)
+    }
+
+    enum SideBetAction { case accept, decline, withdraw }
+
+    /// 26.1: from the start until the finish; the race doesn't wait for them.
+    private func sideBook() throws -> (Book, Race) {
+        guard case .racing(let race) = phase, let book else { throw Abort(.conflict, reason: "Side bets are closed") }
+        if case .over = race.stage { throw Abort(.conflict, reason: "Side bets are closed") }
+        return (book, race)
+    }
+
+    func offerSideBet(_ offer: SideBetOffer, by player: PlayerID) throws -> RoomView {
+        var (book, race) = try sideBook()
+        _ = try book.offer(offer, by: player, field: Set(race.chariots.map(\.faction)))
+        self.book = book
+        changed()
+        return view(for: player, since: nil)
+    }
+
+    func sideBet(_ id: UUID, _ action: SideBetAction, by player: PlayerID) throws -> RoomView {
+        var (book, _) = try sideBook()
+        switch action {
+        case .accept: try book.answer(id, by: player, accept: true)
+        case .decline: try book.answer(id, by: player, accept: false)
+        case .withdraw: try book.withdraw(id, by: player)
+        }
+        self.book = book
         changed()
         return view(for: player, since: nil)
     }
