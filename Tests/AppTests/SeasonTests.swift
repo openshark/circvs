@@ -137,6 +137,26 @@ import VaporTesting
         }
     }
 
+    @Test func anUnracedStableIsBuiltAgainWithItsPurseKept() async throws {
+        try await withApp { app in
+            let ann = try await Client(app).signedUp()
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(), as: SeasonView.self))
+            let fast = Preparation(driver: 1, car: .light, teamSpeed: 2, endurance: 1, name: "Celer")
+            let tough = Preparation(driver: 0, car: .heavy, teamSpeed: 0, endurance: 2, name: "Murus")
+            let built = try #require(try await ann.call(.PUT, "api/stable?season=\(season.id)",
+                                                        CreateStableRequest(name: "Domus", builds: [fast, tough, fast, tough, fast]), as: StableView.self))
+            #expect(built.name == "Domus" && built.coins == 10_000 && built.entries.count == 5)
+            #expect(built.entries.filter { $0.name == "Celer" }.allSatisfy { $0.chariot.car.type == .light } && built.entries.filter { $0.name == "Murus" }.count == 2)
+            let bad = Preparation(driver: 2, car: .heavy, teamSpeed: 2, endurance: 2)
+            try await ann.call(.PUT, "api/stable?season=\(season.id)", CreateStableRequest(builds: [bad]), as: StableView.self, status: .badRequest)
+
+            let row = try #require(try await StableEntry.find(built.entries[0].id, on: app.db))
+            row.races = 1
+            try await row.update(on: app.db)
+            try await ann.call(.PUT, "api/stable?season=\(season.id)", CreateStableRequest(), as: StableView.self, status: .conflict)
+        }
+    }
+
     @Test func guestsMustSignInToPlaySeasonsOrKeepAStable() async throws {
         try await withApp { app in
             let ann = try await Client(app).signedUp(), guest = Client(app)
