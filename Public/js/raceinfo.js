@@ -1,4 +1,4 @@
-import { TEAMS, OPTIONALS, TIMERS } from "./hostsetup.js";
+import { TEAMS, OPTIONALS, TIMERS, PAUSES } from "./hostsetup.js";
 import { esc } from "./lobby.js";
 import { BOTS, WALK_AWAY } from "./bots.js";
 
@@ -22,6 +22,8 @@ export function raceInfo(track, room, names, me) {
     ${room ? row("Turn timer (11)", rules.turnTimer ? (TIMERS[rules.turnTimer] ?? `${rules.turnTimer} s`) : "Off", rules.turnTimer
       ? rules.byTheBook ? "for each Turn Speed, start and step; a missed Turn Speed repeats the last one (11.7), a missed move runs straight ahead with no attacks (11.3). Two in a row marks the player away"
         : "for each Turn Speed, start, step and defence; then the player's chosen behaviour decides (Settings). Two in a row marks the player away, and their decisions are made at once" : "") : ""}
+    ${room ? row("End-of-turn pause", rules.roundPause ? (PAUSES[rules.roundPause] ?? `${rules.roundPause} s`) : "Off",
+      rules.roundPause ? "replays hold on each finished turn before the next; the Turn Speed timer gets the same extra time" : "") : ""}
     ${room ? row("If a player leaves", (WALK_AWAY[rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[0], (WALK_AWAY[rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[1]) : ""}
     ${room ? row("Undo", rules.undo ? "Allowed" : "Off", rules.undo
       ? "the mover may take back steps that rolled no dice, until their move ends"

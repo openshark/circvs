@@ -7,6 +7,9 @@ const KEY = "circvs.presets";
 export const TIMERS = { 0: "Off", 120: "2 min", 45: "45 s", 30: "30 s", 20: "20 s", 15: "15 s", 10: "10 s", 5: "5 s" };
 // Keep in step with RaceRules.defaultSeconds.
 const DEFAULT_TIMER = 20;
+export const PAUSES = { 0: "Off", 5: "5 s", 10: "10 s", 20: "20 s", 30: "30 s" };
+// Keep in step with RaceRules.defaultRoundPause.
+const DEFAULT_ROUND_PAUSE = 10;
 
 export const TEAMS = {
   byTheBook: ["By the book", "every lane filled; a roll-off decides who gets extra teams (3.3, 3.4)"],
@@ -64,6 +67,8 @@ export function renderHostSetup(host, { onError }) {
         `<option value="${k}" title="${what}">${name}</option>`).join("")}</select></label>
       <label class="timer" title="Rule 11: time to write a Turn Speed, start a move, take each step or defend; then the player's chosen behaviour decides">Turn timer <select name="turnTimer">
         ${Object.entries(TIMERS).map(([k, name]) => `<option value="${k}"${Number(k) === DEFAULT_TIMER ? " selected" : ""}>${name}</option>`).join("")}</select></label>
+      <label title="Replays hold on the finished turn this long, to read the results before the next turn's Turn Speeds">End-of-turn pause <select name="roundPause">
+        ${Object.entries(PAUSES).map(([k, name]) => `<option value="${k}"${Number(k) === DEFAULT_ROUND_PAUSE ? " selected" : ""}>${name}</option>`).join("")}</select></label>
       <label class="lockable fill-lanes" title="Each lane the teams leave empty gets a bot of a random preset"><input type="checkbox" name="fillLanes" checked> Fill empty lanes with bots</label>
       <label class="lockable" title="Players may take back steps that only moved their own chariot"><input type="checkbox" name="undo"> Allow undo</label>
       <label class="lockable">If a player leaves <select name="walkAway">${Object.entries(WALK_AWAY).map(([k, [name, what]]) =>
@@ -81,13 +86,14 @@ export function renderHostSetup(host, { onError }) {
   let ownTeams = null;
 
   const houseValues = () => ({ teams: form.teams.value, undo: form.undo.checked, fillLanes: form.fillLanes.checked,
-    turnTimer: Number(form.turnTimer.value), walkAway: form.walkAway.value });
+    turnTimer: Number(form.turnTimer.value), walkAway: form.walkAway.value, roundPause: Number(form.roundPause.value) });
   const setHouse = (h) => {
     form.teams.value = h.teams;
     form.undo.checked = h.undo;
     form.fillLanes.checked = !!h.fillLanes;
     form.turnTimer.value = String(h.turnTimer ?? DEFAULT_TIMER);
     form.walkAway.value = h.walkAway ?? "bot";
+    form.roundPause.value = String(h.roundPause ?? DEFAULT_ROUND_PAUSE);
   };
   const read = () => {
     const game = form.game.value;
@@ -97,7 +103,7 @@ export function renderHostSetup(host, { onError }) {
       optionals: game === "basic" ? [] : [...form.querySelectorAll("[name=optional]:checked")].map((b) => b.value) };
   };
   const setBook = (on) => {
-    if (on && !own) { own = houseValues(); setHouse(BOOK); }
+    if (on && !own) { own = houseValues(); setHouse({ ...BOOK, roundPause: own.roundPause }); }
     if (!on && own) { setHouse(own); own = null; }
     form.byTheBook.checked = on;
   };
@@ -122,7 +128,7 @@ export function renderHostSetup(host, { onError }) {
   };
   const same = (a, b) => JSON.stringify(normal(a)) === JSON.stringify(normal(b));
   const normal = (p) => ({ ...(p.byTheBook ? { ...p, ...BOOK, turnTimer: p.turnTimer ?? BOOK.turnTimer } : p), name: undefined, optionals: [...(p.optionals ?? [])].sort(),
-    walkAway: p.walkAway ?? "bot", turnTimer: p.turnTimer ?? DEFAULT_TIMER, fillLanes: !!p.fillLanes, byTheBook: !!p.byTheBook,
+    walkAway: p.walkAway ?? "bot", turnTimer: p.turnTimer ?? DEFAULT_TIMER, roundPause: p.roundPause ?? DEFAULT_ROUND_PAUSE, fillLanes: !!p.fillLanes, byTheBook: !!p.byTheBook,
     quick: !!p.quick, ...(p.quick ? { seats: undefined, teams: "oneEach", fillLanes: true } : {}) });
   const sync = () => {
     const quick = form.quick.checked;

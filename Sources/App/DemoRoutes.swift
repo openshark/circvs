@@ -65,6 +65,7 @@ struct RaceView: Content {
     /// The mover may take back committed steps of this move.
     var canUndo = false
     var recap: RaceRecap?
+    var auto: [[Int]] = []
 
     /// `since`: events from that index; a preview's strain checks become forecasts.
     init(_ race: Race, since: Int? = nil, outcome: CommitOutcome? = nil) {

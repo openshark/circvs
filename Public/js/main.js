@@ -81,13 +81,22 @@ function takeNewEvents(view) {
   const from = seen == null ? view.events.length : Math.max(seen - start, 0);
   const fresh = view.events.slice(from);
   seen = view.eventCount;
+  const dice = view.dice.slice(from);
+  // The cards before this batch, for the end-of-turn pause: a new turn clears them.
+  const prior = stack;
   // A refetch with nothing new keeps the stack; online, every action is seen twice.
   if (fresh.length) {
     if (fresh.some((e) => e.turnStarted)) stack = [];
-    stack.push({ id: ++cards, events: fresh, dice: view.dice.slice(from) });
+    stack.push({ id: ++cards, events: fresh, dice });
   }
   card = renderStack();
-  return { events: fresh, dice: view.dice.slice(from), id: cards };
+  return { events: fresh, dice, id: cards, prior };
+}
+
+function turnCards(list) {
+  const shown = list.filter((s) => resultCard(s.events, s.id, s.dice));
+  const newest = shown.at(-1)?.id;
+  return shown.map((s) => resultCard(s.events, s.id, s.dice, { stacked: s.id !== newest, acked: true })).reverse().join("");
 }
 
 const placedBy = (events) => events.map((e) => Object.entries(e)[0]).find(([k]) => PLACED.includes(k))?.[1]._0;
@@ -98,15 +107,21 @@ function playbackFrames(before, view, { events, dice }) {
   const base = view.eventCount - events.length;
   const rolled = (i) => dice[i]?.length > 0;
   const pause = Number(settings.moveDelay) * 1000;
+  const auto = (i) => (view.auto ?? []).some(([a, b]) => base + i >= a && base + i < b);
   const frames = [];
+  const roundPause = (room?.rules?.roundPause ?? 0) * 1000;
+  const moved = (i) => events.slice(0, i).some((e) => e.phaseEnded);
+  const endOfTurn = (to) => { if (roundPause) frames.push({ round: true, from: to, to, cardFrom: to, turn, hold: roundPause }); };
   let from = 0, turn = before.turn;
   events.forEach((e, i) => {
+    if (e.turnStarted && moved(i)) endOfTurn(i);
     if (e.turnStarted) turn = e.turnStarted.turn;
     if (!e.phaseEnded && i < events.length - 1) return;
     const to = i + 1, segment = events.slice(from, to);
     const f = e.phaseEnded?._0 ?? placedBy(segment);
     const rolls = segment.some((_, j) => rolled(from + j));
-    if (f && !mine(view, f) && (placedBy(segment) || rolls)) {
+    // A timed-out or away player's own moves play too: they never saw them happen.
+    if (f && (!mine(view, f) || auto(i)) && (placedBy(segment) || rolls)) {
       if (settings.playback === "steps") {
         let cardFrom = from;
         for (let j = from; j < to; j++) {
@@ -121,6 +136,8 @@ function playbackFrames(before, view, { events, dice }) {
     }
     from = to;
   });
+  // The draw comes once every Turn Speed is in, so a batch that ends a turn ends on the orders stage.
+  if (view.stage.kind === "orders" && moved(events.length)) endOfTurn(events.length);
   return frames;
 }
 
@@ -150,7 +167,7 @@ function movedSoFar(declared, before) {
   return moved;
 }
 
-function drawFrame(before, view, { events, dice }, fr) {
+function drawFrame(before, view, { events, dice, prior, id }, fr) {
   const lineUp = Object.fromEntries(before.chariots.map((c) => [c.faction, { team: c.team, car: c.car }]));
   // Trails cover the whole game turn, as the live board's do: carry the earlier ones unless a new turn began.
   const turnAt = events.slice(0, fr.to).findLastIndex((e) => e.turnStarted);
@@ -173,6 +190,12 @@ function drawFrame(before, view, { events, dice }, fr) {
   // The draw and Turn Speeds start afresh each game turn; the latest view's belong to a later moment.
   rosterAt(chariotsAt(view, start + fr.to, before.chariots, at, start), fr.faction,
     movedSoFar(declared, before.turn === fr.turn ? before : null));
+  if (fr.round) {
+    const ended = { id: `${id}-${fr.to}`, events: events.slice(turnAt + 1, fr.to), dice: dice.slice(turnAt + 1, fr.to) };
+    panel.innerHTML = `<div class="live-info">${turnCards(turnAt < 0 ? [...prior, ended] : [ended])}</div><div class="controls"><h2>End of turn ${fr.turn}</h2>
+    <p class="hint">Turn ${fr.turn + 1} starts in ${fr.hold / 1000} seconds.</p><p><button type="button" data-next-turn>Next turn</button></p></div>`;
+    return;
+  }
   const shown = resultCard(events.slice(fr.cardFrom, fr.to), fr.card, dice.slice(fr.cardFrom, fr.to), { acked: true });
   panel.innerHTML = `<div class="live-info">${shown}</div><div class="controls"><h2 class="faction-${fr.faction}"><span class="swatch"></span>${who(fr.faction)} moves</h2>
     <p class="hint">Turn ${fr.turn} · ${esc(nameOf(view, fr.faction))}</p>
@@ -212,6 +235,7 @@ function renderStack() {
 }
 
 panel.addEventListener("click", (e) => {
+  if (e.target.closest?.("[data-next-turn]")) return playback?.wake?.();
   const id = e.target.closest?.("[data-ack]")?.dataset.ack;
   if (!id) return;
   acked.add(Number(id));

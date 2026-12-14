@@ -14,6 +14,7 @@ struct CreateRoomRequest: Content {
     var byTheBook: Bool?
     var quick: Bool?
     var stableEntries: Bool?
+    var roundPause: Int?
 }
 
 struct BotRequest: Content {
@@ -81,10 +82,12 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
         let body = try req.content.decode(CreateRoomRequest.self)
         guard let track = Tracks.track(id: body.track ?? "oval") else { throw Abort(.badRequest, reason: "Unknown track") }
         guard (body.turnTimer ?? 0) >= 0, (body.turnTimer ?? 0) <= 600 else { throw Abort(.badRequest, reason: "Turn timer is 0 to 600 seconds") }
+        guard (0...60).contains(body.roundPause ?? 0) else { throw Abort(.badRequest, reason: "End-of-turn pause is 0 to 60 seconds") }
         let rules = RaceRules(undo: body.undo ?? true, teams: body.teams ?? .byTheBook, ruleset: body.ruleset ?? .standard,
                               optionals: Set(body.optionals ?? []), walkAway: body.walkAway ?? .bot, fillLanes: body.fillLanes ?? false,
                               turnTimer: (body.turnTimer ?? 0) > 0 ? body.turnTimer : nil, byTheBook: body.byTheBook ?? false,
-                              quick: body.quick ?? false, stableEntries: body.stableEntries ?? false)
+                              quick: body.quick ?? false, stableEntries: body.stableEntries ?? false,
+                              roundPause: body.roundPause ?? RaceRules.defaultRoundPause)
         // Quick race: no field size up front; players join until the host starts, up to one per lane.
         let seats = rules.quick ? track.startPositions.count : body.seats ?? 8
         guard (2...8).contains(seats) else { throw Abort(.badRequest, reason: "2 to 8 players") }
