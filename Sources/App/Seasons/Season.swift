@@ -149,7 +149,7 @@ struct SeasonView: Content, Equatable {
     var status: Season.Status
     var racesPlanned: Int
     var racesRun: Int
-    /// Ranked: coins, then points, then wins.
+    /// Ranked: coins, then points, then wins; the disqualified last (21.2).
     var standings: [Standing]
     var schedule: [Race]
     var joined: Bool
@@ -244,6 +244,7 @@ enum Seasons {
                 placed: places.filter { (2...4).contains($0) }.count, points: points))
         }
         standings.sort { a, b in
+            if a.bankrupt != b.bankrupt { return !a.bankrupt }
             if a.coins != b.coins { return a.coins > b.coins }
             if a.points != b.points { return a.points > b.points }
             if a.wins != b.wins { return a.wins > b.wins }
