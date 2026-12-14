@@ -113,12 +113,16 @@ private func movingPast(_ wrecks: [SquareID], speed: Int, ruleset: Ruleset = .ad
         #expect(WreckLocationChart.offset(roll: 12) == (-3, 4))
     }
 
-    @Test func landingShiftsLanesThenTravelsForward() {
+    @Test func landingTravelsForwardThenShiftsLanes() {
         let race = Race(track: oval, chariots: [chariot(.red, lane: 4, at: 2)], turn: 2)
         // On the home straight the driver's right is the outside.
         #expect(oval.square(race.wreckLanding(from: sq(4, 10), (1, 3))).lane == 5)
         #expect(race.wreckLanding(from: sq(4, 10), (0, 2)) == sq(4, 12))
         #expect(race.wreckLanding(from: sq(4, 10), (-1, 1)) == sq(3, 11))
+        // Into a corner, where lanes don't line up square for square.
+        let edge = oval.squares(lane: 2, segment: "home").count - 1
+        let entered = race.wreckLanding(from: sq(2, edge), (0, 2))
+        #expect(race.wreckLanding(from: sq(2, edge), (3, 2)) == race.wreckLanding(from: entered, (3, 0)))
     }
 
     @Test func aWreckPastTheWallStaysInTheEdgeLane() {

@@ -127,6 +127,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Surprise (13.1 roll 6): the repeat keeps the original lash factor less one and rolls the chart again. It costs no MF and can crit again.
 - Eye wound (13.1 roll 5): the blind side is the side of the car the lash came from, fixed for the race.
 - A wreck lands (12.2) just before the next roll that needs it, which is the next mover's start or the next turn's draw. Nothing can happen in between.
+- The wreck chart's squares forward are counted first, then the lane shift.
 - Lane shifts on the wreck chart are the driver's left and right. On a track that loops the other way round, left and right swap with inside and outside.
 - Running over a wreck (14.2): the endurance die is paid as far as the team can; the rest is added to the jump roll. 14.3 lists 11 as car damaged and 17 as a flip, so 12–16 are read as car damaged too.
 - A wreck landing on a chariot rams its team or car (12.4) before anything else happens. The wreck rolls 2 dice with no modifier against a brake or evade. A chariot still on the wreck at the start of its move jumps it. On the team, the defender picks the horse, as the wreck falls from above.
@@ -135,6 +136,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - A runaway that can't swerve runs over a wreck (there is no car to flip), but stops behind a chariot.
 - A team held by a dead horse doesn't run away; it leaves the race where it flipped.
 - A runaway with no driver behind it takes no lap marker, can't start the final turn and leaves the track at the finish. The race ends when no chariot is racing and no dragged driver is left.
+- Cutting loose (16.2) subtracts the driver's current modifier.
 - A driver gets one try at cutting loose (16.2), after the phase his chariot flipped in. If he comes free, or the team didn't move after the flip, he takes no drag damage that phase.
 - A runaway team (15.2.5) defends at modifier 0 and may hold or evade, never brake. Its owner chooses, as for any chariot.
 - A runaway team with a dead horse becomes a wreck jumped at +3. A driver still tied to it comes free on foot in his square. The rule's "horse injuries to both teams" on such a jump is not modelled.

@@ -4,7 +4,7 @@ Written from the rules text and docs/rulings.md, never from the engine's code.
 """
 import math
 
-from rules import WRECK_LOCATION, critical_hit, wreck_jump
+from rules import WRECK_LOCATION, critical_hit, wheel_damage, wreck_jump
 
 EPS = 1e-9
 
@@ -12,25 +12,24 @@ EPS = 1e-9
 class AdvancedMixin:
     def adv_reset(self):
         self.wrecks = {}
+        self.landing_on = {}
         self.falling = {}
         self.foot = {}
         self.last_lash = None
 
     # Track geometry
 
-    def shift(self, sq, lanes):
-        """Lanes to the driver's right (12.2); 12.3: stops at the edge lane."""
+    def shifts(self, sq, lanes):
+        """Every square a lane shift can reach where a corner's lanes don't line up square for square."""
         right_is_outside = self.t.inside_left[self.t.sq[sq]["segment"]]
         side = "outside" if (lanes > 0) == right_is_outside else "inside"
+        out = {sq}
         for _ in range(abs(lanes)):
-            cands = self.t.beside(sq, side)
-            if not cands:
+            nxt = {o["id"] for x in out for o in self.t.beside(x, side)}
+            if not nxt:
                 self.ok("12.3", True)
-                break
-            s = self.t.sq[sq]
-            overlap = lambda o: min(o["span"]["upper"], s["span"]["upper"]) - max(o["span"]["lower"], s["span"]["lower"])
-            sq = max(cands, key=overlap)["id"]
-        return sq
+            out = nxt or out
+        return out
 
     def forward(self, sq, n):
         for _ in range(n):
@@ -58,7 +57,7 @@ class AdvancedMixin:
             return
         c.status = "runaway"
         c.dragged = driver_alive and cause not in ("thrownOut", "slain")
-        c.flip_path = [c.car, c.team]
+        c.flip_path = [c.car]
         c.flip_turn = self.turn
         if self.phase and self.phase["f"] == c.f:
             self.ok("15.1", True)
@@ -72,25 +71,30 @@ class AdvancedMixin:
         fa = self.faces(0)
         roll = sum(fa)
         lanes, fwd = WRECK_LOCATION[roll]
-        want = self.forward(self.shift(start, lanes), fwd)
-        self.ok("12.2", len(fa) == 2 and b["roll"] == roll and b["square"] == want,
+        # Ruling: squares forward first, then the lane shift.
+        want = self.shifts(self.forward(start, fwd), lanes)
+        self.ok("12.2", len(fa) == 2 and b["roll"] == roll and b["square"] in want,
                 "%s wreck roll %s dice %s landed %s, want %s from %s" % (f, b["roll"], fa, b["square"], want, start))
-        self.wrecks[b["square"]] = 0
+        self.wrecks[b["square"]] = self.wrecks.get(b["square"], 0)
         if b.get("on"):
-            self.ok("12.4", True)
+            self.landing_on[f] = b["on"]
 
     def on_wreckJump(self, kind, b):
         """14.2, 14.3."""
         c = self.c[b["_0"]]
-        e_roll, roll = self.faces(0), self.faces(1)
+        if len(self.faces()) == 1 and "exhausted" in self.ev[self.i - 1]:
+            e_roll, roll = self.dice[self.i - 1][0], self.faces(0)
+        else:
+            e_roll, roll = self.faces(0), self.faces(1)
         paid = min(sum(e_roll), max(c.endurance, 0))
-        mod = max((self.wrecks.get(s, 0) for s in self.recent_squares(c)), default=0)
+        jumped = self.jumped_wreck(c)
+        mod = self.wrecks.get(jumped, 0)
         total = sum(roll) - c.cdm + (sum(e_roll) - paid) + mod
         self.ok("14.2", len(e_roll) == 1 and b["enduranceRoll"] == sum(e_roll) and b["enduranceLost"] == paid,
                 "%s wreck jump endurance %s/%s want %d of %s" % (c.f, b["enduranceLost"], b["enduranceRoll"], paid, e_roll))
         self.ok("14.3", len(roll) == 3 and b["roll"] == sum(roll) and b["total"] == total and b["result"] == wreck_jump(total),
                 "%s wreck jump %s dice %s cdm %d +%d, want total %d %s" % (c.f, b, roll, c.cdm, mod, total, wreck_jump(total)))
-        self.ok("14.1", any(s in self.wrecks for s in self.recent_squares(c)), "%s jumped no wreck" % c.f)
+        self.ok("14.1", jumped is not None, "%s jumped no wreck" % c.f)
         self.lose_endurance(c, b["enduranceLost"])
         r = b["result"]
         if r == "jostle":
@@ -112,25 +116,33 @@ class AdvancedMixin:
         for _ in range(2):
             self.expect("wheelDamaged", c.f, "14.3", wd, required=False)
 
-    def recent_squares(self, c):
+    def jumped_wreck(self, c):
+        """14.2: rolled on appearing beyond the wreck; 12.4: or at the move's start on a wreck that fell on it."""
         p = self.phase
-        return (p.get("path", []) if p and p["f"] == c.f else []) + [c.team, c.car]
+        path = p.get("path", []) if p and p["f"] == c.f else []
+        jumped = p.setdefault("jumped", set()) if p and p["f"] == c.f else set()
+        # The last wreck the team left this phase, even sideways, not yet jumped.
+        hit = next((s for s in reversed(path) if s in self.wrecks and s not in jumped), None)
+        hit = hit or next((s for s in (c.team, c.car) if s in self.wrecks), None)
+        jumped.add(hit)
+        return hit
 
     def on_cutLoose(self, kind, b):
         """16.2."""
         c = self.c[b["_0"]]
         fa = self.faces(0)
-        total = sum(fa) - c.dm
+        # Ruling: the current modifier, not the driver modifier the rule text names.
+        total = sum(fa) - c.cdm
         left = c.hits - c.hits_taken
         self.ok("16.2", len(fa) == 2 and b["roll"] == sum(fa) and b["total"] == total and b["freed"] == (total <= left),
-                "%s cut loose %s dice %s dm %d hits left %d" % (c.f, b, fa, c.dm, left))
+                "%s cut loose %s dice %s cdm %d hits left %d" % (c.f, b, fa, c.cdm, left))
         self.ok("16.1", c.dragged, "%s cut loose with no driver dragged" % c.f)
         c.cut_loose_turn = self.turn
         if b["freed"]:
             c.dragged = False
-            # Dragged from the car square, at most as far as the team ran after the flip.
-            path = c.flip_path or [c.car, c.team]
-            want = path[min(max(total, 0), len(path) - 2)]
+            # Dragged along the car's track from the flip, at most as far as the team ran after it.
+            path = c.flip_path or [c.car]
+            want = path[min(max(total, 0), len(path) - 1)]
             self.expect("onFoot", c.f, "16.2", lambda e, want=want: self.set_foot(e) and self.ok(
                 "16.2", e["square"] == want, "%s freed at %s, want %s along %s" % (c.f, e["square"], want, path)))
 
@@ -151,7 +163,7 @@ class AdvancedMixin:
             return
         # Ruling: a runaway with a dead horse frees the driver still tied to it, on foot in his square.
         c = self.c[b["_0"]]
-        self.ok("15.2.5", c.status == "flipped" and c.team == b["square"], "%s on foot at %s without coming free" % (c.f, b["square"]))
+        self.ok("15.2.5", c.status == "flipped" and b["square"] in (c.car, c.team), "%s on foot at %s without coming free" % (c.f, b["square"]))
         self.set_foot(b)
 
     def on_dragged(self, kind, b):
@@ -169,6 +181,18 @@ class AdvancedMixin:
         if b["hits"] >= left:
             self.expect("driverKilled", c.f, "16.3", lambda e: not e["overWreck"])
 
+    def dragged_ram(self, c, e):
+        """16.5: Wheel Damage Effect Chart, no car modifier; each point is two hits."""
+        fa = self.faces(0)
+        pts = wheel_damage(sum(fa))
+        self.ok("16.5", len(fa) == 2 and e["roll"] == sum(fa) and e["points"] == pts, "dragged ram %s dice %s want %d" % (e, fa, pts))
+        left = c.hits - c.hits_taken
+        for _ in range(min(2 * e["points"], left)):
+            self.expect("wounded", c.f, "16.5", lambda x, c=c: self.take_hit(c, x, "16.5"))
+        if 2 * e["points"] >= left:
+            self.expect("driverKilled", c.f, "16.5", lambda x: not x["overWreck"])
+        return True
+
     def take_hit(self, c, b, rule):
         c.hits_taken += 1
         left = c.hits - c.hits_taken
@@ -183,9 +207,14 @@ class AdvancedMixin:
         self.ok(match["rule"] if match else "16.3", match is not None and match["check"](b) is not False,
                 "%s driver killed unexpectedly %s" % (c.f, b))
         if b["overWreck"]:
-            self.ok("16.6", c.dragged and any(s in self.wrecks for s in self.recent_squares(c)), "%s killed over a wreck %s" % (c.f, b))
+            self.ok("16.6", c.dragged and c.car in self.wrecks, "%s killed over a wreck %s" % (c.f, b))
         c.dragged = False
         c.hits_taken = c.hits
+        if c.status == "finished":
+            # 16.4: a dragged finisher places only if alive at the end of the turn he finishes in.
+            self.ok("16.4", True)
+            c.status = "flipped"
+            self.finishers = [x for x in self.finishers if x[-1] != c.f]
 
     def on_teamDown(self, kind, b):
         """15.2.5 ruling: a runaway with a dead horse stays as a wreck, jumped at +3."""
@@ -197,6 +226,7 @@ class AdvancedMixin:
 
     def on_teamLeft(self, kind, b):
         c = self.c[b["_0"]]
+        self.take_pending("teamLeft", c.f)
         c.status = "flipped"
         c.dragged = False
 
@@ -236,16 +266,31 @@ class AdvancedMixin:
         """17.4."""
         c, f = self.c[b["_0"]], b["driver"]
         d = self.foot.pop(f, None)
-        self.ok("17.4", d is not None and d["sq"] in (c.team, self.t.sq[c.team]["next"]),
-                "%s ran down %s at %s from %s" % (c.f, f, d and d["sq"], c.team))
+        self.ok("17.4", d is not None, "%s ran down %s, who is not on foot" % (c.f, f))
         self.c[f].hits_taken = self.c[f].hits
         c.run_down = c.status == "racing"
+        c.ran_into = d["sq"] if d else None
+        if c.status == "runaway" or (d and d["sq"] == c.team):
+            # A runaway runs him down on entering, as does a chariot whose square he ran into;
+            # otherwise a chariot runs him down on the step it is about to take.
+            self.check_ran_into(c)
 
     def on_runDownLoss(self, kind, b):
         c = self.c[b["_0"]]
         self.ok("17.4", getattr(c, "run_down", False), "%s lost MFs without running a driver down" % c.f)
         c.run_down = False
         self.run_down_loss(c, b)
+
+    def check_ran_into(self, c):
+        """17.4: the driver dies as the team enters his square."""
+        sq = getattr(c, "ran_into", None)
+        if sq is not None:
+            p = self.phase
+            prev = p["path"][-1] if p and p.get("path") else None
+            # 6.4.1: a lane change passes through the square ahead before going sideways.
+            passed = {c.team} | ({self.t.sq[prev]["next"]} if prev is not None else set())
+            self.ok("17.4", sq in passed, "%s ran down a driver at %s but entered %s" % (c.f, sq, c.team))
+            c.ran_into = None
 
     def run_down_loss(self, c, e):
         fa = self.faces(0)
@@ -268,7 +313,9 @@ class AdvancedMixin:
                     "%s critical %s dice %s want %s" % (c.f, e, fa, want))
             r = e["result"]
             att = lash[0] if lash else None
-            if r == "severeWound":
+            if r == "armWound":
+                c.arm_wound = True
+            elif r == "severeWound":
                 c.dm -= 1
                 c.cdm -= 1
             elif r == "deepWound":
@@ -277,8 +324,8 @@ class AdvancedMixin:
                 if att:
                     att.whip = False
                 self.expect("flipped", c.f, "13.1", lambda x: x["_1"] == "pulledOut")
-            elif r == "entangled":
-                self.expect("whipTangle", c.f, "13.1", lambda x: self.whip_tangle(att, c, x))
+            elif r == "entangled" and att:
+                self.expect("whipTangle", att.f, "13.1", lambda x: self.whip_tangle(att, c, x))
             elif r == "surprise" and lash:
                 att_, dfn, a, acdm, dcdm, factor = lash
                 self.expect("lashedDriver", c.f, "13.1", lambda x: self.lash_driver(att_, dfn, x, acdm, dcdm, a, surprise=factor))
@@ -325,13 +372,14 @@ class AdvancedMixin:
         c.team, c.car = b["team"], b["car"]
         p["path"].append(c.team)
         if c.flip_path is not None and c.flip_turn == self.turn:
-            c.flip_path.append(c.team)
+            c.flip_path.append(c.car)
+        self.check_ran_into(c)
         msg = self.occupancy_ok()
         self.ok("6.2.3", msg is None, msg or "")
         # Ruling: a runaway with no driver behind it takes no lap marker.
         self.lap_progress(c, old, c.team, marker=c.dragged)
         if c.dragged:
-            if c.team in self.wrecks:
+            if c.car in self.wrecks:
                 self.expect("driverKilled", c.f, "16.6", lambda e: e["overWreck"], required=False)
             if self.finishing(c, old, c.team):
                 self.ok("16.4", True)
