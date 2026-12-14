@@ -233,7 +233,8 @@ class Audit:
         speed = (p["cap"] if p["cap"] is not None else self.avail()) + p["evasion"]
         nxt = self.t.sq[c.team]["next"]
         moves = [[nxt, c.team]] + [[t, self.t.car_behind(t, c.car)] for t in
-                                    (self.t.lane_change_target(c.team, side) for side in ("inside", "outside")) if t is not None]
+                                    (self.t.lane_change_target(c.team, side) for side in ("inside", "outside")
+                                     if side == "outside" or c.no_inside_through < self.turn) if t is not None]
 
         def possible(m):
             if any(x is not None and self.occupied(x, c.f) for x in m):
@@ -242,6 +243,8 @@ class Audit:
         return not any(possible(m) for m in moves)
 
     def slip_barred(self, c, side, rest):
+        if side == "inside" and c.no_inside_through >= self.turn:
+            return True
         if not self.strain_banned(c):
             return False
         p = self.phase
@@ -558,8 +561,9 @@ class Audit:
         total = self.avail()
         want = [w for w in ("left", "right") if p["start_wheels"][w] > 0] if total >= 14 else []
         got = p.get("wheel_checks", [])
-        self.ok("7.4.1", sorted(got) == sorted(want), "%s phase of %d MFs with wheels %s checked %s" % (c.f, total, p["start_wheels"], got))
-        p["optional_taken"] = None
+        if c.status != "racing" and got:
+            want = want[:want.index(got[-1]) + 1] if got[-1] in want else want
+        self.ok("7.4.1", got == want, "%s phase of %d MFs with wheels %s checked %s" % (c.f, total, p["start_wheels"], got))
 
     def end_phase(self, b):
         p = self.phase
@@ -760,8 +764,9 @@ class Audit:
         trig = self.strain_trigger(c, [c.team, c.car], speed + p["evasion"], p["checked"])
         if trig:
             safe, sq = trig
-            rule = "6.4.3" if t == "laneChange" and a["side"] == "inside" else ("7.2.3" if p["checked"] == 99 else "7.2.2")
-            self.ok(rule, True)
+            if t == "laneChange" and a["side"] == "inside":
+                self.ok("6.4.3", True)
+            self.ok("7.2.3" if p["checked"] == 99 else "7.2.2", True)
             if self.strain_banned(c) and c.endurance > 0:
                 self.ok("7.3.3", False, "%s cornered over the safe speed while barred from straining (cdm %d, ban to turn %d)" % (c.f, c.cdm, c.no_strain_through))
             p["checked"] = safe

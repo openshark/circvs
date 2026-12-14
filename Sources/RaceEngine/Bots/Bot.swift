@@ -41,7 +41,7 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
         case .steady: "Light car, keeps to corner safe speeds and its lane. Never whips or attacks."
         case .brawler: "Heavy car, keeps to safe speeds and its lane, whips only within them, and attacks anyone it draws level with."
         case .veteran: "Light car, whips and takes corners up to 2 over the safe speed. Lashes rivals' horses into corners they are about to take near the limit, otherwise rams horses on the straights and lashes drivers in the corners."
-        case .daredevil: "Light car, flat out and whipping, and takes corners up to 3 over the safe speed."
+        case .daredevil: "Light car, flat out and whipping, takes corners up to 3 over the safe speed, and cuts to the inside lane in corners."
         case .holding: "Repeats its last Turn Speed in its lane."
         case .coasting: "Slows each turn and stays in its lane."
         case .book: "Repeats the last Turn Speed and drives straight ahead with no attacks; defences go uncontested."
@@ -59,7 +59,7 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
                      spec: Spec(horses: [7, 5, 5, 6], driver: 1, hits: 6, whip: .none, leftWheel: 8, rightWheel: 8, endurance: 20), wheelCaution: 4)
         case .veteran:
             StyleBot(build: Preparation(driver: 2, car: .light, teamSpeed: 1, endurance: 1), lane: nil, whip: .always, attacks: .tactical, risk: 2, wheelCaution: 4)
-        case .daredevil: StyleBot(build: Preparation(driver: 1, car: .light, teamSpeed: 1, endurance: 2), lane: nil, whip: .always, risk: 3)
+        case .daredevil: StyleBot(build: Preparation(driver: 1, car: .light, teamSpeed: 1, endurance: 2), lane: nil, whip: .always, risk: 3, cutsInside: true)
         case .holding: StyleBot(build: .walkAway, lane: nil, speed: .hold)
         case .coasting: StyleBot(build: .walkAway, lane: nil, speed: .coast)
         case .book: StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .hold, contest: false)
@@ -118,6 +118,7 @@ public struct StyleBot: BotDriver {
     /// Corner strain points it accepts over the safe speed; nil takes any.
     var risk: Int? = 0
     var speed = Speed.fast
+    var cutsInside = false
     /// False holds against every attack (no contest).
     var contest = true
     /// The 27.1 build when the race uses detailed specifications. Measured: faster, flimsier builds wrecked more whipping bots.
@@ -193,6 +194,13 @@ public struct StyleBot: BotDriver {
             let target = min(lane, race.track.laneCount)
             if here > target { prefer.append(.laneChange(.inside)) }
             if here < target { prefer.append(.laneChange(.outside)) }
+        }
+        // A daring line dives inside on its last two MFs as a corner ends, taking the strain check it costs.
+        if cutsInside, race.currentPhase?.remaining == 2, let risk = risk(race, faction),
+           let dive = race.options().first(where: { $0.action == .laneChange(.inside) }),
+           race.track.square(dive.team).safeSpeed != nil, race.track.square(race.track.square(dive.team).next).safeSpeed == nil,
+           (1...max(risk, 1)).contains(race.strainPoints(.laneChange(.inside))), risk >= 1 {
+            prefer.append(.laneChange(.inside))
         }
         prefer += [.forward, .laneChange(.outside), .laneChange(.inside), .sideslip(.outside), .sideslip(.inside)]
         let remaining = race.currentPhase?.remaining ?? 0
