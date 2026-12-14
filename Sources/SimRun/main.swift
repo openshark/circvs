@@ -2,7 +2,7 @@ import Foundation
 import RaceEngine
 
 // All-bot races for QA, outside `swift test` so they run as a release build and stream progress.
-//   SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random] [--ruleset standard|advanced] [--optionals all|<rule>,...]
+//   SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random] [--ruleset standard|advanced] [--optionals all|<rule>,...] [--track oval|figure8]
 //   SimRun probe [--races 200] [--field basic|advanced|detailed|optionals|all] [--every 10]
 
 /// The auditor ties setup rolls to the 3.6 tables through this log.
@@ -20,6 +20,7 @@ struct RecordingDice: Dice {
 struct SimRecord: Encodable {
     var seed: UInt64
     var ruleset: String
+    var track: String
     var optionals: [String]
     var share: String
     var bots: [String: String]
@@ -59,36 +60,37 @@ func field(seed: UInt64, random: Bool) -> [BotKind] {
     return (0..<8).map { _ in BotKind.presets[pick.next(below: BotKind.presets.count)] }
 }
 
-func simulate(seed: UInt64, random: Bool, ruleset: Ruleset, optionals: Set<OptionalRule>) -> SimRecord {
+func simulate(seed: UInt64, random: Bool, ruleset: Ruleset, optionals: Set<OptionalRule>, track: Track = Tracks.oval) -> SimRecord {
     let kinds = field(seed: seed, random: random)
     var dice = RecordingDice(base: SeededDice(seed: seed))
     let players = kinds.indices.map { "p\($0)" }
     let kind: @Sendable (String) -> BotKind = { kinds[Int($0.dropFirst())!] }
-    var setup = try! RaceSetup(track: Tracks.oval, players: players, share: .byTheBook, detailed: optionals.contains(.detailedSpec),
+    var setup = try! RaceSetup(track: track, players: players, share: .byTheBook, detailed: optionals.contains(.detailedSpec),
                                weapons: optionals.contains(.specialWeapons), dice: &dice)
     for e in setup.entrants { try! setup.submit(kind(e.owner).driver.prepare(setup, for: e.faction), for: e.faction, by: e.owner) }
     let before = dice.log.count
     setup.revealIfComplete(dice: &dice)
     let reveal = Array(before..<dice.log.count)
-    var race = Race(setup: setup, track: Tracks.oval)
+    var race = Race(setup: setup, track: track)
     race.ruleset = ruleset
     race.optionals = optionals
     let bots = Dictionary(uniqueKeysWithValues: race.chariots.map { ($0.faction, kind($0.owner).driver) })
     var failure: String?
     do { try race.play(bots: bots, dice: &dice, limit: 20_000) } catch { failure = String(describing: error) }
-    return SimRecord(seed: seed, ruleset: ruleset.rawValue, optionals: optionals.map(\.rawValue).sorted(), share: "byTheBook",
+    return SimRecord(seed: seed, ruleset: ruleset.rawValue, track: track.id, optionals: optionals.map(\.rawValue).sorted(), share: "byTheBook",
                      bots: Dictionary(uniqueKeysWithValues: race.chariots.map { ($0.faction.rawValue, kind($0.owner).rawValue) }),
                      setup: setup, revealDice: reveal, dice: dice.log, completed: race.stage == .over, error: failure, race: race)
 }
 
-func audit(races: Int, first: UInt64, out: URL, every: Int, random: Bool, ruleset: Ruleset, optionals: Set<OptionalRule>) throws {
+func audit(races: Int, first: UInt64, out: URL, every: Int, random: Bool, ruleset: Ruleset, optionals: Set<OptionalRule>,
+           track: Track) throws {
     try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
-    try JSONEncoder.sorted.encode(Tracks.oval).write(to: out.appendingPathComponent("track-oval.json"))
+    try JSONEncoder.sorted.encode(track).write(to: out.appendingPathComponent("track-\(track.id).json"))
     let tally = Tally(races, every: every, label: "audit race")
     let failed = Failures()
     DispatchQueue.concurrentPerform(iterations: races) { i in
         let seed = first + UInt64(i)
-        let record = simulate(seed: seed, random: random, ruleset: ruleset, optionals: optionals)
+        let record = simulate(seed: seed, random: random, ruleset: ruleset, optionals: optionals, track: track)
         do {
             try JSONEncoder.sorted.encode(record).write(to: out.appendingPathComponent("race-\(seed).json"))
         } catch { failed.add("seed \(seed): \(error)") }
@@ -195,10 +197,13 @@ case "audit":
     guard named.isEmpty || named == "all" || optionals.count == named.split(separator: ",").count else {
         say("unknown optional rule in \(named): \(OptionalRule.allCases.map(\.rawValue).joined(separator: ", "))"); exit(2)
     }
+    guard let track = Tracks.track(id: opts["track"] ?? "oval") else {
+        say("unknown track \(opts["track"]!): \(Tracks.all.map(\.id).joined(separator: ", "))"); exit(2)
+    }
     try audit(races: Int(opts["races"] ?? "") ?? 20, first: UInt64(opts["seed"] ?? "") ?? 1,
               out: URL(fileURLWithPath: opts["out"] ?? "qa/runs"), every: Int(opts["every"] ?? "") ?? 5,
               random: opts["bots"] == "random", ruleset: Ruleset(rawValue: opts["ruleset"] ?? "standard") ?? .standard,
-              optionals: optionals)
+              optionals: optionals, track: track)
 case "probe":
     let key = opts["field"] ?? "basic"
     let chosen = key == "all" ? fields : fields.filter { $0.key == key }
@@ -207,7 +212,7 @@ case "probe":
         probe(f.name, ruleset: f.ruleset, optionals: f.optionals, races: Int(opts["races"] ?? "") ?? 200, every: Int(opts["every"] ?? "") ?? 10)
     }
 default:
-    say("usage: SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random] [--ruleset standard|advanced] [--optionals all|<rule>,...]")
+    say("usage: SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random] [--ruleset standard|advanced] [--optionals all|<rule>,...] [--track oval|figure8]")
     say("       SimRun probe [--races 200] [--field basic|advanced|detailed|optionals|all] [--every 10]")
     exit(2)
 }

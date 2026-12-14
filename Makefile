@@ -19,7 +19,7 @@ simrun:
 	swift build -c release $(SWIFT_FLAGS) --product SimRun
 
 simqa: simrun
-	$(SIMRUN) audit --races $${RACES:-20} --ruleset $${RULESET:-standard} $${OPTIONALS:+--optionals $$OPTIONALS}
+	$(SIMRUN) audit --races $${RACES:-20} --ruleset $${RULESET:-standard} $${OPTIONALS:+--optionals $$OPTIONALS} $${TRACK:+--track $$TRACK}
 	python3 -I qa/audit.py
 
 probe: simrun

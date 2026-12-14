@@ -166,6 +166,12 @@ RULES = {
     "27.7": ("Weather", True, "initial roll, rain rechecks on even turns, lap rechecks after an initial 2"),
     "27.8": ("Rain", True, "team speed -1, wet strain modifiers, skids on lane changes"),
     "27.9": ("Mud", True, "after three corners of rain: speed -2, safe speed -3, a third of the drag hits"),
+    "28": ("Figure 8 track", True, "crossing squares are one patch of ground; bends are strain-checked"),
+    "28.1": ("Rear attack across the crossing", True, "car directly behind the defender's car; ram only"),
+    "28.2": ("Rear ram", True, "no brake, evade at -2; the defender puts the damage on a wheel or the driver"),
+    "28.3": ("Front attack across the crossing", True, "car directly ahead of the defender's team; a front lash rears the horses"),
+    "28.4": ("Bolting runaways", True, "a die on entering the crossing; 1 or 6 turns onto the other leg"),
+    "28.5": ("Front ram", True, "from ahead: the defender picks the horse; evade outside first"),
 }
 
 # 3.6.1: index die + modifier, 1..8.
