@@ -200,7 +200,7 @@ extension Race {
                 // 16.6
                 killDriver(i, overWreck: true)
             }
-            if chariots[i].wrongWay != true { passedMarker(i) }
+            if chariots[i].wrongWay != true { passedMarker(i, remaining: left) }
             bolt(i, dice: &dice)
         }
         if chariots[i].status == .finished { chariots[i].finishRemaining = left }
