@@ -301,8 +301,10 @@ struct BookView: Content {
     /// After the finish: the winner and what the book paid out (26.4).
     var winner: Faction?
     var paid: Int?
+    var settlement: Settlement?
 
-    init(_ book: Book, for player: PlayerID, racers: Set<PlayerID>, standings: [Faction]? = nil) {
+    init(_ book: Book, for player: PlayerID, racers: Set<PlayerID>, standings: [Faction]? = nil, field: [Faction] = [],
+         members: [PlayerID: String] = [:]) {
         window = book.window
         let me = book.bettor(player)
         bettor = me != nil
@@ -321,6 +323,71 @@ struct BookView: Content {
         if let standings {
             winner = standings.first
             paid = Bookmaker.settle(book.bets, standings: standings).values.reduce(0, +)
+            settlement = Settlement(book, field: field, standings: standings, names: members)
         }
+    }
+}
+
+/// 26.4. Built on `Bookmaker.settle`, so it matches the payouts recorded.
+struct Settlement: Content, Equatable {
+    struct Line: Content, Equatable {
+        var faction: Faction
+        var odds: Int?
+        var staked: Int
+    }
+
+    struct Bet: Content, Equatable {
+        var bettor: PlayerID
+        var name: String
+        var timing: BetTiming
+        var faction: Faction
+        var stake: Int
+        var odds: Int?
+        var owed: Int
+        /// Less than `owed` when the pool ran short (26.4.1).
+        var paid: Int
+    }
+
+    struct Purse: Content, Equatable {
+        var bettor: PlayerID
+        var name: String
+        var staked: Int
+        var won: Int
+        /// Nil for bots, who keep no purse.
+        var before: Int?
+        var after: Int?
+    }
+
+    var pool: Int
+    var field: [Line]
+    var winner: Faction?
+    var bets: [Bet]
+    var purses: [Purse]
+    /// Left in the pool once every payoff is made (26.4.2).
+    var moneyChangers: Int
+
+    init(_ book: Book, field factions: [Faction], standings: [Faction], names: [PlayerID: String]) {
+        let wins = book.bets.filter { $0.market == WinMarket.id }
+        let paid = Bookmaker.settle(book.bets, standings: standings)
+        pool = book.bets.reduce(0) { $0 + $1.stake }
+        winner = standings.first
+        field = factions.map { f in
+            .init(faction: f, odds: book.odds?[WinMarket.id]?[f.rawValue], staked: wins.filter { $0.selections == [f] }.reduce(0) { $0 + $1.stake })
+        }
+        let name = { (id: PlayerID) in book.bettor(id)?.name ?? names[id] ?? id }
+        let timings: [BetTiming] = [.pre, .lap1, .lap2]
+        bets = wins.map { b in
+            .init(bettor: b.bettor, name: name(b.bettor), timing: b.timing, faction: b.selections[0], stake: b.stake, odds: b.odds,
+                  owed: WinMarket().owed(b, standings: standings), paid: paid[b.id] ?? 0)
+        }.sorted { (timings.firstIndex(of: $0.timing)!, $0.name, $0.faction.rawValue) < (timings.firstIndex(of: $1.timing)!, $1.name, $1.faction.rawValue) }
+        var order = book.bettors.map(\.id)
+        for b in book.bets where !order.contains(b.bettor) { order.append(b.bettor) }
+        purses = order.map { id in
+            let mine = book.bets.filter { $0.bettor == id }
+            let staked = mine.reduce(0) { $0 + $1.stake }, won = mine.reduce(0) { $0 + (paid[$1.id] ?? 0) }
+            let before = book.bettor(id)?.purse
+            return .init(bettor: id, name: name(id), staked: staked, won: won, before: before, after: before.map { $0 - staked + won })
+        }
+        moneyChangers = pool - paid.values.reduce(0, +)
     }
 }

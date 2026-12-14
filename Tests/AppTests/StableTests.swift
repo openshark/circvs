@@ -84,6 +84,11 @@ import VaporTesting
             race.stage = .over
             saved.phase = .racing(race)
             let finished = try Room(saved, store: nil)
+            let carry = try #require(await finished.view(for: room.host, since: nil).carryOver)
+            #expect(carry.count == 1 && carry[0].faction == annFaction && carry[0].entry == entry.id && carry[0].owner == room.host)
+            #expect(carry[0].driverKilled && carry[0].carLost && carry[0].bench == [.driverKilled, .carLost, .injured])
+            #expect(carry[0].horses[0].hurt == 2 && carry[0].horses[0].damage == 1 && carry[0].healed == 1)
+            #expect(carry[0].experience == 0 && carry[0].driverExperience == 0 && carry[0].teamExperience == 0)
             let summary = await finished.summary
             let directory = RaceDirectory(db: app.db)
             try await directory.record(summary, host: room.host)

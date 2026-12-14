@@ -257,7 +257,7 @@ enum Stables {
             if let fitter = left.map(\.injury).min(), row.injury > fitter {
                 throw Abort(.conflict, reason: "\(row.name) is still injured; race a healthier chariot (22.4)")
             }
-            return Room.StablePick(id: id, chariot: row.racing)
+            return Room.StablePick(id: id, chariot: row.racing, driverExperience: row.driverExperience, teamExperience: row.teamExperience)
         }
     }
 
@@ -266,7 +266,18 @@ enum Stables {
         guard let stable = try await find(of: player, season: season, on: db) else { return [] }
         return stable.entries.filter { !$0.outOfAction }
             .sorted { ($0.injury, $0.name) < ($1.injury, $1.name) }
-            .prefix(count).map { Room.StablePick(id: $0.id!, chariot: $0.racing) }
+            .prefix(count).map { Room.StablePick(id: $0.id!, chariot: $0.racing, driverExperience: $0.driverExperience, teamExperience: $0.teamExperience) }
+    }
+
+    static func afterRace(_ chariot: Chariot, fate: ChariotOutcome.Fate) -> (chariot: Chariot, driverKilled: Bool, carLost: Bool) {
+        var chariot = chariot
+        // 22.3: a car still running is fully repaired; a wrecked one is lost.
+        let lost = [.flipped, .wrecked, .driverKilled].contains(fate)
+        if !lost {
+            chariot.car.leftWheelDamage = 0
+            chariot.car.rightWheelDamage = 0
+        }
+        return (chariot, fate == .driverKilled, lost)
     }
 
     /// After a finished race: the end state and experience go back to each stable chariot that raced,
@@ -275,17 +286,12 @@ enum Stables {
         var stables: Set<UUID> = []
         for placing in results {
             guard let id = StableEntry.id(fromEntrant: placing.entrant), let row = try await StableEntry.find(id, on: db) else { continue }
-            var chariot = placing.state.chariot
+            let after = afterRace(placing.state.chariot, fate: placing.fate)
+            var chariot = after.chariot
             chariot.faction = row.chariot.faction
             row.races += 1
-            if placing.fate == .driverKilled { row.driverKilled = true }
-            // 22.3: a car still running is fully repaired; a wrecked one is lost.
-            if [.flipped, .wrecked, .driverKilled].contains(placing.fate) {
-                row.carLost = true
-            } else {
-                chariot.car.leftWheelDamage = 0
-                chariot.car.rightWheelDamage = 0
-            }
+            if after.driverKilled { row.driverKilled = true }
+            if after.carLost { row.carLost = true }
             let points = Experience.points(place: placing.place, margin: placing.margin)
             row.driverExperience += points
             row.teamExperience += points
@@ -425,5 +431,76 @@ func stableRoutes(_ app: Application, directory: RaceDirectory?) {
     entry.post("buy") { req -> StableView in
         guard let id = req.parameters.get("entry", as: UUID.self) else { throw Abort(.notFound) }
         return try await Stables.buy(id, try req.content.decode(BuyRequest.self), of: try await req.account.requireID(), directory: directory, on: req.db)
+    }
+}
+
+struct CarryOver: Content, Equatable {
+    struct Horse: Content, Equatable {
+        var speed: Int
+        /// Taken in this race.
+        var hurt: Int
+        /// Left after the 22.2 recovery.
+        var damage: Int
+        var dead: Bool
+    }
+
+    enum Bench: String, Codable, Equatable {
+        case driverKilled, carLost, horseKilled, injured
+    }
+
+    var faction: Faction
+    var entry: UUID
+    var name: String
+    var owner: PlayerID
+    var place: Int?
+    var fate: ChariotOutcome.Fate
+    var driverHits: Int
+    /// Left after the 22.2 recovery.
+    var driverHitsTaken: Int
+    var driverHitBoxes: Int
+    var armWound: Bool
+    var eyeWound: Bool
+    var horses: [Horse]
+    var driverKilled: Bool
+    var carLost: Bool
+    /// Points restored by 22.2.
+    var healed: Int
+    var racesToRecover: Int
+    var bench: [Bench]
+    var experience: Int
+    var gapBonus: Int
+    /// Nil for a race saved before the totals were kept.
+    var driverExperience: Int?
+    var teamExperience: Int?
+
+    init(_ outcome: ChariotOutcome, entry: UUID, start pick: Room.StablePick) {
+        let start = pick.chariot.carriedOver
+        let after = Stables.afterRace(outcome.state.chariot, fate: outcome.fate)
+        let home = after.chariot.recovered
+        let injury = { (c: Chariot) in (after.driverKilled ? 0 : c.driver.hitsTaken) + c.team.horses.filter { !$0.isDead }.reduce(0) { $0 + $1.damage } }
+        faction = outcome.faction
+        self.entry = entry
+        name = pick.chariot.name ?? ""
+        owner = outcome.owner
+        place = outcome.place
+        fate = outcome.fate
+        driverHits = max(after.chariot.driver.hitsTaken - start.driver.hitsTaken, 0)
+        driverHitsTaken = home.driver.hitsTaken
+        driverHitBoxes = home.driver.hits
+        armWound = home.driver.armWound
+        eyeWound = home.driver.blindLeft != nil
+        horses = zip(start.team.horses, zip(after.chariot.team.horses, home.team.horses)).map { s, pair in
+            .init(speed: pair.1.speed, hurt: max(pair.0.damage - s.damage, 0), damage: pair.1.damage, dead: pair.1.isDead)
+        }
+        driverKilled = after.driverKilled
+        carLost = after.carLost
+        healed = injury(after.chariot) - injury(home)
+        racesToRecover = home.racesToRecover
+        bench = [driverKilled ? .driverKilled : nil, carLost ? .carLost : nil, home.team.hasDeadHorse ? .horseKilled : nil,
+                 home.racesToRecover > 0 ? .injured : nil].compactMap { $0 }
+        experience = Experience.points(place: outcome.place, margin: outcome.margin)
+        gapBonus = experience - Experience.points(place: outcome.place, margin: 0)
+        driverExperience = pick.driverExperience.map { $0 + experience }
+        teamExperience = pick.teamExperience.map { $0 + experience }
     }
 }

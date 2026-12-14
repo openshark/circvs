@@ -18,6 +18,7 @@ import { report, reportContext } from "./report.js";
 import { setChariotNames, who } from "./names.js";
 import { revealBuilds, winnerScene } from "./scenes.js";
 import { recapHTML } from "./recap.js";
+import { moneyHTML, carryOverHTML } from "./aftermath.js";
 import { renderBook, openFieldBets, toteBoard, tickTote } from "./betting.js";
 
 initSettings(document.getElementById("settings"));
@@ -387,6 +388,12 @@ function finishingOrder(view) {
 
 const raceRanks = (view) => new Map(finishingOrder(view).map((c, i) => [c.faction, i]));
 
+const chariotLabel = (view) => (f) => {
+  const c = view.chariots.find((x) => x.faction === f);
+  return `<span class="faction-${f}"><span class="swatch"></span>${esc(c?.stats?.name ?? who(f))}${c && UUID.test(c.owner) ? ` · ${esc(c.ownerName ?? names[c.owner] ?? "")}` : ""}</span>`;
+};
+const UUID = /^[0-9a-f-]{36}$/i;
+
 function renderOver(view) {
   const rows = finishingOrder(view).map((c, i) => {
     const note = c.status === "finished" ? `${c.finishRemaining} MF left` : c.status === "flipped" ? "flipped" : c.status === "runaway" ? "flipped, team running" : "did not finish";
@@ -397,6 +404,8 @@ function renderOver(view) {
     <ol class="standings">${rows}</ol>
     <p class="hint">Finishers by MFs left at the line, then draw order (10.4, 10.5); the rest by distance covered.</p>
     ${recapHTML(view.recap, view.standings[0], { replay: online() })}
+    ${moneyHTML(room?.book?.settlement, me?.id, chariotLabel(view))}
+    ${carryOverHTML(room?.carryOver, me?.id, chariotLabel(view))}
     ${online() ? `<p class="replay-links">${replayControls()}</p>${replayMode ? `<a class="button" href="/lobby">Lobby</a>` : rematchControls()}` : ""}</div>`;
   panel.querySelector("#rematch")?.addEventListener("click", () =>
     api.rematch().then((next) => { location.href = `/r/${next.code}`; }).catch(fail));

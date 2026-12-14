@@ -26,6 +26,24 @@ import Vapor
         #expect(Bookmaker.settle([big, small, other], standings: [.red]) == [big.id: 2_000, small.id: 0])
     }
 
+    @Test func theSettlementShowsOddsPayoffsAndPurses() {
+        var book = Book(bettors: [.init(id: "a", name: "A", purse: 5_000, bettorOnly: false), .init(id: "b", name: "B", purse: 4_000, bettorOnly: true)])
+        book.bets = [bet("a", .red, 700, odds: 3), bet("b", .blue, 2_000, odds: 1), bet("bot", .blue, 1_000, odds: 1, .lap1)]
+        book.odds = ["win": ["red": 3, "blue": 1]]
+        let s = Settlement(book, field: [.red, .blue, .green], standings: [.red, .blue], names: ["bot": "Bot"])
+        #expect(s.pool == 3_700 && s.winner == .red && s.moneyChangers == 1_600)
+        #expect(s.field.map(\.staked) == [700, 3_000, 0] && s.field.map(\.odds) == [3, 1, nil])
+        #expect(s.bets.map(\.paid) == [2_100, 0, 0] && s.bets.last?.name == "Bot" && s.bets.last?.timing == .lap1)
+        #expect(s.purses.map(\.after) == [6_400, 2_000, nil] && s.purses.map(\.won) == [2_100, 0, 0])
+    }
+
+    @Test func aShortPoolShowsTheCutInTheSettlement() {
+        var book = Book(bettors: [])
+        book.bets = [bet("a", .red, 1_000, odds: 3), bet("b", .red, 500, odds: 3, .lap1), bet("c", .blue, 500, odds: 2)]
+        let s = Settlement(book, field: [.red, .blue], standings: [.red], names: [:])
+        #expect(s.moneyChangers == 0 && s.bets.map(\.owed) == [3_000, 0, 1_500] && s.bets.map(\.paid) == [2_000, 0, 0])
+    }
+
     @Test func racersBetOnTheirOwnChariotFirst() throws {
         var book = Book(bettors: [.init(id: "a", name: "A", purse: 1_000, bettorOnly: false), .init(id: "s", name: "S", purse: 500, bettorOnly: true)])
         book.window = .pre

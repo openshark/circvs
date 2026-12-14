@@ -333,6 +333,10 @@ func seasonRoutes(_ app: Application, registry: RoomRegistry) {
         let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
         return try await Seasons.view(season, for: try req.player.requireID(), on: req.db)
     }
+    one.get("ledger") { req -> LedgerView in
+        let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
+        return try await Ledger.view(of: try req.player.requireID(), season: try season.requireID(), on: req.db)
+    }
     one.post("join") { req -> SeasonView in
         let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
         let bettor = (try? req.content.decode(JoinSeasonRequest.self))?.bettor ?? false
