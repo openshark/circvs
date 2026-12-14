@@ -54,7 +54,7 @@ function overlay(cls, label, html, seconds) {
   el.addEventListener("click", close);
 }
 
-function build(c, lane) {
+export function build(c, lane, footer = "") {
   const { driver, car, team } = c.stats;
   const speed = team.horses.reduce((t, h) => t + h.speed, 0);
   const arms = driver.arms ? [driver.arms.dust && "dust", driver.arms.knife && "knife", driver.arms.spear && "spear"].filter(Boolean) : [];
@@ -70,7 +70,26 @@ function build(c, lane) {
       <dt>Horses</dt><dd>${team.horses.map((h) => h.speed).join(" ")} <span class="hint">= ${speed}</span></dd>
       <dt>Endurance</dt><dd>${team.startingEndurance}</dd>
       ${extras.length ? `<dt>Extras</dt><dd>${extras.join(", ")}</dd>` : ""}
-    </dl></article>`;
+    </dl>${footer}</article>`;
+}
+
+/// A card that stays up until its own Close (or Escape): for a form, unlike `overlay`.
+export function dialog(cls, label, html) {
+  document.querySelector(".scene")?.remove();
+  const el = document.createElement("div");
+  el.className = `scene ${cls}${lowMotion() ? " still" : ""}`;
+  el.setAttribute("role", "dialog");
+  el.setAttribute("aria-modal", "true");
+  el.setAttribute("aria-label", label);
+  el.tabIndex = -1;
+  el.innerHTML = `<div class="scene-card">${html}</div>`;
+  document.body.append(el);
+  el.focus();
+  const close = () => { document.removeEventListener("keydown", key, true); el.remove(); };
+  function key(e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } }
+  document.addEventListener("keydown", key, true);
+  el.addEventListener("click", (e) => { if (e.target.closest("[data-close-scene]")) close(); });
+  return { el, close };
 }
 
 /// Every chariot's build side by side before the first Turn Speeds.
