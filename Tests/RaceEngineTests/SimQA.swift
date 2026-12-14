@@ -63,6 +63,7 @@ private func simulate(seed: UInt64) -> SimRecord {
             let record = simulate(seed: seed)
             try encoder.encode(record).write(to: out.appendingPathComponent("race-\(seed).json"))
             print("SIMQA seed \(seed): turn \(record.race.turn), \(record.race.events.count) events, completed \(record.completed)\(record.error.map { ", error \($0)" } ?? "")")
+            fflush(stdout)
         }
     }
 }

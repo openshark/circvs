@@ -40,7 +40,7 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
         switch self {
         case .steady: "Light car, keeps to corner safe speeds and its lane. Never whips or attacks."
         case .brawler: "Heavy car, keeps to safe speeds and its lane, whips only within them, and attacks anyone it draws level with."
-        case .veteran: "Light car, whips and takes corners up to 2 over the safe speed. Rams horses on the straights and lashes drivers in the corners."
+        case .veteran: "Light car, whips and takes corners up to 2 over the safe speed. Lashes rivals' horses into corners they are about to take near the limit, otherwise rams horses on the straights and lashes drivers in the corners."
         case .daredevil: "Light car, flat out and whipping, and takes corners up to 3 over the safe speed."
         case .holding: "Repeats its last Turn Speed in its lane."
         case .coasting: "Slows each turn and stays in its lane."
@@ -213,11 +213,23 @@ public struct StyleBot: BotDriver {
         case .never: pick = nil
         case .any: pick = choices.first { $0.1 == .ram && $0.0.target == .team } ?? choices.first
         case .tactical:
-            pick = inCorner ? choices.first { $0.1 == .lash && $0.0.target == .car }
-                            : choices.first { $0.1 == .ram && $0.0.target == .team }
+            pick = choices.first { $0.1 == .lash && $0.0.target == .team && lashForcesStrain(race, $0.0.defender) }
+                ?? (inCorner ? choices.first { $0.1 == .lash && $0.0.target == .car }
+                             : choices.first { $0.1 == .ram && $0.0.target == .team })
         }
         guard let (o, kind) = pick else { return nil }
         return .attack(defender: o.defender, kind: kind, target: o.target, approach: o.approach)
+    }
+
+    /// 9.4.1: a lost contest forces MFs onto the defender's coming phase. Only a defender yet to move
+    /// this turn takes them on the Turn Speed it already wrote; its last speed stands in for that secret order.
+    func lashForcesStrain(_ race: Race, _ defender: Faction) -> Bool {
+        let d = race.chariot(defender)
+        guard d.stats.team.endurance > 0, let mover = race.currentPhase?.faction,
+              let mine = race.order.firstIndex(of: mover), let theirs = race.order.firstIndex(of: defender),
+              theirs > mine else { return false }
+        let pushed = d.lastSpeed + 2
+        return !race.isSafe(d.team, at: pushed, ahead: pushed)
     }
 
     public func defend(_ race: Race, for faction: Faction) -> Defence {

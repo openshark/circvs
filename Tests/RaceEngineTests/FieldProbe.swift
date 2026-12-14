@@ -9,7 +9,13 @@ private final class Results: @unchecked Sendable {
     private let lock = NSLock()
     private var races: [Race?]
     init(_ n: Int) { races = Array(repeating: nil, count: n) }
-    func set(_ i: Int, _ race: Race?) { lock.lock(); races[i] = race; lock.unlock() }
+    private var done = 0
+    func set(_ i: Int, _ race: Race?) {
+        lock.lock(); defer { lock.unlock() }
+        races[i] = race
+        done += 1
+        if done % 10 == 0 { print("PROGRESS \(done)/\(races.count)"); fflush(stdout) }
+    }
     var all: [Race?] { lock.lock(); defer { lock.unlock() }; return races }
 }
 
