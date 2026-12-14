@@ -257,6 +257,8 @@ import VaporTesting
             standings = try #require(try await ann.call(.GET, "api/seasons/\(season.id)", as: SeasonView.self)).standings
             let b = try #require(standings.first { $0.player == boID })
             #expect(b.bankrupt && b.coins == 0)
+            try await Ledger.post(.payout, 50_000, to: boID, season: season.id, on: app.db)
+            #expect(try #require(try await ann.call(.GET, "api/seasons/\(season.id)", as: SeasonView.self)).standings.last?.player == boID)
             let ledger = try #require(try await ann.call(.GET, "api/seasons/\(season.id)/ledger", as: LedgerView.self))
             #expect(ledger.loans == -4_500 && ledger.rows.contains { $0.kind == "repayment" && $0.amount == 500 && $0.counterparty != nil })
             try await bo.call(.POST, loans, LoanRequest(with: joined.host, lend: false, principal: 100, repay: 100, dueAfter: 3), as: [LoanView].self, status: .forbidden)
