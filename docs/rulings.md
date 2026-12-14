@@ -68,6 +68,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 
 ## Corners and endurance (6.5.1, 7, 8)
 
+- Corner Strain Chart (7.3.2), from the printed board (ttt, 2026-12-14): rows are 3 dice minus the CDM (4 or less to 18 or more), columns are strain points (1 to 9+).
 - A strain check is due when the team or car enters a corner square whose safe speed is below the MFs the chariot will use this phase (used plus remaining), and below any safe speed already checked this phase (7.2.1, 7.2.2). Strain points and endurance loss use the lowest safe speed entered (6.5.1.1).
 - A committed path runs until a check gives anything but "no effect"; the player then plots the rest from the new position. Previews assume "no effect" and show the odds.
 - Corner-strain horse injuries roll two dice on the 9.5 table with no car modifier. "Left outside" is horse 1, "right outside" horse 4.

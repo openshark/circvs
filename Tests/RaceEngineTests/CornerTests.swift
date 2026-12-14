@@ -33,33 +33,35 @@ private func moving(_ chariots: [RaceChariot], on track: Track = Tracks.oval, mo
 private let oval = Tracks.oval
 
 @Suite struct CornerStrainChartTests {
-    @Test func rowElevenAcrossTheColumns() {
-        let row = (1...9).map { CornerStrainChart.result(points: 11, column: $0) }
+    @Test func rowElevenAcrossThePoints() {
+        let row = (1...9).map { CornerStrainChart.result(row: 11, points: $0) }
         #expect(row == [.none, .none, .sideslip, .doubleSideslip, .jostle, .leftHorse, .rightHorse, .flip, .flip])
     }
 
     @Test func chartCorners() {
-        #expect(CornerStrainChart.result(points: 4, column: 9) == .none)
-        #expect(CornerStrainChart.result(points: 5, column: 9) == .sideslip)
-        #expect(CornerStrainChart.result(points: 5, column: 8) == .none)
-        #expect(CornerStrainChart.result(points: 10, column: 9) == .flip)
-        #expect(CornerStrainChart.result(points: 13, column: 1) == .sideslip)
-        #expect(CornerStrainChart.result(points: 14, column: 1) == .doubleSideslip)
-        #expect(CornerStrainChart.result(points: 16, column: 2) == .rightHorse)
-        #expect(CornerStrainChart.result(points: 18, column: 1) == .flip)
+        #expect(CornerStrainChart.result(row: 4, points: 9) == .none)
+        #expect(CornerStrainChart.result(row: 5, points: 9) == .sideslip)
+        #expect(CornerStrainChart.result(row: 5, points: 8) == .none)
+        #expect(CornerStrainChart.result(row: 10, points: 9) == .flip)
+        #expect(CornerStrainChart.result(row: 13, points: 1) == .sideslip)
+        #expect(CornerStrainChart.result(row: 14, points: 1) == .doubleSideslip)
+        #expect(CornerStrainChart.result(row: 16, points: 2) == .rightHorse)
+        #expect(CornerStrainChart.result(row: 18, points: 1) == .flip)
+        #expect(CornerStrainChart.result(row: 18, points: 0) == .none)
     }
 
-    @Test func columnIsThreeDiceMinusCurrentModifier() {
-        #expect(CornerStrainChart.column(roll: 10, modifier: 2) == 8)
-        #expect(CornerStrainChart.column(roll: 10, modifier: -3) == 9)
-        #expect(CornerStrainChart.column(roll: 3, modifier: 2) == 1)
+    @Test func rowIsThreeDiceMinusCurrentModifier() {
+        #expect(CornerStrainChart.row(roll: 10, modifier: 2) == 8)
+        #expect(CornerStrainChart.row(roll: 10, modifier: -3) == 13)
+        #expect(CornerStrainChart.row(roll: 3, modifier: 2) == 4)
+        #expect(CornerStrainChart.row(roll: 18, modifier: -3) == 18)
     }
 
     @Test func oddsSumToOne() {
         let odds = CornerStrainChart.odds(points: 10, modifier: 0)
         #expect(abs(odds.values.reduce(0, +) - 1) < 1e-9)
-        #expect(abs((odds[.flip] ?? 0) - 160.0 / 216) < 1e-9)
-        #expect(CornerStrainChart.odds(points: 4, modifier: 0) == [.none: 1])
+        #expect(abs((odds[.flip] ?? 0) - 135.0 / 216) < 1e-9)
+        #expect(abs((CornerStrainChart.odds(points: 4, modifier: 0)[.none] ?? 0) - 81.0 / 216) < 1e-9)
     }
 
     @Test func horseInjuryTable() {
@@ -74,9 +76,19 @@ private let oval = Tracks.oval
         try race.perform(.forward)
         #expect(race.currentPhase?.pendingCheck?.points == 3)
         #expect(race.chariot(.red).stats.team.endurance == 37)
-        var dice = ScriptedDice([6, 6, 6])
+        var dice = ScriptedDice([1, 1, 1])
         #expect(race.resolveStrainCheck(dice: &dice) == .none)
         #expect(race.currentPhase?.remaining == 10)
+    }
+
+    @Test func evasionMFsCarriedCountTowardStrain() throws {
+        // 6.5.1.1 example: two MFs owed for evading inside count, though not moved.
+        var red = chariot(.red, on: oval, lane: 1)
+        red.next = NextPhase(speedLoss: 2, evaded: 2)
+        var race = try moving([red], speed: 11)
+        try race.perform(.forward)
+        #expect(race.currentPhase?.pendingCheck?.points == 5)
+        #expect(race.chariot(.red).stats.team.endurance == 35)
     }
 
     @Test func rulebookExampleWithWhip() throws {
@@ -89,7 +101,7 @@ private let oval = Tracks.oval
 
     @Test func checkedOncePerLaneAndAgainOnlyMovingInside() throws {
         var race = try moving([chariot(.red, on: oval, lane: 2)], speed: 12)
-        var dice = ScriptedDice([6, 6, 6, 6, 6, 6])
+        var dice = ScriptedDice([1, 1, 1, 1, 1, 1])
         try race.commit([.forward], dice: &dice)
         #expect(race.chariot(.red).stats.team.endurance == 37)
         try race.commit([.forward], dice: &dice)
@@ -108,7 +120,7 @@ private let oval = Tracks.oval
         #expect(race.check(.forward) == .strainCheckPending)
     }
 
-    // Lane 1 at speed 18: 10 strain points, so 3 dice of 4…9 give S, SS, J, LH, RH, FP.
+    // Lane 1 at speed 18: 10 strain points, so 3 dice of 5…10 give S, SS, J, LH, RH, FP.
     func strained(roll: [Int], others: [RaceChariot] = [], red: RaceChariot = chariot(.red, on: oval, lane: 1))
         throws -> (Race, CornerStrainResult) {
         var race = try moving([red] + others, speed: 18)
@@ -120,7 +132,7 @@ private let oval = Tracks.oval
 
     @Test func sideslipResultMovesOutFreeAndBansMovingIn() throws {
         let before = oval.square(square(oval, 1, "turn1", 0))
-        let (race, result) = try strained(roll: [1, 1, 2])
+        let (race, result) = try strained(roll: [1, 1, 3])
         #expect(result == .sideslip)
         let red = race.chariot(.red)
         #expect(oval.square(red.team).lane == 2)
@@ -130,7 +142,7 @@ private let oval = Tracks.oval
     }
 
     @Test func doubleSideslipMovesTwoLanesAndBansStrainNextTurn() throws {
-        let (race, result) = try strained(roll: [1, 1, 3])
+        let (race, result) = try strained(roll: [1, 1, 4])
         #expect(result == .doubleSideslip)
         #expect(oval.square(race.chariot(.red).team).lane == 3)
         #expect(race.chariot(.red).noStrainThroughTurn == 3)
@@ -138,7 +150,7 @@ private let oval = Tracks.oval
 
     @Test func blockedSideslipIsAnInvoluntaryRam() throws {
         let blue = chariot(.blue, on: oval, lane: 2, segment: "turn1", at: 0)
-        let (race, _) = try strained(roll: [1, 1, 2], others: [blue])
+        let (race, _) = try strained(roll: [1, 1, 3], others: [blue])
         #expect(oval.square(race.chariot(.red).team).lane == 1)
         let ram = try #require(race.currentPhase?.pendingAttack)
         #expect(ram.involuntary && ram.kind == .ram)
@@ -148,12 +160,12 @@ private let oval = Tracks.oval
 
     @Test func doubleSideslipBlockedAtOnceDoublesThePenalty() throws {
         let blue = chariot(.blue, on: oval, lane: 2, segment: "turn1", at: 0)
-        let (race, _) = try strained(roll: [1, 1, 3], others: [blue])
+        let (race, _) = try strained(roll: [1, 1, 4], others: [blue])
         #expect(race.currentPhase?.pendingAttack?.modifierPenalty == -6)
     }
 
     @Test func jostleCutsModifierAndSpeed() throws {
-        let (race, result) = try strained(roll: [1, 1, 4])
+        let (race, result) = try strained(roll: [1, 1, 5])
         #expect(result == .jostle)
         #expect(race.chariot(.red).stats.driver.currentModifier == -3)
         // New maximum 18 - 3 = 15, one MF already used.
@@ -174,7 +186,7 @@ private let oval = Tracks.oval
     }
 
     @Test func jostleWearsOffOnePerTurn() throws {
-        var (race, _) = try strained(roll: [1, 1, 4])
+        var (race, _) = try strained(roll: [1, 1, 5])
         var dice = ScriptedDice([])
         try race.commit(Array(repeating: .forward, count: 14), dice: &dice)
         #expect(race.turn == 3)
@@ -183,7 +195,7 @@ private let oval = Tracks.oval
     }
 
     @Test func leftHorseInjuryCutsTeamAndTurnSpeed() throws {
-        let (race, result) = try strained(roll: [1, 1, 5, 6, 6])
+        let (race, result) = try strained(roll: [1, 1, 6, 6, 6])
         #expect(result == .leftHorse)
         let team = race.chariot(.red).stats.team
         #expect(team.horses[0].damage == 4)
@@ -193,7 +205,7 @@ private let oval = Tracks.oval
     }
 
     @Test func eachEventKeepsTheFacesItRolled() throws {
-        let (race, _) = try strained(roll: [1, 1, 5, 6, 6])
+        let (race, _) = try strained(roll: [1, 1, 6, 6, 6])
         #expect(race.eventDice.count == race.events.count)
         let faces = zip(race.events, race.eventDice).compactMap { event, dice -> [[Int]]? in
             switch event {
@@ -201,13 +213,13 @@ private let oval = Tracks.oval
             default: nil
             }
         }
-        #expect(faces == [[[1, 1, 5]], [[6, 6]]])
+        #expect(faces == [[[1, 1, 6]], [[6, 6]]])
     }
 
     @Test func rightHorseCanDie() throws {
-        // Horse four has speed 4; CDM 1 moves roll 9 to column 8.
+        // Horse four has speed 4; CDM 1 moves roll 10 to row 9.
         let red = chariot(.red, on: oval, lane: 1, speeds: [5, 4, 4, 4], modifier: 1)
-        let (race, result) = try strained(roll: [1, 2, 6, 6, 6], red: red)
+        let (race, result) = try strained(roll: [1, 3, 6, 6, 6], red: red)
         #expect(result == .rightHorse)
         let after = race.chariot(.red)
         #expect(after.stats.team.horses[3].isDead)
@@ -217,7 +229,7 @@ private let oval = Tracks.oval
 
     @Test func flipRemovesTheChariot() throws {
         let blue = chariot(.blue, on: oval, lane: 3)
-        let (race, result) = try strained(roll: [1, 2, 6], others: [blue])
+        let (race, result) = try strained(roll: [1, 3, 6], others: [blue])
         #expect(result == .flip)
         #expect(race.chariot(.red).status == .flipped)
         #expect(race.events.contains(.flipped(.red, .cornerStrain)))
@@ -340,7 +352,7 @@ private let oval = Tracks.oval
 
     @Test func commitStopsAtAChanceResult() throws {
         var race = try moving([chariot(.red, on: oval, lane: 1)], speed: 18)
-        var dice = ScriptedDice([1, 1, 2])
+        var dice = ScriptedDice([1, 1, 3])
         let outcome = try race.commit([.forward, .forward, .forward], dice: &dice)
         #expect(outcome == CommitOutcome(applied: 1, interrupted: true))
         #expect(oval.square(race.chariot(.red).team).lane == 2)

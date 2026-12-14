@@ -90,6 +90,8 @@ public struct FootDriver: Codable, Sendable, Hashable {
 /// Combat effects on the chariot's coming movement phase (9.3.1.1, 9.4.1, 9.4.3 M, 9.6.3).
 public struct NextPhase: Codable, Sendable, Hashable {
     public var speedLoss = 0
+    /// 6.5.1.1: evasion MFs owed to the coming phase still count toward its corner strain.
+    public var evaded: Int?
     public var forcedBoost = 0
     public var optionalBoost = 0
 }
@@ -217,8 +219,11 @@ public struct MovementPhase: Codable, Sendable, Hashable {
     /// 27.8.4: a wet lane change waiting for its skid die.
     public var pendingSkid: Track.Side?
 
-    /// MFs this phase will actually use: the strain chart compares this with the safe speed.
+    /// MFs this phase will actually use.
     public var speed: Int { used + remaining }
+    public var evasionCarried: Int?
+    /// 6.5.1.1, 7.3.1: compared with the safe speed, evasion MFs owed from the last attack included.
+    public var strainSpeed: Int { speed + (evasionCarried ?? 0) }
 }
 
 public struct CommitOutcome: Codable, Sendable, Hashable {
@@ -245,7 +250,7 @@ public enum RaceEvent: Codable, Sendable, Hashable {
     case stuck(Faction, enduranceLost: Int)
     /// `roll`, `result` and `column` are nil in a preview.
     case cornerStrain(Faction, square: SquareID, points: Int, enduranceLost: Int, roll: Int?, result: CornerStrainResult?,
-                      column: Int? = nil)
+                      row: Int? = nil)
     case forcedSideslip(Faction, team: SquareID, car: SquareID)
     case jostled(Faction, modifier: Int)
     case horseInjured(Faction, horse: Int, roll: Int, points: Int, dead: Bool, enduranceLost: Int)
@@ -561,6 +566,7 @@ public struct Race: Codable, Sendable {
         var phase = MovementPhase(faction: faction, turnSpeed: written, remaining: 0, path: [chariots[i].team])
         let next = chariots[i].next
         chariots[i].next = NextPhase()
+        phase.evasionCarried = next.evaded
         if next.speedLoss > 0 {
             phase.turnSpeed = min(phase.turnSpeed, max(chariots[i].stats.maximumTurnSpeed - next.speedLoss, 0))
         }
@@ -723,7 +729,7 @@ public struct Race: Codable, Sendable {
     func strainTrigger(team: SquareID, car: SquareID, phase: MovementPhase) -> (square: Square, safe: Int)? {
         let corner = [team, car].map(track.square).filter { $0.safeSpeed != nil }
         guard let square = corner.min(by: { $0.safeSpeed! < $1.safeSpeed! }), let safe = safeSpeed(square),
-              phase.speed > safe, safe < (phase.checkedSafeSpeed ?? .max)
+              phase.strainSpeed > safe, safe < (phase.checkedSafeSpeed ?? .max)
         else { return nil }
         return (square, safe)
     }
@@ -870,7 +876,7 @@ public struct Race: Codable, Sendable {
         var strainLoss = 0
         if let trigger {
             // 6.5.1.1: one endurance per MF over the lowest safe speed entered this phase.
-            let points = phase.speed - trigger.safe
+            let points = phase.strainSpeed - trigger.safe
             strainLoss = max(points - phase.cornerStrainLoss, 0)
             phase.cornerStrainLoss += strainLoss
             phase.checkedSafeSpeed = trigger.safe
@@ -930,10 +936,10 @@ public struct Race: Codable, Sendable {
         let roll = roll(3, &dice)
         let modifier = chariots[i].stats.driver.currentModifier
         let lopsided = chariots[i].stats.car.lopsided ? 2 : 0
-        let column = CornerStrainChart.column(roll: roll + strainWeather(chariots[i]) + lopsided, modifier: modifier)
-        let result = CornerStrainChart.result(points: check.points, column: column)
+        let row = CornerStrainChart.row(roll: roll + strainWeather(chariots[i]) + lopsided, modifier: modifier)
+        let result = CornerStrainChart.result(row: row, points: check.points)
         events.append(.cornerStrain(faction, square: check.square, points: check.points,
-                                    enduranceLost: check.enduranceLost, roll: roll, result: result, column: column))
+                                    enduranceLost: check.enduranceLost, roll: roll, result: result, row: row))
         switch result {
         case .none:
             break

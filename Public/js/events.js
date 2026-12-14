@@ -230,17 +230,20 @@ const LASH_CODE = { none: "—", brake: "B", swerve: "S", movementLoss: "M", wou
 
 const STRAIN_CODE = { none: "—", sideslip: "S", doubleSideslip: "SS", jostle: "J", leftHorse: "LH", rightHorse: "RH", flip: "F" };
 
-/// 7.3.2: rows are strain points, columns 3 dice minus CDM; `full` shows all rows, else those around this check.
+/// 7.3.2: rows are 3 dice minus CDM (4 or less to 18 or more), columns strain points; `full` shows all rows, else those around this check.
 function cornerChart(p, full = false, open = expanded()) {
-  const top = full ? 1 : Math.max(1, Math.min(p.points - 2, tables.corner.length - 4));
-  const rows = tables.corner.slice(top - 1, full ? undefined : top + 4).map((row, k) => {
-    const pts = top + k;
-    return `<tr${pts === p.points ? ' class="hit-row"' : ""}><th>${pts}</th>${row.map((x, i) =>
-      `<td${pts === p.points && i + 1 === p.column ? ' class="hit"' : ""}>${STRAIN_CODE[x]}</td>`).join("")}</tr>`;
+  const first = 4, last = first + tables.corner.length - 1;
+  const col = p.points == null ? null : Math.min(p.points, 9);
+  const top = full || p.row == null ? first : Math.max(first, Math.min(p.row - 2, last - 4));
+  const rows = tables.corner.slice(top - first, full ? undefined : top - first + 5).map((row, k) => {
+    const r = top + k;
+    const label = r === first ? `${r}−` : r === last ? `${r}+` : r;
+    return `<tr${r === p.row ? ' class="hit-row"' : ""}><th>${label}</th>${row.map((x, i) =>
+      `<td${r === p.row && i + 1 === col ? ' class="hit"' : ""}>${STRAIN_CODE[x]}</td>`).join("")}</tr>`;
   }).join("");
-  const head = [1, 2, 3, 4, 5, 6, 7, 8, "9+"].map((c, i) => `<th${i + 1 === p.column ? ' class="hit"' : ""}>${c}</th>`).join("");
-  return `<details class="chart"${open}><summary>Corner strain chart (7.3.2)</summary><table><tr><th>Pts</th>${head}</tr>${rows}</table>
-    <p class="hint">Column: 3 dice minus CDM. S sideslip · SS double sideslip · J jostle · LH/RH left/right horse · F flip</p></details>`;
+  const head = [1, 2, 3, 4, 5, 6, 7, 8, "9+"].map((c, i) => `<th${i + 1 === col ? ' class="hit"' : ""}>${c}</th>`).join("");
+  return `<details class="chart"${open}><summary>Corner strain chart (7.3.2)</summary><table><tr><th>Roll</th>${head}</tr>${rows}</table>
+    <p class="hint">Row: 3 dice minus CDM. Column: strain points. S sideslip · SS double sideslip · J jostle · LH/RH left/right horse · F flip</p></details>`;
 }
 
 /// The latest roll read against each chart, for the charts panel.
@@ -250,7 +253,7 @@ const lastRolls = {};
 function chart(event) {
   if (!tables) return "";
   const [kind, p] = Object.entries(event)[0];
-  if (["carRam", "wheelDamaged", "horseInjured", "lashedDriver"].includes(kind) || (kind === "cornerStrain" && p.column != null)) {
+  if (["carRam", "wheelDamaged", "horseInjured", "lashedDriver"].includes(kind) || (kind === "cornerStrain" && p.row != null)) {
     lastRolls[kind] = p;
   }
   if (kind === "carRam") return bandTable("Car damage table (9.5.4)", "3 dice + CDM", tables.carRam, p.total, (r) => CAR[r]);
@@ -258,7 +261,7 @@ function chart(event) {
   if (kind === "horseInjured") {
     return bandTable("Horse injury table (9.5)", "2 dice ± car", tables.horse, p.roll, (r) => r ? `${r} point${r > 1 ? "s" : ""}` : "no injury");
   }
-  if (kind === "cornerStrain") return p.column == null ? "" : cornerChart(p);
+  if (kind === "cornerStrain") return p.row == null ? "" : cornerChart(p);
   if (kind !== "lashedDriver") return "";
   return lashChart(p);
 }
@@ -345,7 +348,7 @@ export function allCharts(track) {
   const pts = ["0 points", "1 point", "2 points"];
   return `<section class="chart-group"><h3>Movement and corners</h3>
     ${grid("Safe corner speed by lane (6.3.1.1)", ["Lane", "Safe speed"], lanes)}
-    ${cornerChart({ points: last("cornerStrain").points, column: last("cornerStrain").column }, true, open)}</section>
+    ${cornerChart({ points: last("cornerStrain").points, row: last("cornerStrain").row }, true, open)}</section>
   <section class="chart-group"><h3>Combat</h3>
     ${lashChart({ factor: last("lashedDriver").factor, roll: last("lashedDriver").roll }, open)}
     ${bandTable("Horse injury table (9.5)", "2 dice ± car", tables.horse, last("horseInjured").roll, (r) => r ? `${r} point${r > 1 ? "s" : ""}` : "no injury", open)}
