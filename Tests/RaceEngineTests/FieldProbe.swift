@@ -4,6 +4,16 @@ import Testing
 
 private let env = ProcessInfo.processInfo.environment
 
+/// `swift test` holds stdout until the run ends, so live progress goes to a file.
+func simProgress(_ line: String) {
+    guard let path = env["SIM_PROGRESS"], let data = "\(line)\n".data(using: .utf8) else { return }
+    if !FileManager.default.fileExists(atPath: path) { FileManager.default.createFile(atPath: path, contents: nil) }
+    guard let file = FileHandle(forWritingAtPath: path) else { return }
+    file.seekToEndOfFile()
+    file.write(data)
+    try? file.close()
+}
+
 /// A field of two of each preset, `races` times; per preset: wins, finishes, wrecks by cause.
 private final class Results: @unchecked Sendable {
     private let lock = NSLock()
@@ -14,7 +24,7 @@ private final class Results: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         races[i] = race
         done += 1
-        if done % 10 == 0 { print("PROGRESS \(done)/\(races.count)"); fflush(stdout) }
+        if done % 10 == 0 { simProgress("probe \(done)/\(races.count)") }
     }
     var all: [Race?] { lock.lock(); defer { lock.unlock() }; return races }
 }
