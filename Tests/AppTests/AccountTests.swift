@@ -150,7 +150,7 @@ struct FakeAuthenticator {
             #expect(try await phone.call(.GET, "api/me/stats", as: ProfileStats.self)
                 == ProfileStats(races: 2, wins: 1, averageFinish: 2, favouriteFaction: .red))
             let bbb = try #require(try await RaceRecord.find("BBBBBB", on: app.db))
-            #expect(bbb.host == ann && bbb.entrants?.contains(guest.uuidString) == false && bbb.entrants?.contains(ann.uuidString) == true)
+            #expect(bbb.host == ann && bbb.players?.contains(guest.uuidString) == false && bbb.players?.contains(ann.uuidString) == true)
             #expect(try await RaceResult.query(on: app.db).filter(\.$entrant == guest.uuidString).count() == 0)
         }
     }

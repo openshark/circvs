@@ -105,6 +105,11 @@ actor RaceStore {
         while draining || !pending.isEmpty || handing.withLockedValue({ $0 }) > 0 { await Task.yield() }
     }
 
+    func load(_ id: String) async throws -> Data? {
+        if let (_, data) = pending[id] { return data }
+        return try await SavedRace.find(id, on: db)?.state
+    }
+
     func load(_ kind: SavedRace.Kind) async throws -> [(String, Data)] {
         try await SavedRace.query(on: db).filter(\.$kind == kind).all().compactMap { row in row.id.map { ($0, row.state) } }
     }

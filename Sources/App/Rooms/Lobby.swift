@@ -14,12 +14,11 @@ final class RaceRecord: Model, @unchecked Sendable {
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     @OptionalField(key: "started_at") var startedAt: Date?
     @OptionalField(key: "ended_at") var endedAt: Date?
+    /// Each member's player ID, or "bot:<preset>", as in race_results.
     @OptionalField(key: "players") var players: [String]?
+    /// The winning chariot's owner, in the form of `players`.
     @OptionalField(key: "winner") var winner: String?
     @OptionalField(key: "last_turn") var lastTurn: Int?
-    /// Parallel to `players`: each member's player ID, or "bot:<preset>".
-    @OptionalField(key: "entrants") var entrants: [String]?
-    @OptionalField(key: "winner_entrant") var winnerEntrant: String?
     @OptionalField(key: "end_reason") var endReason: RaceEndReason?
 
     init() {}
@@ -100,17 +99,6 @@ struct AddRaceEndReason: AsyncMigration {
 
     func revert(on db: Database) async throws {
         try await db.schema(RaceRecord.schema).deleteField("end_reason").update()
-    }
-}
-
-struct AddRaceEntrants: AsyncMigration {
-    func prepare(on db: Database) async throws {
-        try await db.schema(RaceRecord.schema).field("entrants", .array(of: .string)).update()
-        try await db.schema(RaceRecord.schema).field("winner_entrant", .string).update()
-    }
-
-    func revert(on db: Database) async throws {
-        for field: FieldKey in ["entrants", "winner_entrant"] { try await db.schema(RaceRecord.schema).deleteField(field).update() }
     }
 }
 
@@ -202,9 +190,34 @@ struct RaceDirectory: Sendable {
 
     func recent(limit: Int = 10) async throws -> [PastRace] {
         let ended = [Room.Status.finished, .stopped].map(\.rawValue)
-        return try await RaceRecord.query(on: db).filter(\.$status ~~ ended).sort(\.$endedAt, .descending).limit(limit).all()
-            .map { PastRace(code: $0.id ?? "", players: $0.players ?? [], status: Room.Status(rawValue: $0.status) ?? .stopped,
-                            winner: $0.winner, turn: $0.lastTurn, ended: $0.endedAt) }
+        let rows = try await RaceRecord.query(on: db).filter(\.$status ~~ ended).sort(\.$endedAt, .descending).limit(limit).all()
+        let names = try await names(of: Set(rows.flatMap { $0.players ?? [] }))
+        let winners = try await winners(of: rows.compactMap { $0.winner == nil ? nil : $0.id })
+        return rows.map { row in
+            PastRace(code: row.id ?? "", players: (row.players ?? []).map { names[$0] ?? "?" },
+                     status: Room.Status(rawValue: row.status) ?? .stopped,
+                     winner: row.id.flatMap { winners[$0] } ?? row.winner.map { names[$0] ?? "?" }, turn: row.lastTurn, ended: row.endedAt)
+        }
+    }
+
+    /// Display names for entrant IDs: a player's current name, or the bot preset's.
+    func names(of entrants: Set<String>) async throws -> [String: String] {
+        var names: [String: String] = [:]
+        for entrant in entrants where entrant.hasPrefix("bot:") {
+            names[entrant] = BotKind(rawValue: String(entrant.dropFirst(4))).map { "\($0.name) bot" }
+        }
+        let ids = entrants.compactMap(UUID.init(uuidString:))
+        if !ids.isEmpty {
+            for player in try await Player.query(on: db).filter(\.$id ~~ ids).all() { names[player.id!.uuidString] = player.name }
+        }
+        return names
+    }
+
+    /// The winning chariot of each finished race, as "name (faction)".
+    func winners(of races: [String]) async throws -> [String: String] {
+        guard !races.isEmpty else { return [:] }
+        let rows = try await RaceResult.query(on: db).filter(\.$race ~~ races).filter(\.$place == 1).all()
+        return Dictionary(rows.map { ($0.race, "\($0.name) (\($0.faction))") }, uniquingKeysWith: { a, _ in a })
     }
 
     /// Stopped races, and races a server update ended, stay saved for inspection but are never reloaded.
@@ -240,10 +253,8 @@ struct RaceDirectory: Sendable {
         row.track = summary.track
         row.seats = summary.seats
         row.status = summary.status.rawValue
-        row.players = summary.players
-        row.entrants = summary.entrants
-        row.winner = summary.winner
-        row.winnerEntrant = summary.winnerEntrant
+        row.players = summary.entrants
+        row.winner = summary.winnerEntrant
         row.lastTurn = summary.turn
         if summary.status.started, row.startedAt == nil { row.startedAt = Date() }
         if summary.status.ended, row.endedAt == nil { row.endedAt = Date() }

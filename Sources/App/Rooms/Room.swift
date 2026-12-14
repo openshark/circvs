@@ -312,9 +312,9 @@ actor Room {
                                    name: m?.name ?? o.owner, faction: o.faction, place: o.place, fate: o.fate,
                                    halfLaps: o.halfLaps, state: o.state, margin: o.margin)
                 }
-                if let first = results?.first(where: { $0.place == 1 }) {
-                    winner = "\(first.name) (\(first.faction.rawValue))"
-                    winnerEntrant = first.entrant
+                if let first = race.outcomes.first(where: { $0.place == 1 }) {
+                    winner = "\(byID[first.owner]?.name ?? first.owner) (\(first.faction.rawValue))"
+                    winnerEntrant = byID[first.owner]?.entrant ?? first.owner
                 }
             }
         }
@@ -343,6 +343,8 @@ actor Room {
     func stopListening(_ id: UUID) {
         listeners[id] = nil
     }
+
+    var watched: Bool { !listeners.isEmpty }
 
     private func changed() {
         if case .racing(let race) = phase { book?.follow(race) }
@@ -990,10 +992,34 @@ actor RoomRegistry {
                 try await directory?.endByUpdate(race: code)
                 continue
             }
+            if await room.status == .finished { continue }
             await room.resumeTimer()
             await track(room, host: host)
         }
         return rooms.count
+    }
+
+    /// A finished race nobody has watched for this long leaves memory; `room(_:)` loads it again for its summary and replay.
+    static let finishedKeep: TimeInterval = 15 * 60
+
+    func prune(now: Date = Date()) async {
+        guard store != nil else { return }
+        for (code, room) in rooms where await room.status == .finished {
+            guard await !room.watched, await now.timeIntervalSince(room.updated) >= Self.finishedKeep else { continue }
+            rooms[code] = nil
+            hosts[code] = nil
+            recorded[code] = nil
+            writes[code] = nil
+        }
+    }
+
+    private func reload(_ code: String) async throws -> Room? {
+        guard let store, let data = try await store.load(code),
+              let saved = try? SnapshotFormat.decode(Room.Snapshot.self, from: data),
+              let room = try? Room(saved, store: store), await room.status == .finished else { return nil }
+        if let loaded = rooms[code] { return loaded }
+        await track(room, host: saved.host)
+        return room
     }
 
     private func track(_ room: Room, host: PlayerID) async {
@@ -1032,6 +1058,7 @@ actor RoomRegistry {
     }
 
     func create(track: Track, host: Member, seats: Int, rules: RaceRules = RaceRules()) async throws -> Room {
+        await prune()
         var code: String
         repeat {
             code = String((0..<6).map { _ in Self.alphabet.randomElement()! })
@@ -1075,6 +1102,7 @@ actor RoomRegistry {
 
     func room(_ code: String) async throws -> Room {
         if let room = rooms[code.uppercased()] { return room }
+        if let room = try await reload(code.uppercased()) { return room }
         if try await directory?.endedByUpdate(race: code.uppercased()) == true {
             throw Abort(.gone, reason: "Race \(code.uppercased()) was ended by a server update")
         }
@@ -1155,6 +1183,7 @@ actor RoomRegistry {
     }
 
     func lobby(for player: PlayerID) async throws -> LobbyView {
+        await prune()
         var all: [RaceSummary] = []
         for room in rooms.values { all.append(await room.summary) }
         all.sort { $0.created > $1.created }

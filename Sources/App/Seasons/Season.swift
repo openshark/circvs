@@ -213,6 +213,7 @@ enum Seasons {
         let races = try await SeasonRace.query(on: db).filter(\.$season == seasonID).sort(\.$number).all()
         let records = try await RaceRecord.query(on: db).filter(\.$id ~~ races.map(\.race)).all()
         let byCode = Dictionary(records.compactMap { r in r.id.map { ($0, r) } }, uniquingKeysWith: { a, _ in a })
+        let winners = try await RaceDirectory(db: db).winners(of: records.filter { $0.status == Room.Status.finished.rawValue }.compactMap(\.id))
         let schedule = races.map { race -> SeasonView.Race in
             let record = byCode[race.race]
             let status: SeasonView.Race.Status = switch record.flatMap({ Room.Status(rawValue: $0.status) }) {
@@ -220,7 +221,7 @@ enum Seasons {
             case .open, .setup, .racing: .live
             default: .void
             }
-            return .init(number: race.number, code: race.race, status: status, winner: status == .finished ? record?.winner : nil)
+            return .init(number: race.number, code: race.race, status: status, winner: status == .finished ? winners[race.race] : nil)
         }
         let counted = schedule.filter { $0.status == .finished }.map(\.code)
         let results = counted.isEmpty ? [] : try await RaceResult.query(on: db).filter(\.$race ~~ counted).all()
