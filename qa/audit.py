@@ -416,7 +416,8 @@ class Audit(AdvancedMixin, OptionalMixin):
                         "%s forced to %s/%s, want %s/%s" % (c.f, b["team"], b["car"], tgt, ncar))
                 if self.place(c, b["team"], b["car"], forced=True):
                     return
-                if swerve and swerve_side == "inside" and c.status == "racing":
+                # Any forced move inward in a corner is checked, as 9.4.3 does for a swerve.
+                if swerve_side == "inside" and c.status == "racing":
                     in_phase = self.phase and self.phase["f"] == c.f
                     speed = self.speed_used_for_strain(c)
                     trig = self.strain_trigger(c, [c.team, c.car], speed, self.phase["checked"] if in_phase else 99)
@@ -518,6 +519,8 @@ class Audit(AdvancedMixin, OptionalMixin):
             now = p["cap"] if p["cap"] is not None else self.avail()
             # 9.5.1 cuts the written Turn Speed to team speed plus CDM (7.3.5.2); strain MFs ride on top, lash MFs are lost.
             if p["base"] > c.max_turn_speed():
+                if p["prelude"]:
+                    p.setdefault("base_uninjured", p["base"])
                 p["base"] = c.max_turn_speed()
                 p["cap"] = max(p["used"], min(now, p["base"] + p["strain"]))
                 self.ok("9.5.1", True)
@@ -560,7 +563,7 @@ class Audit(AdvancedMixin, OptionalMixin):
         self.moved_this_turn = []
         # Orders were written before the draw's weather check.
         pre = getattr(self, "orders_max_pre", {})
-        self.orders_max = {f: max(c.max_turn_speed(), pre.get(f, 0)) for f, c in self.c.items()}
+        self.orders_max = {f: c.max_turn_speed() + max(c.weather_loss - pre.get(f, c.weather_loss), 0) for f, c in self.c.items()}
         self.orders_max_pre = {}
 
     def start_phase(self, d):
@@ -609,7 +612,8 @@ class Audit(AdvancedMixin, OptionalMixin):
             return
         p["prelude"] = False
         c = self.c[p["f"]]
-        total = self.avail()
+        # Injuries taken later in a phase with no move yet don't undo its 7.4.1 check.
+        total = p.get("base_uninjured", p["base"]) + p["strain"] + p["forced"] + p["optional"]
         want = [w for w in ("left", "right") if p["start_wheels"][w] > 0] if total >= 14 else []
         got = p.get("wheel_checks", [])
         if self.adv and got != want and total >= 14:
@@ -847,6 +851,8 @@ class Audit(AdvancedMixin, OptionalMixin):
             return
         p.setdefault("path", []).append(c.team)
         c.team, c.car = b["team"], b["car"]
+        # A wreck run onto again this phase is jumped again on leaving it.
+        p.get("jumped", set()).discard(c.team)
         if self.adv:
             self.check_ran_into(c)
         msg = self.occupancy_ok()
@@ -944,7 +950,8 @@ class Audit(AdvancedMixin, OptionalMixin):
         self.ok("9.3.2", len(fa) == 2 and len(fd) == 2 and b["attackerTotal"] == sum(fa) + acdm and b["defenderTotal"] == sum(fd) + dcdm
                 and b["succeeded"] == (b["defenderTotal"] >= b["attackerTotal"]),
                 "contest %s with dice %s/%s cdm %d/%d" % (b, fa, fd, acdm, dcdm))
-        cutting = dfn.cut_free_turn == self.turn or dfn.dead_horse()
+        # Ruling 15.2.5: a runaway may evade even in the turn its driver cut a horse free.
+        cutting = dfn.status != "runaway" and (dfn.cut_free_turn == self.turn or dfn.dead_horse())
         if d == "brake":
             self.ok("15.2.5", dfn.status != "runaway" or not b["succeeded"], "runaway %s braked" % dfn.f)
             behind = self.t.sq[dfn.car].get("previous")

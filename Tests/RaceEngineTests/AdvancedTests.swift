@@ -131,6 +131,15 @@ private func movingPast(_ wrecks: [SquareID], speed: Int, ruleset: Ruleset = .ad
         #expect(landed.lane == 8)
     }
 
+    @Test func sharedWrecksAreJumpedAtTheWorstModifier() throws {
+        var race = try movingPast([], speed: 4)
+        race.wrecks = [Wreck(faction: .black, square: sq(4, 12), jumpModifier: -1, carcass: true),
+                       Wreck(faction: .blue, square: sq(4, 12), jumpModifier: 3)]
+        var dice = ScriptedDice([3, 2, 2, 2])
+        try race.commit([.forward, .forward, .forward], dice: &dice)
+        #expect(race.events.contains(.wreckJump(.red, enduranceRoll: 3, enduranceLost: 3, roll: 6, total: 9, result: .jostle)))
+    }
+
     @Test func clearingAWreckRollsTheJump() throws {
         var race = try movingPast([sq(4, 12)], speed: 4)
         // Endurance die 3 paid in full; 3 dice of 6 against CDM 0: no effect.
@@ -375,6 +384,21 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         #expect(race.footDrivers.map(\.faction) == [.blue])
     }
 
+    @Test func aRunawayFelledByASpearmansRamStopsBeforeHisSlipEndsHisMove() throws {
+        var race = try alongside()
+        let r = race.chariots.firstIndex { $0.faction == .red }!
+        race.chariots[r].stats.driver.arms = Arms(spear: true)
+        try race.attack(.blue, kind: .ram, target: .team)
+        let b = race.chariots.firstIndex { $0.faction == .blue }!
+        for h in race.chariots[b].stats.team.horses.indices { race.chariots[b].stats.team.horses[h].damage = race.chariots[b].stats.team.horses[h].speed - 1 }
+        // Horse injury 6+6 kills; the spear slips (6+6) and kills its carrier (6+6).
+        var dice = ScriptedDice([6, 6, 6, 6, 6, 6] + Array(repeating: 3, count: 20))
+        try race.defend(.hold, dice: &dice)
+        let down = race.events.firstIndex(of: .teamDown(.blue))
+        let slain = race.events.firstIndex(of: .flipped(.red, .slain))
+        #expect(down != nil && slain != nil && down! < slain!)
+    }
+
     @Test func aTeamOnTheDraggedDriversSquareRamsHim() throws {
         var race = try movingPast([], speed: 4, others: [chariot(.blue, lane: 4, at: 14)])
         let b = race.chariots.firstIndex { $0.faction == .blue }!
@@ -563,6 +587,22 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         var dice = ScriptedDice([2, 1])
         r.startTurnIfReady(dice: &dice)
         #expect(r.weather == Weather(raining: false, mud: false, unsettled: true, lapChecked: 1))
+    }
+
+    @Test func aRunawayRunningOnStartsNoNewLap() throws {
+        var red = chariot(.red, lane: 4, at: 10)
+        red.cornersEntered = 4
+        var blue = chariot(.blue, lane: 6, at: 10)
+        blue.cornersEntered = 6
+        blue.status = .runaway
+        var r = Race(track: oval, chariots: [red, blue], turn: 9)
+        r.ruleset = .advanced
+        r.optionals = [.weather]
+        r.weather = Weather(raining: false, mud: false, unsettled: true, lapChecked: 3)
+        try r.submitTurnSpeed(5, for: .red, by: "p")
+        var dice = ScriptedDice([1, 1])
+        r.startTurnIfReady(dice: &dice)
+        #expect(!r.events.contains { if case .weather = $0 { true } else { false } })
     }
 
     @Test func wetLaneChangesMaySkid() throws {

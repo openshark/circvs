@@ -78,7 +78,7 @@ class AdvancedMixin:
         want = self.shifts(self.forward(start, fwd), lanes)
         self.ok("12.2", len(fa) == 2 and b["roll"] == roll and b["square"] in want,
                 "%s wreck roll %s dice %s landed %s, want %s from %s" % (f, b["roll"], fa, b["square"], want, start))
-        self.wrecks[b["square"]] = self.wrecks.get(b["square"], 0)
+        self.wrecks[b["square"]] = max(self.wrecks.get(b["square"], 0), 0)
         if b.get("on"):
             self.landing_on[f] = b["on"]
 
@@ -125,8 +125,8 @@ class AdvancedMixin:
         path = p.get("path", []) if p and p["f"] == c.f else []
         jumped = p.setdefault("jumped", set()) if p and p["f"] == c.f else set()
         # The last wreck the team left this phase, even sideways, not yet jumped.
-        # 27.3: a carcass never trips the chariot that cut it loose (ruling).
-        jumped |= {s for s, f in self.carcass_of.items() if f == c.f}
+        # Ruling 27.3: the cutting chariot doesn't jump its carcass as it drives off; a later lap does.
+        jumped |= {s for s, (f, t) in self.carcass_of.items() if f == c.f and t == self.turn}
         hit = next((s for s in reversed(path) if s in self.wrecks and s not in jumped), None)
         hit = hit or next((s for s in (c.team, c.car) if s in self.wrecks), None)
         jumped.add(hit)
@@ -226,7 +226,7 @@ class AdvancedMixin:
         """15.2.5 ruling: a runaway with a dead horse stays as a wreck, jumped at +3."""
         c = self.c[b["_0"]]
         self.ok("15.2.5", c.status == "runaway" and c.dead_horse(), "%s team down %s" % (c.f, c.horses))
-        self.wrecks[c.team] = 3
+        self.wrecks[c.team] = max(self.wrecks.get(c.team, 3), 3)
         c.status = "flipped"
         c.dragged = False
 
@@ -325,7 +325,12 @@ class AdvancedMixin:
                 c.dm -= 1
                 c.cdm -= 1
             elif r == "deepWound":
-                self.expect("wounded", c.f, "13.1", lambda x: self.take_hit(c, x, "13.1"))
+                def deep(x, c=c):
+                    self.take_hit(c, x, "13.1")
+                    if c.hits_taken >= c.hits:
+                        self.expect("flipped", c.f, "13.1", lambda e: e["_1"] == "driverDown")
+                    return True
+                self.expect("wounded", c.f, "13.1", deep)
             elif r == "pulledOut":
                 if att:
                     att.whip = False

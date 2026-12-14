@@ -51,6 +51,12 @@ public enum RunningOverWrecksChart {
 }
 
 extension Race {
+    /// Ruling: wrecks sharing a square are jumped at the worst modifier among them.
+    func jumpModifier(at id: SquareID) -> Int {
+        let cell = track.cell(id)
+        return wrecks.filter { track.cell($0.square) == cell }.map { $0.jumpModifier ?? 0 }.max() ?? 0
+    }
+
     func wreck(at id: SquareID) -> Wreck? {
         let cell = track.cell(id)
         return wrecks.first { track.cell($0.square) == cell }
@@ -140,7 +146,7 @@ extension Race {
         guard var phase = currentPhase, let square = phase.pendingJump else { return .none }
         phase.pendingJump = nil
         stage = .moving(phase)
-        let result = runOverWreck(index(of: phase.faction), extra: wreck(at: square)?.jumpModifier ?? 0, dice: &dice)
+        let result = runOverWreck(index(of: phase.faction), extra: jumpModifier(at: square), dice: &dice)
         if currentPhase?.faction == phase.faction { finishIfDone() }
         return result
     }
