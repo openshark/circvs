@@ -212,6 +212,18 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         #expect(race.outcomes[6].halfLaps == 3 && race.outcomes[6].place == nil)
     }
 
+    @Test func placersCarryTheGapToTheNextChariotBehind() throws {
+        var race = try botRace(Tracks.oval, kinds: BotKind.presets + BotKind.presets, seed: 1)
+        for (i, left) in [(0, 14), (1, 7), (2, 1)] {
+            race.chariots[i].status = .finished
+            race.chariots[i].finishRemaining = left
+        }
+        for i in 3..<race.chariots.count { race.chariots[i].status = .flipped }
+        #expect(race.outcomes.prefix(4).map(\.margin) == [7, 6, nil, nil])
+        race.chariots[3].status = .racing
+        #expect(race.outcomes[2].margin == 2)
+    }
+
     @Test func attacksAreCountedForBothSides() throws {
         var race = try botRace(Tracks.oval, kinds: BotKind.presets + BotKind.presets, seed: 1)
         let f = race.chariots.map(\.faction)

@@ -91,7 +91,7 @@ import VaporTesting
 
             let home = try #require(try await ann.call(.GET, "api/stable", as: StableView.self)?.entries.first { $0.id == entry.id })
             #expect(home.races == 1 && home.driverKilled && home.carLost)
-            #expect(home.chariot.faction == entry.chariot.faction && home.chariot.team.horses[0].damage == 2 && home.chariot.car.leftWheelDamage == 3)
+            #expect(home.chariot.faction == entry.chariot.faction && home.chariot.team.horses[0].damage == 1 && home.chariot.car.leftWheelDamage == 3)
             #expect(home.chariot.carriedOver.team.endurance == home.chariot.team.startingEndurance)
             let row = try #require(try await RaceResult.query(on: app.db).filter(\.$race == room.code).filter(\.$entrant == "stable:\(entry.id.uuidString)").first())
             #expect(row.player?.uuidString == room.host && row.fate == .driverKilled)
@@ -109,18 +109,75 @@ import VaporTesting
             let entry = stable.entries[0]
             var chariot = entry.chariot
             chariot.car.rightWheelDamage = 4
-            chariot.driver.hitsTaken = 1
-            chariot.team.horses[2].damage = 1
+            chariot.driver.hitsTaken = 2
+            chariot.team.horses[2].damage = 2
             let placing = Placing(entrant: "stable:\(entry.id.uuidString)", player: ann.id!.uuidString, name: "Ann", faction: .red,
-                                  place: 2, fate: .finished, halfLaps: 6, state: .init(chariot: chariot, attacksMade: 0, attacksReceived: 0))
+                                  place: 2, fate: .finished, halfLaps: 6, state: .init(chariot: chariot, attacksMade: 0, attacksReceived: 0), margin: 7)
             try await Stables.writeBack([placing], on: app.db)
             let home = try #require(try await Stables.view(of: ann.id!, on: app.db)?.entries.first { $0.id == entry.id })
-            #expect(home.chariot.car.rightWheelDamage == 0 && !home.carLost && home.injury == 2 && home.chariot.faction == entry.chariot.faction)
+            // 22.2: one point back on each after the race.
+            #expect(home.chariot.car.rightWheelDamage == 0 && !home.carLost && home.injury == 2 && home.recovery == 1)
+            #expect(home.chariot.faction == entry.chariot.faction && home.driverExperience == 10 && home.teamExperience == 10)
             await #expect(throws: Abort.self) { try await Stables.pick([entry.id], of: ann.id!, season: nil, on: app.db) }
             #expect(try await Stables.pick([stable.entries[1].id], of: ann.id!, season: nil, on: app.db).map(\.id) == [stable.entries[1].id])
             #expect(try await Stables.fittest(2, of: ann.id!, season: nil, on: app.db).allSatisfy { $0.id != entry.id })
             let all = stable.entries.map(\.id)
             #expect(try await Stables.pick(all, of: ann.id!, season: nil, on: app.db).count == all.count)
+        }
+    }
+
+    @Test func experienceIsSpentOnTheChariotThatEarnedIt() async throws {
+        try await withApp { app in
+            let ann = Client(app)
+            let stable = try #require(try await ann.call(.POST, "api/stable", CreateStableRequest(), as: StableView.self))
+            let entry = stable.entries[0], path = "api/stable/entries/\(entry.id)"
+            try await ann.call(.POST, "\(path)/train", TrainRequest(target: .driver), as: StableView.self, status: .conflict)
+            let row = try #require(try await StableEntry.find(entry.id, on: app.db))
+            row.driverExperience = 30
+            row.teamExperience = 20
+            try await row.update(on: app.db)
+
+            let trained = try #require(try await ann.call(.POST, "\(path)/train", TrainRequest(target: .driver), as: StableView.self))
+            let t = try #require(trained.entries.first { $0.id == entry.id })
+            #expect(t.chariot.driver.modifier == entry.chariot.driver.modifier + 1 && t.driverExperience == 5 && t.chariot.driver.hits == entry.chariot.driver.hits)
+            let horse = try #require(try await ann.call(.POST, "\(path)/train", TrainRequest(target: .horse, horse: 1), as: StableView.self))
+            #expect(horse.entries.first { $0.id == entry.id }?.chariot.team.horses[1].speed == entry.chariot.team.horses[1].speed + 1)
+            let endurance = try #require(try await ann.call(.POST, "\(path)/train", TrainRequest(target: .endurance), as: StableView.self))
+            let e = try #require(endurance.entries.first { $0.id == entry.id })
+            #expect((2...12).contains(e.chariot.team.startingEndurance - entry.chariot.team.startingEndurance) && e.teamExperience == 0)
+        }
+    }
+
+    @Test func replacementsAreBoughtFromThePurseOnlyForWhatWasLost() async throws {
+        try await withApp { app in
+            let ann = Client(app)
+            let stable = try #require(try await ann.call(.POST, "api/stable", CreateStableRequest(), as: StableView.self))
+            let entry = stable.entries[0], path = "api/stable/entries/\(entry.id)"
+            try await ann.call(.POST, "\(path)/buy", BuyRequest(item: .car), as: StableView.self, status: .conflict)
+            try await ann.call(.POST, "\(path)/buy", BuyRequest(item: .driver), as: StableView.self, status: .conflict)
+
+            let row = try #require(try await StableEntry.find(entry.id, on: app.db))
+            row.carLost = true
+            row.driverKilled = true
+            row.driverExperience = 9
+            row.chariot.team.horses[3].damage = row.chariot.team.horses[3].speed
+            try await row.update(on: app.db)
+
+            let car = try #require(try await ann.call(.POST, "\(path)/buy", BuyRequest(item: .car), as: StableView.self))
+            #expect(car.coins == 9_500 && car.entries.first { $0.id == entry.id }?.carLost == false)
+            let driver = try #require(try await ann.call(.POST, "\(path)/buy", BuyRequest(item: .driver, modifier: 2), as: StableView.self))
+            let d = try #require(driver.entries.first { $0.id == entry.id })
+            #expect(driver.coins == 5_500 && !d.driverKilled && d.chariot.driver.modifier == 2 && d.driverExperience == 0)
+            #expect(d.chariot.team.startingEndurance < entry.chariot.team.startingEndurance)
+            try await ann.call(.POST, "\(path)/buy", BuyRequest(item: .horse, horse: 3, spend: 750), as: StableView.self, status: .badRequest)
+            let horse = try #require(try await ann.call(.POST, "\(path)/buy", BuyRequest(item: .horse, horse: 3, spend: 4_000), as: StableView.self))
+            let h = try #require(horse.entries.first { $0.id == entry.id })
+            #expect(horse.coins == 1_500 && !h.chariot.team.hasDeadHorse && h.chariot.team.horses[3].speed >= 5)
+            // 21.3: never overdrawn.
+            row.chariot = h.chariot
+            row.chariot.team.horses[0].damage = row.chariot.team.horses[0].speed
+            try await row.update(on: app.db)
+            try await ann.call(.POST, "\(path)/buy", BuyRequest(item: .horse, horse: 0, spend: 2_000), as: StableView.self, status: .conflict)
         }
     }
 

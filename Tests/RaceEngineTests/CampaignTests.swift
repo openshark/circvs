@@ -1,0 +1,53 @@
+import Testing
+@testable import RaceEngine
+
+@Suite struct CampaignTests {
+    private func chariot(_ speeds: [Int] = [5, 4, 4, 5]) -> Chariot {
+        Chariot(faction: .red, driver: Driver(modifier: 1, hits: 7), car: Car(type: .normal), team: Team(speeds: speeds, endurance: 20))
+    }
+
+    @Test(arguments: [(1, 12, 22), (1, 6, 17), (1, 5, 14), (2, nil, 13), (3, 6, 5), (4, 11, 3), (5, 20, 0)] as [(Int, Int?, Int)])
+    func experiencePointChart(place: Int, margin: Int?, points: Int) {
+        #expect(Experience.points(place: place, margin: margin) == points)
+    }
+
+    @Test func onePointRecoversPerRaceAndDeadHorsesStayDead() {
+        var c = chariot()
+        c.driver.hitsTaken = 2
+        c.driver.armWound = true
+        c.team.horses[0].damage = 1
+        c.team.horses[1].damage = 4
+        #expect(c.racesToRecover == 2)
+        let once = c.recovered
+        #expect(once.driver.hitsTaken == 1 && once.driver.armWound && once.team.horses[0].damage == 0 && once.team.horses[1].damage == 4)
+        let twice = once.recovered
+        #expect(twice.driver.hitsTaken == 0 && !twice.driver.armWound && twice.racesToRecover == 0)
+    }
+
+    @Test func horseTrainingStopsAtEightUntilAllAreSixAndAtTen() throws {
+        var c = chariot([8, 5, 6, 6])
+        #expect(throws: Experience.Failure.othersBelowSix) { try c.trainHorse(0) }
+        try c.trainHorse(1)
+        try c.trainHorse(0)
+        try c.trainHorse(0)
+        #expect(throws: Experience.Failure.horseAtTen) { try c.trainHorse(0) }
+        #expect(c.team.horses.map(\.speed) == [10, 6, 6, 6])
+    }
+
+    @Test func newHorseSpeedChart() {
+        #expect(Purchase.horseSpeed(roll: 2, spend: 500) == 3)
+        #expect(Purchase.horseSpeed(roll: 7, spend: 4_000) == 5)
+        #expect(Purchase.horseSpeed(roll: 12, spend: 2_500) == 8)
+        #expect(Purchase.horseSpeed(roll: 10, spend: 3_500) == 7)
+        #expect(Purchase.horseSpeed(roll: 7, spend: 750) == nil)
+    }
+
+    @Test func aReplacementHorseCostsEnduranceAndNeedsADeadOne() throws {
+        var c = chariot()
+        var dice = SeededDice(seed: 3)
+        #expect(throws: Purchase.Failure.notNeeded) { try c.replaceHorse(2, spend: 1_000, dice: &dice) }
+        c.team.horses[2].damage = 4
+        try c.replaceHorse(2, spend: 1_000, dice: &dice)
+        #expect(!c.team.hasDeadHorse && c.team.startingEndurance < 20 && c.team.endurance == c.team.startingEndurance)
+    }
+}

@@ -32,6 +32,8 @@ public struct ChariotOutcome: Codable, Sendable, Hashable {
     /// Half laps begun, out of `LapMarkers.total` (10.1); a finisher has run them all.
     public var halfLaps: Int
     public var state: State
+    /// Squares to the next chariot behind, for the 23.1 bonuses; nil for a placer with no chariot left behind.
+    public var margin: Int? = nil
 }
 
 extension Race {
@@ -53,6 +55,8 @@ extension Race {
             default: break
             }
         }
+        let line = standings.map { f in chariots.first { $0.faction == f }?.finishRemaining ?? 0 }
+        let stillRunning = chariots.contains { [.racing, .runaway].contains($0.status) }
         return chariots.map { c in
             let f = c.faction
             let fate: ChariotOutcome.Fate =
@@ -62,9 +66,15 @@ extension Race {
                 else if c.status == .flipped { .flipped }
                 else if c.status == .runaway || gone.contains(f) { .wrecked }
                 else { .running }
-            return ChariotOutcome(faction: f, owner: c.owner, place: standings.firstIndex(of: f).map { $0 + 1 }, fate: fate,
+            let place = standings.firstIndex(of: f)
+            // Not in the book: a chariot still short of the line is at least one square behind the last finisher.
+            let margin: Int? = place.flatMap { p in
+                p + 1 < line.count ? line[p] - line[p + 1] : stillRunning ? line[p] + 1 : nil
+            }
+            return ChariotOutcome(faction: f, owner: c.owner, place: place.map { $0 + 1 }, fate: fate,
                                   halfLaps: c.status == .finished ? LapMarkers.total : c.cornersEntered,
-                                  state: .init(chariot: c.stats, attacksMade: made[f, default: 0], attacksReceived: received[f, default: 0]))
+                                  state: .init(chariot: c.stats, attacksMade: made[f, default: 0], attacksReceived: received[f, default: 0]),
+                                  margin: margin)
         }
     }
 }

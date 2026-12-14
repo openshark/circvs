@@ -141,6 +141,7 @@ struct Placing: Content, Equatable {
     var fate: ChariotOutcome.Fate
     var halfLaps: Int
     var state: ChariotOutcome.State
+    var margin: Int?
 }
 
 struct PastRace: Content {

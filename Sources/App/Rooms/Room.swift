@@ -293,7 +293,7 @@ actor Room {
                     let m = byID[o.owner]
                     return Placing(entrant: stableFactions[o.faction].map { "stable:\($0.uuidString)" } ?? m?.entrant ?? o.owner, player: UUID(uuidString: o.owner) == nil ? nil : o.owner,
                                    name: m?.name ?? o.owner, faction: o.faction, place: o.place, fate: o.fate,
-                                   halfLaps: o.halfLaps, state: o.state)
+                                   halfLaps: o.halfLaps, state: o.state, margin: o.margin)
                 }
                 if let first = results?.first(where: { $0.place == 1 }) {
                     winner = "\(first.name) (\(first.faction.rawValue))"
