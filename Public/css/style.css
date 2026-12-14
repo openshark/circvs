@@ -730,7 +730,7 @@ main.rules .toc a:hover { color: var(--label); }
 main.rules h2 { color: var(--label); font-size: 1.1rem; margin: 1.6rem 0 0.4rem; scroll-margin-top: 1rem; }
 main.rules h2:first-child { margin-top: 0; }
 main.rules li { margin-bottom: 0.3rem; }
-main.rules .links a { color: var(--label); }
+main.rules article a { color: var(--label); }
 @media (max-width: 700px) {
   body.rules-page { display: block; height: auto; overflow: auto; }
   main.rules { grid-template-columns: 1fr; display: grid; }

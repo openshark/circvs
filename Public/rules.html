@@ -19,6 +19,7 @@
       <a href="#turn">A turn</a>
       <a href="#moving">Moving</a>
       <a href="#controls">Controls and undo</a>
+      <a href="#move-examples">Mouse and key examples</a>
       <a href="#corners">Corners and endurance</a>
       <a href="#corner-lanes">Inside and outside in corners</a>
       <a href="#combat">Combat</a>
@@ -62,13 +63,14 @@
 
       <h2 id="controls">Controls and undo</h2>
       <p>When your chariot is drawn, the board highlights every square it can reach with its next step. You build the move one step at a time, see the cost and any corner risk in the Move panel, and nothing happens on the track until you send it.</p>
+      <p>Moves can be entered with the mouse, with the arrow keys, or both in the same move: a click and a key press add to the same plan. The arrows are read from the driver's seat, not the screen. <kbd>↑</kbd> is always one square forward, <kbd>←</kbd> one lane inside (towards Lane 1 and the spina) and <kbd>→</kbd> one lane outside, whichever way the chariot is facing on the board.</p>
       <table class="keys">
         <thead><tr><th>To</th><th>Mouse</th><th>Keyboard</th><th>Touch</th></tr></thead>
         <tbody>
           <tr><td>Step forward</td><td rowspan="3">Click a highlighted square</td><td><kbd>↑</kbd></td><td rowspan="3">Tap a highlighted square (a near miss picks the closest one)</td></tr>
           <tr><td>Change lane inside</td><td><kbd>←</kbd></td></tr>
           <tr><td>Change lane outside</td><td><kbd>→</kbd></td></tr>
-          <tr><td>Plot several steps</td><td>Click a square further ahead: the cheapest route there in MF is filled in</td><td>Repeat the arrows</td><td>Tap a square further ahead</td></tr>
+          <tr><td>Plot several steps</td><td>Click a square further ahead: the cheapest route there in MF is filled in</td><td>Repeat the arrows, in the order you choose</td><td>Tap a square further ahead</td></tr>
           <tr><td>Take back a step</td><td>Click your team, or Undo</td><td><kbd>Backspace</kbd></td><td>Tap your team, or Undo</td></tr>
           <tr><td>Send the move</td><td>Move so far, or End move</td><td><kbd>Enter</kbd></td><td>Tap Move so far or End move, then tap it again to confirm</td></tr>
           <tr><td>Brake, sideslip, attack</td><td colspan="3">Buttons in the Move panel, shown only when they are possible</td></tr>
@@ -78,7 +80,27 @@
           <tr><td>Close Charts or Race info</td><td>Close</td><td><kbd>Esc</kbd></td><td>Close</td></tr>
         </tbody>
       </table>
-      <p>The route filled in by a click ahead uses only forward steps and lane changes. Check the steps listed in the Move panel before you send it: the cheapest route may take a corner in a lane with a lower safe speed than you meant.</p>
+      <p>The route filled in by a click ahead uses only forward steps and lane changes. Check the steps listed in the Move panel before you send it: the cheapest route may take a corner in a lane with a lower safe speed than you meant. The arrow keys put each lane change exactly where you want it.</p>
+      <h3 id="move-examples">Examples</h3>
+      <p><b>On the straight.</b> You are in Lane 4 with a Turn Speed of 6 and want to be in Lane 3 for the coming corner. A lane change inside costs 2 MF and also carries you one square forward, so 6 MF takes you five squares up the track and one lane in.</p>
+      <ul>
+        <li><b>Mouse</b>: click the Lane 3 square five squares ahead. The cheapest route there is filled in: one change inside and four steps forward, 6 MF. The Move panel lists the steps; press End move.</li>
+        <li><b>Keys</b>: <kbd>↑</kbd> <kbd>↑</kbd> <kbd>↑</kbd> <kbd>↑</kbd> <kbd>←</kbd>, then <kbd>Enter</kbd>. Same cost, same square, but you chose to hold Lane 4 until the last step, perhaps to stay clear of a chariot beside you.</li>
+        <li>A wrong key is no harm: <kbd>Backspace</kbd> takes back the last step, as does clicking your team.</li>
+      </ul>
+      <p><b>A single step in a corner</b> (the figure under <a href="#corner-lanes">Inside and outside in corners</a>). Your chariot is in Lane 3 in the middle of a corner.</p>
+      <ul>
+        <li><kbd>↑</kbd> or a click on F: one step forward, 1 MF.</li>
+        <li><kbd>←</kbd> or a click on the square marked "in": into Lane 2, landing a little behind F, 2 MF.</li>
+        <li><kbd>→</kbd> or a click on the square marked "out": into Lane 4, landing a little ahead of F, 1 MF.</li>
+      </ul>
+      <p><b>Through a corner.</b> You reach the corner in Lane 3 (safe speed 12) with a Turn Speed of 11 and click a Lane 2 square deep in the bend. The cheapest route drops inside early. Lane 2's safe speed is 9, so the corner squares are marked as strain risks and the Move panel shows 2 strain points.</p>
+      <ul>
+        <li>Press <kbd>Backspace</kbd> until the route is back at the corner entry, or click your team.</li>
+        <li>Then press <kbd>↑</kbd> once per square to stay in Lane 3: 11 is under 12, so there is no strain. If you still want Lane 2, press <kbd>←</kbd> after the last corner square, where its safe speed no longer applies.</li>
+        <li>With the mouse, click one Lane 3 square at a time. A click further ahead may still find a cheaper route that cuts inside, because inner lanes take the bend in fewer squares.</li>
+      </ul>
+      <p><b>By the book</b>, each click or arrow is one step, sent at once and final, and a click further ahead does nothing (11.2, 11.4).</p>
       <h3>Undo</h3>
       <ul>
         <li><b>Plotted steps can always be taken back.</b> Until you press Move so far, End move or <kbd>Enter</kbd>, the steps are only a plan. Corner risks shown while plotting are forecasts, and no dice are rolled.</li>
