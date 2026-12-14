@@ -218,8 +218,8 @@ private func absorb(_ guest: Player, into account: Player, on req: Request, dire
         try await RaceRecord.query(on: db).filter(\.$host == from).set(\.$host, to: to).update()
         try await RaceResult.query(on: db).filter(\.$player == from).set(\.$player, to: to).set(\.$entrant, to: to.uuidString).update()
         for race in try await RaceRecord.query(on: db).filter(\.$id ~~ raceIDs).all() {
-            race.entrants = race.entrants?.map { $0 == from.uuidString ? to.uuidString : $0 }
-            if race.winnerEntrant == from.uuidString { race.winnerEntrant = to.uuidString }
+            race.players = race.players?.map { $0 == from.uuidString ? to.uuidString : $0 }
+            if race.winner == from.uuidString { race.winner = to.uuidString }
             try await race.update(on: db)
         }
         try await guest.delete(on: db)

@@ -6,6 +6,47 @@ import Testing
 import VaporTesting
 
 @Suite struct ResultTests {
+    /// Finished races leave memory once idle, and come back from the store for their summary and replay.
+    @Test func finishedRacesArePrunedAndReloadOnDemand() async throws {
+        let app = try await Application.make(.testing)
+        do {
+            try await configure(app)
+            let store = RaceStore(db: app.db), directory = RaceDirectory(db: app.db)
+            let ann = Player(name: "Ann")
+            try await ann.create(on: app.db)
+            let id = ann.id!.uuidString
+            let room = try await RoomRegistry(store: store, directory: directory)
+                .create(track: Tracks.oval, host: Member(id: id, name: "Ann"), seats: 2, rules: RaceRules(teams: .oneEach))
+            try await room.addBot(.steady, by: id)
+            try await room.start(by: id)
+            let prep = Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1)
+            for e in try #require(await room.view(for: id, since: nil).setup).entrants where e.owner == id {
+                try await room.prepare(prep, for: e.faction, by: e.owner)
+            }
+            await store.flush()
+            let code = await room.code
+            var saved = try JSONDecoder().decode(Room.Snapshot.self, from: try #require(try await store.load(code)))
+            guard case .racing(var race) = saved.phase else { Issue.record("not racing"); return }
+            let bots = Dictionary(uniqueKeysWithValues: race.chariots.map { ($0.faction, BotKind.steady.driver) })
+            try race.play(bots: bots, dice: &saved.dice, limit: 20_000)
+            saved.phase = .racing(race)
+            try await SavedRace.query(on: app.db).filter(\.$id == code).set(\.$state, to: JSONEncoder().encode(saved)).update()
+
+            let registry = RoomRegistry(store: store, directory: directory)
+            #expect(try await registry.restore() == 0)
+            #expect(await (try registry.room(code)).status == .finished)
+            await registry.prune(now: Date().addingTimeInterval(RoomRegistry.finishedKeep - 60))
+            #expect(await registry.adminList().count == 1)
+            await registry.prune(now: Date().addingTimeInterval(RoomRegistry.finishedKeep + 60))
+            #expect(await registry.adminList().isEmpty)
+            #expect(await (try registry.room(code)).status == .finished)
+        } catch {
+            try await app.asyncShutdown()
+            throw error
+        }
+        try await app.asyncShutdown()
+    }
+
     @Test func aFinishedRaceRecordsEveryChariotWithBotsAsTheirPreset() async throws {
         let app = try await Application.make(.testing)
         do {
@@ -27,7 +68,7 @@ import VaporTesting
             }
             await store.flush()
 
-            var saved = try JSONDecoder().decode(Room.Snapshot.self, from: try #require(try await store.load(.room).first).1)
+            var saved = try JSONDecoder().decode(Room.Snapshot.self, from: try #require(try await store.load(await room.code)))
             guard case .racing(var race) = saved.phase else { Issue.record("not racing"); return }
             let bots = Dictionary(uniqueKeysWithValues: race.chariots.map { ($0.faction, BotKind.steady.driver) })
             try race.play(bots: bots, dice: &saved.dice, limit: 20_000)
@@ -57,10 +98,11 @@ import VaporTesting
             }
 
             let record = try #require(try await RaceRecord.find(summary.code, on: app.db))
-            let members = await finished.members
-            #expect(record.entrants == [ann, bo, "bot:steady", "bot:steady"] && record.players == members.map(\.name))
+            #expect(record.players == [ann, bo, "bot:steady", "bot:steady"])
             let winnerRow = try #require(rows.first { $0.place == 1 })
-            #expect(record.winnerEntrant == winnerRow.entrant)
+            #expect(record.winner == winnerRow.player?.uuidString ?? "bot:steady")
+            let past = try #require(try await directory.recent().first { $0.code == summary.code })
+            #expect(past.players == ["Ann", "Bo", "Steady bot", "Steady bot"] && past.winner == "\(winnerRow.name) (\(winnerRow.faction))")
 
             let annRows = rows.filter { $0.player == players[0].id }
             let stats = try await App.stats(for: players[0].id!, on: app.db)

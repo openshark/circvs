@@ -34,7 +34,6 @@ public func configure(_ app: Application) async throws {
     app.migrations.add(AddGoogleIdentities())
     app.migrations.add(AddRaceEndReason())
     app.migrations.add(RecreateRaceResults())
-    app.migrations.add(AddRaceEntrants())
     app.migrations.add(CreateStables())
     app.migrations.add(CreateSeasons())
     app.migrations.add(ScopeStablesBySeason())
