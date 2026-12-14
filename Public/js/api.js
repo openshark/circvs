@@ -58,6 +58,7 @@ export const api = {
   buy: (entry, item, extra = {}) => call("POST", `/api/stable/entries/${entry}/buy`, { item, ...extra }),
   seasons: () => call("GET", "/api/seasons"),
   season: (id) => call("GET", `/api/seasons/${id}`),
+  seasonLedger: (id) => call("GET", `/api/seasons/${id}/ledger`),
   createSeason: (name, races) => call("POST", "/api/seasons", { name, races }),
   joinSeason: (id, bettor = false) => call("POST", `/api/seasons/${id}/join`, { bettor }),
   nextSeasonRace: (id) => call("POST", `/api/seasons/${id}/next`, {}),

@@ -30,9 +30,10 @@ import VaporTesting
     }
 
     /// Ends the race with `order` finishing in that order and every other chariot flipped, as the server records it.
-    private func finish(_ app: Application, _ code: String, order: [Faction]) async throws {
+    @discardableResult
+    private func finish(_ app: Application, _ code: String, order: [Faction]) async throws -> Room {
         var snapshot = try await saved(app, code)
-        guard case .racing(var race) = snapshot.phase else { return }
+        guard case .racing(var race) = snapshot.phase else { throw Abort(.conflict, reason: "race \(code) is not racing") }
         for i in race.chariots.indices {
             if let place = order.firstIndex(of: race.chariots[i].faction) {
                 race.chariots[i].status = .finished
@@ -43,10 +44,12 @@ import VaporTesting
         }
         race.stage = .over
         snapshot.phase = .racing(race)
-        let summary = await (try Room(snapshot, store: nil)).summary
+        let room = try Room(snapshot, store: nil)
+        let summary = await room.summary
         let directory = RaceDirectory(db: app.db)
         try await directory.record(summary, host: snapshot.host)
         try await directory.releaseAll(race: code)
+        return room
     }
 
     @Test func playersFormASeasonWithStables() async throws {
@@ -112,10 +115,22 @@ import VaporTesting
             let pool = 4_000 + bots
             #expect(open.window == nil && open.pool == pool && open.odds?["win"]?[annFaction.rawValue] == pool / 2_000)
 
-            try await finish(app, lobby.code, order: [annFaction, boFaction])
+            let over = try await finish(app, lobby.code, order: [annFaction, boFaction])
             let done = try #require(try await ann.call(.GET, "api/seasons/\(season.id)", as: SeasonView.self))
             let coins = Dictionary(uniqueKeysWithValues: done.standings.map { ($0.name, $0.coins) })
             let annName = try #require(room.members.first { $0.id == room.host }).name
+            let settled = try #require(await over.view(for: room.members[1].id, since: nil).book?.settlement)
+            #expect(settled.pool == pool && settled.winner == annFaction && settled.bets.count == 3 + race.chariots.count - 2)
+            #expect(settled.purses.first { $0.name == annName }?.after == coins[annName])
+            #expect(settled.purses.first { $0.after == 9_000 } != nil)
+            #expect(settled.moneyChangers == pool - settled.bets.reduce(0) { $0 + $1.paid })
+
+            let ledger = try #require(try await ann.call(.GET, "api/seasons/\(season.id)/ledger", as: LedgerView.self))
+            #expect(ledger.rows.map(\.kind) == ["starting", "bet", "payout"] && ledger.balance == coins[annName])
+            #expect(ledger.rows[1].faction == annFaction && ledger.rows[1].timing == .pre && ledger.rows[1].raceNumber == 1 && ledger.rows[1].amount == -2_000)
+            #expect(ledger.rows.map(\.balance) == [10_000, 8_000, ledger.balance] && ledger.staked == 2_000 && ledger.won == ledger.balance - 8_000)
+            let purse = try #require(try await cy.call(.GET, "api/seasons/\(season.id)/ledger", as: LedgerView.self))
+            #expect(purse.balance == 9_000 && purse.rows.map(\.amount) == [10_000, -1_000])
             #expect(coins[annName] == 10_000 - 2_000 + min(pool / 2_000 * 2_000, pool))
             #expect(done.standings.first { $0.bettor }?.coins == 9_000)
             #expect(try await BetRecord.query(on: app.db).filter(\.$race == lobby.code).count() == 3 + race.chariots.count - 2)

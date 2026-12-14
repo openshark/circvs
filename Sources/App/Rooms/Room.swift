@@ -168,6 +168,7 @@ struct RoomView: Content {
     var race: RaceView?
     var rematch: String?
     var book: BookView?
+    var carryOver: [CarryOver]?
 }
 
 /// One online race from lobby to finish. All rules decisions stay in the engine; the room
@@ -209,6 +210,8 @@ actor Room {
         var id: UUID
         /// As it left its last race.
         var chariot: Chariot
+        var driverExperience: Int? = nil
+        var teamExperience: Int? = nil
     }
 
     let code: String
@@ -879,6 +882,15 @@ actor Room {
         members.filter { ids.contains($0.id) }.map(\.name).joined(separator: ", ")
     }
 
+    private var carryOver: [CarryOver]? {
+        guard !stableFactions.isEmpty, case .racing(let race) = phase, case .over = race.stage else { return nil }
+        let picks = Dictionary(stablePicks.values.joined().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return race.outcomes.compactMap { o in
+            guard let id = stableFactions[o.faction], let pick = picks[id] else { return nil }
+            return CarryOver(o, entry: id, start: pick)
+        }
+    }
+
     func view(for player: PlayerID, since: Int?) -> RoomView {
         var view = RoomView(code: code, trackID: track.id, phase: .lobby, seats: seats, rules: rules, host: host, you: player,
                             members: members, version: version, rematch: rematch)
@@ -904,10 +916,15 @@ actor Room {
             view.race?.canUndo = !undoable.isEmpty
         }
         if let book {
-            var standings: [Faction]?
-            if case .racing(let race) = phase, case .over = race.stage { standings = race.standings }
-            view.book = BookView(book, for: player, racers: racers, standings: standings)
+            var standings: [Faction]?, field: [Faction] = []
+            if case .racing(let race) = phase, case .over = race.stage {
+                standings = race.standings
+                field = race.outcomes.map(\.faction)
+            }
+            view.book = BookView(book, for: player, racers: racers, standings: standings, field: field,
+                                 members: Dictionary(members.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a }))
         }
+        view.carryOver = carryOver
         return view
     }
 }

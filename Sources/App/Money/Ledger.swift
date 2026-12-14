@@ -1,4 +1,5 @@
 import Fluent
+import RaceEngine
 import Vapor
 
 /// Every sesterce a player gains or spends (21.1: each player keeps a ledger); the balance is their sum.
@@ -87,5 +88,63 @@ enum Ledger {
             row.player = account
             try await row.update(on: db)
         }
+    }
+}
+
+struct LedgerView: Content, Equatable {
+    struct Row: Content, Equatable {
+        var at: Date?
+        var kind: String
+        var amount: Int
+        var balance: Int
+        var race: String?
+        var raceNumber: Int?
+        var faction: Faction?
+        var timing: BetTiming?
+        var odds: Int?
+        var stake: Int?
+        var item: String?
+        var entry: String?
+    }
+
+    var rows: [Row]
+    var starting: Int
+    var staked: Int
+    var won: Int
+    var purchases: Int
+    var balance: Int
+}
+
+extension Ledger {
+    static func view(of player: UUID, season: UUID, on db: any Database) async throws -> LedgerView {
+        // Each race's stakes before its payouts when their timestamps tie.
+        let rank: [CoinTransaction.Kind: Int] = [.starting: 0, .purchase: 1, .bet: 2, .payout: 3]
+        let all = try await CoinTransaction.query(on: db).filter(\.$player == player).filter(\.$season == season).all()
+            .sorted { ($0.createdAt ?? .distantPast, rank[$0.kind] ?? 9) < ($1.createdAt ?? .distantPast, rank[$1.kind] ?? 9) }
+        let numbers = Dictionary(try await SeasonRace.query(on: db).filter(\.$season == season).all().map { ($0.race, $0.number) },
+                                 uniquingKeysWith: { a, _ in a })
+        let betIDs = all.compactMap { $0.reference.flatMap(UUID.init(uuidString:)) }
+        let bets = Dictionary(try await BetRecord.query(on: db).filter(\.$id ~~ betIDs).all().map { ($0.id!, $0) }, uniquingKeysWith: { a, _ in a })
+        let entryIDs = all.filter { $0.kind == .purchase }.compactMap { $0.reference?.split(separator: ":").last.flatMap { UUID(uuidString: String($0)) } }
+        let names = Dictionary(try await StableEntry.query(on: db).filter(\.$id ~~ entryIDs).all().map { ($0.id!, $0.name) }, uniquingKeysWith: { a, _ in a })
+        var balance = 0
+        let rows = all.map { t -> LedgerView.Row in
+            balance += t.amount
+            var row = LedgerView.Row(at: t.createdAt, kind: t.kind.rawValue, amount: t.amount, balance: balance, race: t.race,
+                                     raceNumber: t.race.flatMap { numbers[$0] })
+            if let bet = t.reference.flatMap(UUID.init(uuidString:)).flatMap({ bets[$0] }) {
+                row.faction = bet.selections.first.flatMap(Faction.init(rawValue:))
+                row.timing = BetTiming(rawValue: bet.timing)
+                row.odds = bet.odds
+                row.stake = bet.stake
+            }
+            if t.kind == .purchase, let parts = t.reference?.split(separator: ":"), parts.count == 2 {
+                row.item = String(parts[0])
+                row.entry = UUID(uuidString: String(parts[1])).flatMap { names[$0] }
+            }
+            return row
+        }
+        let sum = { (kind: CoinTransaction.Kind) in all.filter { $0.kind == kind }.reduce(0) { $0 + $1.amount } }
+        return LedgerView(rows: rows, starting: sum(.starting), staked: -sum(.bet), won: sum(.payout), purchases: -sum(.purchase), balance: balance)
     }
 }

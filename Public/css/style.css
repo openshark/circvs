@@ -854,7 +854,6 @@ body.motion-low #panel .countdown .bar i { transition: none; }
 #panel .season-table tr.you td { font-weight: 600; }
 #panel .season-table .hint { font-weight: normal; font-size: 0.8em; }
 #panel .stable-picks label { display: block; margin: 0.25rem 0; }
-#panel .races.stable-list > li { display: block; }
 #panel .home-grid.season .stable-card { grid-column: 1 / -1; }
 #panel .stable-actions { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.3rem; }
 #panel .stable-actions button, #panel .stable-actions select { font-size: 0.85rem; padding: 0.2rem 0.5rem; }
@@ -893,3 +892,19 @@ body.motion-low #panel .countdown .bar i { transition: none; }
 .scene .build .stake { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; }
 .scene .build .stake input { width: 100%; min-width: 0; font-size: 1rem; }
 .scene.field-bets .scene-close button[type="submit"] { font-weight: 700; }
+#panel .money tr.won td { color: var(--label); font-weight: 600; }
+.carry { list-style: none; padding: 0; margin: 0; }
+.carry li { padding: 0.4rem 0; border-bottom: 1px solid var(--line); }
+.carry li.you { box-shadow: inset 2px 0 0 var(--label); padding-left: 0.5rem; }
+.carry p { margin: 0.1rem 0; }
+#panel .carry .hint { font-size: 0.8rem; }
+#panel .money .num { white-space: nowrap; }
+#panel .money .bettors td div { padding: 0.05rem 0; }
+#panel .stable-table td { vertical-align: middle; }
+#panel .stable-table td:first-child { white-space: nowrap; }
+#panel .stable-table .horses { white-space: nowrap; font-variant-numeric: tabular-nums; }
+#panel .stable-table .stable-actions { margin-top: 0; justify-content: flex-end; }
+#panel .ledger { margin-top: 0.6rem; }
+#panel .ledger summary { cursor: pointer; padding: 0.3rem 0; }
+#panel .ledger .num.in { color: #7ee07e; }
+#panel .ledger td { white-space: nowrap; }
