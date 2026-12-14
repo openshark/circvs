@@ -42,7 +42,7 @@ export function renderBook(panel, room, view, names, { onOpenField, onError, onC
   if (book.window === "pre") panel.innerHTML = html;
   else panel.insertAdjacentHTML("afterbegin", `<details class="book-summary"${summaryOpen || open ? " open" : ""}><summary>Bets${open ? ` · ${WINDOW[book.window].toLowerCase()} open` : ""}${sideCount ? ` · ${sideCount} side bet${sideCount === 1 ? "" : "s"}` : ""}${bribeReady ? " · bribe ready to reveal" : ""}</summary>${html}</details>`);
   if (starting) {
-    const banner = `<div class="bet-banner">${steps(3)}<p class="bet-next"><b>Odds fixed.</b> The race starts now: choose your Turn Speed.${yours ? ` <span class="hint">Yours: ${yours}</span>` : ""}</p></div>`;
+    const banner = `<div class="bet-banner">${steps(3)}<p class="bet-next"><b>Odds fixed.</b> The race starts now: lock in your speed.${yours ? ` <span class="hint">Yours: ${yours}</span>` : ""}</p></div>`;
     const orders = panel.querySelector(".controls:not(.book)");
     if (orders) orders.insertAdjacentHTML("afterbegin", banner); else panel.insertAdjacentHTML("afterbegin", banner);
   }
@@ -121,7 +121,7 @@ const chariotLabel = (view, names) => (f) => {
   return `${esc(who(f))}${owner && owner !== who(f) ? ` <span class="hint">(${esc(owner)})</span>` : ""}`;
 };
 
-const STEPS = ["Place bets", "Bets revealed", "Odds fixed", "Turn Speeds"];
+const STEPS = ["Place bets", "Bets revealed", "Odds fixed", "Lock in Speed"];
 const steps = (at) => `<ol class="bet-steps">${STEPS.map((s, i) => `<li class="${i < at ? "done" : i === at ? "now" : ""}"${i === at ? ` aria-current="step"` : ""}>${s}</li>`).join("")}</ol>`;
 
 /// "The field" with a stake box on every card while a window is open, and the odds once they're fixed.
