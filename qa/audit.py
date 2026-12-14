@@ -15,6 +15,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from advanced import AdvancedMixin
+from figure8 import FigureEightMixin  # noqa: E402
 from optional import OptionalMixin  # noqa: E402
 from rules import (CAR_COST, CAR_MOD, DEAD_HORSE_SHARE, DRIVER_HITS, ENDURANCE, RULES, TEAM_SPEED,  # noqa: E402
                    car_damage, corner_strain, horse_injury, lash_result, wheel_damage)
@@ -35,6 +36,14 @@ class Track:
             self.by_lane_seg[(s["lane"], s["segment"])].append(s)
         for v in self.by_lane_seg.values():
             v.sort(key=lambda s: s["index"])
+
+    def cell(self, i):
+        """Rulings 28: a crossing square and its coincident twin are one patch of ground."""
+        twin = self.sq[i].get("coincident")
+        return min(i, twin) if twin is not None else i
+
+    def is_left(self, side, i):
+        return (side == "inside") == self.inside_left[self.sq[i]["segment"]]
 
     def seg_kind(self, i):
         return self.kind[self.sq[i]["segment"]]
@@ -145,7 +154,7 @@ class Chariot:
         return any(d >= s for s, d in self.horses)
 
 
-class Audit(AdvancedMixin, OptionalMixin):
+class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin):
     def __init__(self):
         self.checked = collections.Counter()
         self.violations = collections.defaultdict(list)
@@ -174,6 +183,7 @@ class Audit(AdvancedMixin, OptionalMixin):
         first = {r["faction"]: r for r in race["snapshots"][0]["rows"]}
         self.c = {f: Chariot(f, first[f]["stats"], line[f]["team"], line[f]["car"]) for f in line}
         self.declared = {d["at"]: d for d in race["declared"]}
+        self.written_all = {(d["turn"], d["faction"]): d["speed"] for d in race["declared"]}
         self.snaps = {s["at"]: s["rows"] for s in race["snapshots"][1:]}
         self.markers = {"eggs": 3, "dolphins": 3}
         self.ok("3.7", (setup["markers"]["eggs"], setup["markers"]["dolphins"]) == (3, 3), "start markers %s" % setup["markers"])
@@ -240,7 +250,7 @@ class Audit(AdvancedMixin, OptionalMixin):
 
     def occupied(self, sq, ignore=None):
         for c in self.c.values():
-            if c.f != ignore and self.on_track(c) and sq in self.counters(c):
+            if c.f != ignore and self.on_track(c) and self.t.cell(sq) in {self.t.cell(x) for x in self.counters(c)}:
                 return c.f
         return None
 
@@ -284,7 +294,7 @@ class Audit(AdvancedMixin, OptionalMixin):
         for c in self.c.values():
             if not self.on_track(c):
                 continue
-            for s in self.counters(c):
+            for s in map(self.t.cell, self.counters(c)):
                 if s in seen:
                     return "%s and %s share square %d" % (seen[s], c.f, s)
                 seen[s] = c.f
@@ -851,6 +861,8 @@ class Audit(AdvancedMixin, OptionalMixin):
             return
         p.setdefault("path", []).append(c.team)
         c.team, c.car = b["team"], b["car"]
+        if self.t.sq[c.team].get("coincident") is not None:
+            self.ok("28", True)
         # A wreck run onto again this phase is jumped again on leaving it.
         p.get("jumped", set()).discard(c.team)
         if self.adv:
@@ -915,6 +927,10 @@ class Audit(AdvancedMixin, OptionalMixin):
             limit = p["cap"] if p["cap"] is not None else self.avail()
             self.ok("6.2.2", p["used"] <= limit, "%s attack exceeds MFs" % att.f)
             self.ok("9.5.2", not p["cutting"] and not att.dead_horse(), "%s attacked while cutting free" % att.f)
+        if a.get("approach"):
+            self.approach_attack(att, dfn, a)
+            self.attack = dict(a)
+            return
         tgt_sq = dfn.team if a["target"] == "team" else dfn.car
         rel = self.t.relation(att.car, tgt_sq)
         self.ok("9.2", rel in ("parallel", "partiallyAhead"), "%s car %d %s to %s %s %d" % (att.f, att.car, rel, dfn.f, a["target"], tgt_sq))
@@ -946,6 +962,10 @@ class Audit(AdvancedMixin, OptionalMixin):
         self.ok("16.5", not (dfn.status == "runaway" and a["target"] == "car"), "dragged driver %s defended %s" % (dfn.f, d))
         acdm = 0 if a.get("fromWreck") else att.cdm + (a.get("modifierPenalty") or 0)
         dcdm = self.defence_cdm(dfn)
+        if a.get("approach") == "rear":
+            # Rulings 28.2: no brake, and evasion at -2.
+            self.ok("28.2", d != "brake", "%s braked from a rear attack" % dfn.f)
+            dcdm -= 2
         fa, fd = self.faces(0), self.faces(1)
         self.ok("9.3.2", len(fa) == 2 and len(fd) == 2 and b["attackerTotal"] == sum(fa) + acdm and b["defenderTotal"] == sum(fd) + dcdm
                 and b["succeeded"] == (b["defenderTotal"] >= b["attackerTotal"]),
@@ -963,7 +983,7 @@ class Audit(AdvancedMixin, OptionalMixin):
                 self.attack = None
                 return
         else:
-            away = "outside" if a["side"] == "inside" else "inside"
+            away = self.approach_away(dfn) if a.get("approach") else "outside" if a["side"] == "inside" else "inside"
             tgt = self.t.lane_change_target(dfn.team, away)
             ncar = self.t.car_behind(tgt, dfn.car) if tgt is not None else None
             if dfn.status == "runaway" and not dfn.dragged:
@@ -1022,12 +1042,16 @@ class Audit(AdvancedMixin, OptionalMixin):
         dcdm = self.defence_cdm(dfn)
         if dfn.status == "runaway" and a["target"] == "car":
             self.expect("draggedRam", dfn.f, "16.5", lambda e: self.dragged_ram(dfn, e))
+        elif a.get("approach") == "front" and a["kind"] == "lash":
+            self.expect("lashedTeam", dfn.f, "28.3", lambda e: self.lash_front(att, dfn, e, acdm, dcdm))
+        elif a.get("approach") == "rear":
+            self.expect("carRam", att.f, "28.2", lambda e: self.ram_rear(att, dfn, e, acdm, dcdm))
         elif a["kind"] == "lash" and a["target"] == "team":
             self.expect("lashedTeam", dfn.f, "9.4.1", lambda e: self.lash_team(att, dfn, e, acdm, dcdm))
         elif a["kind"] == "lash":
             self.expect("lashedDriver", dfn.f, "9.4.2", lambda e: self.lash_driver(att, dfn, e, acdm, dcdm, a))
         elif a["target"] == "team":
-            horse = 1 if a["side"] == "inside" else len(dfn.horses)
+            horse = 1 if self.t.is_left(a["side"], dfn.team) else len(dfn.horses)
             mod = CAR_MOD[att.car_type] + (0 if a.get("fromAhead") or a.get("fromWreck") else self.blade(att, a, attacker=True))
             if a.get("fromAhead"):
                 self.expect("horseInjured", dfn.f, "9.6.1",
@@ -1147,7 +1171,7 @@ class Audit(AdvancedMixin, OptionalMixin):
         """27.1.2c: +2 or +4 from the blades on the wheel facing the other chariot (ruling: side rams only)."""
         att = self.c[a["attacker"]]
         facing = ("outside" if a["side"] == "inside" else "inside") if attacker else a["side"]
-        left = (facing == "inside") == self.t.inside_left[self.t.sq[c.car]["segment"]]
+        left = self.t.is_left(facing, c.car)
         b = c.blades["left" if left else "right"]
         if b:
             self.ok("27.1 c", True)
@@ -1163,7 +1187,7 @@ class Audit(AdvancedMixin, OptionalMixin):
             hit = [v for v in hit if v is dfn]
         for victim in hit:
             opp = dfn if victim is att else att
-            wheel_left = (a["side"] == "inside") if victim is dfn else (a["side"] == "outside")
+            wheel_left = self.t.is_left(a["side"], dfn.car) if victim is dfn else self.t.is_left("outside" if a["side"] == "inside" else "inside", att.car)
             bonus = 0 if a.get("fromWreck") else self.blade(opp, a, attacker=opp is att)
             self.expect("wheelDamaged", victim.f, "9.5.5",
                         lambda b, v=victim, o=opp, wl=wheel_left, bonus=bonus: self.wheel_damage(v, o, b, wl, bonus))
@@ -1263,13 +1287,14 @@ CONSEQUENCES = {
     "wheelDamaged": "9.5.5", "markerRemoved": "10.1", "finalTurn": "10.2", "finished": "10.3", "exhausted": "8.4.4",
     "flipped": "7.3.3", "attacked": "9.6", "criticalHit": "13.1", "whipTangle": "13.1", "draggedRam": "16.5",
     "skid": "27.8", "criticalHorseHit": "27.4", "acceleration": "27.5", "weaponHit": "27.2",
+    "reared": "28.3", "driverHit": "28.2",
 }
 
 
 def main():
     runs = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "runs")
     out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "report.md")
-    track = Track(json.load(open(os.path.join(runs, "track-oval.json"))))
+    tracks = {}
     audit = Audit()
     files = sorted(glob.glob(os.path.join(runs, "race-*.json")), key=lambda p: int(p.rsplit("-", 1)[1].split(".")[0]))
     seeds, mix = [], collections.Counter()
@@ -1277,7 +1302,10 @@ def main():
         rec = json.load(open(fn))
         seeds.append(rec["seed"])
         mix.update(rec["bots"].values())
-        audit.race(rec, track)
+        tid = rec.get("track", "oval")
+        if tid not in tracks:
+            tracks[tid] = Track(json.load(open(os.path.join(runs, "track-%s.json" % tid))))
+        audit.race(rec, tracks[tid])
     write_report(audit, seeds, mix, out)
     total = sum(len(v) for v in audit.violations.values())
     print("audited %d races: %d checks, %d violations in %d rules" % (len(seeds), sum(audit.checked.values()), total, len(audit.violations)))
