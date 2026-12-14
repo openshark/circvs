@@ -542,7 +542,7 @@ async function refresh(view, instant = false) {
       tote.show(false);
       openFieldBets(room, view, names, startLane, { onError: fail, onChange: () => loadRoom().catch(fail) });
     };
-    renderBook(panel, room, view, names, { onOpenField: field });
+    renderBook(panel, room, view, names, { onOpenField: field, onError: fail, onChange: () => loadRoom().catch(fail) });
     // The field comes up as the betting form once per window, until bets are placed or it's closed.
     const due = room.book.window && room.book.bettor && !room.book.placed;
     if (due && fieldShown !== `${room.code}:${room.book.window}`) {
@@ -804,7 +804,8 @@ function drawTimer() {
 function drawCountdown() {
   // The bets summary sits above the decision during the race; the countdown belongs to the decision.
   const controls = panel.querySelector(".controls:not(.book-summary .controls)");
-  const decides = controls?.querySelector("button:not([disabled]):not([hidden]), form#orders");
+  // Side-bet offers sit at the top of the decision but aren't it.
+  const decides = controls?.querySelector("button:not([disabled]):not([hidden]):not([data-side-action]), form#orders");
   const left = timerEnds == null ? null : Math.max(0, (timerEnds - Date.now()) / 1000);
   let bar = controls?.querySelector(".countdown");
   // Only a decision of this player's, or the Turn Speeds everyone writes at once; not another mover's clock.
@@ -815,7 +816,7 @@ function drawCountdown() {
     bar.className = "countdown";
     bar.setAttribute("role", "timer");
     bar.innerHTML = `<b></b><span class="bar"><i></i></span>`;
-    const anchor = controls.querySelector(".actions:not(.attacks)") ?? controls.querySelector("form#orders button[type=submit], button:not([disabled]):not([hidden])");
+    const anchor = controls.querySelector(".actions:not(.attacks)") ?? controls.querySelector("form#orders button[type=submit], button:not([disabled]):not([hidden]):not([data-side-action])");
     anchor.before(bar);
   }
   const total = room?.rules?.turnTimer ?? left;

@@ -53,6 +53,8 @@ export const api = {
   undoCommit: () => call("POST", `${base}/undo`, {}),
   enterStable: (entries) => call("POST", `${base}/entry`, { entries }),
   bet: (bets) => call("POST", `${base}/bets`, { bets }),
+  offerSideBet: (offer) => call("POST", `${base}/sidebets`, offer),
+  sideBet: (id, action) => call("POST", `${base}/sidebets/${id}/${action}`, {}),
   stable: (season) => call("GET", `/api/stable${season ? `?season=${season}` : ""}`),
   rebuildStable: (season, name, builds) => call("PUT", `/api/stable${season ? `?season=${season}` : ""}`, { name, builds }),
   train: (entry, target, horse) => call("POST", `/api/stable/entries/${entry}/train`, { target, horse }),

@@ -126,6 +126,19 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
             try await room.bet(try req.content.decode(BetsRequest.self).bets, by: me)
         }
     }
+    room.post("sidebets") { req in
+        _ = try await req.account
+        return try await handle(req) { room, me in
+            try await room.offerSideBet(try req.content.decode(SideBetOffer.self), by: me)
+        }
+    }
+    for (path, action) in [("accept", Room.SideBetAction.accept), ("decline", .decline), ("withdraw", .withdraw)] {
+        room.post("sidebets", ":bet", PathComponent(stringLiteral: path)) { req in
+            _ = try await req.account
+            guard let id = req.parameters.get("bet", as: UUID.self) else { throw Abort(.badRequest) }
+            return try await handle(req) { room, me in try await room.sideBet(id, action, by: me) }
+        }
+    }
     room.post("leave") { req in
         try await handle(req) { room, me in
             try await registry.leave(room, me)

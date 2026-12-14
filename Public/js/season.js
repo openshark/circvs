@@ -113,11 +113,15 @@ const WHEN = { lap1: " after lap 1", lap2: " after lap 2" };
 const ITEM = { car: "a car", driver: "a driver", horse: "a horse" };
 const faction = (f) => `<span class="faction-${f}"><span class="swatch"></span>${f[0].toUpperCase()}${f.slice(1)}</span>`;
 
+const sideWhat = (r) => !r.selections ? "" : ` with ${r.counterparty ? esc(r.counterparty) : "a player"}: ${r.backed ? "" : "against "}${faction(r.selections[0])}${r.proposition === "beats" ? ` ahead of ${faction(r.selections[1])}` : " to win"}`;
+
 function ledgerRow(r) {
   const what = {
     starting: "Starting purse (20.1)",
     bet: `Bet on ${r.faction ? faction(r.faction) : "a chariot"}${r.odds ? ` at ${r.odds}-1` : ""}${WHEN[r.timing] ?? ""}`,
     payout: `Won on ${r.faction ? faction(r.faction) : "a chariot"}${r.odds ? ` at ${r.odds}-1` : ""}`,
+    sideBet: `Lost a side bet${sideWhat(r)}`,
+    sideBetWon: `Won a side bet${sideWhat(r)}`,
     purchase: `Bought ${ITEM[r.item] ?? r.item ?? "something"}${r.entry ? ` for ${esc(r.entry)}` : ""}`,
   }[r.kind] ?? esc(r.kind);
   const race = r.race ? `<a href="/r/${r.race}/replay">${r.raceNumber ? `R${r.raceNumber}` : r.race}</a>` : "";
@@ -125,7 +129,7 @@ function ledgerRow(r) {
 }
 
 function ledgerHTML(l, open) {
-  const totals = [`started ${money(l.starting)}`, l.staked && `bet ${money(l.staked)}`, l.won && `won ${money(l.won)}`, l.purchases && `spent ${money(l.purchases)}`].filter(Boolean).join(" · ");
+  const totals = [`started ${money(l.starting)}`, l.staked && `bet ${money(l.staked)}`, l.won && `won ${money(l.won)}`, l.purchases && `spent ${money(l.purchases)}`, l.side && `side bets ${signed(l.side)}`].filter(Boolean).join(" · ");
   return `<details class="ledger"${open ? " open" : ""}><summary>Ledger <span class="hint">${totals} · now <b>${money(l.balance)}</b></span></summary>
     <div class="table-scroll"><table class="season-table"><thead><tr><th>Race</th><th>What</th><th class="num">Sesterces</th><th class="num">Balance</th></tr></thead>
     <tbody>${l.rows.map(ledgerRow).join("")}</tbody></table></div></details>`;

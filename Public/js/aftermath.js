@@ -28,7 +28,7 @@ export function moneyHTML(s, you, label = named) {
   const bots = s.purses.filter((p) => p.before == null);
   const botBets = s.bets.filter((b) => bots.some((p) => p.bettor === b.bettor));
   const stakes = new Set(botBets.map((b) => b.stake));
-  const rows = people.map((p) => row(esc(p.name), s.bets.filter((b) => b.bettor === p.bettor).map(bet).join(""), p.staked, p.won, p.after, p.bettor === you ? "you" : ""));
+  const rows = people.map((p) => row(esc(p.name), s.bets.filter((b) => b.bettor === p.bettor).map(bet).join("") + (p.side ? `<div><span class="hint">Side bets:</span> ${signed(p.side)}</div>` : ""), p.staked, p.won + (p.side ?? 0), p.after, p.bettor === you ? "you" : ""));
   if (bots.length) {
     const sum = (k) => bots.reduce((n, p) => n + p[k], 0);
     const what = stakes.size === 1 ? `${money([...stakes][0])} each on their own chariots` : botBets.map(bet).join("");
@@ -42,7 +42,16 @@ export function moneyHTML(s, you, label = named) {
     <p class="headline">${headline}<br><span class="hint">Pool ${money(s.pool)}${s.moneyChangers ? ` · ${money(s.moneyChangers)} left to the money-changers (26.4.2)` : ""}</span></p>
     <div class="table-scroll"><table class="season-table"><thead><tr><th>Chariot</th><th class="num">Odds</th><th class="num">Staked</th></tr></thead><tbody>${field}</tbody></table></div>
     <div class="table-scroll"><table class="season-table bettors"><thead><tr><th>Bettor</th><th>Bets</th><th class="num">Net</th><th class="num">Purse</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>
+    ${sideHTML(s.sideBets, label)}
   </section>`;
+}
+
+function sideHTML(list, label) {
+  if (!list?.length) return "";
+  const what = (b) => b.proposition === "wins" ? `${label(b.selections[0])} wins` : `${label(b.selections[0])} ahead of ${label(b.selections[1])}`;
+  const items = list.map((b) => `<li>${esc(b.proposer)} v ${esc(b.taker)}: ${what(b)} <span class="hint">(${money(b.stake)} against ${money(b.against)})</span> →
+    ${b.winner ? `<b>${esc(b.winner)}</b> wins ${money(b.amount)}` : `void, neither finished`}</li>`).join("");
+  return `<h4>Side bets <span class="hint">(26.1)</span></h4><ul class="side-results">${items}</ul>`;
 }
 
 function injuries(c) {
