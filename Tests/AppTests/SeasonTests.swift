@@ -51,7 +51,7 @@ import VaporTesting
 
     @Test func playersFormASeasonWithStables() async throws {
         try await withApp { app in
-            let ann = Client(app), bo = Client(app)
+            let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp()
             let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(name: "Ludi Romani"), as: SeasonView.self))
             #expect(season.status == .forming && season.racesPlanned == 10 && season.joined && season.standings.count == 1)
             #expect(season.standings[0].coins == 10_000 && season.standings[0].ready == 5)
@@ -67,7 +67,7 @@ import VaporTesting
 
     @Test func eachSeasonStartsAFreshStableAndPurse() async throws {
         try await withApp { app in
-            let ann = Client(app)
+            let ann = try await Client(app).signedUp()
             let own = try #require(try await ann.call(.POST, "api/stable", CreateStableRequest(name: "Home"), as: StableView.self))
             let me = try #require(try await StableEntry.find(own.entries[0].id, on: app.db))
             try await Ledger.post("purchase", -2_500, to: try await me.$stable.get(on: app.db).player, on: app.db)
@@ -84,7 +84,7 @@ import VaporTesting
 
     @Test func everyoneBetsBeforeTheRaceAndTheWinnerPays() async throws {
         try await withApp { app in
-            let ann = Client(app), bo = Client(app), cy = Client(app)
+            let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp(), cy = try await Client(app).signedUp()
             let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 1), as: SeasonView.self))
             try await bo.call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self)
             try await cy.call(.POST, "api/seasons/\(season.id)/join", JoinSeasonRequest(bettor: true), as: SeasonView.self)
@@ -122,9 +122,23 @@ import VaporTesting
         }
     }
 
+    @Test func guestsMustSignInToPlaySeasonsOrKeepAStable() async throws {
+        try await withApp { app in
+            let ann = try await Client(app).signedUp(), guest = Client(app)
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(), as: SeasonView.self))
+            try await guest.call(.POST, "api/seasons", CreateSeasonRequest(), as: SeasonView.self, status: .forbidden)
+            try await guest.call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self, status: .forbidden)
+            try await guest.call(.POST, "api/seasons/\(season.id)/join", JoinSeasonRequest(bettor: true), as: SeasonView.self, status: .forbidden)
+            try await guest.call(.POST, "api/stable", CreateStableRequest(), as: StableView.self, status: .forbidden)
+            #expect(try await guest.call(.GET, "api/seasons/\(season.id)", as: SeasonView.self)?.standings.count == 1)
+            let room = try #require(try await ann.call(.POST, "api/seasons/\(season.id)/next", Empty()))
+            try await guest.call(.POST, "api/rooms/\(room.code)/bets", BetsRequest(bets: []), status: .forbidden)
+        }
+    }
+
     @Test func aSeasonRaceIsAdvancedWithUpToTwoStableChariotsEach() async throws {
         try await withApp { app in
-            let ann = Client(app), bo = Client(app)
+            let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp()
             let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(), as: SeasonView.self))
             try await bo.call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self)
             let room = try #require(try await ann.call(.POST, "api/seasons/\(season.id)/next", Empty()))
@@ -132,7 +146,7 @@ import VaporTesting
             #expect(room.members.count == 2 && room.members.allSatisfy { $0.stableEntries?.count == 1 })
             try await ann.call(.POST, "api/seasons/\(season.id)/next", Empty(), status: .conflict)
             try await bo.call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self)
-            try await Client(app).call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self, status: .conflict)
+            try await Client(app).signedUp().call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self, status: .conflict)
 
             let stable = try #require(try await bo.call(.GET, "api/stable?season=\(season.id)", as: StableView.self))
             let two = Array(stable.entries.prefix(2).map(\.id))
@@ -156,7 +170,7 @@ import VaporTesting
 
     @Test func aFinishedRaceScoresAndAVoidOneDoesNot() async throws {
         try await withApp { app in
-            let ann = Client(app), bo = Client(app)
+            let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp()
             let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 2), as: SeasonView.self))
             try await bo.call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self)
 

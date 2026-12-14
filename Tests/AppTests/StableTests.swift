@@ -20,7 +20,7 @@ import VaporTesting
 
     @Test func aPlayerStartsOneStableOfFiveRolledChariots() async throws {
         try await withApp { app in
-            let ann = Client(app)
+            let ann = try await Client(app).signedUp()
             try await ann.call(.GET, "api/stable", as: StableView.self, status: .notFound)
             let build = Preparation(driver: 2, car: .light, teamSpeed: 2, endurance: 0, name: "Lupa")
             let stable = try #require(try await ann.call(.POST, "api/stable", CreateStableRequest(name: "Green Stable", builds: [build]),
@@ -32,13 +32,13 @@ import VaporTesting
             #expect(try await ann.call(.GET, "api/stable", as: StableView.self) == stable)
             try await ann.call(.POST, "api/stable", CreateStableRequest(), as: StableView.self, status: .conflict)
             let bad = Preparation(driver: 2, car: .heavy, teamSpeed: 2, endurance: 2)
-            try await Client(app).call(.POST, "api/stable", CreateStableRequest(builds: [bad]), as: StableView.self, status: .badRequest)
+            try await Client(app).signedUp().call(.POST, "api/stable", CreateStableRequest(builds: [bad]), as: StableView.self, status: .badRequest)
         }
     }
 
     @Test func aStableChariotRacesAndCarriesItsInjuriesHome() async throws {
         try await withApp { app in
-            let ann = Client(app), bo = Client(app)
+            let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp()
             let stable = try #require(try await ann.call(.POST, "api/stable", CreateStableRequest(), as: StableView.self))
             let entry = stable.entries[0]
             let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 2, stableEntries: true)))
@@ -128,7 +128,7 @@ import VaporTesting
 
     @Test func experienceIsSpentOnTheChariotThatEarnedIt() async throws {
         try await withApp { app in
-            let ann = Client(app)
+            let ann = try await Client(app).signedUp()
             let stable = try #require(try await ann.call(.POST, "api/stable", CreateStableRequest(), as: StableView.self))
             let entry = stable.entries[0], path = "api/stable/entries/\(entry.id)"
             try await ann.call(.POST, "\(path)/train", TrainRequest(target: .driver), as: StableView.self, status: .conflict)
@@ -150,7 +150,7 @@ import VaporTesting
 
     @Test func replacementsAreBoughtFromThePurseOnlyForWhatWasLost() async throws {
         try await withApp { app in
-            let ann = Client(app)
+            let ann = try await Client(app).signedUp()
             let stable = try #require(try await ann.call(.POST, "api/stable", CreateStableRequest(), as: StableView.self))
             let entry = stable.entries[0], path = "api/stable/entries/\(entry.id)"
             try await ann.call(.POST, "\(path)/buy", BuyRequest(item: .car), as: StableView.self, status: .conflict)
@@ -183,7 +183,7 @@ import VaporTesting
 
     @Test func normalRacesTakeNoStableChariots() async throws {
         try await withApp { app in
-            let ann = Client(app)
+            let ann = try await Client(app).signedUp()
             let stable = try #require(try await ann.call(.POST, "api/stable", CreateStableRequest(), as: StableView.self))
             let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 2)))
             #expect(room.rules.stableEntries == false && room.rules.teams == .byTheBook)

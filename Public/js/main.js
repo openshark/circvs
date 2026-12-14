@@ -848,7 +848,7 @@ try {
       await loadRoom();
     } else if (path === "/seasons") {
       status.textContent = "Seasons";
-      await renderSeasons(panel, handlers);
+      await renderSeasons(panel, me, handlers);
     } else if (path.startsWith("/s/")) {
       status.textContent = "Season";
       await renderSeason(panel, path.split("/")[2], me, handlers);

@@ -74,9 +74,20 @@ extension MeResponse {
 }
 
 /// A player with a passkey or Google login can be signed back into; a bare guest can't.
-private func isClaimed(_ player: UUID, on db: any Database) async throws -> Bool {
+func isClaimed(_ player: UUID, on db: any Database) async throws -> Bool {
     if try await Passkey.query(on: db).filter(\.$player.$id == player).count() > 0 { return true }
     return try await Identity.query(on: db).filter(\.$player.$id == player).filter(\.$kind != .guest).count() > 0
+}
+
+extension Request {
+    /// Seasons and stables outlast a browser, so a guest who could lose its cookie can't hold them.
+    var account: Player {
+        get async throws {
+            let me = try player
+            guard try await isClaimed(me.requireID(), on: db) else { throw Abort(.forbidden, reason: "Sign in to play seasons and keep a stable.") }
+            return me
+        }
+    }
 }
 
 private func googleHash(_ subject: String) -> String { GuestMiddleware.hash("google:\(subject)") }

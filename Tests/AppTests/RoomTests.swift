@@ -26,6 +26,15 @@ final class Client: @unchecked Sendable {
     }
 }
 
+extension Client {
+    /// A guest with a Google login attached, as seasons and stables require.
+    func signedUp() async throws -> Client {
+        let me = try #require(try await call(.GET, "api/me", as: MeResponse.self))
+        try await Identity(playerID: try #require(UUID(uuidString: me.id)), kind: .google, secretHash: UUID().uuidString).create(on: app.db)
+        return self
+    }
+}
+
 struct Empty: Encodable {}
 
 @Suite struct RoomTests {

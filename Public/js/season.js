@@ -4,20 +4,32 @@ import { esc } from "./lobby.js";
 const STATUS = { forming: "Forming", running: "Under way", finished: "Over" };
 const RACE = { live: "on now", finished: "finished", void: "void" };
 
+const claimed = (me) => me.google || me.passkeys > 0;
+const signInPrompt = (what) => `<p class="sign-in-prompt">Sign in to ${what}, so a cleared browser doesn't lose your season.
+  <button type="button" data-open-account>Sign in</button></p>`;
+function wireSignIn(panel) {
+  panel.querySelector("[data-open-account]")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const menu = document.querySelector("#user-menu");
+    if (menu) { menu.open = true; menu.scrollIntoView({ block: "nearest" }); }
+  });
+}
+
 /// /seasons: open seasons, and a form to start one.
-export async function renderSeasons(panel, { onError }) {
+export async function renderSeasons(panel, me, { onError }) {
   document.body.classList.add("home-page");
   panel.innerHTML = `<div class="home"><div class="home-grid">
     <section class="home-card"><h2>Seasons</h2>
       <p class="hint">A season is ten races run by the same stables. Each player gets five chariots and 10,000 sesterces; injuries carry from race to race.</p>
       <ul id="seasons" class="races"><li class="hint">…</li></ul></section>
     <section class="home-card"><h2>Start a season</h2>
-      <form id="new-season"><label>Name <input name="name" maxlength="40" placeholder="Ludi Romani"></label>
+      ${claimed(me) ? `<form id="new-season"><label>Name <input name="name" maxlength="40" placeholder="Ludi Romani"></label>
         <label>Races <input name="races" type="number" min="1" max="10" value="10"></label>
-        <button type="submit">Start a season</button></form>
+        <button type="submit">Start a season</button></form>` : signInPrompt("create or join a season")}
       <p class="home-links"><a class="button" href="/lobby">Lobby</a></p></section>
   </div></div>`;
-  panel.querySelector("#new-season").addEventListener("submit", (e) => {
+  wireSignIn(panel);
+  panel.querySelector("#new-season")?.addEventListener("submit", (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
     api.createSeason(String(f.get("name")), Number(f.get("races"))).then((s) => { location.href = `/s/${s.id}`; }).catch(onError);
@@ -41,7 +53,8 @@ export async function renderSeason(panel, id, me, { onError }) {
     <section class="home-card"><h2>${esc(s.name)}</h2>
       <p class="hint">Hosted by ${esc(s.hostName)} · ${STATUS[s.status]} · ${s.racesRun} of ${s.racesPlanned} races run</p>
       ${s.live ? `<p>Race ${s.schedule.length} is on: <a class="button" href="/r/${s.live}">${s.joined ? "Go to it" : "Watch"}</a> <a class="button" href="/r/${s.live}?tote">Tote</a></p>` : ""}
-      ${!s.joined && s.status === "forming" ? `<button type="button" id="join-season">Join with a stable</button> <button type="button" id="join-bettor" title="No chariots: a 10,000 s purse to bet with (26.5)">Join as a bettor</button>` : ""}
+      ${!s.joined && s.status === "forming" && !claimed(me) ? signInPrompt("join this season") : ""}
+      ${!s.joined && s.status === "forming" && claimed(me) ? `<button type="button" id="join-season">Join with a stable</button> <button type="button" id="join-bettor" title="No chariots: a 10,000 s purse to bet with (26.5)">Join as a bettor</button>` : ""}
       ${isHost && !s.live && s.status !== "finished" ? `<button type="button" id="next-race">Start race ${s.schedule.length + 1}</button>` : ""}
       <h3>Standings</h3>
       <div class="table-scroll"><table class="season-table"><thead><tr><th>#</th><th>Stable</th><th class="num">Sesterces</th><th class="num" title="14, 8, 4 and 1 for first to fourth (23.1)">Points</th><th class="num">Wins</th><th class="num" title="Second to fourth">Placed</th><th class="num">Starts</th></tr></thead>
@@ -59,6 +72,7 @@ export async function renderSeason(panel, id, me, { onError }) {
     panel.querySelector(".home-grid").append(card);
     await renderStable(card, id, { onError, onChange: () => renderSeason(panel, id, me, { onError }) });
   }
+  wireSignIn(panel);
   panel.querySelector("#join-season")?.addEventListener("click", () => api.joinSeason(id).then(() => renderSeason(panel, id, me, { onError })).catch(onError));
   panel.querySelector("#join-bettor")?.addEventListener("click", () => api.joinSeason(id, true).then(() => renderSeason(panel, id, me, { onError })).catch(onError));
   panel.querySelector("#next-race")?.addEventListener("click", () => api.nextSeasonRace(id).then((room) => { location.href = `/r/${room.code}`; }).catch(onError));
