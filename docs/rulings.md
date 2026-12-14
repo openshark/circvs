@@ -160,7 +160,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 
 ## Stables (Campaign, 19–26)
 
-Read from rules 20–23. Loans (21.2), buying whole new teams (21.4), skullduggery (24, 25) and betting (26) are not built yet; sesterces are a ledger.
+Read from rules 20–26. Sesterces are a ledger.
 
 - **20.1 Starting stable**: 10,000 sesterces and five chariots made as in the Basic Game, 4 Preparation Points each (3.6). A player may send their own builds; the default is driver +1, normal car, team +1, endurance +1.
 - **20.1, 21.7 One record per chariot**: driver, team and car are never interchanged, so a stable entry keeps them together (ttt, 2026-12-13: no split; a split would need a cost and quality economy).
@@ -175,6 +175,9 @@ Read from rules 20–23. Loans (21.2), buying whole new teams (21.4), skulldugge
 - **23.4–23.6 Spending**: 25 driver points for +1 modifier (hits unchanged); 10 team points for +1 to one horse (none above 8 until all are 6, none above 10) or for two dice of endurance. Spent from the season (or standalone) stable page, never while the player is in a race.
 - **21.4–21.6 Replacements**: a lost car 500 (same class); a killed or injured driver 1,500 / 2,500 / 4,000 for +0 / +1 / +2, hits rolled as at setup, the team loses a die of endurance; a dead horse 500–4,000 in steps of 500 on the New Horse Speed Chart, the team loses a die of endurance. Paid from that stable's purse, never overdrawn (21.3).
 - **21.4.1 chart**: the column headed 4,500 sits between 3,000 and 4,000 and is read as 3,500.
+- **21.4 Whole teams**: a chariot's team can be replaced by four new horses at any time between races, each bought for 500–4,000 and rolled on the New Horse Speed Chart. The book gives a new team no endurance: it rolls one die on the middle row of the Team Endurance Chart (3.6.4), as for one Preparation Point. The old team leaves the stable and its team experience goes with it.
+- **21.2 Loans**: between any two season players, racers or bettors, at terms they agree: the sum lent, the sum repaid (no less), and the race after which it is due. Offered by either side, accepted or declined by the other, made and repaid only between races. Money moves on acceptance, and the borrower may repay early.
+- **21.2 Default**: a loan falls due when its race finishes (or, if that race is void, when the next one is opened). A borrower who can't pay in full hands over everything they have and is bankrupt: out of the season, and their other loans are lost. The book's auction of the bankrupt's stable is not built; the lender takes what there is.
 - **Not in the book, ruled here**: a new driver starts with no experience; endurance never drops below 1 from replacements.
 - **Races with stable chariots** give each player one team; a season race allows two (20.2.2, see Seasons).
 - **One standalone stable per player**, for races outside a season; each season gives its entrants their own (see Seasons).

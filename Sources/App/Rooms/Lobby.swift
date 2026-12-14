@@ -273,6 +273,9 @@ struct RaceDirectory: Sendable {
             try await Bookmaker.record(summary.bets ?? [], race: summary.code, season: summary.rules.season, standings: standings, on: db)
             try await SideBook.record(summary.sideBets ?? [], race: summary.code, season: summary.rules.season, standings: standings, on: db)
             try await Plots.record(summary.plots ?? [:], race: summary.code, season: summary.rules.season, on: db)
+            if let season = summary.rules.season, let number = try await SeasonRace.query(on: db).filter(\.$race == summary.code).first()?.number {
+                try await Loans.collect(season: season, upTo: number, on: db)
+            }
         }
     }
 }

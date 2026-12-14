@@ -219,6 +219,74 @@ import VaporTesting
         }
     }
 
+    @Test func loansMoveMoneyAndADefaultIsBankruptcy() async throws {
+        try await withApp { app in
+            let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp(), cy = try await Client(app).signedUp()
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 3), as: SeasonView.self))
+            try await bo.call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self)
+            try await cy.call(.POST, "api/seasons/\(season.id)/join", JoinSeasonRequest(bettor: true), as: SeasonView.self)
+            let joined = try #require(try await ann.call(.GET, "api/seasons/\(season.id)", as: SeasonView.self))
+            let boID = try #require(joined.standings.first { $0.player != joined.host && !$0.bettor }).player
+            let cyID = try #require(joined.standings.first { $0.bettor }).player
+            let loans = "api/seasons/\(season.id)/loans"
+
+            try await ann.call(.POST, loans, LoanRequest(with: boID, lend: true, principal: 1_000, repay: 900, dueAfter: 1), as: [LoanView].self, status: .badRequest)
+            try await ann.call(.POST, loans, LoanRequest(with: boID, lend: true, principal: 1_050, repay: 1_200, dueAfter: 1), as: [LoanView].self, status: .badRequest)
+            try await ann.call(.POST, loans, LoanRequest(with: boID, lend: true, principal: 1_000, repay: 1_200, dueAfter: 4), as: [LoanView].self, status: .badRequest)
+            // Bo borrows 5,000 from Ann, 6,000 back after race 1; Cy lends Bo 2,000 more, due after race 2.
+            let offered = try #require(try await ann.call(.POST, loans, LoanRequest(with: boID, lend: true, principal: 5_000, repay: 6_000, dueAfter: 1), as: [LoanView].self))
+            let first = try #require(offered.first)
+            try await ann.call(.POST, "\(loans)/\(first.id)/accept", Empty(), as: [LoanView].self, status: .conflict)
+            try await bo.call(.POST, "\(loans)/\(first.id)/accept", Empty(), as: [LoanView].self)
+            let second = try #require(try await bo.call(.POST, loans, LoanRequest(with: cyID, lend: false, principal: 2_000, repay: 2_500, dueAfter: 2), as: [LoanView].self)?.last)
+            try await cy.call(.POST, "\(loans)/\(second.id)/accept", Empty(), as: [LoanView].self)
+            var standings = try #require(try await ann.call(.GET, "api/seasons/\(season.id)", as: SeasonView.self)).standings
+            #expect(standings.first { $0.player == boID }?.coins == 17_000 && standings.first { $0.player == cyID }?.coins == 8_000)
+
+            // Bo spends it all, so can't repay after race 1.
+            try await Ledger.post(.purchase, -16_500, to: boID, season: season.id, on: app.db)
+            let lobby = try #require(try await ann.call(.POST, "api/seasons/\(season.id)/next", Empty()))
+            try await ann.call(.POST, loans, LoanRequest(with: boID, lend: true, principal: 100, repay: 100, dueAfter: 2), as: [LoanView].self, status: .conflict)
+            try await ann.call(.POST, "api/rooms/\(lobby.code)/start", Empty())
+            let race = try #require(try await ann.call(.GET, "api/rooms/\(lobby.code)")?.race)
+            _ = try await finish(app, lobby.code, order: race.chariots.map(\.faction))
+
+            let after = try #require(try await ann.call(.GET, loans, as: [LoanView].self)).first { $0.id == first.id }
+            #expect(after?.state == .defaulted && after?.paid == 500)
+            #expect(try #require(try await cy.call(.GET, loans, as: [LoanView].self)).first?.state == .defaulted)
+            standings = try #require(try await ann.call(.GET, "api/seasons/\(season.id)", as: SeasonView.self)).standings
+            let b = try #require(standings.first { $0.player == boID })
+            #expect(b.bankrupt && b.coins == 0)
+            let ledger = try #require(try await ann.call(.GET, "api/seasons/\(season.id)/ledger", as: LedgerView.self))
+            #expect(ledger.loans == -4_500 && ledger.rows.contains { $0.kind == "repayment" && $0.amount == 500 && $0.counterparty != nil })
+            try await bo.call(.POST, loans, LoanRequest(with: joined.host, lend: false, principal: 100, repay: 100, dueAfter: 3), as: [LoanView].self, status: .forbidden)
+
+            let next = try #require(try await ann.call(.POST, "api/seasons/\(season.id)/next", Empty()))
+            #expect(!next.members.contains { $0.id == boID.uuidString })
+        }
+    }
+
+    @Test func aLoanRepaidEarlyIsSettled() async throws {
+        try await withApp { app in
+            let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp()
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 2), as: SeasonView.self))
+            let joined = try #require(try await bo.call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self))
+            let boID = try #require(joined.standings.first { $0.player != joined.host }).player
+            let loans = "api/seasons/\(season.id)/loans"
+            let loan = try #require(try await bo.call(.POST, loans, LoanRequest(with: season.host, lend: false, principal: 3_000, repay: 3_300, dueAfter: 2), as: [LoanView].self)?.first)
+            try await bo.call(.POST, "\(loans)/\(loan.id)/repay", Empty(), as: [LoanView].self, status: .conflict)
+            try await bo.call(.POST, "\(loans)/\(loan.id)/withdraw", Empty(), as: [LoanView].self)
+            try await ann.call(.POST, "\(loans)/\(loan.id)/accept", Empty(), as: [LoanView].self, status: .conflict)
+            let again = try #require(try await bo.call(.POST, loans, LoanRequest(with: season.host, lend: false, principal: 3_000, repay: 3_300, dueAfter: 2), as: [LoanView].self)?.last)
+            try await ann.call(.POST, "\(loans)/\(again.id)/accept", Empty(), as: [LoanView].self)
+            try await ann.call(.POST, "\(loans)/\(again.id)/repay", Empty(), as: [LoanView].self, status: .conflict)
+            let repaid = try #require(try await bo.call(.POST, "\(loans)/\(again.id)/repay", Empty(), as: [LoanView].self)?.last)
+            #expect(repaid.state == .repaid && repaid.paid == 3_300)
+            let standings = try #require(try await ann.call(.GET, "api/seasons/\(season.id)", as: SeasonView.self)).standings
+            #expect(standings.first { $0.player == boID }?.coins == 9_700 && standings.first { $0.player == season.host }?.coins == 10_300)
+        }
+    }
+
     @Test func anUnracedStableIsBuiltAgainWithItsPurseKept() async throws {
         try await withApp { app in
             let ann = try await Client(app).signedUp()

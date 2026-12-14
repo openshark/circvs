@@ -47,7 +47,7 @@ export async function renderSeason(panel, id, me, { onError }) {
   const s = await api.season(id);
   const isHost = s.host === me.id;
   const rows = s.standings.map((r, i) => `<tr${r.player === me.id ? ` class="you"` : ""}>
-    <td>${i + 1}</td><td>${esc(r.name)}<div class="hint">${r.bettor ? "Bettor" : `${esc(r.stable)} · ${r.ready} of 5 can race`}</div></td>
+    <td>${i + 1}</td><td>${esc(r.name)}<div class="hint">${r.bankrupt ? "Bankrupt (21.2)" : r.bettor ? "Bettor" : `${esc(r.stable)} · ${r.ready} of 5 can race`}</div></td>
     <td class="num">${r.coins.toLocaleString()}</td><td class="num">${r.points}</td><td class="num">${r.wins}</td><td class="num">${r.placed}</td><td class="num">${r.starts}</td></tr>`).join("");
   const races = Array.from({ length: Math.max(s.racesPlanned, s.schedule.length) }, (_, i) => s.schedule[i]);
   panel.innerHTML = `<div class="home"><div class="home-grid season">
@@ -77,6 +77,10 @@ export async function renderSeason(panel, id, me, { onError }) {
     card.className = "home-card stable-card";
     panel.querySelector(".home-grid").append(card);
     await renderStable(card, id, { bettor, onError, onChange: () => renderSeason(panel, id, me, { onError }) });
+    const loans = document.createElement("section");
+    loans.className = "home-card loans-card";
+    panel.querySelector(".home-grid").append(loans);
+    await renderLoans(loans, s, me, { onError, onChange: () => renderSeason(panel, id, me, { onError }) });
   }
   wireSignIn(panel);
   panel.querySelector("#join-season")?.addEventListener("click", () => api.joinSeason(id).then(() => { buildNext = true; return renderSeason(panel, id, me, { onError }); }).catch(onError));
@@ -110,7 +114,7 @@ const SPENDS = [500, 1000, 1500, 2000, 2500, 3000, 3500, 4000];
 const money = (n) => `${n.toLocaleString()} s`;
 const signed = (n) => n < 0 ? `−${(-n).toLocaleString()}` : `+${n.toLocaleString()}`;
 const WHEN = { lap1: " after lap 1", lap2: " after lap 2" };
-const ITEM = { car: "a car", driver: "a driver", horse: "a horse" };
+const ITEM = { car: "a car", driver: "a driver", horse: "a horse", team: "a new team of horses" };
 const faction = (f) => `<span class="faction-${f}"><span class="swatch"></span>${f[0].toUpperCase()}${f.slice(1)}</span>`;
 
 const sideWhat = (r) => !r.selections ? "" : ` with ${r.counterparty ? esc(r.counterparty) : "a player"}: ${r.backed ? "" : "against "}${faction(r.selections[0])}${r.proposition === "beats" ? ` ahead of ${faction(r.selections[1])}` : " to win"}`;
@@ -124,6 +128,8 @@ function ledgerRow(r) {
     sideBetWon: `Won a side bet${sideWhat(r)}`,
     skullduggery: `Skullduggery${r.faction ? ` against ${faction(r.faction)}` : ""} (24)`,
     security: "Security (25)",
+    loan: `${r.amount < 0 ? "Lent to" : "Borrowed from"} ${esc(r.counterparty ?? "a player")} (21.2)`,
+    repayment: `${r.amount < 0 ? "Repaid" : "Repaid by"} ${esc(r.counterparty ?? "a player")}`,
     purchase: `Bought ${ITEM[r.item] ?? r.item ?? "something"}${r.entry ? ` for ${esc(r.entry)}` : ""}`,
   }[r.kind] ?? esc(r.kind);
   const race = r.race ? `<a href="/r/${r.race}/replay">${r.raceNumber ? `R${r.raceNumber}` : r.race}</a>` : "";
@@ -131,7 +137,7 @@ function ledgerRow(r) {
 }
 
 function ledgerHTML(l, open) {
-  const totals = [`started ${money(l.starting)}`, l.staked && `bet ${money(l.staked)}`, l.won && `won ${money(l.won)}`, l.purchases && `spent ${money(l.purchases)}`, l.side && `side bets ${signed(l.side)}`, l.plotted && `plots ${money(l.plotted)}`].filter(Boolean).join(" · ");
+  const totals = [`started ${money(l.starting)}`, l.staked && `bet ${money(l.staked)}`, l.won && `won ${money(l.won)}`, l.purchases && `spent ${money(l.purchases)}`, l.side && `side bets ${signed(l.side)}`, l.plotted && `plots ${money(l.plotted)}`, l.loans && `loans ${signed(l.loans)}`].filter(Boolean).join(" · ");
   return `<details class="ledger"${open ? " open" : ""}><summary>Ledger <span class="hint">${totals} · now <b>${money(l.balance)}</b></span></summary>
     <div class="table-scroll"><table class="season-table"><thead><tr><th>Race</th><th>What</th><th class="num">Sesterces</th><th class="num">Balance</th></tr></thead>
     <tbody>${l.rows.map(ledgerRow).join("")}</tbody></table></div></details>`;
@@ -166,6 +172,9 @@ async function renderStable(el, season, { bettor, onError, onChange }) {
       dead.length ? `<select data-dead>${dead.map(([, i]) => `<option value="${i}">Horse ${i + 1}</option>`).join("")}</select>
         <select data-spend>${SPENDS.map((n) => `<option value="${n}">${n.toLocaleString()}</option>`).join("")}</select>
         <button type="button" data-buy="horse">Buy a horse</button>` : "",
+      `<details class="new-team"><summary>New team…</summary><span class="hint">Four horses, each rolled on what you spend (21.4)</span>
+        ${[0, 1, 2, 3].map((i) => `<select data-team-spend aria-label="Horse ${i + 1}">${SPENDS.map((n) => `<option value="${n}"${n === 2000 ? " selected" : ""}>${n.toLocaleString()}</option>`).join("")}</select>`).join("")}
+        <button type="button" data-buy="team">Buy <span class="hint" data-team-total>8,000</span></button></details>`,
     ].join("");
     return `<tr data-entry="${e.id}"><td><strong>${esc(e.name)}</strong><div class="hint">${status(e)}</div></td>
       <td>+${d.modifier} <span class="hint">${d.hits - d.hitsTaken}/${d.hits}</span></td><td>${e.chariot.car.type}</td>
@@ -186,11 +195,61 @@ async function renderStable(el, season, { bettor, onError, onChange }) {
     const entry = li.dataset.entry, again = onChange;
     li.querySelectorAll("[data-train]").forEach((b) => b.addEventListener("click", () =>
       api.train(entry, b.dataset.train, Number(li.querySelector("[data-horse]")?.value)).then(again).catch(onError)));
+    li.querySelector(".new-team")?.addEventListener("change", (e) => {
+      e.currentTarget.querySelector("[data-team-total]").textContent = [...e.currentTarget.querySelectorAll("[data-team-spend]")].reduce((n, s) => n + Number(s.value), 0).toLocaleString();
+    });
     li.querySelectorAll("[data-buy]").forEach((b) => b.addEventListener("click", () => {
       const item = b.dataset.buy;
       const extra = item === "driver" ? { modifier: Number(li.querySelector("[data-modifier]").value) }
-        : item === "horse" ? { horse: Number(li.querySelector("[data-dead]").value), spend: Number(li.querySelector("[data-spend]").value) } : {};
+        : item === "horse" ? { horse: Number(li.querySelector("[data-dead]").value), spend: Number(li.querySelector("[data-spend]").value) }
+        : item === "team" ? { spends: [...li.querySelectorAll("[data-team-spend]")].map((s) => Number(s.value)) } : {};
       api.buy(entry, item, extra).then(again).catch(onError);
     }));
   });
+}
+
+const LOAN_STATE = { offered: "offered", active: "outstanding", repaid: "repaid", defaulted: "defaulted", declined: "declined", withdrawn: "withdrawn" };
+
+/// 21.2: loans between the season's players, on terms they agree; due when a race finishes.
+async function renderLoans(el, s, me, { onError, onChange }) {
+  const loans = await api.loans(s.id).catch(() => []);
+  const others = s.standings.filter((r) => r.player !== me.id && !r.bankrupt);
+  const mine = s.standings.find((r) => r.player === me.id);
+  const open = s.status !== "finished" && !mine?.bankrupt && others.length && !s.live;
+  const first = s.schedule.length + 1;
+  const shown = loans.filter((l) => !["declined", "withdrawn"].includes(l.state));
+  if (!shown.length && !open) { el.remove(); return; }
+  const line = (l) => {
+    const lending = l.lender === me.id, other = lending ? l.borrowerName : l.lenderName;
+    const mineToAnswer = l.state === "offered" && l.proposedBy !== me.id;
+    const actions = s.live ? "" : [
+      mineToAnswer ? `<button type="button" data-loan-action="accept">Accept</button><button type="button" data-loan-action="decline">Decline</button>` : "",
+      l.state === "offered" && l.proposedBy === me.id ? `<button type="button" data-loan-action="withdraw">Withdraw</button>` : "",
+      l.state === "active" && !lending ? `<button type="button" data-loan-action="repay">Repay now</button>` : "",
+    ].join("");
+    const paid = l.state === "defaulted" ? ` · ${money(l.paid)} paid` : "";
+    return `<li data-loan="${l.id}">${lending ? "Lend" : "Borrow"} ${money(l.principal)} ${lending ? "to" : "from"} <b>${esc(other)}</b>,
+      ${money(l.repay)} back after race ${l.dueAfter} <span class="hint">· ${mineToAnswer ? "waiting for you" : LOAN_STATE[l.state]}${paid}</span> ${actions}</li>`;
+  };
+  el.innerHTML = `<h2>Loans <span class="hint">(21.2)</span></h2>
+    ${shown.length ? `<ul class="loans">${shown.map(line).join("")}</ul>` : ""}
+    ${open ? `<form id="loan-offer" class="loan-form">
+      <label><select name="lend"><option value="true">Lend</option><option value="false">Borrow</option></select>
+        <input type="number" name="principal" min="100" step="100" value="2000" aria-label="Sesterces"></label>
+      <label><span data-dir>to</span> <select name="with">${others.map((r) => `<option value="${r.player}">${esc(r.name)}</option>`).join("")}</select></label>
+      <label>back <input type="number" name="repay" min="100" step="100" value="2500"></label>
+      <label>after race <select name="dueAfter">${Array.from({ length: Math.max(s.racesPlanned - first + 1, 0) }, (_, i) => `<option>${first + i}</option>`).join("")}</select></label>
+      <button type="submit">Offer</button></form>
+      <p class="hint">Due when that race finishes. A borrower who can't pay hands over everything and is bankrupt: out of the season.</p>` : ""}`;
+  const form = el.querySelector("#loan-offer");
+  form?.addEventListener("change", () => { form.querySelector("[data-dir]").textContent = form.lend.value === "true" ? "to" : "from"; });
+  form?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    api.offerLoan(s.id, { with: form.with.value, lend: form.lend.value === "true", principal: Number(form.principal.value),
+      repay: Number(form.repay.value), dueAfter: Number(form.dueAfter.value) }).then(onChange).catch(onError);
+  });
+  el.querySelectorAll("[data-loan-action]").forEach((b) => b.addEventListener("click", () => {
+    b.disabled = true;
+    api.loanAction(s.id, b.closest("[data-loan]").dataset.loan, b.dataset.loanAction).then(onChange).catch((err) => { b.disabled = false; onError(err); });
+  }));
 }
