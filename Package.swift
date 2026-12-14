@@ -26,6 +26,7 @@ let package = Package(
                 .product(name: "JWT", package: "jwt"),
             ]
         ),
+        .executableTarget(name: "SimRun", dependencies: ["RaceEngine"]),
         .testTarget(name: "RaceEngineTests", dependencies: ["RaceEngine"]),
         .testTarget(
             name: "AppTests",

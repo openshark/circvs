@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Independent rulebook audit of simulated Basic Game races.
 
-Reads the race dumps written by `SIM_QA=20 swift test --filter SimQA` (qa/runs) and replays
+Reads the race dumps written by `SimRun audit` (`make simqa`, into qa/runs) and replays
 each event log against its own model of the race, written from the rulebook (qa/rules.py)
 and docs/rulings.md, never from the engine's code. Writes qa/report.md.
 
@@ -1086,7 +1086,7 @@ def key(rule):
 def write_report(audit, seeds, out):
     lines = ["# Simulation QA: Basic Game, by the book", "",
              "Seeds %s; eight bots (two of each preset) per race. Reproduce a race with "
-             "`SIM_QA=1 SIM_QA_SEED=<seed> swift test --filter SimQA`, then `python3 -I qa/audit.py`." % ", ".join(map(str, seeds)), "",
+             "`make simrun`, then `.build/release/SimRun audit --races 1 --seed <seed>`, then `python3 -I qa/audit.py`." % ", ".join(map(str, seeds)), "",
              "## Coverage", "",
              "| Rule | Title | Checkable | Checks passed | Violations | Never exercised |",
              "|---|---|---|---|---|---|"]
