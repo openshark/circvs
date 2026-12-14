@@ -16,6 +16,10 @@ final class CoinTransaction: Model, @unchecked Sendable {
         static let starting: Kind = "starting"
         /// 21.4–21.6
         static let purchase: Kind = "purchase"
+        /// 26.1
+        static let bet: Kind = "bet"
+        /// 26.4
+        static let payout: Kind = "payout"
     }
 
     @ID(key: .id) var id: UUID?

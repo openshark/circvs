@@ -188,14 +188,22 @@ Read from rules 20–23. Loans (21.2), buying whole new teams (21.4), skulldugge
 - **20.3 Advanced Game**: every season race uses the Advanced Game without optional rules, the host default turn timer (20 s), and a bot for anyone who leaves. An absent player's decisions time out to their chosen stand-in, then a bot (an abandon timer would plug in at the same walk-away point).
 - **Joining**: entrants join while the season is forming; the first race starts it.
 - **No carry-over** (ttt, 2026-12-13): joining a season gives the entrant a fresh stable and 10,000 sesterces for that season alone (20.1). Season races enter and write back that stable only; the standalone stable and money are untouched, and a player can be in several seasons at once.
-- **20.4 and standings**: the book pays nothing but bets and names the winner by fortune (26.5). Standings rank by sesterces, then by interim points (14, 8, 4 and 1 for first to fourth, the Experience Point Chart's place values, 23.1), then wins. Until betting exists, sesterces don't move and points decide.
+- **20.4 and standings**: the book pays nothing but bets and names the winner by fortune (26.5). Standings rank by sesterces, then by interim points (14, 8, 4 and 1 for first to fourth, the Experience Point Chart's place values, 23.1), then wins. Points stay as the tie-break now that bets move money.
 - **21.1 Ledger**: sesterces are a ledger of typed transactions per player, tagged with the season (each season is its own purse) and with the stable when one is involved (starting money now; bets, payouts, purchases, loans and skullduggery later); the balance is their sum. Keyed by player so a bettor need not own a stable (spectator bets in an advanced betting module).
 - **Signing in**: per season, a guest's money moves to the account unless the account already has some there; then the guest's is dropped, as with stables (ttt).
 
 ## Betting (26)
 
-Not built yet; rulings settled ahead of it.
+Season races only. Side bets between players (26.1) and skullduggery are not built.
+
+- **26.1 Who bets**: every player racing bets before the race: at least 100 on each of their chariots, in 100s, and the total on other chariots can't exceed the total on their own. Season entrants sitting the race out, and players who joined as bettors (26.5, with their own 10,000), may bet on any chariot but aren't waited for.
+- **26.2 Secret, then revealed**: no one moves until every racer has bet; then all bets show and the odds are fixed. The timer allows three times the turn timer, at least a minute: a racer who lets it run out stakes 100 on each of their chariots if they can afford it, nothing otherwise (ruling).
+- **Bots bet** a flat 1,000 on each chariot they drive, from no purse; their winnings go nowhere (ruling). They count in the pool and the odds.
+- **26.3 During the race**: a window opens at the end of the game turn in which the leader completes lap one, and again for lap two, and stays open through the next game turn; the race doesn't wait (ruling). One round per window; on each chariot at most the bettor's pre-race bet on it, at the pre-race odds.
+- **26.4.1 Shortfall**: payoffs come from all money bet; the largest are paid first, so the smallest are cut.
+- **Money moves at the finish**: stakes and payoffs post to each player's season purse when the race finishes; a void race moves nothing (ruling). Purses are read when the race opens and checked against each bet (21.3).
+- **26.5 Winning**: the richest player wins the season, bettors included.
 
 - **26.4 Payout** (ttt, 2026-12-13): a winning bet pays odds × stake; the stake is not returned on top.
 - **No bet on the winner** (ttt, 2026-12-13): the book's odds are undefined; nothing pays and the whole pool goes to the money-changers (26.4.2).
-- **Extensible markets** (ttt, 2026-12-13): the book's win bets with rounded-down pool odds (26.2) are the first market; bets will carry a market type, selection, stake, the odds fixed when placed and the betting window, so place, show, exacta or exact odds can be added as an optional module.
+- **Extensible markets** (ttt, 2026-12-13): the book's win bets with rounded-down pool odds (26.2) are the first market. Every bet carries a bettor (player id, not necessarily racing), market, ordered selections, stake, timing and odds; markets price and settle behind one interface, so place, show, exacta, trifecta, exact odds or spectator bets can be added as an optional module.

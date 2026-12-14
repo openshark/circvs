@@ -18,6 +18,7 @@ import { report, reportContext } from "./report.js";
 import { setChariotNames, who } from "./names.js";
 import { revealBuilds, winnerScene } from "./scenes.js";
 import { recapHTML } from "./recap.js";
+import { renderBook, toteBoard, tickTote } from "./betting.js";
 
 initSettings(document.getElementById("settings"));
 initDicePreview(document.getElementById("settings"));
@@ -482,6 +483,12 @@ async function refresh(view, instant = false) {
   }
   drawn = view;
   if (!chartsPanel.hidden) showCharts(true);
+  if (!tote.el.hidden) tote.show(true);
+  // The tote comes up by itself once, when the pre-race betting opens, or when the season page sent you here for it.
+  if (room?.book && toteShown !== room.code && (room.book.window === "pre" || new URLSearchParams(location.search).has("tote"))) {
+    toteShown = room.code;
+    tote.show(true);
+  }
   if (!info.el.hidden) info.show(true);
   show(view);
   const sky = view.weather?.mud ? " · mud" + (view.weather.raining ? " and rain" : "") : view.weather?.raining ? " · rain" : "";
@@ -497,6 +504,7 @@ async function refresh(view, instant = false) {
     // Squares are a few pixels wide on a phone's whole-track view: too small to tap.
     if (phone.matches) zoom.follow(3);
   }
+  if (room?.book && !replayMode) renderBook(panel, room, view, names, { onError: fail, onChange: () => loadRoom().catch(fail) });
   const key = room?.code ?? `demo${demoRace}`;
   if (view.stage.kind === "over") winnerScene(view, key, view.standings.map((f) => view.chariots.find((c) => c.faction === f)));
   else if (view.turn === 1 && view.stage.kind === "orders") revealBuilds(view, key, (c) => track.squares[c.team].lane);
@@ -715,6 +723,11 @@ info.el.addEventListener("click", async (e) => {
     await api.leave().then(() => { location.href = "/lobby"; }).catch(fail);
   }
 });
+const tote = drawer("tote", "tote-button", () => toteBoard(room, latest, names, startLane, timerEnds));
+/// Program numbers are the starting lanes.
+const startLane = (c) => track.squares[latest?.lineUp?.[c.faction]?.team ?? c.team]?.lane ?? 0;
+let toteShown = null;
+setInterval(tickTote, 500);
 const showCharts = charts.show;
 const chartsPanel = charts.el;
 document.addEventListener("keydown", (e) => {
@@ -779,6 +792,7 @@ async function loadRoom() {
   await useTrack(fresh.trackID);
   names = Object.fromEntries(fresh.members.map((m) => [m.id, m.name]));
   info.button.hidden = false;
+  tote.button.hidden = !fresh.book;
   if (fresh.phase !== "racing") status.textContent = `${watching() ? "Watching · " : ""}Race ${fresh.code} · ${fresh.phase}`;
   if (fresh.phase === "lobby") return renderLobby(panel, fresh, me, handlers);
   document.body.classList.toggle("setup-phase", fresh.phase === "setup");

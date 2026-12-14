@@ -21,6 +21,10 @@ struct BotRequest: Content {
     var id: PlayerID?
 }
 
+struct BetsRequest: Content {
+    var bets: [BetSlip]
+}
+
 struct HandOverRequest: Content {
     var player: PlayerID
 }
@@ -111,6 +115,11 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
             let picks = try await Stables.pick(try req.content.decode(EntryRequest.self).entries ?? [], of: player, season: season, on: req.db)
             try await room.enter(picks, by: me)
             return await room.view(for: me, since: nil)
+        }
+    }
+    room.post("bets") { req in
+        try await handle(req) { room, me in
+            try await room.bet(try req.content.decode(BetsRequest.self).bets, by: me)
         }
     }
     room.post("leave") { req in

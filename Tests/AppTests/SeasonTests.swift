@@ -82,6 +82,46 @@ import VaporTesting
         }
     }
 
+    @Test func everyoneBetsBeforeTheRaceAndTheWinnerPays() async throws {
+        try await withApp { app in
+            let ann = Client(app), bo = Client(app), cy = Client(app)
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 1), as: SeasonView.self))
+            try await bo.call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self)
+            try await cy.call(.POST, "api/seasons/\(season.id)/join", JoinSeasonRequest(bettor: true), as: SeasonView.self)
+            let lobby = try #require(try await ann.call(.POST, "api/seasons/\(season.id)/next", Empty()))
+            #expect(lobby.members.count == 2)
+            try await ann.call(.POST, "api/rooms/\(lobby.code)/start", Empty())
+
+            let room = try #require(try await ann.call(.GET, "api/rooms/\(lobby.code)"))
+            let book = try #require(room.book)
+            #expect(book.window == .pre && Set(book.waitingFor) == Set([room.host, room.members[1].id]) && book.purse == 10_000)
+            let race = try #require(room.race)
+            let annFaction = try #require(race.chariots.first { $0.owner == room.host }).faction
+            let boID = room.members[1].id
+            let boFaction = try #require(race.chariots.first { $0.owner == boID }).faction
+            try await ann.call(.POST, "api/rooms/\(lobby.code)/orders", OrdersRequest(speeds: [annFaction.rawValue: 1]), status: .conflict)
+
+            try await ann.call(.POST, "api/rooms/\(lobby.code)/bets", BetsRequest(bets: [.init(selections: [annFaction], stake: 2_000)]))
+            try await cy.call(.POST, "api/rooms/\(lobby.code)/bets", BetsRequest(bets: [.init(selections: [boFaction], stake: 1_000)]))
+            let hidden = try #require(try await bo.call(.GET, "api/rooms/\(lobby.code)")?.book)
+            #expect(hidden.bets.isEmpty && hidden.waitingFor == [boID] && hidden.yours.isEmpty)
+            try await bo.call(.POST, "api/rooms/\(lobby.code)/bets", BetsRequest(bets: [.init(selections: [boFaction], stake: 1_000)]))
+
+            let open = try #require(try await ann.call(.GET, "api/rooms/\(lobby.code)")?.book)
+            let bots = (race.chariots.count - 2) * Book.botStake
+            let pool = 4_000 + bots
+            #expect(open.window == nil && open.pool == pool && open.odds?["win"]?[annFaction.rawValue] == pool / 2_000)
+
+            try await finish(app, lobby.code, order: [annFaction, boFaction])
+            let done = try #require(try await ann.call(.GET, "api/seasons/\(season.id)", as: SeasonView.self))
+            let coins = Dictionary(uniqueKeysWithValues: done.standings.map { ($0.name, $0.coins) })
+            let annName = try #require(room.members.first { $0.id == room.host }).name
+            #expect(coins[annName] == 10_000 - 2_000 + min(pool / 2_000 * 2_000, pool))
+            #expect(done.standings.first { $0.bettor }?.coins == 9_000)
+            #expect(try await BetRecord.query(on: app.db).filter(\.$race == lobby.code).count() == 3 + race.chariots.count - 2)
+        }
+    }
+
     @Test func aSeasonRaceIsAdvancedWithUpToTwoStableChariotsEach() async throws {
         try await withApp { app in
             let ann = Client(app), bo = Client(app)
