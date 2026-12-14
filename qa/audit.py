@@ -265,7 +265,7 @@ class Audit:
     def speed_used_for_strain(self, c):
         """MFs this phase will use (7.3.1, 6.5.1.1), during the mover's phase; otherwise last phase's (ruling)."""
         if self.phase and self.phase["f"] == c.f:
-            return self.phase["cap"] if self.phase["cap"] is not None else self.avail()
+            return (self.phase["cap"] if self.phase["cap"] is not None else self.avail()) + self.phase["evasion"]
         return c.last_speed
 
     def strain_trigger(self, c, squares, speed, checked):
@@ -280,8 +280,6 @@ class Audit:
     def expect_strain(self, c, sq, safe, speed, loss_so_far, cause_rule, evasion=0):
         points = speed - safe
         lost = max(points - loss_so_far, 0)
-        # The evasion shortfall is reported once, under 6.5.1.1; the model follows the engine's count after that.
-        model_lost = max(points - evasion - loss_so_far, 0)
         if c.endurance <= 0:
             self.expect("flipped", c.f, "8.4.1", lambda b: b["_1"] == "exhaustedInCorner")
             return points, 0
@@ -306,8 +304,8 @@ class Audit:
                                                                              corner_strain(roll - c.cdm, b["points"])))
             self.strain_result(c, b["result"])
         self.expect("cornerStrain", c.f, cause_rule, check)
-        self.lose_endurance(c, model_lost)
-        return points, model_lost
+        self.lose_endurance(c, lost)
+        return points, lost
 
     def strain_result(self, c, result):
         sub = {"sideslip": "S", "doubleSideslip": "SS", "jostle": "J", "leftHorse": "LH/RH", "rightHorse": "LH/RH", "flip": "FP"}.get(result)
@@ -447,6 +445,14 @@ class Audit:
         was_dead = h[1] >= h[0]
         h[1] = min(h[0], h[1] + b["points"])
         dead = h[1] >= h[0] and not was_dead
+        p = self.phase
+        if p and p["f"] == c.f:
+            now = p["cap"] if p["cap"] is not None else self.avail()
+            # 7.3.5.2: the cap is team speed plus CDM; strain MFs ride on top.
+            limit = c.max_turn_speed() + p["strain"]
+            if limit < now:
+                p["cap"] = limit
+                self.ok("9.5.1", True)
         self.ok("9.5.2", b["dead"] == dead, "%s dead flag %s want %s" % (c.f, b["dead"], dead))
         if dead:
             c.horses_lost += 1
@@ -718,7 +724,7 @@ class Audit:
             self.finish(c, (p["cap"] if p["cap"] is not None else self.avail()) - p["used"])
             return
         speed = p["cap"] if p["cap"] is not None else self.avail()
-        trig = self.strain_trigger(c, [c.team, c.car], speed, p["checked"])
+        trig = self.strain_trigger(c, [c.team, c.car], speed + p["evasion"], p["checked"])
         if trig:
             safe, sq = trig
             rule = "6.4.3" if t == "laneChange" and a["side"] == "inside" else ("7.2.3" if p["checked"] == 99 else "7.2.2")
