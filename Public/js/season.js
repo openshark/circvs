@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { esc } from "./lobby.js";
+import { renderStableBuilder } from "./stablebuilder.js";
 
 const STATUS = { forming: "Forming", running: "Under way", finished: "Over" };
 const RACE = { live: "on now", finished: "finished", void: "void" };
@@ -32,7 +33,7 @@ export async function renderSeasons(panel, me, { onError }) {
   panel.querySelector("#new-season")?.addEventListener("submit", (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
-    api.createSeason(String(f.get("name")), Number(f.get("races"))).then((s) => { location.href = `/s/${s.id}`; }).catch(onError);
+    api.createSeason(String(f.get("name")), Number(f.get("races"))).then((s) => { location.href = `/s/${s.id}?build`; }).catch(onError);
   });
   const seasons = await api.seasons();
   panel.querySelector("#seasons").innerHTML = seasons.map((s) => `<li>
@@ -66,6 +67,10 @@ export async function renderSeason(panel, id, me, { onError }) {
       : `<li class="hint">Race ${i + 1}</li>`).join("")}</ol>
       <p class="home-links"><a class="button" href="/seasons">All seasons</a> <a class="button" href="/lobby">Lobby</a></p></section>
   </div></div>`;
+  if (new URLSearchParams(location.search).has("build")) {
+    buildNext = true;
+    history.replaceState(null, "", location.pathname);
+  }
   if (s.joined) {
     const card = document.createElement("section");
     const bettor = s.standings.find((r) => r.player === me.id)?.bettor;
@@ -74,7 +79,7 @@ export async function renderSeason(panel, id, me, { onError }) {
     await renderStable(card, id, { bettor, onError, onChange: () => renderSeason(panel, id, me, { onError }) });
   }
   wireSignIn(panel);
-  panel.querySelector("#join-season")?.addEventListener("click", () => api.joinSeason(id).then(() => renderSeason(panel, id, me, { onError })).catch(onError));
+  panel.querySelector("#join-season")?.addEventListener("click", () => api.joinSeason(id).then(() => { buildNext = true; return renderSeason(panel, id, me, { onError }); }).catch(onError));
   panel.querySelector("#join-bettor")?.addEventListener("click", () => api.joinSeason(id, true).then(() => renderSeason(panel, id, me, { onError })).catch(onError));
   panel.querySelector("#next-race")?.addEventListener("click", () => api.nextSeasonRace(id).then((room) => { location.href = `/r/${room.code}`; }).catch(onError));
 }
@@ -127,6 +132,7 @@ function ledgerHTML(l, open) {
 }
 
 let ledgerOpen = false;
+let buildNext = false;
 
 /// The season stable: injuries, recovery, experience to spend (23.4–23.6) and replacements to buy (21.4–21.6).
 async function renderStable(el, season, { bettor, onError, onChange }) {
@@ -161,11 +167,15 @@ async function renderStable(el, season, { bettor, onError, onChange }) {
       <td class="num">${e.driverExperience}<span class="hint">/</span>${e.teamExperience}</td><td class="num">${e.races}</td>
       <td>${actions ? `<div class="stable-actions">${actions}</div>` : ""}</td></tr>`;
   };
-  el.innerHTML = `<h2>Your stable</h2><p class="hint">${esc(stable.name)} · ${stable.coins.toLocaleString()} sesterces. A point of injury heals after each race (22.2).</p>
+  const unraced = stable.entries.every((e) => e.races === 0);
+  const build = () => renderStableBuilder(el, season, stable, { onError, onDone: onChange, onCancel: onChange });
+  if (unraced && buildNext) { buildNext = false; return build(); }
+  el.innerHTML = `<h2>Your stable${unraced ? ` <button type="button" class="primary" data-build>Build your stable</button>` : ""}</h2><p class="hint">${esc(stable.name)} · ${stable.coins.toLocaleString()} sesterces. A point of injury heals after each race (22.2).</p>
     <div class="table-scroll"><table class="season-table stable-table"><thead><tr><th>Chariot</th><th title="Driver Modifier, then hits left of hits">Driver</th><th>Car</th>
       <th title="Speed; injured horses show what's left">Horses</th><th class="num" title="Starting endurance">End.</th><th class="num" title="Driver / team experience (23)">XP</th><th class="num">Races</th><th></th></tr></thead>
     <tbody>${stable.entries.map(row).join("")}</tbody></table></div>${book}`;
   el.querySelector(".ledger")?.addEventListener("toggle", (e) => { ledgerOpen = e.target.open; });
+  el.querySelector("[data-build]")?.addEventListener("click", build);
   el.querySelectorAll("tr[data-entry]").forEach((li) => {
     const entry = li.dataset.entry, again = onChange;
     li.querySelectorAll("[data-train]").forEach((b) => b.addEventListener("click", () =>

@@ -213,8 +213,7 @@ enum Stables {
         })
     }
 
-    static func create(for player: Player, season: UUID? = nil, _ request: CreateStableRequest, on db: any Database) async throws -> StableView {
-        let id = try player.requireID()
+    private static func rolled(_ request: CreateStableRequest) throws -> (name: String, chariots: [(String, Chariot)]) {
         let builds = request.builds ?? []
         guard builds.count <= Stable.startingSize, builds.allSatisfy({ $0.isValid && $0.detail == nil }) else {
             throw Abort(.badRequest, reason: "Up to \(Stable.startingSize) builds of \(Preparation.totalPoints) Preparation Points")
@@ -222,10 +221,15 @@ enum Stables {
         let name = request.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard name.count <= 24 else { throw Abort(.badRequest, reason: "Stable names are up to 24 characters") }
         var dice = SeededDice(seed: .random(in: 1 ... .max))
-        let chariots = (0..<Stable.startingSize).map { i in
+        return (name, (0..<Stable.startingSize).map { i in
             let build = i < builds.count ? builds[i] : defaultBuild
             return (build.name ?? entryNames[i], build.roll(for: .yellow, dice: &dice))
-        }
+        })
+    }
+
+    static func create(for player: Player, season: UUID? = nil, _ request: CreateStableRequest, on db: any Database) async throws -> StableView {
+        let id = try player.requireID()
+        let (name, chariots) = try rolled(request)
         try await db.transaction { db in
             guard try await Stable.query(on: db).filter(\.$player == id).filter(\.$season == season).count() == 0 else {
                 throw Abort(.conflict, reason: "You already have a stable")
@@ -235,6 +239,30 @@ enum Stables {
             try await Ledger.post(.starting, Stable.startingCoins, to: id, stable: stable.requireID(), season: season, on: db)
             for (entryName, chariot) in chariots {
                 try await StableEntry(stable: try stable.requireID(), name: entryName, chariot: chariot).create(on: db)
+            }
+        }
+        return try await view(of: id, season: season, on: db)!
+    }
+
+    /// A stable that has never raced is built again from scratch; its purse is untouched.
+    static func rebuild(for player: Player, season: UUID?, _ request: CreateStableRequest, directory: RaceDirectory?, on db: any Database) async throws -> StableView {
+        let id = try player.requireID()
+        guard let stable = try await find(of: id, season: season, on: db) else { throw Abort(.notFound, reason: "No stable yet") }
+        guard stable.entries.allSatisfy({ $0.races == 0 }) else { throw Abort(.conflict, reason: "Only a stable that hasn't raced can be rebuilt") }
+        if let race = try await directory?.current(id.uuidString) {
+            throw Abort(.conflict, reason: "Change your stable once race \(race) is over")
+        }
+        let (name, chariots) = try rolled(request)
+        let entries = stable.entries.sorted { ($0.id?.uuidString ?? "") < ($1.id?.uuidString ?? "") }
+        try await db.transaction { db in
+            if !name.isEmpty {
+                stable.name = name
+                try await stable.update(on: db)
+            }
+            for (row, (entryName, chariot)) in zip(entries, chariots) {
+                row.name = entryName
+                row.chariot = chariot
+                try await row.update(on: db)
             }
         }
         return try await view(of: id, season: season, on: db)!
@@ -422,6 +450,11 @@ func stableRoutes(_ app: Application, directory: RaceDirectory?) {
     }
     api.post { req -> StableView in
         try await Stables.create(for: try await req.account, try req.content.decode(CreateStableRequest.self), on: req.db)
+    }
+    api.put { req -> StableView in
+        let season = try req.query.get(UUID?.self, at: "season")
+        return try await Stables.rebuild(for: try await req.account, season: season, try req.content.decode(CreateStableRequest.self),
+                                         directory: directory, on: req.db)
     }
     let entry = api.grouped("entries", ":entry")
     entry.post("train") { req -> StableView in

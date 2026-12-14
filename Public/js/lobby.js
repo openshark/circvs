@@ -161,10 +161,10 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
   if (picks) renderStablePicker(picks, room, me, { onError, onChange }).catch(onError);
 }
 
-const CAR_COST = { light: 0, normal: 1, heavy: 2 };
+export const CAR_COST = { light: 0, normal: 1, heavy: 2 };
 const LAST_BUILD = "circvs.lastBuild";
 const LAST_SPEC = "circvs.lastSpec";
-const QUICK = {
+export const QUICK = {
   Balanced: { driver: 1, car: "normal", teamSpeed: 1, endurance: 1 },
   Fast: { driver: 1, car: "light", teamSpeed: 2, endurance: 1 },
   Tough: { driver: 0, car: "heavy", teamSpeed: 0, endurance: 2 },

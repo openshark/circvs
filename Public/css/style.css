@@ -921,3 +921,20 @@ body.motion-low #panel .countdown .bar i { transition: none; }
 #panel .book button.primary, .scene.field-bets button[type="submit"] { background: var(--label); border-color: var(--label); color: #1b1206; font-weight: 700; }
 #panel .bet-banner { margin: 0 0 0.6rem; padding: 0.5rem 0.6rem; border: 1px solid var(--label); border-radius: 6px; }
 #panel .bet-banner .bet-next { margin: 0; }
+#panel .stable-card h2 button { margin-left: 0.6rem; font-size: 0.8rem; vertical-align: middle; }
+#panel .home button.primary { background: var(--label); border-color: var(--label); color: #1b1206; font-weight: 700; }
+#panel .builder-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; margin: 0 0 0.5rem; }
+#panel .builder-bar .teams { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+#panel .builder-bar .teams button { font-size: 0.85rem; padding: 0.2rem 0.5rem; }
+#panel .builder-table td { vertical-align: middle; white-space: nowrap; }
+#panel .builder-table input[name="name"] { width: 8rem; }
+#panel .builder-table select { font-size: 0.9rem; }
+#panel .builder-table .over { color: #e06c6c; font-weight: 700; }
+#panel .builder-actions { margin: 0.5rem 0 0; }
+@media (max-width: 700px) {
+  #panel .builder-table thead { display: none; }
+  #panel .builder-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; padding: 0.5rem 0; border-bottom: 1px solid #333; }
+  #panel .builder-table td { display: block; padding: 0; border: 0; }
+  #panel .builder-table td[data-label]::before { content: attr(data-label) " "; color: #999; font-size: 0.8rem; }
+  #panel .builder-table td .hint, #panel .builder-table td.hint { flex-basis: 100%; white-space: normal; }
+}
