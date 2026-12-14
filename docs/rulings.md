@@ -138,9 +138,10 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - A runaway with no driver behind it takes no lap marker, can't start the final turn and leaves the track at the finish. The race ends when no chariot is racing and no dragged driver is left.
 - Cutting loose (16.2) subtracts the driver's current modifier.
 - A driver gets one try at cutting loose (16.2), after the phase his chariot flipped in. If he comes free, or the team didn't move after the flip, he takes no drag damage that phase.
-- A runaway team (15.2.5) defends at modifier 0 and may hold or evade, never brake. Its owner chooses, as for any chariot.
+- A runaway team (15.2.5) defends at modifier 0 and may hold or evade, never brake, even in the turn its driver cut a horse free. Its owner chooses, as for any chariot.
 - A runaway team with a dead horse becomes a wreck jumped at +3. A driver still tied to it comes free on foot in his square. The rule's "horse injuries to both teams" on such a jump is not modelled.
 - A dragged driver doesn't block his square, so a team can come onto it to ram him (16.5).
+- A chariot that leaves a wreck's square twice in one phase jumps it twice. Wrecks sharing a square, a horse carcass included, are jumped at the worst modifier among them (ttt, 2026-12-14).
 - A driver on foot (17) moves by himself at the end of each turn, from the turn after he came free. He runs sideways to the nearer wall, then forward along it, trying to climb at each wall square. He goes past chariots and wrecks as if they weren't there.
 - A chariot running down a driver on foot loses its die of MFs before its next step; the plotted path stops there. A runaway team that runs one down loses nothing.
 - Optional rules (27) are picked by the host and only apply in the Advanced Game.
@@ -148,10 +149,10 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Critical horse hits (27.4) follow rams on the team, including a falling wreck's. A roll of 12 kills the horse.
 - A horse carcass (27.3) is left in the team's square when the dead horse is cut free. The cutting chariot never jumps it, because the jump is only made on entering a square.
 - Strain on the order (27.6): the S is written with the Turn Speed, and the team strains as its move starts. The S is shown once that faction is drawn. If the whip, endurance or a dead horse rules out straining by then, the S lapses.
-- Weather (27.7) is rolled as turn 1's draw is made, and again at each later draw that's due: every even turn while it rains, and at the leader's new lap after an initial 2.
+- Weather (27.7) is rolled as turn 1's draw is made, and again at each later draw that's due: every even turn while it rains, and at the leader's new lap after an initial 2. A runaway leads no lap.
 - Rain turns to mud at a turn's draw once any chariot has entered three corners since the rain began and is back on a straight.
 - Rain costs team speed 1 and mud 2, not both. In mud, the rain strain modifier gets +1 (light 4, normal 3, heavy 2).
-- Skids (27.8.4) apply to the mover's own lane changes, not to evading or forced moves. A skid stops the plotted path.
+- Skids (27.8.4) apply to the mover's own lane changes, not to evading or forced moves. A skid stops the plotted path. A skidding lane change is strain-checked once, after the skid, at the slowest corner square reached.
 - In mud, a dragged driver takes a third of the die and a driver on foot moves one square per three hits, both rounded up.
 - Detailed chariots (27.1): up to 32 points, and unspent points are lost. Every car is a normal car, since the chart has no car type. Nothing is rolled.
 - Mixed blades with one regular and one long cost 4 + 6. Blades add to damage rolls from the attacker's wheel facing the target in side rams on the car or team. Rear rams get no blade bonus.
@@ -160,6 +161,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Dust and the spear reach a driver or team the thrower's car is beside, as for attacks. A knife reaches up to 3 squares plus the thrower's modifier, counted forward, back or sideways.
 - Table rolls are clamped to 2–12. Knife and spear results apply as listed whether the driver or the team was the target. The wounded horse is the one nearest the thrower.
 - A driver thrown out by dust, or killed by a knife or spear, leaves the car with the team, so no wreck falls. A killed driver is cut loose at once.
+- A dust sideslip (9–10) into an inner corner lane is strain-checked as a swerve is. A team held by a dead horse isn't moved.
 - Blinded (dust 11): the Turn Speed is half the team speed at the time, with no voluntary strain. The die to recover is rolled at the start of each later move.
 - The spear check runs before a corner strain roll and after each ram the carrier is in.
 

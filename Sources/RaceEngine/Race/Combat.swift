@@ -262,13 +262,14 @@ extension Race {
             ramDraggedDriver(ai, di, dice: &dice)
             return
         }
-        defer { runawayDown(di) }
+        // Defers run last first: a runaway felled by this ram stops before a spear slip can end the attacker's phase.
         defer {
             if attack.kind == .ram {
                 _ = spearSlip(ai, dice: &dice)
                 _ = spearSlip(di, dice: &dice)
             }
         }
+        defer { runawayDown(di) }
         switch (attack.kind, attack.target) {
         case (.lash, .team) where attack.approach == .front: lashFront(ai, di, attack, dice: &dice)
         case (.lash, .team): lashTeam(ai, di, attack, dice: &dice)

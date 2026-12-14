@@ -83,7 +83,8 @@ class OptionalMixin:
     # 27.7 Weather
 
     def leader_lap(self):
-        return max(c.corners for c in self.c.values()) // 2 + 1
+        # Ruling: a runaway leads no lap.
+        return max(c.corners for c in self.c.values() if c.status != "runaway") // 2 + 1
 
     def weather_due(self, turn):
         w = self.wx
@@ -149,8 +150,8 @@ class OptionalMixin:
     def apply_weather(self):
         w = self.wx
         loss = 2 if w["mud"] else 1 if w["raining"] else 0
-        if not hasattr(self, "orders_max_pre") or not self.orders_max_pre:
-            self.orders_max_pre = {f: c.max_turn_speed() for f, c in self.c.items()}
+        if not getattr(self, "orders_max_pre", None):
+            self.orders_max_pre = {f: c.weather_loss for f, c in self.c.items()}
         for c in self.c.values():
             c.weather_loss = loss
         self.t.mud = w["mud"]
@@ -179,11 +180,19 @@ class OptionalMixin:
         if not self.wet() or not SKID_FACES[c.car_type]:
             return
 
+        p = self.phase
+        before = (p["checked"], p["strain_loss"])
+
         def sk(b, c=c, side=side):
             fa = self.faces(0)
             skidded = fa[0] in SKID_FACES[c.car_type]
             self.ok("27.8", len(fa) == 1 and b["roll"] == fa[0] and b["skidded"] == skidded,
                     "%s skid %s die %s on a %s car" % (c.f, b, fa, c.car_type))
+            if skidded and side == "inside":
+                # Ruling: a skidding lane change is strain-checked once, after the skid, at the slowest square.
+                drop = {("cornerStrain", "7.2"), ("wheelCheck", "7.4.1"), ("flipped", "8.4.1")}
+                self.pending = [x for x in self.pending if not (x["f"] == c.f and (x["kind"], x["rule"]) in drop)]
+                p["checked"], p["strain_loss"] = before
             if skidded:
                 self.expect_forced_sideways(c, 1, "27.8", swerve_side=side)
         self.expect("skid", c.f, "27.8", sk)
@@ -200,8 +209,9 @@ class OptionalMixin:
         c = self.c[b["_0"]]
         self.ok("27.3", self.has("horseCarcasses") and c.cut_free_turn == self.turn and b["square"] == c.team,
                 "%s carcass at %s, team at %s" % (c.f, b["square"], c.team))
-        self.wrecks[b["square"]] = -1
-        self.carcass_of[b["square"]] = c.f
+        # Ruling: wrecks sharing a square are jumped at the worst modifier.
+        self.wrecks[b["square"]] = max(self.wrecks.get(b["square"], -1), -1)
+        self.carcass_of[b["square"]] = (c.f, self.turn)
 
     def horse_ram(self, dfn, e, horse, mod, rule):
         """Ruling: a critical roll follows every ram on the team, a 0-point one too, while the horse lives."""
@@ -314,7 +324,7 @@ class OptionalMixin:
         elif r == "swerveInto":
             for v in (dfn, att):
                 self.expect("wheelDamaged", v.f, "27.2", lambda x, v=v: self.swerve_damage(v, x), required=False)
-        elif r == "sideslip":
+        elif r == "sideslip" and not dfn.dead_horse():
             self.expect_forced_sideways(dfn, 2, "27.2", swerve_side=away)
         elif r == "blinded":
             # 27.2.1 11: half the team speed, fixed, until a 5 or 6.
@@ -342,6 +352,8 @@ class OptionalMixin:
         v.wheels[w] += x["points"]
         if v.wheels[w] >= v.boxes[w]:
             self.expect("flipped", v.f, "9.5.6", lambda e: e["_1"] == "wheel")
+        elif x["points"] >= 2:
+            self.expect("wheelCheck", v.f, "7.4", lambda e, w=w: e["left"] == (w == "left"))
         return True
 
     def weapon_wounds(self, c, n):

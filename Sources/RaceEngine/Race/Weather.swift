@@ -31,7 +31,8 @@ extension Race {
         return switch c.stats.car.type { case .light: 5...6; case .normal: 5...5; case .heavy: nil }
     }
 
-    private var leaderCorners: Int { chariots.map(\.cornersEntered).max() ?? 0 }
+    /// A runaway leads no lap: it takes no lap markers.
+    private var leaderCorners: Int { chariots.filter { $0.status != .runaway }.map(\.cornersEntered).max() ?? 0 }
 
     /// Rolled as each turn's draw is made.
     mutating func checkWeather(dice: inout some Dice) {
