@@ -1064,7 +1064,7 @@ public struct Race: Codable, Sendable {
               !chariots[i].stats.team.horses[horse].isDead else { return }
         let crit = self.roll(2, &dice)
         let h = chariots[i].stats.team.horses[horse]
-        let extra = crit == 12 ? h.speed - h.damage : max(crit - 8, 0)
+        let extra = CriticalHorseHitsTable.extra(roll: crit) ?? h.speed - h.damage
         events.append(.criticalHorseHit(chariots[i].faction, horse: horse + 1, roll: crit, extra: extra, killed: crit == 12))
         if extra > 0 { hurtHorse(i, horse: horse, points: extra, roll: crit) }
     }

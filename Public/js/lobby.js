@@ -211,6 +211,18 @@ function renderWatchingSetup(panel, setup, names) {
     <ul class="entrants">${rows}</ul></div>`;
 }
 
+const points = (n) => `${n} point${n === 1 ? "" : "s"}`;
+
+function showBudget(form, spent, total, { problems = [], note }) {
+  const budget = form.querySelector(".budget");
+  budget.classList.toggle("bad", problems.length > 0);
+  budget.classList.toggle("full", !problems.length && spent === total);
+  budget.querySelector(".spent").textContent = spent;
+  budget.querySelector(".verdict").textContent = problems.join(" ") || note;
+  budget.querySelector(".meter").innerHTML = Array.from({ length: Math.max(total, spent) }, (_, i) =>
+    `<i class="${i < spent ? (i < total ? "on" : "over") : ""}"></i>`).join("");
+}
+
 /// 3.6: each of your factions spends four preparation points, secretly.
 export function renderSetup(panel, room, me, names, { onError, onChange }) {
   const setup = room.setup;
@@ -230,16 +242,20 @@ export function renderSetup(panel, room, me, names, { onError, onChange }) {
           <div class="bubbles">${values.map((v) => `<label><input type="radio" name="${key}" value="${v}"${v === QUICK.Balanced[key] ? " checked" : ""}>
             <span>${text(v)}<small>${cost(v)} pt${cost(v) === 1 ? "" : "s"}</small></span></label>`).join("")}</div>
           <p class="means"></p></fieldset>`).join("")}`;
-  const body = detailed ? `${spec.fields(setup.weapons ? (lastSpec ?? spec.DEFAULT) : { ...spec.DEFAULT, ...lastSpec, dust: false, knife: false, spear: false }, setup.weapons)}<p class="spec-error" aria-live="polite"></p>` : basic;
+  const body = detailed ? spec.fields(setup.weapons ? (lastSpec ?? spec.DEFAULT) : { ...spec.DEFAULT, ...lastSpec, dust: false, knife: false, spear: false }, setup.weapons) : basic;
   const cards = pending.map((e) => `<form class="prep faction-${e.faction}" data-faction="${e.faction}" role="tabpanel"${e.faction === selected ? "" : " hidden"}>
       <div class="prep-main">
         <header>${chariotArt(e.faction)}<div><h3><span class="swatch"></span>Lane ${e.lane}</h3>
           <input name="name" maxlength="24" placeholder="Name your chariot" autocomplete="off" aria-label="Chariot name"></div></header>
         ${body}
-        <div class="pips" aria-live="polite"><span class="dots"></span><span class="count"></span></div>
-        <button type="submit" class="ready">Ready</button>
       </div>
-      ${detailed ? "" : `<div class="prep-charts"></div>`}</form>`).join("");
+      ${detailed ? "" : `<div class="prep-charts"></div>`}
+      <div class="budget">
+        <p class="tally" aria-live="polite" aria-atomic="true"><b class="spent"></b> <span>of ${detailed ? spec.TOTAL : 4} points</span></p>
+        <p class="verdict" aria-live="polite"></p>
+        <div class="meter" aria-hidden="true"></div>
+        <button type="submit" class="ready">Ready</button>
+      </div></form>`).join("");
   const status = setup.entrants.map((e) => `<li class="faction-${e.faction}${e.submitted ? " done" : ""}"><span class="swatch"></span>
     ${esc(names[e.owner] ?? e.owner)} · lane ${e.lane}<span class="state">${e.submitted ? "ready" : "choosing"}</span></li>`).join("");
   const tabs = mine.map((e) => {
@@ -252,7 +268,7 @@ export function renderSetup(panel, room, me, names, { onError, onChange }) {
   const others = setup.entrants.filter((e) => e.owner !== me.id);
   const waiting = [...new Set(others.filter((e) => !e.submitted).map((e) => esc(names[e.owner] ?? e.owner)))];
   panel.innerHTML = `<div class="controls wide setup"><h2>Prepare your chariots</h2>
-    <p class="hint">${detailed ? "Spend up to 32 points on each chariot off the Specification Chart (27.1). Nothing is rolled: you race what you buy." : "Spend exactly 4 points on each chariot (3.6)."} Others see your choices only once everyone is ready.
+    <p class="hint">${detailed ? `Spend up to 32 points on each chariot off the ${spec.chart("spec", "Specification Chart")} (27.1). Nothing is rolled: you race what you buy.` : "Spend exactly 4 points on each chariot (3.6)."} Others see your choices only once everyone is ready.
       ${others.length ? (waiting.length ? `Still choosing: ${waiting.join(", ")}.` : "Everyone else is ready.") : ""}</p>
     <div class="prep-tabs" role="tablist">${tabs}</div>
     <div class="setup-cards">${cards}</div>
@@ -275,13 +291,13 @@ export function renderSetup(panel, room, me, names, { onError, onChange }) {
       const update = () => {
         const s = spec.read(form);
         const n = spec.cost(s);
-        const problem = spec.orderProblem(s.horses) ?? (n > spec.TOTAL ? `${n - spec.TOTAL} point${n - spec.TOTAL === 1 ? "" : "s"} too many.` : null);
-        form.querySelector(".count").textContent = `${n} of ${spec.TOTAL} points${n < spec.TOTAL ? `, ${spec.TOTAL - n} unspent` : ""}`;
-        form.querySelector(".spec-error").textContent = problem ?? "";
-        form.querySelector(".ready").disabled = !!problem;
+        const problems = [n > spec.TOTAL && `${points(n - spec.TOTAL)} too many.`, spec.orderProblem(s.horses)].filter(Boolean);
+        form.querySelector(".horse-bars").innerHTML = spec.horseBars(s.horses);
+        showBudget(form, n, spec.TOTAL, { problems, note: n < spec.TOTAL ? `${points(spec.TOTAL - n)} unspent.` : "All points spent." });
+        form.querySelector(".ready").disabled = problems.length > 0;
         tab.querySelector(".tab-name").textContent = form.elements.name.value.trim() || `Lane ${lane}`;
         tab.querySelector(".tab-build").textContent = spec.line(s);
-        tab.querySelector(".tab-state").textContent = problem ? "fix" : `${n} of ${spec.TOTAL}`;
+        tab.querySelector(".tab-state").textContent = problems.length ? "fix" : `${n} of ${spec.TOTAL}`;
       };
       form.elements.name.addEventListener("input", update);
       form.addEventListener("change", update);
@@ -310,9 +326,10 @@ export function renderSetup(panel, room, me, names, { onError, onChange }) {
         }
         set.querySelector(".means").textContent = meaning(key, p, ranges);
       }
-      form.querySelector(".dots").innerHTML = Array.from({ length: Math.max(4, n) }, (_, i) =>
-        `<i class="${i < n ? (i < 4 ? "on" : "over") : ""}"></i>`).join("");
-      form.querySelector(".count").textContent = n === 4 ? "4 of 4 points" : n < 4 ? `${4 - n} point${4 - n === 1 ? "" : "s"} left` : `${n - 4} too many`;
+      showBudget(form, n, 4, {
+        problems: n > 4 ? [`${points(n - 4)} too many.`] : [],
+        note: n < 4 ? `${points(4 - n)} left to spend.` : "All points spent.",
+      });
       form.querySelector(".ready").disabled = n !== 4;
       form.querySelector(".prep-charts").innerHTML = setupCharts(p);
       tab.querySelector(".tab-name").textContent = p.name?.trim() || `Lane ${lane}`;

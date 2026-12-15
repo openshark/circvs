@@ -63,6 +63,12 @@ public enum CriticalHitTable {
     }
 }
 
+/// 27.4: two dice after a ram on the team.
+public enum CriticalHorseHitsTable {
+    /// More injury points; nil kills the horse.
+    public static func extra(roll: Int) -> Int? { roll == 12 ? nil : max(roll - 8, 0) }
+}
+
 public enum CarDamage: String, Codable, Sendable {
     case attacker, both, none, defender
 }

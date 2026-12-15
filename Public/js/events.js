@@ -1,6 +1,7 @@
 import { trayHTML } from "./dice.js";
 import { settings } from "./settings.js";
 import { who, whoOwner } from "./names.js";
+import { COSTS } from "./spec.js";
 
 const expanded = () => settings.expandCharts ? " open" : "";
 
@@ -253,7 +254,8 @@ const lastRolls = {};
 function chart(event) {
   if (!tables) return "";
   const [kind, p] = Object.entries(event)[0];
-  if (["carRam", "wheelDamaged", "horseInjured", "lashedDriver"].includes(kind) || (kind === "cornerStrain" && p.row != null)) {
+  if (kind === "weaponHit") lastRolls[p.weapon === "smallKnife" ? "knife" : p.weapon] = p;
+  if (["carRam", "wheelDamaged", "horseInjured", "lashedDriver", "criticalHit", "wreckLanded", "wreckJump", "criticalHorseHit", "bolted"].includes(kind) || (kind === "cornerStrain" && p.row != null)) {
     lastRolls[kind] = p;
   }
   if (kind === "carRam") return bandTable("Car damage table (9.5.4)", "3 dice + CDM", tables.carRam, p.total, (r) => CAR[r]);
@@ -338,7 +340,23 @@ const grid = (title, head, rows, note = "") => `<details class="chart" open><sum
   <tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c, i) => i ? `<td>${c}</td>` : `<th>${c}</th>`).join("")}</tr>`).join("")}
   </table>${note ? `<p class="hint">${note}</p>` : ""}</details>`;
 
-/// Every chart, each highlighting the last roll made on it.
+/// One result per roll from `first` up, neighbours alike joined into a band; `open`: the ends catch everything beyond.
+function bands(results, first, open = false) {
+  const out = [];
+  results.forEach((result, i) => {
+    if (out.length && out.at(-1).result === result) out.at(-1).high = first + i;
+    else out.push({ low: first + i, high: first + i, result });
+  });
+  if (open) { out[0].low = null; out.at(-1).high = null; }
+  return out;
+}
+
+const anchored = (id, html) => html.replace("<details", `<details id="chart-${id}"`);
+
+const rolled = (id, title, head, rows, n, label, note = "") =>
+  anchored(id, bandTable(title, head, rows, n, label, " open").replace("</details>", `${note ? `<p class="hint">${note}</p>` : ""}</details>`));
+
+/// Every chart, each highlighting the last roll made on it. /lobby#chart-ID opens one.
 export function allCharts(track) {
   if (!tables) return "<p class=\"hint\">Charts are loading.</p>";
   const open = " open";
@@ -347,19 +365,43 @@ export function allCharts(track) {
     .map((x) => x.split(":").map(Number)).sort((a, b) => a[0] - b[0]);
   const pts = ["0 points", "1 point", "2 points"];
   return `<section class="chart-group"><h3>Movement and corners</h3>
-    ${grid("Safe corner speed by lane (6.3.1.1)", ["Lane", "Safe speed"], lanes)}
-    ${cornerChart({ points: last("cornerStrain").points, row: last("cornerStrain").row }, true, open)}</section>
+    ${anchored("safe-speed", grid("Safe corner speed by lane (6.3.1.1)", ["Lane", "Safe speed"], lanes))}
+    ${anchored("strain", cornerChart({ points: last("cornerStrain").points, row: last("cornerStrain").row }, true, open))}</section>
   <section class="chart-group"><h3>Combat</h3>
-    ${lashChart({ factor: last("lashedDriver").factor, roll: last("lashedDriver").roll }, open)}
-    ${bandTable("Horse injury table (9.5)", "2 dice ± car", tables.horse, last("horseInjured").roll, (r) => r ? `${r} point${r > 1 ? "s" : ""}` : "no injury", open)}
-    ${bandTable("Car damage table (9.5.4)", "3 dice + CDM", tables.carRam, last("carRam").total, (r) => CAR[r], open)}
-    ${bandTable("Wheel damage chart (9.5.5)", "2 dice ± car", tables.wheel, last("wheelDamaged").roll, (r) => `${r} points`, open)}</section>
+    ${anchored("lash", lashChart({ factor: last("lashedDriver").factor, roll: last("lashedDriver").roll }, open))}
+    ${anchored("horse", bandTable("Horse injury table (9.5)", "2 dice ± car", tables.horse, last("horseInjured").roll, (r) => r ? `${r} point${r > 1 ? "s" : ""}` : "no injury", open))}
+    ${anchored("car", bandTable("Car damage table (9.5.4)", "3 dice + CDM", tables.carRam, last("carRam").total, (r) => CAR[r], open))}
+    ${anchored("wheel", bandTable("Wheel damage chart (9.5.5)", "2 dice ± car", tables.wheel, last("wheelDamaged").roll, (r) => `${r} points`, open))}</section>
   <section class="chart-group"><h3>Preparing a chariot (3.6)</h3>
     ${grid("Driver hit boxes (3.6.1)", ["d6 + driver points", "Hits"], tables.driverHits.map((h, i) => [i + 1, h]))}
     ${grid("Team speed (3.6.3)", ["Points", 1, 2, 3, 4, 5, 6], tables.teamSpeed.map((row, i) => [pts[i], ...row.map((s) => s.join(" "))]),
       "Horse speeds, horse 1 first, by d6.")}
     ${grid("Endurance (3.6.4)", ["Points", 1, 2, 3, 4, 5, 6], tables.endurance.map((row, i) => [pts[i], ...row]), "By d6.")}
-    ${grid("Cars", ["Car", "Points", "Opponent's damage rolls"], tables.cars.map((c) => [c.type, c.cost, c.opponentDamageModifier > 0 ? `+${c.opponentDamageModifier}` : c.opponentDamageModifier]))}</section>`;
+    ${grid("Cars", ["Car", "Points", "Opponent's damage rolls"], tables.cars.map((c) => [c.type, c.cost, c.opponentDamageModifier > 0 ? `+${c.opponentDamageModifier}` : c.opponentDamageModifier]))}</section>
+  <section class="chart-group"><h3>Advanced Game</h3>
+    ${rolled("critical", "Critical hits (13.1)", "2 dice", bands(tables.critical, 2), last("criticalHit").roll, (r) => CRITICAL[r],
+      "After each wound from a lash at the driver. Entangled: each driver rolls 2 dice + hits left, and the lower is pulled out.")}
+    ${rolled("wreck-landing", "Wreck location (12.2)", "2 dice", bands(Object.values(WRECK_LANDING), 2), last("wreckLanded").roll, (r) => r,
+      "From the square it flipped in: forward first, then the driver's left or right.")}
+    ${rolled("wreck-jump", "Running over wrecks (14.3)", "3 dice − CDM", bands(tables.wreckJump, 3, true), last("wreckJump").total, (r) => WRECK_JUMP[r],
+      "A die of endurance is paid first; add what the team can't pay. Add 3 for a runaway team stopped by a dead horse, take 1 off for a horse carcass (27.3). Car damaged: each wheel takes a die − 3.")}</section>
+  <section class="chart-group"><h3>Optional rules (27)</h3>
+    ${anchored("spec", grid("Specification Chart (27.1)", ["Choice", "Points"], COSTS, "Up to 32 points for each chariot."))}
+    ${rolled("dust", "Pouch of dust (27.2.1)", "2 dice + target's CDM", bands(tables.dust, 2, true), last("dust").roll, (r) => WEAPON_RESULT[r],
+      "Costs 1 MF. Hits on 10 or more: 2 dice + CDM.")}
+    ${rolled("knife", "Knives (27.2.2)", "2 dice + target's CDM", bands(tables.knife, 2, true), last("knife").roll, (r) => WEAPON_RESULT[r],
+      "Costs 1 MF. Hits on 3 or less: a die for each square of range, − CDM. The small knife adds 1 for each square.")}
+    ${rolled("spear", "Spear (27.2.3)", "2 dice", bands(tables.spear, 2), last("spear").roll, (r) => WEAPON_RESULT[r],
+      "Costs 2 MF. Hits on 10 or more: 2 dice + CDM. When the carrier strains in a corner, rams or is rammed, 2 dice − CDM of 10 or more turns it on him.")}
+    ${rolled("horse-critical", "Critical horse hits (27.4)", "2 dice", bands(tables.criticalHorse, 2), last("criticalHorseHit").roll,
+      (r) => r == null ? "horse killed" : r ? `${r} more point${r > 1 ? "s" : ""}` : "no more", "After each ram on the horses that leaves the horse alive.")}
+    ${anchored("weather", grid("Weather (27.7)", ["1 die", "Result"], [["1", "rain; roll again, and a 1 is mud at once"], ["2", "clear, rolled again when the leader starts a lap"], ["3–6", "clear"]],
+      "Rolled before turn 1. In rain, a 1 on any even turn stops it. Rain turns to mud once a chariot has come through three corners in it."))}
+    ${anchored("rain", grid("Rain and mud (27.8, 27.9)", ["Effect", "Rain", "Mud"], [["Team speed", "−1", "−2"], ["Safe corner speed", "—", "−3"],
+      ["Corner strain roll, light car", "+3", "+4"], ["normal car", "+2", "+3"], ["heavy car", "+1", "+2"],
+      ["Lane change slides on, light car", "5–6", "5–6"], ["normal car", "5", "5"], ["heavy car", "never", "never"]]))}</section>
+  <section class="chart-group"><h3>Figure 8 (28)</h3>
+    ${rolled("bolting", "Runaway team at the crossing (28.4)", "1 die", bands(["bolts left", ...Array(4).fill("runs straight on"), "bolts right"], 1), last("bolted").roll, (r) => r)}</section>`;
 }
 
 const pickTable = (title, head, rows, hit, note = "") => `<details class="chart" open><summary>${title}</summary><table>

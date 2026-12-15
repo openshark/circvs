@@ -27,7 +27,12 @@ func routes(_ app: Application) async throws {
                    cars: CarType.allCases.map {
                        .init(type: $0, cost: Preparation(driver: 0, car: $0, teamSpeed: 0, endurance: 0).carCost,
                              opponentDamageModifier: $0.opponentDamageModifier)
-                   })
+                   },
+                   critical: (2...12).map(CriticalHitTable.result(roll:)),
+                   wreckJump: (3...18).map(RunningOverWrecksChart.result(total:)),
+                   criticalHorse: (2...12).map(CriticalHorseHitsTable.extra(roll:)),
+                   dust: (2...12).map { Race.weaponResult(.dust, $0) }, knife: (2...12).map { Race.weaponResult(.knife, $0) },
+                   spear: (2...12).map { Race.weaponResult(.spear, $0) })
     }
 
     let tracks = app.grouped("api", "tracks")
@@ -59,6 +64,16 @@ struct TablesView: Content {
     /// 3.6.4: [points][d6 - 1].
     var endurance: [[Int]]
     var cars: [CarRow]
+    /// 13.1, rolls 2 to 12.
+    var critical: [CriticalHit]
+    /// 14.3, totals 3 to 18; the ends are open.
+    var wreckJump: [WreckJumpResult]
+    /// 27.4, rolls 2 to 12; null kills the horse.
+    var criticalHorse: [Int?]
+    /// 27.2, rolls 2 to 12.
+    var dust: [WeaponResult]
+    var knife: [WeaponResult]
+    var spear: [WeaponResult]
 }
 
 struct TrackSummary: Content {
