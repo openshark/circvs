@@ -12,6 +12,7 @@ extension Chariot {
         c.team.weather = nil
         c.team.horsesLost = 0
         c.team.cutLoose = nil
+        c.team.cutSpeed = nil
         c.driver.daze = nil
         c.driver.hasWhip = true
         return c

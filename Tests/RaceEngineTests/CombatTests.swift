@@ -289,6 +289,7 @@ private func attacked(_ race: Race, _ kind: AttackKind, _ target: AttackTarget =
             try race.beginMove(strain: false, dice: &dice)
             #expect(race.chariot(.blue).stats.team.cutLoose == (0..<n).map { 4 - lost + $0 })
             #expect(race.chariot(.blue).stats.team.places.count == 4 - n)
+            #expect(race.chariot(.blue).stats.team.cutSpeed == [5, 4, 3, 2].dropFirst(4 - lost).prefix(n).reduce(0, +))
             if n == lost { break }
             #expect(race.currentPhase == nil)
         }

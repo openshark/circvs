@@ -120,6 +120,8 @@ public struct Team: Codable, Sendable, Hashable {
     public var horsesLost = 0
     /// Starting places of the horses cut free this race, in the order cut.
     public var cutLoose: [Int]?
+    /// Starting speed of those horses.
+    public var cutSpeed: Int?
     /// 27.8, 27.9: speed lost to rain or mud.
     public var weather: Int?
     /// 24.3.2.2: speed a bribed driver gives up.

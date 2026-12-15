@@ -64,7 +64,7 @@ body.arena-real #board .speed { stroke: rgb(255 240 208 / 0.75); stroke-width: 0
 body.arena-real #board :is(.chariot, .egg, .dolphin) { filter: drop-shadow(0.07px 0.05px 0.03px rgb(40 24 8 / 0.55)); }
 body.arena-real #board .chariot.active { filter: drop-shadow(0 0 0.15px var(--label)) drop-shadow(0 0 0.35px var(--label)); }
 /* Black cars vanish on dark lanes without a light edge. */
-body.arena-evening #board .chariot .body, body.arena-evening #board .chariot .yoke, body.arena-evening #board .chariot .chit, body.arena-evening #board .badge { stroke: #9a958a; }
+body.arena-evening #board .chariot .body, body.arena-evening #board .chariot .yoke, body.arena-evening #board .chariot .wheel, body.arena-evening #board .chariot .chit, body.arena-evening #board .badge { stroke: #9a958a; }
 #board { background: var(--arena-tier); }
 #board .stands { pointer-events: none; }
 #board .stands path { fill: none; stroke-linejoin: round; }
@@ -135,23 +135,33 @@ body.arena-evening #board .chariot .body, body.arena-evening #board .chariot .yo
 
 .chariot .pole { stroke: #6e4a2c; stroke-width: 0.05; }
 .chariot .axle { fill: #6e4a2c; }
-.chariot .wheel { fill: #2b2b2e; }
+.chariot .wheel, .chariot .tread { fill: #2b2b2e; }
+.chariot .wheel { stroke: #14120f; stroke-width: 0.018; }
+.chariot .wheel.lost { fill: #e3241b; }
+.chariot .blade { fill: #dfe4ea; stroke: #14120f; stroke-width: 0.015; }
 .chariot .body, .chariot .yoke { fill: var(--faction); stroke: #0e0f12; stroke-width: 0.025; }
 .chariot .well { fill: #000; opacity: 0.18; }
-.chariot .driver { fill: #d9b38c; }
-.chariot .helmet { fill: var(--faction); }
-.chariot .horse { fill: #8a5a35; stroke: #5b3a22; stroke-width: 0.02; }
-.chariot .horse .tail, .chariot .horse .mane { stroke: #5b3a22; stroke-width: 0.025; stroke-linecap: round; fill: none; }
-.chariot .horse.worn { stroke: #f2c14e; stroke-width: 0.035; }
-.chariot .horse.bad { fill: #a0503a; stroke: #ff6b5b; stroke-width: 0.035; }
-.chariot .horse.dead { fill: #5d5f66; stroke: #3a3c42; }
-.chariot .wheel.worn { fill: #f2c14e; }
-.chariot .wheel.bad { fill: #ff6b5b; }
-.chariot .wheel.dead { fill: #5d5f66; }
-.chariot .driver { stroke: #0e0f12; stroke-width: 0.02; }
-.chariot .driver.worn { stroke: #f2c14e; stroke-width: 0.04; }
-.chariot .driver.bad { stroke: #ff6b5b; stroke-width: 0.05; }
-.chariot .driver.dead { fill: #5d5f66; }
+.chariot .rim { fill: none; stroke: #d9b45c; stroke-width: 0.05; }
+.chariot.faction-yellow .rim { stroke: #7a5a18; }
+.chariot .stud { fill: #14120f; }
+.chariot.faction-yellow .stud { fill: #f7e6b4; }
+.chariot .horse { fill: #a8a39b; stroke: #403c37; stroke-width: 0.02; }
+.chariot .horse .tail, .chariot .horse .mane { stroke: #403c37; stroke-width: 0.025; stroke-linecap: round; fill: none; }
+.chariot .horse.dead { fill: #4b4a4c; stroke: #1f1e20; }
+.chariot .cross { stroke: #e3241b; stroke-width: 0.045; stroke-linecap: round; }
+.chariot .hit { fill: #e3241b; stroke: #fff; stroke-width: 0.018; }
+.chariot .gauge { fill: #fff; stroke: #14120f; stroke-width: 0.018; }
+.chariot .gauge-fill { fill: #f2c14e; }
+.chariot .gauge-fill.low { fill: #ff4b3a; }
+.chariot .alert { fill: #fff; stroke: #e3241b; stroke-width: 0.03; }
+.chariot .lash { fill: none; stroke: #14120f; stroke-width: 0.028; stroke-linecap: round; }
+.chariot .slash { stroke: #e3241b; stroke-width: 0.035; }
+.chariot .factor { pointer-events: none; }
+.chariot .factor :is(circle, rect) { fill: #fffaf0; stroke: #14120f; stroke-width: 0.03; }
+.chariot .factor text { fill: #14120f; font-family: system-ui, sans-serif; font-weight: 800; text-anchor: middle; }
+.chariot .factor.reduced :is(circle, rect) { stroke: #e3241b; }
+.chariot .factor.reduced text { fill: #c4160e; }
+#board.no-factors .factor { display: none; }
 
 .chariot .chit { fill: var(--faction); stroke: #0e0f12; stroke-width: 0.04; }
 .chariot .chit-rim { fill: none; stroke: var(--on); stroke-opacity: 0.55; stroke-width: 0.03; }
@@ -845,6 +855,10 @@ main.rules table.keys { width: 100%; border-collapse: collapse; font-size: 0.85r
 main.rules table.keys th, main.rules table.keys td { text-align: left; vertical-align: top; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--line); }
 main.rules table.keys th { color: var(--muted); font-weight: 600; }
 main.rules kbd { font: 0.8rem ui-monospace, monospace; padding: 0.05rem 0.35rem; border: 1px solid var(--muted); border-bottom-width: 2px; border-radius: 4px; }
+main.rules .counter-key { list-style: none; margin: 0.8rem 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 0.6rem 1.2rem; }
+main.rules .counter-key li { display: grid; grid-template-columns: 4.5rem 1fr; gap: 0.75rem; align-items: center; margin: 0; font-size: 0.9rem; }
+main.rules .counter-key svg { display: block; width: 100%; background: var(--arena-lane-a); border-radius: 6px; }
+main.rules .counter-key b { display: block; }
 main.rules .corner-figure { margin: 0.8rem 0; }
 main.rules .corner-figure svg { width: 100%; max-width: 34rem; height: auto; display: block; background: var(--arena-tier); border-radius: 6px; }
 main.rules .corner-figure figcaption { color: var(--muted); font-size: 0.8rem; margin-top: 0.3rem; }

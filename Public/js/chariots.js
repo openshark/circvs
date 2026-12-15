@@ -4,6 +4,7 @@ import * as chits from "./chits.js";
 import { settings } from "./settings.js";
 import { brief } from "./events.js";
 import { badge } from "./emblems.js";
+import { health } from "./health.js";
 import { raceLogo } from "./logos.js";
 import { whoText } from "./names.js";
 
@@ -72,6 +73,24 @@ export function speedBreakdown(stats) {
   return { speed, max, title: lines.join("\n") };
 }
 
+/// What a counter shows, from the chariot's stats (counters.js, chits.js).
+export function lookOf({ team, car, driver }) {
+  const cut = team.cutLoose ?? [];
+  const left = [...team.horses];
+  const horses = [0, 1, 2, 3].map((place) => (cut.includes(place) ? null : left.shift() ?? null));
+  const start = team.horses.reduce((t, h) => t + h.speed, 0) + (team.cutSpeed ?? 0);
+  const { speed } = speedBreakdown({ team, driver });
+  return {
+    type: car.type,
+    wheels: [true, false].map((l) => ({ boxes: boxes(car, l), left: boxes(car, l) - (l ? car.leftWheelDamage : car.rightWheelDamage), blades: l ? car.leftBlades : car.rightBlades })),
+    hits: Math.min(driver.hitsTaken, driver.hits), hitBoxes: driver.hits,
+    modifier: driver.currentModifier, weakened: driver.currentModifier < driver.modifier, whip: driver.hasWhip,
+    horses, speed, reduced: speed < start, stamina: team.endurance / team.startingEndurance,
+    // Cut points fall between the Performance Chart's three speed columns.
+    quality: start >= 20 ? "fast" : start >= 17 ? "average" : "slow",
+  };
+}
+
 // 10.1: six half laps, so a lap is two corners entered.
 const lapOf = (c) => Math.min(Math.floor((c.cornersEntered ?? 0) / 2) + 1, 3);
 
@@ -94,11 +113,8 @@ export function drawChariots(svg, track, entrants) {
     const g = el("g", { class: `chariot faction-${e.faction}${e.active ? " active" : ""}` });
     g.append(el("title", {}, details(e)));
     const heading = (Math.atan2(ty - cy, tx - cx) * 180) / Math.PI;
-    const { team, car, driver } = e.stats;
-    const horses = team.horses.map((h) => health(h.speed - h.damage, h.speed));
-    const wheels = [true, false].map((l) => health(boxes(car, l) - (l ? car.leftWheelDamage : car.rightWheelDamage), boxes(car, l)));
-    const hurt = health(driver.hits - driver.hitsTaken, driver.hits);
-    g.append(counter(art().car(e.faction, wheels, hurt, heading), cx, cy, heading, "car", e.car), counter(art().team(horses, heading), tx, ty, heading, "team", e.team));
+    const look = lookOf(e.stats);
+    g.append(counter(art().car(e.faction, look, heading), cx, cy, heading, "car", e.car), counter(art().team(look, heading), tx, ty, heading, "team", e.team));
     const done = lapOf(e) - 1;
     if (done) {
       const [lx, ly] = [(cx + tx) / 2, (cy + ty) / 2 + 0.5];
@@ -149,11 +165,8 @@ function finisher(e, [cx, cy], [tx, ty], [px, py], heading) {
   const w = Math.hypot(tx - cx, ty - cy) + 1.1;
   g.append(el("rect", { class: "finish-glow", x: mx - w / 2, y: my - 0.5, width: w, height: 1, rx: 0.3,
     transform: `rotate(${heading} ${mx} ${my})` }));
-  const { team, car, driver } = e.stats;
-  const horses = team.horses.map((h) => health(h.speed - h.damage, h.speed));
-  const wheels = [true, false].map((l) => health(boxes(car, l) - (l ? car.leftWheelDamage : car.rightWheelDamage), boxes(car, l)));
-  const hurt = health(driver.hits - driver.hitsTaken, driver.hits);
-  g.append(counter(art().car(e.faction, wheels, hurt, heading), cx, cy, heading, "car"), counter(art().team(horses, heading), tx, ty, heading, "team"));
+  const look = lookOf(e.stats);
+  g.append(counter(art().car(e.faction, look, heading), cx, cy, heading, "car"), counter(art().team(look, heading), tx, ty, heading, "team"));
   const mf = el("g", { class: "finish-mf" });
   const text = `${left} MF`, pill = 0.26 * text.length + 0.3;
   mf.append(el("rect", { x: px - pill / 2, y: py - 0.32, width: pill, height: 0.64, rx: 0.32 }), el("text", { x: px, y: py }, text));
@@ -169,8 +182,7 @@ function runaway(track, e) {
   const heading = (Math.atan2(ty - cy, tx - cx) * 180) / Math.PI;
   const g = el("g", { class: `chariot runaway faction-${e.faction}${e.active ? " active" : ""}` });
   g.append(el("title", {}, `${whoText(e.faction)} runaway team${e.dragging ? ", dragging its driver" : ""} · ${e.ownerName ?? e.owner}`));
-  const horses = e.stats.team.horses.map((h) => health(h.speed - h.damage, h.speed));
-  g.append(counter(art().team(horses, heading), tx, ty, heading, "team", e.team));
+  g.append(counter(art().team({ horses: lookOf(e.stats).horses }, heading), tx, ty, heading, "team", e.team));
   if (e.dragging) {
     const driver = el("g", { class: "dragged", transform: `translate(${cx} ${cy})` });
     driver.dataset.id = e.car;
@@ -201,7 +213,7 @@ export function drawWrecks(svg, track, wrecks = [], drivers = []) {
       layer.append(g);
       continue;
     }
-    const g = counter(art().car(w.faction, ["", ""], ""), x, y, 35, `wreck faction-${w.faction}`, w.square);
+    const g = counter(art().car(w.faction, {}, 35), x, y, 35, `chariot wreck faction-${w.faction}`, w.square);
     g.prepend(el("title", {}, `${whoText(w.faction)} wreck: a chariot crossing it pays a die of endurance and rolls on the wreck chart (14)`));
     layer.append(g);
   }
@@ -293,13 +305,6 @@ export function drawLapMarkers(svg, track, markers) {
 const signed = (n) => `${n >= 0 ? "+" : ""}${n}`;
 
 /// Same value, same tint, so modifier and CDM compare at a glance.
-
-/// full → worn (half or more left) → bad → dead, for colour coding.
-export function health(left, full) {
-  if (left <= 0) return "dead";
-  if (left >= full) return "full";
-  return left / full >= 0.5 ? "worn" : "bad";
-}
 
 export const tag = (value, left, full, title = "") =>
   `<span class="hp-${health(left, full)}"${title ? ` title="${title}"` : ""}>${value}</span>`;

@@ -312,6 +312,7 @@ enum Stables {
         }
         chariot.team.bribed = nil
         chariot.team.cutLoose = nil
+        chariot.team.cutSpeed = nil
         // 22.3: a car still running is fully repaired; a wrecked one is lost.
         let lost = [.flipped, .wrecked, .driverKilled].contains(fate)
         if !lost {

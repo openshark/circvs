@@ -653,7 +653,8 @@ public struct Race: Codable, Sendable {
             return
         }
         chariots[i].stats.team.cutLoose = (chariots[i].stats.team.cutLoose ?? []) + [chariots[i].stats.team.places[dead]]
-        chariots[i].stats.team.horses.remove(at: dead)
+        let cut = chariots[i].stats.team.horses.remove(at: dead)
+        chariots[i].stats.team.cutSpeed = (chariots[i].stats.team.cutSpeed ?? 0) + cut.speed
         if has(.horseCarcasses) {
             wrecks.append(Wreck(faction: chariots[i].faction, square: chariots[i].team, jumpModifier: -1, carcass: true))
             events.append(.carcass(chariots[i].faction, square: chariots[i].team))

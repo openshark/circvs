@@ -11,7 +11,7 @@ const KEY = "circvs.scenes";
 
 /// Car and team side by side facing right, one board square each.
 const figure = (c) => `<g class="chariot faction-${c.faction}">
-  <g>${art().car(c.faction, ["", ""], "", 0)}</g><g transform="translate(1 0)">${art().team(["", "", "", ""], 0)}</g></g>`;
+  <g>${art().car(c.faction, { type: c.stats.car.type })}</g><g transform="translate(1 0)">${art().team({ horses: c.stats.team.horses.map((h) => ({ speed: h.speed, damage: 0 })) })}</g></g>`;
 
 const mini = (c, cls = "") => `<svg class="scene-figure ${cls}" viewBox="-0.6 -0.55 2.2 1.1" aria-hidden="true">${figure(c)}</svg>`;
 

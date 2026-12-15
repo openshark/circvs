@@ -16,6 +16,7 @@
     <nav class="toc" aria-label="Contents">
       <a href="#overview">Overview</a>
       <a href="#setup">Building a chariot</a>
+      <a href="#counters">Reading the counters</a>
       <a href="#turn">A turn</a>
       <a href="#moving">Moving</a>
       <a href="#controls">Controls and undo</a>
@@ -45,6 +46,25 @@
         <li>Choices stay secret until every chariot is ready.</li>
       </ul>
       <p class="more"><a href="/rules/setup">Try the chariot setup screen ›</a> The real screen with sample chariots, charts included. Nothing is sent.</p>
+
+      <h2 id="counters">Reading the counters</h2>
+      <p>Each chariot is two counters: the car, with its team's icon, and the horses in front. Anything red is hurt, reduced or lost, so a fresh chariot stays plain.</p>
+      <ul class="counter-key">
+        <li><svg viewBox="-0.58 -0.58 1.16 1.16" aria-hidden="true"><g class="chariot faction-green" data-counter="car" data-look='{"type":"light"}'></g></svg><span><b>Light car</b> Small rounded shell.</span></li>
+        <li><svg viewBox="-0.58 -0.58 1.16 1.16" aria-hidden="true"><g class="chariot faction-green" data-counter="car" data-look='{"type":"normal"}'></g></svg><span><b>Normal car</b> Square back, rounded front.</span></li>
+        <li><svg viewBox="-0.58 -0.58 1.16 1.16" aria-hidden="true"><g class="chariot faction-green" data-counter="car" data-look='{"type":"heavy"}'></g></svg><span><b>Heavy car</b> Bronze rim, wider wheels.</span></li>
+        <li><svg viewBox="-0.58 -0.58 1.16 1.16" aria-hidden="true"><g class="chariot faction-green" data-counter="team" data-look='{"horses":[{"speed":5,"damage":0},{"speed":3,"damage":0},{"speed":2,"damage":0},{"speed":4,"damage":0}],"speed":14,"quality":"slow"}'></g></svg><span><b>Slow team: circle</b> Started at 16 or less. The number is team speed now.</span></li>
+        <li><svg viewBox="-0.58 -0.58 1.16 1.16" aria-hidden="true"><g class="chariot faction-green" data-counter="team" data-look='{"horses":[{"speed":6,"damage":0},{"speed":4,"damage":0},{"speed":4,"damage":0},{"speed":5,"damage":0}],"speed":19,"quality":"average"}'></g></svg><span><b>Average team: box</b> Started at 17 to 19. Faster horses are drawn bigger.</span></li>
+        <li><svg viewBox="-0.58 -0.58 1.16 1.16" aria-hidden="true"><g class="chariot faction-green" data-counter="team" data-look='{"horses":[{"speed":7,"damage":0},{"speed":4,"damage":0},{"speed":4,"damage":0},{"speed":7,"damage":0}],"speed":22,"quality":"fast"}'></g></svg><span><b>Fast team: double box</b> Started at 20 or more.</span></li>
+        <li><svg viewBox="-0.58 -0.58 1.16 1.16" aria-hidden="true"><g class="chariot faction-green" data-counter="team" data-look='{"horses":[{"speed":6,"damage":2},{"speed":4,"damage":0},{"speed":4,"damage":4},{"speed":5,"damage":1}],"speed":12,"reduced":true,"quality":"average"}'></g></svg><span><b>Hurt horses</b> A dot per injury, a cross when dead. Team speed turns red once it drops.</span></li>
+        <li><svg viewBox="-0.58 -0.58 1.16 1.16" aria-hidden="true"><g class="chariot faction-green" data-counter="team" data-look='{"horses":[{"speed":6,"damage":0},{"speed":4,"damage":0},null,{"speed":5,"damage":0}],"speed":15,"reduced":true,"quality":"average"}'></g></svg><span><b>Horse cut free</b> It leaves a gap in the team.</span></li>
+        <li><svg viewBox="-0.58 -0.58 1.16 1.16" aria-hidden="true"><g class="chariot faction-green" data-counter="team" data-look='{"horses":[{"speed":6,"damage":0},{"speed":4,"damage":0},{"speed":4,"damage":0},{"speed":5,"damage":0}],"speed":19,"quality":"average","stamina":0.4}'></g></svg><span><b>Low endurance</b> The gauge appears at half, and turns red below a quarter.</span></li>
+        <li><svg viewBox="-0.58 -0.58 1.16 1.16" aria-hidden="true"><g class="chariot faction-green" data-counter="car" data-look='{"hits":3,"hitBoxes":7,"weakened":true,"modifier":-1}'></g></svg><span><b>Hurt driver</b> A dot per hit behind the car. The driver modifier appears once it is lower than at the start.</span></li>
+        <li><svg viewBox="-0.58 -0.58 1.16 1.16" aria-hidden="true"><g class="chariot faction-green" data-counter="car" data-look='{"wheels":[{"left":7,"boxes":10},{"left":3,"boxes":10}]}'></g></svg><span><b>Wheel damage</b> The red part of each wheel is gone.</span></li>
+        <li><svg viewBox="-0.58 -0.58 1.16 1.16" aria-hidden="true"><g class="chariot faction-green" data-counter="car" data-look='{"whip":false}'></g></svg><span><b>Whip lost</b> No mark means the driver still has it.</span></li>
+        <li><svg viewBox="-0.58 -0.58 1.16 1.16" aria-hidden="true"><g class="chariot faction-green" data-counter="car" data-look='{"wheels":[{"left":10,"boxes":10,"blades":"regular"},{"left":10,"boxes":10,"blades":"regular"}]}'></g></svg><span><b>Scythe blades</b> Spikes on the wheels (<a href="#optional">detailed chariots</a>).</span></li>
+      </ul>
+      <p>Dots in the team's colour beside a chariot count the laps it has finished. The numbers on counters hide when the board is too small to read them; zoom in to bring them back. Hover over a chariot to see its full race log. This key is for the Figures counters; the Chits style in Settings shows less.</p>
 
       <h2 id="turn">A turn (4–5)</h2>
       <ol>
@@ -1104,7 +1124,9 @@
     import * as art from "/js/counters.js";
     for (const g of document.querySelectorAll("[data-counter]")) {
       const faction = [...g.classList].find((c) => c.startsWith("faction-")).slice(8);
-      g.innerHTML = g.dataset.counter === "car" ? art.car(faction) : art.team(["", "", "", ""]);
+      const heading = Number(g.getAttribute("transform")?.match(/rotate\((-?[\d.]+)/)?.[1] ?? 0);
+      const look = JSON.parse(g.dataset.look ?? "{}");
+      g.innerHTML = g.dataset.counter === "car" ? art.car(faction, look, heading) : art.team(look, heading);
     }
   </script>
   </main>

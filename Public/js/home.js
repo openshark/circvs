@@ -4,10 +4,10 @@ import * as art from "./counters.js";
 const TURN = { x: 34, y: 0 };
 
 /// `angle` runs anticlockwise round the turn: 0 is halfway, negative is past it.
+const heading = (angle) => angle - 90;
 function onTurn(angle, radius) {
   const a = (angle * Math.PI) / 180;
-  const turn = (Math.atan2(-Math.cos(a), Math.sin(a)) * 180) / Math.PI;
-  return `translate(${TURN.x + radius * Math.cos(a)} ${TURN.y + radius * Math.sin(a)}) rotate(${turn})`;
+  return `translate(${TURN.x + radius * Math.cos(a)} ${TURN.y + radius * Math.sin(a)}) rotate(${heading(angle)})`;
 }
 
 const SIZE = 1.5;
@@ -17,7 +17,7 @@ function chariot(faction, angle, radius) {
   const at = (offset, drawing, cls = "") => `<g transform="${onTurn(angle - offset * ahead, radius)} scale(${SIZE})" class="${cls}">${drawing}</g>`;
   const dust = [[-0.75, 0.5, 0.5], [-1.4, 0.65, 0.34], [-2.1, 0.8, 0.2]]
     .map(([offset, r, opacity]) => at(offset, `<circle r="${r}" fill="url(#hero-dust)" opacity="${opacity}"/>`)).join("");
-  return `${dust}<g class="chariot faction-${faction}">${at(0, art.car(faction))}${at(1, art.team(["", "", "", ""]))}</g>`;
+  return `${dust}<g class="chariot faction-${faction}">${at(0, art.car(faction, {}, heading(angle)))}${at(1, art.team())}</g>`;
 }
 
 export function heroArt() {
