@@ -102,6 +102,10 @@ export const SOUNDS = {
   gasp: (ac, out, t) => crowd(ac, out, t, { gain: 0.6, attack: 0.15, hold: 0.1, dur: 0.9 }),
   cheer: (ac, out, t) => crowd(ac, out, t, { gain: 0.7, attack: 0.3, hold: 0.4, dur: 1.2 }),
   roar: (ac, out, t) => crowd(ac, out, t, { gain: 1, attack: 0.4, hold: 1.6, dur: 2 }),
+  tick(ac, out, t) {
+    thump(ac, out, t, { freq: 1050, to: 800, dur: 0.05, gain: 0.5 });
+    noise(ac, out, t, { freq: 2600, q: 3, dur: 0.015, gain: 0.5 });
+  },
   dice(ac, out, t) {
     for (let i = 0; i < 7; i++) {
       const at = t + i * 0.07 + between(0, 0.03);

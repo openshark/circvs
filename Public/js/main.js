@@ -11,7 +11,7 @@ import { replaySteps, replay, PLACED } from "./rewind.js";
 import { renderSeasons, renderSeason } from "./season.js";
 import { initSettings, settings } from "./settings.js";
 import { zoomable, phone } from "./zoom.js";
-import { playEvents } from "./sound.js";
+import { playEvents, playSound } from "./sound.js";
 import { initTabs } from "./tabs.js";
 import { announce } from "./alerts.js";
 import { raceInfo } from "./raceinfo.js";
@@ -853,6 +853,14 @@ function drawTimer() {
   turnTimer.classList.toggle("urgent", left != null && left <= 10);
   awayBanner.hidden = !mine?.away;
 }
+const TICK_SECONDS = 5;
+let ticked = null;
+function tick(left) {
+  const second = Math.ceil(left);
+  if (second === ticked) return;
+  ticked = second;
+  if (second >= 1 && second <= TICK_SECONDS && !room?.pause) playSound("tick");
+}
 /// The same countdown beside the decision's buttons, when this browser has one to make.
 function drawCountdown() {
   // The bets summary sits above the decision during the race; the countdown belongs to the decision.
@@ -864,6 +872,7 @@ function drawCountdown() {
   // Only a decision of this player's, or the Turn Speeds everyone writes at once; not another mover's clock.
   const ours = !playback && !rewind && latest && (latest.stage.kind === "orders" || waitingOnMe(latest)[0]);
   if (left == null || !decides || !ours || watching()) { bar?.remove(); return; }
+  tick(left);
   if (!bar) {
     bar = document.createElement("div");
     bar.className = "countdown";

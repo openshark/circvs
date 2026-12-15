@@ -80,6 +80,7 @@ Decision (2026-12-09, ttt): bone dice with a 3D cube roll. Demo: `Public/dice-de
 - Off by default; Settings > Sound has the switch and the volume, kept per browser.
 - `Public/js/sound.js` synthesises every sound with Web Audio. No audio files, so no licences to track.
 - `cues` maps race events to sounds: hooves, whip, ram, skid, crash and the crowd. The same events drive live play, playback and replays.
+- The last 5 seconds of a turn timer tick while the race waits on this player.
 - Dice clatter when a result card's dice roll; with Roll set to Off they are silent.
 - Browsers start audio only after a click or key, so a replay opened from a link is silent until then.
 
