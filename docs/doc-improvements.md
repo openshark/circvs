@@ -9,6 +9,16 @@ Running list for the player docs (`/rules`, `/rules/moving`, `/about`). Add item
 - Charts live only in the in-game drawer. Rules links open it with `/lobby#charts` but can't jump to one chart. A standalone `/charts` page, or per-chart anchors in the drawer, would let "Corner Strain chart" go straight to that chart.
 - Rule numbers in the text (6.4, 9.5…) aren't links. Anchors per numbered rule would make the "trace any roll back to its rule" promise clickable from results cards too.
 
+## Screens to link from the rules
+
+Done: chariot setup (`/rules/setup`, and `?detailed` for 27.1), hot-seat demo from Controls. Candidates:
+
+- Race setup (host options: game, by the book, teams, undo, bots, timers): a preview like `/rules/setup` built on `renderHostSetup`, linked from By the book and the Advanced/optional sections.
+- Race info drawer ("Rules in force") and the results card, from the overview's rule-number promise.
+- A sample replay of a race with wrecks and runaways, from the Advanced Game section.
+- Tote board, bets, side bets and loans, from a future campaign-game section.
+- In-game check: on the detailed setup preview the weapon checkboxes' labels run together ("Pouch Of Dust · 1 I…"); confirm whether the real screen does the same.
+
 ## Rules gaps
 
 - **Defences** (hold, brake back, evade): no costs, no conditions for evading, no example.

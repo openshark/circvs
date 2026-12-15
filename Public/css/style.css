@@ -1005,3 +1005,7 @@ main.rules .more { font-weight: 600; }
 .corner-figure .land.no { fill: #8f3b3b; }
 .combat-figure .rival { fill: #8f3b3b; fill-opacity: 0.6; }
 .combat-figure .rival.team { fill-opacity: 0.85; }
+body.setup-preview { display: block; height: auto; overflow: auto; }
+body.setup-preview #panel { max-width: 72rem; margin: 0 auto; padding: 0 1rem 2rem; border-left: 0; }
+body.setup-preview .preview-note { max-width: 72rem; margin: 0.75rem auto 0; padding: 0 1rem; }
+body.setup-preview .preview-note a { color: var(--label); }
