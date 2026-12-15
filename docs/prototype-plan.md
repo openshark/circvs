@@ -94,6 +94,7 @@ Decision (2026-12-15, ttt): the **Realistic** arena is the default board, replac
 - Raked sand lanes, marble spina with turning posts in the rounded ends, a mid-wall obelisk and statues on columns, a low stone wall round the course, and plain stone seating tiers that follow its outline (ttt turned down a dotted crowd). The start boxes are a walled yard cut into the stands. Original art.
 - Each faction has an emblem (yellow sun, red flame, blue wave, green laurel, purple grapes, black crescent, brown horns, white star), so factions stay distinct without colour. It appears on the car counter and on every faction swatch (`Public/js/emblems.js`).
 - Realistic (`Public/js/realtrack.js`): an aerial view with worn sand, wheel ruts, stone stands, pools on the oval's spina, and shadows. It is painted in the browser into one image under the squares, so the grid, numbers and highlights stay crisp on top.
+- The home and about pages and the winner scene use stills painted by the same code (`Public/img/arena-*.webp`), with live chariot art on top. The winner scene stays flat for a player on a flat arena.
 - Each player can switch to Sunlit sand or Evening arena in Settings (openshark/circvs#13). New track layouts are a separate item (Release plan, Later).
 
 ## Team logos
