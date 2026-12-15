@@ -785,6 +785,7 @@ main.rules .corner-figure figcaption { color: var(--muted); font-size: 0.8rem; m
 .corner-figure .arr { stroke: var(--arena-speed); stroke-width: 2; }
 .corner-figure .arr.in { stroke: var(--arena-option); }
 .corner-figure .arr.out { stroke: #2f5f8f; }
+.corner-figure .line60 { stroke: var(--arena-speed); stroke-width: 1.5; stroke-dasharray: 4 3; }
 /* Reveal and winner scenes (scenes.js). */
 .scene { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 1rem; overflow-y: auto;
   background: rgba(14, 15, 18, 0.78); animation: scene-fade 0.3s ease-out; }
