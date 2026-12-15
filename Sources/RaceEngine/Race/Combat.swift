@@ -217,6 +217,7 @@ extension Race {
             }
         }
         if !avoided { resolve(attack, horse: horse, rearDamage: rearDamage, dice: &dice) }
+        if let push = phase.pendingPush, currentPhase?.pendingAttack == nil { finishPush(push, dice: &dice) }
         if currentPhase?.faction == phase.faction { finishIfDone() }
     }
 
