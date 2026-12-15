@@ -111,7 +111,7 @@ extension Race {
         apply(result, ai, di, side: side, dice: &dice)
     }
 
-    static func weaponResult(_ weapon: Weapon, _ total: Int) -> WeaponResult {
+    public static func weaponResult(_ weapon: Weapon, _ total: Int) -> WeaponResult {
         switch weapon {
         case .dust:
             switch total {

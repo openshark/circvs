@@ -766,6 +766,20 @@ function drawer(id, buttonId, fill) {
 }
 
 const charts = drawer("charts", "charts-button", () => allCharts(track));
+function showChart(id) {
+  charts.show(true);
+  const chart = document.getElementById(id);
+  if (!chart) return;
+  chart.classList.add("linked");
+  chart.scrollIntoView();
+  chart.querySelector("summary").focus({ preventScroll: true });
+}
+document.addEventListener("click", (e) => {
+  const link = e.target.closest('a[href^="/lobby#chart-"]');
+  if (!link || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault();
+  showChart(link.hash.slice(1));
+});
 const info = drawer("race-info", "info-button", () => raceInfo(track, room, names, me));
 info.el.addEventListener("click", async (e) => {
   const hand = e.target.closest("[data-hand-over]");
@@ -940,5 +954,6 @@ try {
   fail(err);
 }
 if (location.hash === "#charts") showCharts(true);
+if (location.hash.startsWith("#chart-")) showChart(location.hash.slice(1));
 
 document.addEventListener("counterstyle", () => { if (latest && !rewind) refresh(latest); });
