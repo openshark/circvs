@@ -15,6 +15,8 @@ struct CreateRoomRequest: Content {
     var quick: Bool?
     var stableEntries: Bool?
     var roundPause: Int?
+    /// The guided race: ignores the other fields, adds its bots and starts.
+    var firstRace: Bool?
 }
 
 struct BotRequest: Content {
@@ -83,6 +85,13 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     let rooms = api.grouped("rooms")
     rooms.post { req -> RoomView in
         let body = try req.content.decode(CreateRoomRequest.self)
+        if body.firstRace == true {
+            let me = try req.player.member
+            let room = try await registry.create(track: Tracks.oval, host: me, seats: RaceRules.firstRaceBots.count + 1, rules: .guided)
+            for kind in RaceRules.firstRaceBots { try await room.addBot(kind, by: me.id) }
+            try await room.start(by: me.id)
+            return await room.view(for: me.id, since: nil)
+        }
         guard let track = Tracks.track(id: body.track ?? "oval") else { throw Abort(.badRequest, reason: "Unknown track") }
         guard (body.turnTimer ?? 0) >= 0, (body.turnTimer ?? 0) <= 600 else { throw Abort(.badRequest, reason: "Turn timer is 0 to 600 seconds") }
         guard (0...60).contains(body.roundPause ?? 0) else { throw Abort(.badRequest, reason: "End-of-turn pause is 0 to 60 seconds") }

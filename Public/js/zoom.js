@@ -1,13 +1,17 @@
+import { lowMotion } from "./settings.js";
+
 /// Zoom and pan by moving the board's viewBox; the track drawing itself never changes.
 const MAX_ZOOM = 5;
 const DRAG_START = 4;
 /// Screen pixels per board square below which counter numbers are unreadable.
 const READABLE = 15;
+const GLIDE_MS = 600;
 export const phone = matchMedia("(max-width: 700px)");
 
 export function zoomable(svg, controls) {
   let full = null;
   let view = null;
+  let gliding = 0;
 
   const apply = () => {
     svg.setAttribute("viewBox", view.join(" "));
@@ -33,7 +37,34 @@ export function zoomable(svg, controls) {
     return [p.x, p.y];
   };
 
+  const settle = () => cancelAnimationFrame(gliding);
+
+  function glide(to) {
+    settle();
+    const from = view, began = performance.now();
+    if (lowMotion() || document.hidden) { view = to; return apply(); }
+    const step = (now) => {
+      const t = Math.min(1, Math.max(0, (now - began) / GLIDE_MS));
+      const k = t * t * (3 - 2 * t);
+      view = from.map((v, i) => v + (to[i] - v) * k);
+      apply();
+      if (t < 1) gliding = requestAnimationFrame(step);
+    };
+    gliding = requestAnimationFrame(step);
+  }
+
+  function frame(ids, margin = 2) {
+    const boxes = ids.map((id) => svg.querySelector(`.square[data-id="${id}"]`)?.getBBox()).filter(Boolean);
+    if (!boxes.length) return;
+    const left = Math.min(...boxes.map((b) => b.x)) - margin, right = Math.max(...boxes.map((b) => b.x + b.width)) + margin;
+    const top = Math.min(...boxes.map((b) => b.y)) - margin, bottom = Math.max(...boxes.map((b) => b.y + b.height)) + margin;
+    const w = Math.max(right - left, (bottom - top) * full[2] / full[3], full[2] / MAX_ZOOM);
+    const h = w * full[3] / full[2];
+    glide(clamp([(left + right - w) / 2, (top + bottom - h) / 2, w, h]));
+  }
+
   function zoomAt(factor, [cx, cy] = [view[0] + view[2] / 2, view[1] + view[3] / 2]) {
+    settle();
     const w = view[2] / factor;
     const h = w * full[3] / full[2];
     view = clamp([cx - (cx - view[0]) * (w / view[2]), cy - (cy - view[1]) * (h / view[3]), w, h]);
@@ -41,6 +72,7 @@ export function zoomable(svg, controls) {
   }
 
   function centreOn(x, y) {
+    settle();
     view = clamp([x - view[2] / 2, y - view[3] / 2, view[2], view[3]]);
     apply();
   }
@@ -75,6 +107,7 @@ export function zoomable(svg, controls) {
 
   svg.addEventListener("pointerdown", (e) => {
     if (!full || e.button !== 0) return;
+    settle();
     if (e.pointerType === "touch") {
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (touches.size === 2) return startPinch();
@@ -126,7 +159,7 @@ export function zoomable(svg, controls) {
     if (!full || !action) return;
     if (action === "in") zoomAt(1.5);
     else if (action === "out") zoomAt(1 / 1.5);
-    else if (action === "reset") { view = [...full]; apply(); }
+    else if (action === "reset") { settle(); view = [...full]; apply(); }
     else if (action === "follow") follow(phone.matches ? 3 : 2.5);
   });
 
@@ -134,14 +167,17 @@ export function zoomable(svg, controls) {
     if (!full || e.target.closest?.("input, textarea, select") || e.metaKey || e.ctrlKey) return;
     if (e.key === "+" || e.key === "=") zoomAt(1.5);
     else if (e.key === "-") zoomAt(1 / 1.5);
-    else if (e.key === "0") { view = [...full]; apply(); }
+    else if (e.key === "0") { settle(); view = [...full]; apply(); }
     else if (e.key === "f") follow();
   });
 
   return {
     follow,
+    frame,
+    fit: () => glide([...full]),
     /// Call after the track is drawn: its viewBox is the zoomed-out view.
     reset() {
+      settle();
       full = svg.getAttribute("viewBox").split(" ").map(Number);
       controls.hidden = false;
       view = [...full];
