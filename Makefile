@@ -2,13 +2,13 @@
 CACHE := /Volumes/mini ext/dev/.swiftpm-cache
 SWIFT_FLAGS := --cache-path "$(CACHE)"
 
-.PHONY: build test run simrun simqa probe qa-speedrun
+.PHONY: build test run simrun simqa probe qa-speedrun series
 
 build:
 	swift build $(SWIFT_FLAGS)
 
 test:
-	swift test $(SWIFT_FLAGS)
+	FAST_ENGINE=1 swift test $(SWIFT_FLAGS)
 
 run:
 	swift run $(SWIFT_FLAGS) App serve --hostname 127.0.0.1 --port 8080
@@ -26,3 +26,9 @@ probe: simrun
 	$(SIMRUN) probe --races $${PROBE:-200} --field $${FIELD:-basic}
 
 qa-speedrun: simqa probe
+
+# Stable series through the app's stable code (Tests/AppTests/StableSeriesSim.swift), then qa/series.py.
+series:
+	FAST_ENGINE=1 SERIES_OUT="$(CURDIR)/qa/series-runs" SERIES_COUNT=$${SERIES:-4} SERIES_RACES=$${RACES:-10} SERIES_RULESET=$${RULESET:-standard} \
+		SERIES_OPTIONALS=$${OPTIONALS:-} SERIES_TRACK=$${TRACK:-oval} swift test $(SWIFT_FLAGS) --filter StableSeriesSim
+	python3 -I qa/series.py qa/series-runs qa/series-report.md

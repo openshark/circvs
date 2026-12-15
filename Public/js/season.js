@@ -155,11 +155,16 @@ async function renderStable(el, season, { bettor, onError, onChange }) {
     el.querySelector(".ledger")?.addEventListener("toggle", (e) => { ledgerOpen = e.target.open; });
     return;
   }
-  const horses = (e) => e.chariot.team.horses.map((h) => h.damage >= h.speed ? `<span class="hp-dead" title="Dead">${h.speed}</span>` : h.damage ? `${h.speed - h.damage}<span class="hint">/${h.speed}</span>` : `${h.speed}`).join(" ");
-  const status = (e) => e.driverKilled ? "driver killed" : e.carLost ? "car lost" : e.chariot.team.horses.some((h) => h.damage >= h.speed) ? "horse lost"
+  const horses = (e) => e.chariot.team.horses.map((h) => h.damage >= h.speed ? `<span class="hp-dead" title="Dead">${h.speed}</span>` : h.damage ? `${h.speed - h.damage}<span class="hint">/${h.speed}</span>` : `${h.speed}`)
+    .concat(Array(Math.max(4 - e.chariot.team.horses.length, 0)).fill(`<span class="hp-dead" title="Cut free">–</span>`)).join(" ");
+  const lost = (e) => e.chariot.team.horses.filter((h) => h.damage >= h.speed).length + Math.max(4 - e.chariot.team.horses.length, 0);
+  const status = (e) => e.driverKilled ? "driver killed" : e.carLost ? "car lost" : lost(e) ? (lost(e) === 1 ? "horse lost" : `${lost(e)} horses lost`)
     : e.recovery ? `injured · fit in ${e.recovery} race${e.recovery === 1 ? "" : "s"}` : "fit";
   const row = (e) => {
-    const d = e.chariot.driver, dead = e.chariot.team.horses.map((h, i) => [h, i]).filter(([h]) => h.damage >= h.speed);
+    const d = e.chariot.driver, team = e.chariot.team.horses;
+    const dead = team.map((h, i) => [h, i]).filter(([h]) => h.damage >= h.speed).map(([, i]) => [i, `Horse ${i + 1}`]);
+    // A horse cut free leaves no place: its replacement joins at the end of the team.
+    if (team.length < 4) dead.push([team.length, "Horse cut free"]);
     const living = e.chariot.team.horses.map((h, i) => [h, i]).filter(([h]) => h.damage < h.speed);
     const actions = [
       e.driverExperience >= 25 && !e.driverKilled ? `<button type="button" data-train="driver">Driver +1 <span class="hint">25</span></button>` : "",
@@ -169,7 +174,7 @@ async function renderStable(el, season, { bettor, onError, onChange }) {
       e.carLost ? `<button type="button" data-buy="car">New ${e.chariot.car.type} car <span class="hint">500</span></button>` : "",
       e.driverKilled || d.hitsTaken > 0 ? `<select data-modifier><option value="0">+0 · 1,500</option><option value="1">+1 · 2,500</option><option value="2">+2 · 4,000</option></select>
         <button type="button" data-buy="driver">${e.driverKilled ? "Hire a driver" : "Replace the driver"}</button>` : "",
-      dead.length ? `<select data-dead>${dead.map(([, i]) => `<option value="${i}">Horse ${i + 1}</option>`).join("")}</select>
+      dead.length ? `<select data-dead>${dead.map(([i, name]) => `<option value="${i}">${name}</option>`).join("")}</select>
         <select data-spend>${SPENDS.map((n) => `<option value="${n}">${n.toLocaleString()}</option>`).join("")}</select>
         <button type="button" data-buy="horse">Buy a horse</button>` : "",
       `<details class="new-team"><summary>New team…</summary><span class="hint">Four horses, each rolled on what you spend (21.4)</span>

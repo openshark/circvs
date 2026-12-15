@@ -69,4 +69,18 @@ import Testing
         try c.replaceHorse(2, spend: 1_000, dice: &dice)
         #expect(!c.team.hasDeadHorse && c.team.startingEndurance < 20 && c.team.endurance == c.team.startingEndurance)
     }
+
+    @Test func aHorseCutFreeIsReplacedLikeADeadOne() throws {
+        var c = chariot()
+        var dice = SeededDice(seed: 3)
+        c.team.horses[0].damage = 5
+        c.team.horses.removeLast()
+        c.team.horsesLost = 2
+        #expect(c.team.needsHorse)
+        try c.replaceHorse(0, spend: 1_000, dice: &dice)
+        #expect(c.team.needsHorse && c.team.horsesLost == 1)
+        #expect(throws: Purchase.Failure.notNeeded) { try c.replaceHorse(4, spend: 1_000, dice: &dice) }
+        try c.replaceHorse(3, spend: 1_000, dice: &dice)
+        #expect(c.team.horses.count == 4 && !c.team.needsHorse && c.team.horsesLost == 0)
+    }
 }

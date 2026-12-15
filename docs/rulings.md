@@ -178,7 +178,7 @@ Read from rules 20–26. Sesterces are a ledger.
 - **Not in the book, ruled here**: 13.1 arm and eye wounds heal with the driver's last hit.
 - **Modifier between races**: the losses for passing a hit threshold, a severe wound (13.1) and exhaustion (8.4.4) last the race. The stable keeps the driver's own modifier, and a driver who starts with carried hits past a threshold starts with that threshold's −1 (ttt, 2026-12-14).
 - **22.3 Cars**: a car still running at the end (finished, still racing, or retired) is fully repaired; a car that flipped or was wrecked is lost and the entry can't race until a car is bought (21.6).
-- **21.5 Killed drivers**: the entry can't race until a driver is bought. A team that lost a horse waits for a replacement horse (21.4) the same way.
+- **21.5 Killed drivers**: the entry can't race until a driver is bought. A team that lost a horse, dead or cut free, waits for a replacement horse (21.4) the same way.
 - **22.4 Injured chariots**: a player may enter an injured chariot only if no fitter one can race, and then the least injured (driver hits plus horse damage).
 - **Not in the book, ruled here**: spent endurance, fatigue, weather and dazes reset between races; a lost whip is replaced (there is no whip purchase).
 - **23.1, 23.2 Experience**: first to fourth earn 14, 8, 4 or 1, plus the 6+ and 11+ square gap bonuses, for the driver and the team alike. The gap is in MFs to the next finisher. With no chariot left behind the bonuses apply. A chariot still short of the line counts as one square behind the last finisher's leftover MFs (not in the book).
