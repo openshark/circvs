@@ -1,6 +1,8 @@
 /// Zoom and pan by moving the board's viewBox; the track drawing itself never changes.
 const MAX_ZOOM = 5;
 const DRAG_START = 4;
+/// Screen pixels per board square below which counter numbers are unreadable.
+const READABLE = 15;
 export const phone = matchMedia("(max-width: 700px)");
 
 export function zoomable(svg, controls) {
@@ -13,7 +15,10 @@ export function zoomable(svg, controls) {
     svg.classList.toggle("zoomed", zoomed);
     svg.style.setProperty("--marker-scale", String(Math.min(1.6, Math.max(0.7, 1.6 * view[2] / full[2]))));
     controls.querySelector("[data-zoom=reset]").disabled = !zoomed;
+    fitNumbers();
   };
+  const fitNumbers = () => svg.classList.toggle("no-factors", (svg.getScreenCTM()?.a ?? READABLE) < READABLE);
+  new ResizeObserver(fitNumbers).observe(svg);
 
   const clamp = ([x, y, w, h]) => {
     w = Math.min(full[2], Math.max(full[2] / MAX_ZOOM, w));

@@ -2,7 +2,7 @@ import * as art from "./counters.js";
 
 const chariot = (faction, x, y, s) => `<g class="chariot faction-${faction}" transform="translate(${x} ${y}) scale(${s})">
   <ellipse cx="-1.4" cy="0" rx="1.1" ry="0.32" class="dust"/>
-  <g>${art.car(faction)}</g><g transform="translate(1 0)">${art.team(["", "", "", ""])}</g></g>`;
+  <g>${art.car(faction)}</g><g transform="translate(1 0)">${art.team()}</g></g>`;
 
 /// Original arena scene: stands, spina and a field of chariots at full gallop.
 export function heroArt() {

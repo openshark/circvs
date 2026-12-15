@@ -1,4 +1,5 @@
-import { driverCell, CAR_LETTER, health, enduranceCell, wheelsCell, speedBreakdown } from "./chariots.js";
+import { driverCell, CAR_LETTER, enduranceCell, wheelsCell, speedBreakdown } from "./chariots.js";
+import { health } from "./health.js";
 
 /// Tier 1 of the tables plan: the moving chariot's race log, always in view.
 export function raceLog(c, phase, turn, written) {

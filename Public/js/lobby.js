@@ -198,10 +198,10 @@ function meaning(key, p, r) {
   return `${r.endurance[p.endurance]} endurance.`;
 }
 
-function chariotArt(faction) {
+function chariotArt(faction, type = "normal") {
   const art = settings.counterStyle === "chits" ? chits : figures;
   return `<svg class="prep-art" viewBox="-0.55 -0.55 2.1 1.1" aria-hidden="true"><g class="chariot faction-${faction}">
-    <g>${art.car(faction, ["full", "full"], "full", 0)}</g><g transform="translate(1 0)">${art.team(["full", "full", "full", "full"], 0)}</g></g></svg>`;
+    <g>${art.car(faction, { type })}</g><g transform="translate(1 0)">${art.team()}</g></g></svg>`;
 }
 
 const buildLine = (p) => `Driver +${p.driver} · ${p.car[0].toUpperCase()}${p.car.slice(1)} · Speed ${p.teamSpeed} · Endurance ${p.endurance}`;
@@ -265,7 +265,7 @@ export function renderSetup(panel, room, me, names, { onError, onChange }) {
   const tabs = mine.map((e) => {
     const p = setup.yours?.[e.faction];
     return `<button type="button" role="tab" class="prep-tab faction-${e.faction}${e.submitted ? " done" : ""}" data-faction="${e.faction}"
-      aria-selected="${e.faction === selected}"${e.submitted ? " disabled" : ""}>${chariotArt(e.faction)}
+      aria-selected="${e.faction === selected}"${e.submitted ? " disabled" : ""}>${chariotArt(e.faction, p?.detail ? undefined : p?.car)}
       <span class="tab-text"><b class="tab-name">${p?.name ? esc(p.name) : `Lane ${e.lane}`}</b><span class="tab-build">${p ? (p.detail ? spec.line(p.detail) : buildLine(p)) : ""}</span>
       <span class="tab-state">${e.submitted ? "Ready" : ""}</span></span></button>`;
   }).join("");

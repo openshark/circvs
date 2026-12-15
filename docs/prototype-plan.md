@@ -79,8 +79,11 @@ Decision (2026-12-09, ttt): bone dice with a 3D cube roll. Demo: `Public/dice-de
 
 Decision (2026-12-09, ttt): top-down figures in faction colour (style A). Art in `Public/js/counters.js`; demo `Public/counters-demo.html`.
 
-- Car: D-shaped car body, wheels and driver. Team: four horses abreast with a faction yoke.
-- Status always shows, in the race log's four levels (full, worn, bad, dead): each horse, each wheel by wheel damage, the driver by hits taken.
+- Car (2026-12-15, ttt): the body shows the type: small rounded shell (light), D shape (normal), D shape with a bronze rim and wider wheels (heavy). The faction emblem fills it and stays upright round the track. Scythe blades are spikes on the wheels.
+- Team: four grey horses (clear of team brown) with a faction yoke; a faster horse is drawn bigger, a horse cut free leaves a gap. A number shows team speed, its frame the starting quality: circle slow, box average, double box fast.
+- Red means hurt or lost, so a fresh chariot stays plain: a dot per hit on a horse or behind the car for the driver, a cross on a dead horse, the lost part of a wheel, a crossed-out whip, reduced team speed, and the driver modifier once it drops. An endurance gauge appears at half.
+- The rules page has the key ("Reading the counters"), drawn with the same art; keep it in step with `counters.js`.
+- Numbers hide when a square is under 15 screen pixels (a phone showing the whole board) and return on zooming in.
 - Hovering a chariot shows its full race log.
 - Eggs and dolphins on stands along the spina.
 - Each counter fills one square and turns to face from car to team, so it follows the corners.
