@@ -6,7 +6,7 @@
   <title>Moving with mouse and keys · circvs</title>
   <link rel="stylesheet" href="/css/style.css">
 </head>
-<body class="rules-page">
+<body class="rules-page arena-real">
   <header>
     <h1><a href="/lobby">circvs</a></h1>
     <p id="status">Moving with mouse and keys</p>
@@ -23,7 +23,7 @@
         <li>A wrong key is no harm: <kbd>Backspace</kbd> takes back the last step, as does clicking your team.</li>
       </ul>
       <p><b>A single step in a corner</b> (the figure below; more in <a href="/rules#corner-lanes">Inside and outside in corners</a>). Your chariot is in Lane 3 in the middle of a corner.</p>
-      <figure class="corner-figure">
+      <figure class="corner-figure combat-figure">
         <svg viewBox="0 0 470 240" role="img" aria-labelledby="corner-fig-title">
           <title id="corner-fig-title">Part of a corner, turning left: a chariot in Lane 3 steps forward to F, then moves inside to Lane 2 slightly behind F, or outside to Lane 4 slightly ahead of F</title>
           <defs><marker id="cw-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="context-stroke"/></marker></defs>
@@ -42,10 +42,10 @@
 <path d="M186.4,56.1L181.2,14.4A318 318 0 0 0 106.0,33.1L121.1,72.3A276 276 0 0 1 186.4,56.1Z" class="sq a"/>
 <path d="M121.1,72.3L106.0,33.1A318 318 0 0 0 37.6,69.5L61.7,103.9A276 276 0 0 1 121.1,72.3Z" class="sq b"/>
 <path d="M298.0,218.6A136 136 0 0 0 142.0,218.6L134.0,207.1A150 150 0 0 1 306.0,207.1Z" class="spina"/>
-<path d="M354.2,138.3L378.3,103.9A276 276 0 0 0 303.0,66.8L290.4,106.8A234 234 0 0 1 354.2,138.3Z" class="car"/>
-<text x="332.8" y="105.3" class="tag">car</text>
-<path d="M290.4,106.8L303.0,66.8A276 276 0 0 0 220.0,54.0L220.0,96.0A234 234 0 0 1 290.4,106.8Z" class="team"/>
-<text x="258.8" y="82" class="tag">team</text>
+<path d="M354.2,138.3L378.3,103.9A276 276 0 0 0 303.0,66.8L290.4,106.8A234 234 0 0 1 354.2,138.3Z" class="tint faction-red"/>
+<g class="chariot faction-red" data-counter="car" transform="translate(335.9 95.0) rotate(-153.7) scale(24)"></g><text x="327.4" y="115.0" class="ctag">car</text>
+<path d="M290.4,106.8L303.0,66.8A276 276 0 0 0 220.0,54.0L220.0,96.0A234 234 0 0 1 290.4,106.8Z" class="tint faction-red"/>
+<g class="chariot faction-red" data-counter="team" transform="translate(259.9 71.1) rotate(-171.2) scale(24)"></g><text x="257.0" y="92.8" class="ctag">team</text>
 <path d="M220.0,96.0L220.0,54.0A276 276 0 0 0 137.0,66.8L149.6,106.8A234 234 0 0 1 220.0,96.0Z" class="fwd"/>
 <text x="181.2" y="82" class="tag">F</text>
 <path d="M258.8,142.0L267.3,100.8A234 234 0 0 0 172.7,100.8L181.2,142.0A192 192 0 0 1 258.8,142.0Z" class="land in"/>
@@ -83,5 +83,6 @@
       <p><a href="/rules#controls">‹ Back to controls and undo</a></p>
     </article>
   </main>
+  <script type="module" src="/js/figures.js"></script>
 </body>
 </html>

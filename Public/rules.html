@@ -6,7 +6,7 @@
   <title>Rules · circvs</title>
   <link rel="stylesheet" href="/css/style.css">
 </head>
-<body class="rules-page">
+<body class="rules-page arena-real">
   <header>
     <h1><a href="/lobby">circvs</a></h1>
     <p id="status">Rules reference</p>
@@ -63,8 +63,11 @@
         <li><svg viewBox="-0.58 -0.58 1.16 1.16" aria-hidden="true"><g class="chariot faction-green" data-counter="car" data-look='{"wheels":[{"left":7,"boxes":10},{"left":3,"boxes":10}]}'></g></svg><span><b>Wheel damage</b> The red part of each wheel is gone.</span></li>
         <li><svg viewBox="-0.58 -0.58 1.16 1.16" aria-hidden="true"><g class="chariot faction-green" data-counter="car" data-look='{"whip":false}'></g></svg><span><b>Whip lost</b> No mark means the driver still has it.</span></li>
         <li><svg viewBox="-0.58 -0.58 1.16 1.16" aria-hidden="true"><g class="chariot faction-green" data-counter="car" data-look='{"wheels":[{"left":10,"boxes":10,"blades":"regular"},{"left":10,"boxes":10,"blades":"regular"}]}'></g></svg><span><b>Scythe blades</b> Spikes on the wheels (<a href="#optional">detailed chariots</a>).</span></li>
+        <li><svg viewBox="-0.58 -0.58 1.16 1.16" aria-hidden="true"><g class="chariot wreck faction-green" data-counter="car" transform="rotate(35)"></g></svg><span><b>Wreck</b> A flipped car left on the track (Advanced Game).</span></li>
+        <li><svg viewBox="-0.58 -0.58 1.16 1.16" aria-hidden="true"><g class="chariot carcass" data-counter="carcass" transform="rotate(20)"></g></svg><span><b>Dead horse</b> Cut free and left on the track (optional rule).</span></li>
       </ul>
       <p>Dots in the team's colour beside a chariot count the laps it has finished. The numbers on counters hide when the board is too small to read them; zoom in to bring them back. Hover over a chariot to see its full race log. This key is for the Figures counters; the Chits style in Settings shows less.</p>
+      <p>The round logos beside names belong to players. A cog rim always means a bot, and its symbol shows how that bot drives.</p>
 
       <h2 id="turn">A turn (4–5)</h2>
       <ol>
@@ -152,7 +155,7 @@
         <li><b>Inside</b> (2 MF): the chariot drops into the inner-lane square that holds F's back edge. It lands a little behind where it was heading.</li>
         <li><b>Outside</b> (1 MF): the chariot moves out to the furthest-forward outer-lane square that overlaps F. It lands a little ahead.</li>
       </ul>
-      <figure class="corner-figure">
+      <figure class="corner-figure combat-figure">
         <svg viewBox="0 0 470 240" role="img" aria-labelledby="corner-fig-title">
           <title id="corner-fig-title">Part of a corner, turning left: a chariot in Lane 3 steps forward to F, then moves inside to Lane 2 slightly behind F, or outside to Lane 4 slightly ahead of F</title>
           <defs><marker id="cw-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="context-stroke"/></marker></defs>
@@ -171,10 +174,10 @@
 <path d="M186.4,56.1L181.2,14.4A318 318 0 0 0 106.0,33.1L121.1,72.3A276 276 0 0 1 186.4,56.1Z" class="sq a"/>
 <path d="M121.1,72.3L106.0,33.1A318 318 0 0 0 37.6,69.5L61.7,103.9A276 276 0 0 1 121.1,72.3Z" class="sq b"/>
 <path d="M298.0,218.6A136 136 0 0 0 142.0,218.6L134.0,207.1A150 150 0 0 1 306.0,207.1Z" class="spina"/>
-<path d="M354.2,138.3L378.3,103.9A276 276 0 0 0 303.0,66.8L290.4,106.8A234 234 0 0 1 354.2,138.3Z" class="car"/>
-<text x="332.8" y="105.3" class="tag">car</text>
-<path d="M290.4,106.8L303.0,66.8A276 276 0 0 0 220.0,54.0L220.0,96.0A234 234 0 0 1 290.4,106.8Z" class="team"/>
-<text x="258.8" y="82" class="tag">team</text>
+<path d="M354.2,138.3L378.3,103.9A276 276 0 0 0 303.0,66.8L290.4,106.8A234 234 0 0 1 354.2,138.3Z" class="tint faction-red"/>
+<g class="chariot faction-red" data-counter="car" transform="translate(335.9 95.0) rotate(-153.7) scale(24)"></g><text x="327.4" y="115.0" class="ctag">car</text>
+<path d="M290.4,106.8L303.0,66.8A276 276 0 0 0 220.0,54.0L220.0,96.0A234 234 0 0 1 290.4,106.8Z" class="tint faction-red"/>
+<g class="chariot faction-red" data-counter="team" transform="translate(259.9 71.1) rotate(-171.2) scale(24)"></g><text x="257.0" y="92.8" class="ctag">team</text>
 <path d="M220.0,96.0L220.0,54.0A276 276 0 0 0 137.0,66.8L149.6,106.8A234 234 0 0 1 220.0,96.0Z" class="fwd"/>
 <text x="181.2" y="82" class="tag">F</text>
 <path d="M258.8,142.0L267.3,100.8A234 234 0 0 0 172.7,100.8L181.2,142.0A192 192 0 0 1 258.8,142.0Z" class="land in"/>
@@ -198,7 +201,7 @@
         <figcaption>Travel runs right to left, turning left round the spina as on the track. The numbers on the left are each lane's safe speed.</figcaption>
       </figure>
       <p><b>Straight across</b>: every 60° of the bend, at the ends of the corner and at two lines inside it, the squares of all lanes meet on one line. A lane change whose F starts or ends on that line moves straight sideways and lands level with F, still for 2 MF inside or 1 MF outside.</p>
-      <figure class="corner-figure">
+      <figure class="corner-figure combat-figure">
         <svg viewBox="0 -18 470 258" role="img" aria-labelledby="corner-fig60-title">
           <title id="corner-fig60-title">A corner at a 60 degree line, turning left: a chariot in Lane 3 steps forward to F across the line, then moves straight sideways, inside to Lane 2 or outside to Lane 4, level with F</title>
           <defs><marker id="cw-head-60" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="context-stroke"/></marker></defs>
@@ -217,17 +220,17 @@
 <path d="M162.6,60.0L153.9,18.9A318 318 0 0 0 90.7,39.5L107.7,77.9A276 276 0 0 1 162.6,60.0Z" class="sq b"/>
 <path d="M107.7,77.9L90.7,39.5A318 318 0 0 0 33.1,72.7L57.8,106.7A276 276 0 0 1 107.7,77.9Z" class="sq a"/>
 <path d="M288.0,212.2A136 136 0 0 0 152.0,212.2L145.0,200.1A150 150 0 0 1 295.0,200.1Z" class="spina"/>
-<path d="M337.0,127.4L358.0,91.0A276 276 0 0 0 291.4,63.4L280.6,104.0A234 234 0 0 1 337.0,127.4Z" class="car"/>
-<text x="317.6" y="98.4" class="tag">car</text>
-<path d="M280.6,104.0L291.4,63.4A276 276 0 0 0 220.0,54.0L220.0,96.0A234 234 0 0 1 280.6,104.0Z" class="team"/>
-<text x="253.3" y="81.2" class="tag">team</text>
+<path d="M337.0,127.4L358.0,91.0A276 276 0 0 0 291.4,63.4L280.6,104.0A234 234 0 0 1 337.0,127.4Z" class="tint faction-red"/>
+<g class="chariot faction-red" data-counter="car" transform="translate(320.3 87.9) rotate(-157.5) scale(24)"></g><text x="313.0" y="108.5" class="ctag">car</text>
+<path d="M280.6,104.0L291.4,63.4A276 276 0 0 0 220.0,54.0L220.0,96.0A234 234 0 0 1 280.6,104.0Z" class="tint faction-red"/>
+<g class="chariot faction-red" data-counter="team" transform="translate(254.2 70.2) rotate(-172.5) scale(24)"></g><text x="251.8" y="92.1" class="ctag">team</text>
 <path d="M220.0,96.0L220.0,54.0A276 276 0 0 0 148.6,63.4L159.4,104.0A234 234 0 0 1 220.0,96.0Z" class="fwd"/>
 <text x="186.7" y="81.2" class="tag">F</text>
 <path d="M220.0,138.0L220.0,96.0A234 234 0 0 0 140.0,110.1L154.3,149.6A192 192 0 0 1 220.0,138.0Z" class="land in"/>
 <text x="183.0" y="124.2" class="tag">in</text>
 <path d="M220.0,54.0L220.0,12.0A318 318 0 0 0 153.9,18.9L162.6,60.0A276 276 0 0 1 220.0,54.0Z" class="land out"/>
 <text x="189.0" y="38.6" class="tag">out</text>
-<line x1="266.4" y1="67.1" x2="196.7" y2="64.0" class="arr " marker-end="url(#cw-head-60)"/>
+<line x1="238.0" y1="65.8" x2="198.0" y2="64.1" class="arr " marker-end="url(#cw-head-60)"/>
 <line x1="164.0" y1="87.4" x2="170.5" y2="115.6" class="arr in" marker-end="url(#cw-head-60)"/>
 <line x1="206.1" y1="64.4" x2="204.8" y2="40.4" class="arr out" marker-end="url(#cw-head-60)"/>
 <line x1="220.0" y1="190.0" x2="220.0" y2="4.0" class="line60"/>
@@ -554,8 +557,8 @@
 <rect x="126" y="189" width="9" height="9" class="gridbox"/>
 <rect x="135" y="189" width="9" height="9" class="gridbox"/>
 <rect x="144" y="189" width="9" height="9" class="gridbox"/>
-<line x1="153" y1="126" x2="153" y2="198" class="start-line"/>
-<line x1="153" y1="18" x2="153" y2="90" class="finish"/>
+<line x1="153" y1="126" x2="153" y2="198" class="line-edge"/><line x1="153" y1="126" x2="153" y2="198" class="start-line"/>
+<line x1="153" y1="18" x2="153" y2="90" class="line-edge"/><line x1="153" y1="18" x2="153" y2="90" class="finish"/>
 <text x="153" y="13" class="note" text-anchor="middle">finish</text>
 <text x="153" y="211" class="note" text-anchor="middle">start</text>
 <text x="108" y="211" class="note" text-anchor="middle">grid</text>
@@ -564,14 +567,14 @@
 <line x1="512.7" y1="162.0" x2="476.7" y2="162.0" class="arr" marker-end="url(#f8-map-head)"/>
 <line x1="234.0" y1="54.0" x2="198.0" y2="54.0" class="arr" marker-end="url(#f8-map-head)"/>
 <text x="355" y="14" class="note" text-anchor="middle">crossing</text>
-<text x="308" y="176" class="note" text-anchor="middle">bend</text>
-<text x="403" y="176" class="note" text-anchor="middle">bend</text>
-<text x="308" y="45" class="note" text-anchor="middle">bend</text>
-<text x="403" y="45" class="note" text-anchor="middle">bend</text>
+<text x="308" y="176" class="note on-sand" text-anchor="middle">bend</text>
+<text x="403" y="176" class="note on-sand" text-anchor="middle">bend</text>
+<text x="308" y="45" class="note on-sand" text-anchor="middle">bend</text>
+<text x="403" y="45" class="note on-sand" text-anchor="middle">bend</text>
 <text x="216" y="112" class="lane" text-anchor="middle">left turns</text>
 <text x="495" y="112" class="lane" text-anchor="middle">right turns</text>
         </svg>
-        <figcaption>One lap: along the home straight, a bend, across the middle, a bend, right turns round the far spina, a bend, back across the middle the other way, a bend, and left turns home. Each lap crosses the middle twice, once on each leg. The grid (boxes, lower left) overlaps the end turn, as on the oval, with Lane 1 furthest back, and leads only onto the home straight. The finish is the dashed line at the end of the back straight.</figcaption>
+        <figcaption>One lap: along the home straight, a bend, across the middle, a bend, right turns round the far spina, a bend, back across the middle the other way, a bend, and left turns home. Each lap crosses the middle twice, once on each leg. The grid (boxes, lower left) overlaps the end turn, as on the oval, with Lane 1 furthest back, and leads only onto the home straight. As on the board, the start line is gold and the finish, at the end of the back straight, is white.</figcaption>
       </figure>
       <h3 id="figure8-bends">Bends</h3>
       <p>Four bends lead in and out of the crossing. Each is an eighth of a turn with its own <a href="#corners">safe speeds</a>.</p>
@@ -1120,15 +1123,7 @@
         <li><a href="https://rockymountainnavy.com/2018/02/11/race-for-your-life-retroplaying-circus-maximus-avalon-hill-1980/" rel="noopener">Retroplaying Circus Maximus</a>: a modern replay and review.</li>
       </ul>
     </article>
-  <script type="module">
-    import * as art from "/js/counters.js";
-    for (const g of document.querySelectorAll("[data-counter]")) {
-      const faction = [...g.classList].find((c) => c.startsWith("faction-")).slice(8);
-      const heading = Number(g.getAttribute("transform")?.match(/rotate\((-?[\d.]+)/)?.[1] ?? 0);
-      const look = JSON.parse(g.dataset.look ?? "{}");
-      g.innerHTML = g.dataset.counter === "car" ? art.car(faction, look, heading) : art.team(look, heading);
-    }
-  </script>
+  <script type="module" src="/js/figures.js"></script>
   </main>
 </body>
 </html>

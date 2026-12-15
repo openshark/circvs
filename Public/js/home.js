@@ -25,9 +25,9 @@ export function heroArt() {
     <defs><radialGradient id="hero-dust"><stop offset="0" stop-color="#fff1d0"/><stop offset="1" stop-color="#fff1d0" stop-opacity="0"/></radialGradient></defs>
     <image href="/img/arena-turn.webp" x="22.5" y="-4" width="24" height="8"/>
     ${chariot("red", -42, 3.3)}
-    ${chariot("yellow", -12, 5.4)}
+    ${chariot("yellow", -19, 5.4)}
     ${chariot("blue", 6, 3.4)}
-    ${chariot("white", 29, 5.2)}
+    ${chariot("white", 16, 5.6)}
     ${chariot("green", 8, 7.5)}
   </svg>`;
 }

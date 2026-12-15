@@ -193,7 +193,7 @@ function runaway(track, e) {
 }
 
 /// 12: flipped cars left on the track, under the chariots; 17: drivers on foot.
-export function drawWrecks(svg, track, wrecks = [], drivers = []) {
+export function drawWrecks(svg, track, wrecks = [], drivers = [], chariots = []) {
   svg.querySelector(".wrecks")?.remove();
   const layer = el("g", { class: "wrecks" });
   for (const d of drivers) {
@@ -207,18 +207,18 @@ export function drawWrecks(svg, track, wrecks = [], drivers = []) {
   for (const w of wrecks) {
     const [x, y] = shapeCenter(track.squares[w.square].shape);
     if (w.carcass) {
-      const g = el("g", { class: "carcass", transform: `translate(${x} ${y})` });
-      g.dataset.id = w.square;
-      g.append(el("title", {}, "A dead horse: jumped like a wreck at −1 (27.3)"), el("ellipse", { rx: 0.42, ry: 0.2 }));
+      const g = counter(figures.carcass(), x, y, 20, "chariot carcass", w.square);
+      g.prepend(el("title", {}, "A dead horse: jumped like a wreck at −1 (27.3)"));
       layer.append(g);
       continue;
     }
-    const g = counter(art().car(w.faction, {}, 35), x, y, 35, `chariot wreck faction-${w.faction}`, w.square);
+    const type = chariots.find((c) => c.faction === w.faction)?.stats.car.type;
+    const g = counter(art().car(w.faction, { type }, 35), x, y, 35, `chariot wreck faction-${w.faction}`, w.square);
     g.prepend(el("title", {}, `${whoText(w.faction)} wreck: a chariot crossing it pays a die of endurance and rolls on the wreck chart (14)`));
     layer.append(g);
   }
-  const chariots = svg.querySelector(".chariots");
-  chariots ? svg.insertBefore(layer, chariots) : svg.append(layer);
+  const above = svg.querySelector(".chariots");
+  above ? svg.insertBefore(layer, above) : svg.append(layer);
 }
 
 /// A declared attack waiting on the defence: attacker's car to the struck counter, labelled ram or lash.

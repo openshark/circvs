@@ -4,7 +4,7 @@ Running list for the player docs (`/rules`, `/rules/moving`, `/about`). Add item
 
 ## Linking
 
-- "Draw" wording for turn order is gone from the player pages (it's set at random each turn). `dice-demo.html` still says "Tie for draw order"; it's a demo page, low priority.
+- "Draw" wording for turn order is gone from the player pages (it's set at random each turn).
 
 - Rule numbers in the text (6.4, 9.5…) aren't links. Anchors per numbered rule would make the "trace any roll back to its rule" promise clickable from results cards too.
 
