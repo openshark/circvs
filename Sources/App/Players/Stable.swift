@@ -359,6 +359,10 @@ enum Stables {
         if let race = try await directory?.current(player.uuidString) {
             throw Abort(.conflict, reason: "Change your stable once race \(race) is over")
         }
+        // 21.3: an entrant sitting the race out may have staked this money.
+        if let season = stable.season, let race = try await Seasons.live(season, on: db) {
+            throw Abort(.conflict, reason: "Change your stable once race \(race) is over")
+        }
         return (row, stable)
     }
 

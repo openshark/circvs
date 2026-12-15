@@ -26,6 +26,13 @@ import Vapor
         #expect(Bookmaker.settle([big, small, other], standings: [.red]) == [big.id: 2_000, small.id: 0])
     }
 
+    @Test func aShortPoolCutsThePlayerOwedLeastNotTheSmallestBet() {
+        let first = bet("a", .red, 500, odds: 4), late = bet("a", .red, 200, odds: 4, .lap1), single = bet("b", .red, 600, odds: 4)
+        let other = bet("c", .blue, 3_500, odds: 1)
+        // 4,800 in the pool; a is owed 2,800 and b 2,400.
+        #expect(Bookmaker.settle([first, late, single, other], standings: [.red]) == [first.id: 2_000, late.id: 800, single.id: 2_000])
+    }
+
     @Test func theSettlementShowsOddsPayoffsAndPurses() {
         var book = Book(bettors: [.init(id: "a", name: "A", purse: 5_000, bettorOnly: false), .init(id: "b", name: "B", purse: 4_000, bettorOnly: true)])
         book.bets = [bet("a", .red, 700, odds: 3), bet("b", .blue, 2_000, odds: 1), bet("bot", .blue, 1_000, odds: 1, .lap1)]

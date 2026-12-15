@@ -132,7 +132,7 @@ import Vapor
                 let after = try await purses(players, on: db)
                 var actions: [Action] = []
                 for player in players {
-                    actions += try await manage(player, dice: &dice, on: db, players: players)
+                    actions += try await manage(player, dice: &dice, on: db)
                 }
                 legs.append(Leg(before: before, picks: picks.mapValues(\.id),
                                 factions: Dictionary(uniqueKeysWithValues: stableFactions.map { ($0.key.rawValue, $0.value.uuidString) }),
@@ -146,23 +146,23 @@ import Vapor
         }
     }
 
-    static func purses(_ players: [Player], on db: any Database) async throws -> [Purse] {
+    static func purses(_ players: [Player], season: UUID? = nil, on db: any Database) async throws -> [Purse] {
         var out: [Purse] = []
         for player in players {
-            let stable = try await Stables.find(of: player.id!, season: nil, on: db)!
+            let stable = try await Stables.find(of: player.id!, season: season, on: db)!
             let entries = stable.entries.sorted { $0.name < $1.name }.map {
                 Sheet(id: $0.id!, name: $0.name, chariot: $0.chariot, races: $0.races, driverKilled: $0.driverKilled, carLost: $0.carLost,
                       driverExperience: $0.driverExperience, teamExperience: $0.teamExperience)
             }
-            out.append(Purse(player: player.id!.uuidString, balance: try await Ledger.balance(of: player.id!, season: nil, on: db), entries: entries))
+            out.append(Purse(player: player.id!.uuidString, balance: try await Ledger.balance(of: player.id!, season: season, on: db), entries: entries))
         }
         return out
     }
 
     /// What a player might do between races: replace what was lost, then spend experience.
-    static func manage(_ player: Player, dice: inout SeededDice, on db: any Database, players: [Player]) async throws -> [Action] {
+    static func manage(_ player: Player, season: UUID? = nil, dice: inout SeededDice, on db: any Database) async throws -> [Action] {
         var actions: [Action] = []
-        let stable = try await Stables.find(of: player.id!, season: nil, on: db)!
+        let stable = try await Stables.find(of: player.id!, season: season, on: db)!
         for row in stable.entries.sorted(by: { $0.name < $1.name }) {
             var requests: [(String, String, () async throws -> Void)] = []
             if row.carLost {
@@ -204,11 +204,11 @@ import Vapor
                 }
             }
             for (kind, detail, act) in requests {
-                let before = try await purses([player], on: db)
+                let before = try await purses([player], season: season, on: db)
                 var refused: String?
                 do { try await act() } catch let abort as Abort { refused = abort.reason }
                 actions.append(Action(player: player.id!.uuidString, entry: row.id!, kind: kind, detail: detail, refused: refused,
-                                      before: before, after: try await purses([player], on: db)))
+                                      before: before, after: try await purses([player], season: season, on: db)))
             }
         }
         return actions

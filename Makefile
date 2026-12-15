@@ -2,7 +2,7 @@
 CACHE := /Volumes/mini ext/dev/.swiftpm-cache
 SWIFT_FLAGS := --cache-path "$(CACHE)"
 
-.PHONY: build test run simrun simqa probe qa-speedrun series
+.PHONY: build test run simrun simqa probe qa-speedrun series seasons
 
 build:
 	swift build $(SWIFT_FLAGS)
@@ -32,3 +32,9 @@ series:
 	FAST_ENGINE=1 SERIES_OUT="$(CURDIR)/qa/series-runs" SERIES_COUNT=$${SERIES:-4} SERIES_RACES=$${RACES:-10} SERIES_RULESET=$${RULESET:-standard} \
 		SERIES_OPTIONALS=$${OPTIONALS:-} SERIES_TRACK=$${TRACK:-oval} swift test $(SWIFT_FLAGS) --filter StableSeriesSim
 	python3 -I qa/series.py qa/series-runs qa/series-report.md
+
+# Whole seasons with betting, loans and skullduggery (Tests/AppTests/SeasonSim.swift), then qa/season.py.
+seasons:
+	FAST_ENGINE=1 SEASON_OUT="$(CURDIR)/qa/season-runs" SEASON_COUNT=$${SEASONS:-4} SEASON_RACES=$${RACES:-10} SEASON_SEED=$${SEED:-1} \
+		swift test $(SWIFT_FLAGS) --filter SeasonSim
+	python3 -I qa/season.py qa/season-runs qa/season-report.md

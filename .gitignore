@@ -13,3 +13,5 @@ dev.sqlite*
 qa/runs/
 qa/series-runs/
 qa/series-report.md
+qa/season-runs/
+qa/season-report.md

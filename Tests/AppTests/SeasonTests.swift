@@ -269,6 +269,45 @@ import VaporTesting
         }
     }
 
+    @Test func aHostWhoCantRaceStillOpensTheNextRace() async throws {
+        try await withApp { app in
+            let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp()
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 3), as: SeasonView.self))
+            let joined = try #require(try await bo.call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self))
+            let boID = try #require(joined.standings.first { $0.player != joined.host }).player
+            for row in try #require(try await Stables.find(of: season.host, season: season.id, on: app.db)).entries {
+                row.carLost = true
+                try await row.update(on: app.db)
+            }
+            let lobby = try #require(try await ann.call(.POST, "api/seasons/\(season.id)/next", Empty()))
+            #expect(lobby.host == boID.uuidString && !lobby.members.contains { $0.id == season.host.uuidString })
+            let race = try #require(try await bo.call(.POST, "api/rooms/\(lobby.code)/start", Empty())?.race)
+            #expect(!race.chariots.contains { $0.owner == season.host.uuidString })
+            _ = try await finish(app, lobby.code, order: race.chariots.map(\.faction))
+
+            try await SeasonEntrant.query(on: app.db).filter(\.$season == season.id).filter(\.$player == season.host).set(\.$bankrupt, to: true).update()
+            let second = try #require(try await ann.call(.POST, "api/seasons/\(season.id)/next", Empty()))
+            #expect(second.host == boID.uuidString)
+        }
+    }
+
+    @Test func anEntrantSittingOutCantSpendStakedMoney() async throws {
+        try await withApp { app in
+            let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp()
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 2), as: SeasonView.self))
+            let joined = try #require(try await bo.call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self))
+            let boID = try #require(joined.standings.first { $0.player != joined.host }).player
+            let rows = try #require(try await Stables.find(of: boID, season: season.id, on: app.db)).entries
+            for row in rows {
+                row.carLost = true
+                try await row.update(on: app.db)
+            }
+            let buy = "api/stable/entries/\(try rows[0].requireID())/buy"
+            _ = try #require(try await ann.call(.POST, "api/seasons/\(season.id)/next", Empty()))
+            try await bo.call(.POST, buy, BuyRequest(item: .car), as: StableView.self, status: .conflict)
+        }
+    }
+
     @Test func aLoanRepaidEarlyIsSettled() async throws {
         try await withApp { app in
             let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp()
