@@ -381,6 +381,8 @@ struct Empty: Encodable {}
             let owner = setup.entrants.first { $0.faction == mover }!.owner == room.host ? ann : bo
             let begun = try #require(try await owner.call(.POST, "\(base)/begin", BeginRequest(strain: false), as: RaceView.self))
             #expect(!begun.canUndo)
+            let map = try await owner.call(.POST, "\(base)/reach", PathRequest(path: []), as: ReachResponse.self, status: allowed ? .ok : .forbidden)
+            #expect(allowed == (map?.squares.isEmpty == false))
             let square = { (v: RaceView) in v.chariots.first { $0.faction == mover }!.team }
             let one = try #require(try await owner.call(.POST, "\(base)/commit", PathRequest(path: [.forward]), as: RaceView.self))
             guard allowed else {
@@ -422,6 +424,7 @@ struct Empty: Encodable {}
             let owner = setup.entrants.first { $0.faction == mover }!.owner == room.host ? ann : bo
             try await owner.call(.POST, "\(base)/begin", BeginRequest(strain: false), as: RaceView.self)
             try await owner.call(.POST, "\(base)/preview", PathRequest(path: [.forward]), as: RaceView.self, status: .forbidden)
+            try await owner.call(.POST, "\(base)/reach", PathRequest(path: []), as: ReachResponse.self, status: .forbidden)
             try await owner.call(.POST, "\(base)/commit", PathRequest(path: [.forward, .forward]), as: RaceView.self, status: .forbidden)
             let one = try #require(try await owner.call(.POST, "\(base)/commit", PathRequest(path: [.forward]), as: RaceView.self))
             #expect(!one.canUndo)

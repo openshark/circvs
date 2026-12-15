@@ -192,6 +192,20 @@ extension MoveAction: Codable {
     }
 }
 
+/// How the cheapest route reaches a square: the step into it and the square it comes from.
+public struct ReachStep: Codable, Sendable, Hashable {
+    /// Nil when the step starts from the team's square.
+    public var from: SquareID?
+    public var action: MoveAction
+    public var cost: Int
+    /// MF still to spend on arrival; 0 ends the move there.
+    public var left: Int
+    /// Corner strain checks on the way.
+    public var checks: Int
+    /// Chance that any of those checks has an effect.
+    public var strainChance: Double
+}
+
 public struct MoveOption: Codable, Sendable, Hashable {
     public var action: MoveAction
     public var team: SquareID
@@ -804,27 +818,58 @@ public struct Race: Codable, Sendable {
 
     /// Cheapest forward and lane-change steps that put the team on `target` this phase.
     public func route(to target: SquareID) -> [MoveAction]? {
-        guard let phase = currentPhase else { return nil }
-        var best: [SquareID: Int] = [chariot(phase.faction).team: 0]
-        var frontier: [(race: Race, path: [MoveAction], cost: Int)] = [(self, [], 0)]
+        let map = reach()
+        guard map[target] != nil else { return nil }
+        var path: [MoveAction] = []
+        var at = target
+        while let step = map[at] {
+            path.insert(step.action, at: 0)
+            guard let from = step.from else { break }
+            at = from
+        }
+        return path
+    }
+
+    /// Every square the team can reach with the movement factors left this phase, by forward and
+    /// lane-change steps. Each is reached by its cheapest route in MF, and between equal costs by the
+    /// one with the fewest corner strain checks (checks assume "no effect", as previews do).
+    public func reach() -> [SquareID: ReachStep] {
+        guard let phase = currentPhase else { return [:] }
+        let faction = phase.faction
+        let modifier = chariot(faction).stats.driver.currentModifier
+        let start = chariot(faction).team
+        typealias Node = (race: Race, square: SquareID, cost: Int, checks: Int, safe: Double)
+        var map: [SquareID: ReachStep] = [:]
+        var settled: Set<SquareID> = [start]
+        var frontier: [Node] = [(scratch(), start, 0, 0, 1)]
+        let better = { (a: ReachStep, cost: Int, checks: Int) in (cost, checks) < (a.cost, a.checks) }
         while !frontier.isEmpty {
-            frontier.sort { $0.cost < $1.cost }
-            let (race, path, cost) = frontier.removeFirst()
-            guard let p = race.currentPhase, p.faction == phase.faction else { continue }
-            for action in [MoveAction.forward, .laneChange(.outside), .laneChange(.inside)] where race.check(action) == nil {
-                var next = race
-                try? next.perform(action)
-                next.skipPendingCheck()
-                let team = next.chariot(phase.faction).team
-                let total = cost + action.cost
-                if team == target { return path + [action] }
-                if total < best[team, default: .max] {
-                    best[team] = total
-                    frontier.append((next, path + [action], total))
+            let i = frontier.indices.min { (frontier[$0].cost, frontier[$0].checks) < (frontier[$1].cost, frontier[$1].checks) }!
+            let node = frontier.remove(at: i)
+            if node.square != start {
+                guard !settled.contains(node.square) else { continue }
+                settled.insert(node.square)
+            }
+            guard let p = node.race.currentPhase, p.faction == faction else { continue }
+            for action in [MoveAction.forward, .laneChange(.outside), .laneChange(.inside)] where node.race.check(action) == nil {
+                var next = node.race
+                guard (try? next.perform(action)) != nil else { continue }
+                var checks = node.checks, safe = node.safe
+                if let check = next.currentPhase?.pendingCheck {
+                    checks += 1
+                    safe *= CornerStrainChart.odds(points: check.points, modifier: modifier)[.none] ?? 0
                 }
+                next.skipPendingCheck()
+                let square = next.chariot(faction).team
+                let cost = node.cost + action.cost
+                guard square != start, !settled.contains(square) else { continue }
+                if let old = map[square], !better(old, cost, checks) { continue }
+                map[square] = ReachStep(from: node.square == start ? nil : node.square, action: action, cost: cost,
+                                        left: p.remaining - action.cost, checks: checks, strainChance: 1 - safe)
+                frontier.append((next, square, cost, checks, safe))
             }
         }
-        return nil
+        return map
     }
 
     /// The path's outcome assuming every corner strain check comes up "no effect".

@@ -297,4 +297,22 @@ private func moving(_ chariots: [RaceChariot], speeds: [Faction: Int], turn: Int
         #expect(outside.filter { $0 == .laneChange(.outside) }.count == 1)
         #expect(race.route(to: sq(4, "home", 20)) == nil)
     }
+
+    @Test func reachCoversEverySquareWithinTheMove() throws {
+        var race = try moving([entrant(.red, lane: 4, at: 5)], speeds: [.red: 6])
+        var dice = ScriptedDice([])
+        try race.beginMove(strain: false, dice: &dice)
+        let map = race.reach()
+        let ahead = try #require(map[sq(4, "home", 6)])
+        #expect(ahead.from == nil && ahead.action == .forward && ahead.cost == 1 && ahead.left == 5)
+        #expect(map[sq(4, "home", 11)]?.left == 0)
+        #expect(map[sq(4, "home", 12)] == nil)
+        #expect(map.values.allSatisfy { $0.cost <= 6 && $0.cost + $0.left == 6 && $0.checks == 0 })
+        // Inside costs 2 MF (6.3), so Lane 3 is reached one square short of Lane 4.
+        #expect(map[sq(3, "home", 10)]?.cost == 6)
+        #expect(map[sq(3, "home", 11)] == nil)
+        for (square, step) in map {
+            #expect(race.route(to: square)?.map(\.cost).reduce(0, +) == step.cost)
+        }
+    }
 }

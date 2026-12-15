@@ -513,6 +513,10 @@ async function refresh(view, instant = false) {
   const undoBox = document.querySelector('[data-setting="allowUndo"]');
   undoBox.disabled = room?.rules?.undo === false;
   undoBox.parentElement.title = undoBox.disabled ? "Undo is off for this race" : "";
+  // The reachability map goes with undo, and neither is allowed by the book (11.4).
+  const reachBox = document.querySelector('[data-setting="showReach"]');
+  reachBox.disabled = room?.rules?.undo === false || !!room?.rules?.byTheBook;
+  reachBox.parentElement.title = reachBox.disabled ? "The reachability map is off for this race" : "Shade every square your move can reach; click one for the cheapest route there. R toggles it.";
   if (rewind) {
     rewindBar.classList.add("behind");
     return;
@@ -560,7 +564,8 @@ async function refresh(view, instant = false) {
   else if (view.phase.pendingAttack) renderDefence(view, view.phase.pendingAttack);
   else if (!mine(view, view.stage.faction)) waiting(view, view.stage.faction, "moving");
   else {
-    plotter = new MovePlotter({ board, panel, track, view, show, top, onCommitted: refresh, onError: fail, strict: !!room?.rules?.byTheBook });
+    plotter = new MovePlotter({ board, panel, track, view, show, top, onCommitted: refresh, onError: fail, strict: !!room?.rules?.byTheBook,
+      reachable: !room?.rules?.byTheBook && room?.rules?.undo !== false });
     // Squares are a few pixels wide on a phone's whole-track view: too small to tap.
     if (phone.matches) zoom.follow(3);
   }

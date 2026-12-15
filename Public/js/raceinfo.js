@@ -26,9 +26,9 @@ export function raceInfo(track, room, names, me) {
     ${room ? row("End-of-turn pause", rules.roundPause ? (PAUSES[rules.roundPause] ?? `${rules.roundPause} s`) : "Off",
       rules.roundPause ? "replays hold on each finished turn before the next; the Turn Speed timer gets the same extra time" : "") : ""}
     ${room ? row("If a player leaves", (WALK_AWAY[rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[0], (WALK_AWAY[rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[1]) : ""}
-    ${room ? row("Undo", rules.undo ? "Allowed" : "Off", rules.undo
-      ? "the mover may take back steps that rolled no dice, until their move ends"
-      : "every step is final") : ""}
+    ${room ? row("Undo and reachability map", rules.undo ? "Allowed" : "Off", rules.undo
+      ? "the mover may take back steps that rolled no dice, until their move ends, and sees every square the move can reach"
+      : "every step is final, and there is no reachability map") : ""}
   </table>
   ${room ? players(room, me) : ""}
   <h3>Not in play</h3>

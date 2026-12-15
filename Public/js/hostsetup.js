@@ -70,7 +70,7 @@ export function renderHostSetup(host, { onError }) {
       <label title="Replays hold on the finished turn this long, to read the results before the next turn's Turn Speeds">End-of-turn pause <select name="roundPause">
         ${Object.entries(PAUSES).map(([k, name]) => `<option value="${k}"${Number(k) === DEFAULT_ROUND_PAUSE ? " selected" : ""}>${name}</option>`).join("")}</select></label>
       <label class="lockable fill-lanes" title="Each lane the teams leave empty gets a bot of a random preset"><input type="checkbox" name="fillLanes" checked> Fill empty lanes with bots</label>
-      <label class="lockable" title="Players may take back steps that only moved their own chariot"><input type="checkbox" name="undo"> Allow undo</label>
+      <label class="lockable" title="Players may take back steps that only moved their own chariot, and see the reachability map of every square their move can reach"><input type="checkbox" name="undo"> Allow undo and reachability map</label>
       <label class="lockable">If a player leaves <select name="walkAway">${Object.entries(WALK_AWAY).map(([k, [name, what]]) =>
         `<option value="${k}" title="${what}"${k === "book" ? " hidden" : ""}>${name}</option>`).join("")}</select></label>
       <p class="hint teams-hint"></p>
@@ -150,7 +150,7 @@ export function renderHostSetup(host, { onError }) {
     form.querySelector(".by-book").classList.toggle("on", book);
     form.querySelector(".book-what").textContent = book
       ? `${TIMERS[now.turnTimer]} to lock in a Turn Speed, start a move or take each step (the book says 5 s; pick the pace below); time out and the book decides (11.3–11.7). Steps are final (11.2). No plotting ahead (11.4). Other house options follow the book.`
-      : "Exact rule timing and penalties. No undo, no plotting ahead.";
+      : "Exact rule timing and penalties. No undo, no reachability map, no plotting ahead.";
     form.turnTimer.querySelector('[value="0"]').hidden = book;
     for (const name of house) form[name].disabled = book || (quick && (name === "teams" || name === "fillLanes"));
     for (const label of form.querySelectorAll(".lockable")) label.classList.toggle("locked", book || (quick && label.querySelector("[name=teams],[name=fillLanes]") !== null));

@@ -1,7 +1,7 @@
 /// Display preferences, kept per browser.
 const KEY = "circvs.settings";
 const DEFAULTS = {
-  expandCharts: true, showPaths: true, showClashes: true, allowUndo: true, showMarkers: false, turnAlerts: false,
+  expandCharts: true, showPaths: true, showClashes: true, allowUndo: true, showReach: true, showMarkers: false, turnAlerts: false,
   winnerScene: true, buildReveal: true,
   sound: false, volume: "60",
   diceStyle: "bone", arenaLook: "real", counterStyle: "figures", diceMotion: "cube", motion: "auto", onTimeout: "book", playback: "highlights", moveDelay: "2",
@@ -37,7 +37,16 @@ const APPLY = {
   sound: () => document.dispatchEvent(new Event("soundchange")),
   volume: () => document.dispatchEvent(new Event("soundchange")),
   onTimeout: () => document.dispatchEvent(new Event("ontimeout")),
+  showReach: () => document.dispatchEvent(new Event("reachchange")),
 };
+
+/// For settings changed outside the menu, such as R for the reachability map.
+export function saveSetting(key, value) {
+  settings[key] = value;
+  localStorage.setItem(KEY, JSON.stringify(settings));
+  for (const box of document.querySelectorAll(`[data-setting="${key}"]`)) box[box.type === "checkbox" ? "checked" : "value"] = value;
+  APPLY[key]?.(value);
+}
 
 export function initSettings(root) {
   const auto = root.querySelector('[data-setting="motion"] option[value="auto"]');
@@ -54,5 +63,5 @@ export function initSettings(root) {
       APPLY[key]?.(box[prop]);
     });
   }
-  for (const [key, apply] of Object.entries(APPLY)) if (!["expandCharts", "turnAlerts", "onTimeout", "sound", "volume"].includes(key)) apply(settings[key]);
+  for (const [key, apply] of Object.entries(APPLY)) if (!["expandCharts", "turnAlerts", "onTimeout", "sound", "volume", "showReach"].includes(key)) apply(settings[key]);
 }

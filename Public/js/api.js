@@ -55,6 +55,7 @@ export const api = {
   defend: (defence, horse, rearDamage) => call("POST", `${base}/defend`, { defence, horse, rearDamage }),
   preview: (path) => call("POST", `${base}/preview`, { path }),
   route: (path, to) => call("POST", `${base}/route`, { path, to }),
+  reach: (path) => call("POST", `${base}/reach`, { path }),
   commit: (path) => call("POST", `${base}/commit`, { path }),
   undoCommit: () => call("POST", `${base}/undo`, {}),
   enterStable: (entries) => call("POST", `${base}/entry`, { entries }),
