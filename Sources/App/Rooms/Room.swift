@@ -99,7 +99,10 @@ struct RaceRules: Content, Equatable {
     var season: UUID?
     /// Seconds playback holds at the end of each game turn; 0 is off.
     var roundPause = RaceRules.defaultRoundPause
+    /// Issue 51: the guided race against bots; everything else about it is fixed.
+    var firstRace = false
 
+    static let firstRaceBots: [BotKind] = [.steady, .brawler, .veteran]
     static let bookSeconds = 5
     /// Keep in step with DEFAULT_TIMER in Public/js/hostsetup.js.
     static let defaultSeconds = 20
@@ -138,6 +141,12 @@ struct RaceRules: Content, Equatable {
         self.season = season
     }
 
+    static var guided: RaceRules {
+        var rules = RaceRules(teams: .oneEach, roundPause: 0)
+        rules.firstRace = true
+        return rules
+    }
+
     /// Players needed before the host can start: with lanes filled by bots, the host alone will do.
     var fewestPlayers: Int { fillLanes && teams != .byTheBook ? 1 : 2 }
 
@@ -157,6 +166,7 @@ struct RaceRules: Content, Equatable {
         chariotsEach = try c.decodeIfPresent(Int.self, forKey: .chariotsEach)
         season = try c.decodeIfPresent(UUID.self, forKey: .season)
         roundPause = try c.decodeIfPresent(Int.self, forKey: .roundPause) ?? Self.defaultRoundPause
+        firstRace = try c.decodeIfPresent(Bool.self, forKey: .firstRace) ?? false
     }
 }
 
@@ -800,6 +810,7 @@ actor Room {
         var setup = try RaceSetup(track: track, players: members.map(\.id), share: rules.teams,
                                   detailed: rules.optionals.contains(.detailedSpec),
                                   weapons: rules.optionals.isSuperset(of: [.detailedSpec, .specialWeapons]), dice: &dice)
+        if rules.firstRace { setup.startInside(host, on: track) }
         let seconds = members.filter { (stablePicks[$0.id]?.count ?? 0) > 1 }.map(\.id)
         if !seconds.isEmpty { setup.fillEmptyLanes(on: track, owners: seconds, dice: &dice) }
         if rules.fillLanes {
@@ -1370,7 +1381,9 @@ actor RoomRegistry {
             let old = room.code
             try await inOrder(old) { try await directory.releaseAll(race: old) }
         }
-        let next = try await create(track: room.track, host: host, seats: room.seats, rules: room.rules)
+        var rules = room.rules
+        rules.firstRace = false
+        let next = try await create(track: room.track, host: host, seats: room.seats, rules: rules)
         for member in members where member.id != player && member.left != true && member.filler != true {
             try? await join(next, member)
         }

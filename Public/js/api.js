@@ -29,6 +29,7 @@ export const api = {
   google: (credential) => call("POST", "/api/google", { credential }),
   signOut: () => call("POST", "/api/signout", {}),
   createRoom: ({ seats, track, ruleset, undo, teams, optionals, walkAway, fillLanes, turnTimer, byTheBook, roundPause }) => call("POST", "/api/rooms", { seats, track, ruleset, undo, teams, optionals, walkAway, fillLanes, turnTimer, byTheBook, roundPause }),
+  firstRace: () => call("POST", "/api/rooms", { firstRace: true }),
   room: (since) => call("GET", since == null ? base : `${base}?since=${since}`),
   lobby: () => call("GET", "/api/lobby"),
   join: () => call("POST", `${base}/join`, {}),

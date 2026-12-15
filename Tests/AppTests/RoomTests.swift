@@ -278,6 +278,21 @@ struct Empty: Encodable {}
         }
     }
 
+    @Test func firstRaceStartsAtOnceWithTheNewcomerInAnInnerLane() async throws {
+        try await withApp { app in
+            let ann = Client(app)
+            let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(ruleset: .advanced, turnTimer: 30, firstRace: true)))
+            #expect(room.phase == .setup && room.rules == .guided && room.rules.ruleset == .standard && room.rules.turnTimer == nil)
+            #expect(room.members.compactMap(\.bot) == RaceRules.firstRaceBots)
+            let setup = try #require(room.setup)
+            #expect(setup.entrants.first { $0.owner == room.host }?.lane == 3)
+            #expect(Set(setup.entrants.map(\.lane)) == [2, 3, 4, 5])
+            let starts = Set(Tracks.oval.startPositions.map { [$0.lane, $0.car, $0.team] })
+            #expect(setup.entrants.allSatisfy { starts.contains([$0.lane, $0.car, $0.team]) })
+            #expect(setup.waitingFor.count == 1)
+        }
+    }
+
     @Test func withoutBotsFillingLanesTheHostCannotStartAlone() async throws {
         try await withApp { app in
             let ann = Client(app)

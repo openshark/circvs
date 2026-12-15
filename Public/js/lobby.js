@@ -27,6 +27,9 @@ export function renderHome(panel, me, { onError }) {
     <a class="hero" href="/about">${heroArt()}<div class="hero-text"><h2>CIRCVS</h2>
       <p>Chariot racing in the great arena, for 2 to 8 players. Lock in your speed in secret, whip your team through the corners, and ram or lash anyone in your way.</p>
       <span class="hero-more">About the game ›</span></div></a>
+    <section class="first-race" hidden><div><h2>New here? Learn by racing</h2>
+      <p>You against three bots, with no clock. Each part of the game is explained the moment you reach it.</p></div>
+      <button type="button" data-first-race>Start your first race</button></section>
     <div class="home-grid">
       <div class="home-col col-play">
         <section class="home-card"><h2>Enter a race</h2>
@@ -57,12 +60,30 @@ export function renderHome(panel, me, { onError }) {
             <li><b>Finish three laps.</b> The eggs and dolphins on the spina count the laps down.</li>
           </ol>
           <p class="hint">The Advanced Game adds critical hits, runaway teams, drivers on foot and optional rules such as weather and special weapons. Pick it when you host.</p>
-          <p class="home-links"><a class="button" href="/rules">Read the rules</a> <a class="button" href="/demo">Try the hot-seat demo</a>
+          <p class="home-links"><button type="button" data-first-race>Take the walkthrough</button> <a class="button" href="/rules">Read the rules</a> <a class="button" href="/demo">Try the hot-seat demo</a>
             <button type="button" id="open-charts">Open the charts</button></p></section>
       </div>
     </div></div>`;
   panel.querySelector("#open-charts").addEventListener("click", () => document.querySelector("#charts-button")?.click());
+  const guided = [...panel.querySelectorAll("[data-first-race]")];
+  for (const b of guided) {
+    b.addEventListener("click", () => {
+      guided.forEach((x) => { x.disabled = true; });
+      api.firstRace().then((r) => { location.href = `/r/${r.code}`; }).catch((err) => {
+        guided.forEach((x) => { x.disabled = false; });
+        onError(err);
+      });
+    });
+  }
+  let newcomer = false;
+  let busy = false;
+  const offerFirstRace = () => {
+    panel.querySelector(".first-race").hidden = !newcomer || busy;
+    guided.at(-1).hidden = busy;
+  };
   api.stats().then((s) => {
+    newcomer = s.races === 0;
+    offerFirstRace();
     panel.querySelector("#record").textContent = s.races === 0 ? "No finished races yet. Your record builds as you race."
       : [`${s.races} ${s.races === 1 ? "race" : "races"}`, `${s.wins} ${s.wins === 1 ? "win" : "wins"}`,
         s.averageFinish != null ? `average finish ${s.averageFinish.toFixed(1).replace(/\.0$/, "")}` : null,
@@ -77,6 +98,8 @@ export function renderHome(panel, me, { onError }) {
   const draw = async () => {
     const lobby = await api.lobby();
     const yours = lobby.yours;
+    busy = Boolean(yours);
+    offerFirstRace();
     panel.querySelector("#yours").innerHTML = yours
       ? `<p>You're in race ${yours}. <a href="/r/${yours}">Return to it</a> <button type="button" id="stop-race" class="danger">End it</button></p>` : "";
     panel.querySelector("#stop-race")?.addEventListener("click", () => {

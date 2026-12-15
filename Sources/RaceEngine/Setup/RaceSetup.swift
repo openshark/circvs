@@ -74,6 +74,19 @@ public struct RaceSetup: Codable, Sendable {
         }
     }
 
+    /// First race: a middling build never strains in the outer lanes, so the field starts inside with `player` in the middle of it.
+    public mutating func startInside(_ player: PlayerID, on track: Track) {
+        let lanes = [3, 2, 4, 5, 1, 6, 7, 8].compactMap { lane in track.startPositions.first { $0.lane == lane } }
+        let order = entrants.indices.sorted {
+            (entrants[$0].owner == player ? 0 : 1, entrants[$0].lane) < (entrants[$1].owner == player ? 0 : 1, entrants[$1].lane)
+        }
+        for (i, start) in zip(order, lanes) {
+            entrants[i].lane = start.lane
+            entrants[i].car = start.car
+            entrants[i].team = start.team
+        }
+    }
+
     public func factions(of player: PlayerID) -> [Faction] {
         entrants.filter { $0.owner == player }.map(\.faction)
     }

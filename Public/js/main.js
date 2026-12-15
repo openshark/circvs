@@ -14,6 +14,7 @@ import { initSettings, settings } from "./settings.js";
 import { zoomable, phone } from "./zoom.js";
 import { playEvents, playSound } from "./sound.js";
 import { initTabs } from "./tabs.js";
+import { initCoach } from "./coach.js";
 import { announce } from "./alerts.js";
 import { raceInfo } from "./raceinfo.js";
 import { report, reportContext } from "./report.js";
@@ -62,6 +63,8 @@ let demoRace = 0;
 let replayMode = false;
 let autoplay = null;
 let replaySpeed = 1;
+
+initCoach({ panel, zoom, state: () => ({ room, me, track, latest, plotter, busy: playback != null, looking: rewind != null, replaying: replayMode }) });
 
 const online = () => room != null;
 const ownerOf = (view, f) => view.chariots.find((c) => c.faction === f)?.owner;
@@ -576,7 +579,7 @@ async function refresh(view, instant = false) {
   }
   const key = room?.code ?? `demo${demoRace}`;
   if (view.stage.kind === "over") winnerScene(view, key, view.standings.map((f) => view.chariots.find((c) => c.faction === f)));
-  else if (view.turn === 1 && view.stage.kind === "orders" && !room?.book) revealBuilds(view, key, (c) => track.squares[c.team].lane);
+  else if (view.turn === 1 && view.stage.kind === "orders" && !room?.book && !room?.rules?.firstRace) revealBuilds(view, key, (c) => track.squares[c.team].lane);
 }
 
 /// 10.1: corners count in race order, so backing out of one and re-entering it counts once.
