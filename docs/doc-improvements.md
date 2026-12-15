@@ -21,8 +21,6 @@ Done: chariot setup (`/rules/setup`, and `?detailed` for 27.1), hot-seat demo fr
 
 ## Rules gaps
 
-- Figure 8 starting grid: the game starts every lane level (9 boxes, `figureEightSpec`), while ttt's photo of the board (2026-12-14) shows the oval's staggered grid, 16 boxes in Lane 1 down to 9 in Lane 8. The rules show the game's grid. If the game changes, update the course map and `docs/rulings.md`.
-
 - **Defences** (hold, brake back, evade): no costs, no conditions for evading, no example.
 - **Braking and sideslip**: endurance cost and when sideslip is allowed aren't stated.
 - **Corner strain**: no worked example from strain points to the chart roll and its results.
