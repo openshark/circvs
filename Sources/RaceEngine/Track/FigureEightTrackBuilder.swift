@@ -14,11 +14,12 @@ public struct FigureEightTrackSpec: Codable, Sendable {
     /// The eighth-turns either side of each crossing, innermost lane first.
     public var bendSafeSpeeds: [Int]
     public var bendSquaresPerLane: [Int]
-    public var startBoxes: Int
+    /// Gray start boxes per lane, innermost first.
+    public var startBoxesPerLane: [Int]
 
     public init(
         id: String, name: String, laneCount: Int, straightLength: Int, innerRadius: Double, safeSpeeds: [Int],
-        cornerSquaresPerLane: [Int], bendSafeSpeeds: [Int], bendSquaresPerLane: [Int], startBoxes: Int
+        cornerSquaresPerLane: [Int], bendSafeSpeeds: [Int], bendSquaresPerLane: [Int], startBoxesPerLane: [Int]
     ) {
         self.id = id
         self.name = name
@@ -29,7 +30,7 @@ public struct FigureEightTrackSpec: Codable, Sendable {
         self.cornerSquaresPerLane = cornerSquaresPerLane
         self.bendSafeSpeeds = bendSafeSpeeds
         self.bendSquaresPerLane = bendSquaresPerLane
-        self.startBoxes = startBoxes
+        self.startBoxesPerLane = startBoxesPerLane
     }
 
     /// Squares from a bend to the middle of the crossing: the crossing's centre lies on the
@@ -99,6 +100,21 @@ public enum FigureEightTrackBuilder {
             }
         }
 
+        /// A run of one lane's start boxes, rearmost box 0.
+        func addBoxes(lane: Int, _ range: Range<Int>, leadingTo next: SquareID) {
+            let first = squares.count
+            for j in range {
+                let x = Double(j - spec.startBoxesPerLane[lane - 1])
+                add("start", lane: lane, j, Span(x, x + 1), .rect(origin: Point(x, r0 + Double(lane) - 1), width: 1, height: 1), isStart: true)
+            }
+            for id in first..<squares.count {
+                squares[id].next = id + 1 < squares.count ? id + 1 : next
+                squares[id].previous = id > first ? id - 1 : nil
+            }
+        }
+
+        // Saved races hold square ids, so the boxes past the old level grid go after every other square.
+        let level = spec.startBoxesPerLane.min()!
         let upRight = Point(s, -s), upLeft = Point(-s, -s), downRight = Point(s, s)
         var loops: [[SquareID]] = []
         for p in 1...n {
@@ -134,17 +150,15 @@ public enum FigureEightTrackBuilder {
             }
             loops.append(Array(start..<end))
 
-            let boxes = spec.startBoxes
-            for j in 0..<boxes {
-                let x = Double(j - boxes)
-                add("start", lane: p, j, Span(x, x + 1), .rect(origin: Point(x, r0 + lane - 1), width: 1, height: 1), isStart: true)
-            }
-            let boxesEnd = squares.count
-            for id in end..<boxesEnd {
-                squares[id].next = id + 1 < boxesEnd ? id + 1 : start
-                squares[id].previous = id > end ? id - 1 : nil
-            }
-            startPositions.append(StartPosition(lane: p, car: end, team: squares[end].next))
+            addBoxes(lane: p, (spec.startBoxesPerLane[p - 1] - level)..<spec.startBoxesPerLane[p - 1], leadingTo: start)
+        }
+        for p in 1...n {
+            let front = loops[p - 1].last! + 1
+            let extra = 0..<(spec.startBoxesPerLane[p - 1] - level)
+            let rear = extra.isEmpty ? front : squares.count
+            addBoxes(lane: p, extra, leadingTo: front)
+            if !extra.isEmpty { squares[front].previous = squares.count - 1 }
+            startPositions.append(StartPosition(lane: p, car: rear, team: squares[rear].next))
         }
 
         let legSquares = squares.indices.filter { squares[$0].segment.hasPrefix("cross") }

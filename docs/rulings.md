@@ -112,7 +112,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 ## Figure 8 track (28)
 
 - Layout adapted from a reference board: two end turns like the oval, a 45° bend into each side of the crossing, and diagonal legs that share an 8×8 crossing. Bend squares were read off the reference image and are approximate. Bend safe speeds are the end turn's safe speed in that lane + 3 (ttt, 2026-12-11; analysis in issue #43).
-- Lanes are numbered from the spina being raced round, so lane 1 becomes lane 8 halfway through the crossing. Every lane is the same length per lap, so the start is level.
+- Lanes are numbered from the spina being raced round, so lane 1 becomes lane 8 halfway through the crossing. Every lane is the same length per lap. The start grid is the oval's: 16 boxes in Lane 1 down to 9 in Lane 8, as on the board (ttt, 2026-12-14).
 - Only the two end turns count for laps (10.1). Bends need strain checks but drop no markers.
 - The ribbon edges on the crossing legs are walls.
 - Rear attack (28.1, 28.2): the attacker's car is on the square directly behind the defender's car, across the crossing. Ram only; the defender cannot brake and evades at −2. The defender picks a wheel or the driver for the damage; the default is the less damaged wheel. When both cars are hurt, the defender's damage comes first, as in a side ram.
