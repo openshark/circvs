@@ -165,6 +165,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Table rolls are clamped to 2–12. Knife and spear results apply as listed whether the driver or the team was the target. The wounded horse is the one nearest the thrower.
 - A driver thrown out by dust, or killed by a knife or spear, leaves the car with the team, so no wreck falls. A killed driver is cut loose at once.
 - A dust sideslip (9–10) into an inner corner lane is strain-checked as a swerve is. A team held by a dead horse isn't moved.
+- If that strain check throws the chariot back out into a ram, the ram is resolved first, with the chariot staying put (9.6.3). Then the rest of the push carries on from where it stands, with any strain check that brings, unless the ram wrecked it (ttt, 2026-12-15).
 - Blinded (dust 11): the Turn Speed is half the team speed at the time, with no voluntary strain. The die to recover is rolled at the start of each later move.
 - The spear check runs before a corner strain roll and after each ram the carrier is in.
 

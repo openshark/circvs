@@ -212,6 +212,12 @@ public struct MoveOption: Codable, Sendable, Hashable {
     public var car: SquareID
 }
 
+public struct PendingPush: Codable, Sendable, Hashable {
+    public var faction: Faction
+    public var lanes: Int
+    public var side: Track.Side
+}
+
 public struct MovementPhase: Codable, Sendable, Hashable {
     public var faction: Faction
     public var turnSpeed: Int
@@ -234,6 +240,8 @@ public struct MovementPhase: Codable, Sendable, Hashable {
     public var attackedFrom: [SquareID] = []
     /// Announced and waiting for the defender's choice (9.3).
     public var pendingAttack: Attack?
+    /// 27.2: lanes a dust push still owes once `pendingAttack` is resolved.
+    public var pendingPush: PendingPush?
     public var cuttingFree = false
     /// 14.2: the wreck square the team entered this phase and has not yet cleared.
     public var wreckUnder: SquareID?
@@ -1096,8 +1104,24 @@ public struct Race: Codable, Sendable {
             events.append(swerve ? .swerved(faction, team: target.id, car: car) : .forcedSideslip(faction, team: target.id, car: car))
             if passedMarker(i) { return true }
             if side == .inside { forcedInsideStrain(i, dice: &dice) }
+            if lane < lanes, var phase = currentPhase, phase.pendingAttack != nil {
+                // Ruling 27.2: a ram the strain check caused is resolved before the rest of the push.
+                phase.pendingPush = PendingPush(faction: faction, lanes: lanes - lane, side: side)
+                stage = .moving(phase)
+                return true
+            }
         }
         return true
+    }
+
+    /// Ruling 27.2: the push goes on from where the ram left the chariot, even if the ram ended the thrower's move.
+    mutating func finishPush(_ push: PendingPush, dice: inout some Dice) {
+        if var phase = currentPhase {
+            phase.pendingPush = nil
+            stage = .moving(phase)
+        }
+        guard stage != .over, chariot(push.faction).status == .racing else { return }
+        _ = forcedSideways(index(of: push.faction), lanes: push.lanes, side: push.side, swerve: false, dice: &dice)
     }
 
     /// 9.5 table, 9.5.1, 9.5.2: injury to one horse; a dead horse costs endurance and stops

@@ -200,6 +200,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
         self.moved_this_turn = []
         self.phase = None
         self.pending = []
+        self.push = None
         self.attack = None
         self.final_turn = None
         self.finishers = []
@@ -335,7 +336,19 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
     def expect(self, kind, f, rule, check=None, required=True):
         self.pending.append({"kind": kind, "f": f, "rule": rule, "check": check, "required": required})
 
+    def resume_push(self):
+        """Ruling 27.2: the rest of a dust push, from where the strain check and any ram left the chariot."""
+        if self.push is None or self.attack is not None or any(p["required"] for p in self.pending):
+            return False
+        (c, rule, side), self.push = self.push, None
+        if c.status == "racing" and not c.dead_horse():
+            self.expect_forced_sideways(c, 1, rule, swerve_side=side)
+        return True
+
     def settle(self, why):
+        # A ram that flips the mover ends its phase before the push goes on.
+        if not (self.phase and why.startswith("phase end") and self.c[self.phase["f"]].status != "racing"):
+            self.resume_push()
         for p in self.pending:
             if p["required"]:
                 self.ok(p["rule"], False, "expected %s for %s before %s" % (p["kind"], p["f"], why))
@@ -442,6 +455,9 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
             if tgt is None or ncar is None:
                 return
             blocker = self.occupied(ncar, c.f) or self.occupied(tgt, c.f)
+            if blocker and self.phase is None:
+                c.next["speedLoss"] += 1
+                return
             if blocker:
                 penalty = -6 if lanes == 2 and n == 0 else -3
                 self.expect("attacked", c.f, "7.3.4" if not swerve else "9.4.3",
@@ -449,12 +465,16 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
                 c.next["speedLoss"] += 1
                 return
             kind = "swerved" if swerve else "forcedSideslip"
+            # Inward, a strain check can come between the lanes, so the next one waits for where it leaves the chariot.
+            stepwise = swerve_side == "inside" and n + 1 < lanes
 
             def mv(b, c=c, tgt=tgt, ncar=ncar):
                 self.ok("7.3.3" if not swerve else "9.4.3", (b["team"], b["car"]) == (tgt, ncar),
                         "%s forced to %s/%s, want %s/%s" % (c.f, b["team"], b["car"], tgt, ncar))
                 if self.place(c, b["team"], b["car"], forced=True):
                     return
+                if stepwise:
+                    self.push = (c, rule, swerve_side)
                 # Any forced move inward in a corner is checked, as 9.4.3 does for a swerve.
                 if swerve_side == "inside" and c.status == "racing":
                     in_phase = self.phase and self.phase["f"] == c.f
@@ -466,6 +486,8 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
                             self.phase["checked"] = trig[0]
                         self.expect_strain(c, trig[1], trig[0], speed, 0, "9.4.3")
             self.expect(kind, c.f, rule, mv)
+            if stepwise:
+                return
             team, car = tgt, ncar
 
     def check_involuntary(self, c, blocker, a, penalty):
@@ -706,6 +728,8 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
             return
         who = (b["_0"]["attacker"], b["_0"]["defender"]) if involuntary else (f,)
         match = next((p for p in self.pending if p["kind"] == kind and p["f"] in who), None)
+        if match is None and kind in ("forcedSideslip", "attacked", "flipped") and self.resume_push():
+            match = next((p for p in self.pending if p["kind"] == kind and p["f"] in who), None)
         if match is None and kind == "flipped" and self.adv and b["_1"] == "wreck" and self.c[f].team in self.wrecks:
             # Ruling 14.2: a team that ends its move on a wreck flips.
             self.ok("14.2", True)

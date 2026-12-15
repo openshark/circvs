@@ -845,6 +845,68 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         #expect(!r.weaponOptions().contains { $0.weapon == .dust })
     }
 
+    /// Dust pushes blue in from lane 4 of a corner; the strain check throws it back out into red's car.
+    private func dustedIntoARam(redWheel: Int = 0, blueWheel: Int = 0) throws -> Race {
+        func cornering(_ faction: Faction, lane: Int) -> RaceChariot {
+            var c = chariot(faction, lane: lane, at: 10)
+            c.team = oval.squares(lane: lane, segment: "turn1")[0].id
+            c.car = oval.square(c.team).previous!
+            return c
+        }
+        var red = cornering(.red, lane: 5), blue = cornering(.blue, lane: 4)
+        red.stats.driver.arms = Arms(dust: true)
+        red.stats.car.leftWheelDamage = redWheel
+        red.stats.car.rightWheelDamage = redWheel
+        blue.stats.car.leftWheelDamage = blueWheel
+        blue.stats.car.rightWheelDamage = blueWheel
+        var r = Race(track: oval, chariots: [red, blue], turn: 2)
+        r.ruleset = .advanced
+        r.optionals = [.specialWeapons]
+        try r.submitTurnSpeed(6, for: .red, by: "p")
+        try r.submitTurnSpeed(0, for: .blue, by: "p")
+        var order = ScriptedDice(Array(repeating: 1, count: 20))
+        r.startTurnIfReady(dice: &order)
+        var none = ScriptedDice([])
+        while r.stage != .awaitingStart(.red) { try r.beginMove(strain: false, dice: &none) }
+        try r.beginMove(strain: false, dice: &none)
+        r.chariots[r.index(of: .blue)].lastSpeed = 14
+        let checks = blueWheel > 0 ? [6, 6, 6, 6] : []
+        var dice = ScriptedDice([5, 5, 5, 4] + checks + [6, 4, 3])
+        try r.useWeapon(.dust, at: .blue, target: .car, dice: &dice)
+        let ram = try #require(r.currentPhase?.pendingAttack)
+        #expect(ram.attacker == .blue && ram.defender == .red && ram.involuntary && ram.modifierPenalty == -3)
+        #expect(oval.square(r.chariot(.blue).team).lane == 4)
+        return r
+    }
+
+    @Test func aDustPushFinishesAfterTheRamItCaused() throws {
+        var r = try dustedIntoARam()
+        var dice = ScriptedDice([6, 4, 3, 3, 3, 3])
+        try r.defend(.hold, dice: &dice)
+        #expect(oval.square(r.chariot(.blue).team).lane == 3)
+        let ram = try #require(r.events.firstIndex { if case .carRam = $0 { true } else { false } })
+        let after = r.events[(ram + 1)...]
+        #expect(after.contains { if case .forcedSideslip(.blue, _, _) = $0 { true } else { false } })
+        #expect(after.contains { if case .cornerStrain(.blue, _, 2, 2, _, _, _) = $0 { true } else { false } })
+        #expect(r.currentPhase?.faction == .red && r.currentPhase?.pendingPush == nil)
+    }
+
+    @Test func aChariotWreckedByTheRamIsPushedNoFurther() throws {
+        var r = try dustedIntoARam(blueWheel: 5)
+        var dice = ScriptedDice([1, 1, 1, 6, 6])
+        try r.defend(.hold, dice: &dice)
+        #expect(r.chariot(.blue).status == .runaway)
+        #expect(oval.square(r.chariot(.blue).team).lane == 4)
+    }
+
+    @Test func aDustPushFinishesEvenIfTheRamWrecksTheThrower() throws {
+        var r = try dustedIntoARam(redWheel: 5)
+        var dice = ScriptedDice([6, 6, 6, 6, 6, 3, 3, 3])
+        try r.defend(.hold, dice: &dice)
+        #expect(r.chariot(.red).status == .runaway)
+        #expect(oval.square(r.chariot(.blue).team).lane == 3)
+    }
+
     @Test func aKnifeThatKills() throws {
         var r = try race(arms: Arms(knife: true))
         var dice = ScriptedDice([2, 1, 1])
