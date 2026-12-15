@@ -63,16 +63,21 @@ struct CreateRaceRecords: AsyncMigration {
             .field("joined_at", .datetime)
             .field("left_at", .datetime)
             .create()
-        // One race per player for now (lobby doc); multi-tabling later drops this index.
-        try await (db as! any SQLDatabase)
-            .raw("CREATE UNIQUE INDEX race_members_one_active ON race_members (player_id) WHERE active")
-            .run()
     }
 
     func revert(on db: Database) async throws {
         try await db.schema(RaceMembership.schema).delete()
         try await db.schema(RaceRecord.schema).delete()
     }
+}
+
+/// Players may be in several races at once.
+struct DropOneRacePerPlayer: AsyncMigration {
+    func prepare(on db: Database) async throws {
+        try await (db as! any SQLDatabase).raw("DROP INDEX IF EXISTS race_members_one_active").run()
+    }
+
+    func revert(on db: Database) async throws {}
 }
 
 struct AddRaceResults: AsyncMigration {
@@ -146,9 +151,20 @@ struct PastRace: Content {
     var ended: Date?
 }
 
+/// One of the viewer's own races, and what it waits on from them.
+struct YourRace: Content, Equatable {
+    enum Need: String, Codable { case build, bets, orders, move }
+    var code: String
+    var track: String
+    var status: Room.Status
+    var turn: Int?
+    var need: Need?
+    var paused: Bool?
+}
+
 struct LobbyView: Content {
     var version: Int
-    var yours: String?
+    var yours: [YourRace]
     var open: [RaceSummary]
     var running: [RaceSummary]
     var recent: [PastRace]
@@ -158,22 +174,25 @@ struct LobbyView: Content {
 struct RaceDirectory: Sendable {
     let db: any Database
 
+    /// The player's live races, oldest first.
+    func races(of player: PlayerID) async throws -> [String] {
+        guard let id = UUID(uuidString: player) else { return [] }
+        return try await RaceMembership.query(on: db).filter(\.$player == id).filter(\.$active == true)
+            .sort(\.$joinedAt).all().map(\.race)
+    }
+
     func current(_ player: PlayerID) async throws -> String? {
-        guard let id = UUID(uuidString: player) else { return nil }
-        return try await RaceMembership.query(on: db).filter(\.$player == id).filter(\.$active == true).first()?.race
+        try await races(of: player).first
+    }
+
+    func isIn(_ player: PlayerID, race code: String) async throws -> Bool {
+        try await races(of: player).contains(code)
     }
 
     func claim(_ player: PlayerID, race code: String) async throws {
         guard let id = UUID(uuidString: player) else { throw Abort(.badRequest) }
-        if let other = try await current(player) {
-            guard other == code else { throw Abort(.conflict, reason: "You're already in race \(other)") }
-            return
-        }
-        do {
-            try await RaceMembership(race: code, player: id).create(on: db)
-        } catch let error as any DatabaseError where error.isConstraintFailure {
-            throw Abort(.conflict, reason: "You're already in another race")
-        }
+        guard try await !isIn(player, race: code) else { return }
+        try await RaceMembership(race: code, player: id).create(on: db)
     }
 
     func release(_ player: PlayerID, race code: String) async throws {

@@ -42,7 +42,9 @@ struct PrepareRequest: Content {
 struct MeResponse: Content {
     var id: PlayerID
     var name: String
+    /// The oldest of `races`.
     var race: String?
+    var races: [String]
     var passkeys: Int
     var google: Bool
     /// nil: Google sign-in is not configured on this server.
@@ -128,6 +130,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
             let player = try req.player.requireID()
             let season = await room.rules.season
             let picks = try await Stables.pick(try req.content.decode(EntryRequest.self).entries ?? [], of: player, season: season, on: req.db)
+            try await registry.requireFree(picks.map(\.id), of: me, except: room.code)
             try await room.enter(picks, by: me)
             return await room.view(for: me, since: nil)
         }

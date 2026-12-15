@@ -21,6 +21,10 @@ const ago = (iso) => {
 
 const logos = (r) => `<span class="logos">${r.entrants.map((e) => logo(e, { season: r.rules?.stableEntries ? r.rules.season ?? "stable" : null })).join("")}</span>`;
 
+const NEEDS = { build: "Build yours", bets: "Place bets", orders: "Your Turn Speed", move: "Your move" };
+// One named tab per race, so opening a race twice reuses its tab.
+const tabName = (code) => `circvs-${code}`;
+
 export function renderHome(panel, me, { onError }) {
   document.body.classList.add("home-page");
   panel.innerHTML = `<div class="home">
@@ -43,7 +47,6 @@ export function renderHome(panel, me, { onError }) {
       </div>
       <div class="home-col col-host">
         <section class="home-card"><h2>Start a race</h2>
-          <p id="host-busy" class="hint" hidden>You're already in a race. Finish or end it to host another.</p>
           <div id="host"></div></section>
       </div>
       <div class="home-col col-past">
@@ -98,25 +101,30 @@ export function renderHome(panel, me, { onError }) {
   const draw = async () => {
     const lobby = await api.lobby();
     const yours = lobby.yours;
-    busy = Boolean(yours);
+    const mine = new Set(yours.map((r) => r.code));
+    busy = yours.length > 0;
     offerFirstRace();
-    panel.querySelector("#yours").innerHTML = yours
-      ? `<p>You're in race ${yours}. <a href="/r/${yours}">Return to it</a> <button type="button" id="stop-race" class="danger">End it</button></p>` : "";
-    panel.querySelector("#stop-race")?.addEventListener("click", () => {
-      if (confirm(`End race ${yours} for everyone in it? It stops where it is and can't be resumed.`)) {
-        api.stopRace(yours).then(draw).catch(onError);
-      }
-    });
-    panel.querySelector("#host").hidden = Boolean(yours);
-    panel.querySelector("#host-busy").hidden = !yours;
+    panel.querySelector("#yours").innerHTML = yours.length ? `<h3>Your races</h3><ul class="races yours">${yours.map((r) => `<li>
+      <span><span class="code">${r.code}</span>${esc(r.track)} · ${r.status === "open" ? "waiting to start" : r.turn ? `turn ${r.turn}` : "building chariots"}${r.paused ? " · <strong>paused</strong>" : ""}${r.need ? `<span class="pill need">${NEEDS[r.need]}</span>` : ""}</span>
+      <span><a class="button${r.need ? " go" : ""}" href="/r/${r.code}" target="${tabName(r.code)}">Open</a>
+        <button type="button" class="danger" data-stop="${r.code}" title="End this race for everyone in it">End</button></span></li>`).join("")}</ul>
+      ${yours.length > 1 ? `<p class="hint">Each race opens in its own tab. Turn on Your-turn notifications in Settings to hear when a background race waits on you.</p>` : ""}` : "";
+    for (const b of panel.querySelectorAll("[data-stop]")) {
+      b.addEventListener("click", () => {
+        const code = b.dataset.stop;
+        if (confirm(`End race ${code} for everyone in it? It stops where it is and can't be resumed.`)) {
+          api.stopRace(code).then(draw).catch(onError);
+        }
+      });
+    }
     panel.querySelector("#open").innerHTML = lobby.open.map((r) => `<li>
       <span>${logos(r)}<strong>${esc(r.host)}</strong> · ${r.rules?.quick ? `quick race · ${r.players.length} in` : `${r.players.length} of ${r.seats} players`} · ${esc(r.track)}${r.rules?.teams && r.rules.teams !== "byTheBook" && !r.rules.quick ? ` · ${TEAMS[r.rules.teams][0].toLowerCase()}` : ""}${r.rules?.ruleset === "advanced" ? " · advanced" : ""}${r.rules?.byTheBook ? " · by the book" : r.rules?.undo === false ? " · no undo" : ""} · ${ago(r.created)}</span>
-      ${r.code === yours ? `<a href="/r/${r.code}">Return</a>`
-        : yours || r.players.length >= r.seats ? "" : `<a class="button" href="/r/${r.code}">Join</a>`}</li>`).join("")
+      ${mine.has(r.code) ? `<a href="/r/${r.code}" target="${tabName(r.code)}">Open</a>`
+        : r.players.length >= r.seats ? "" : `<a class="button" href="/r/${r.code}">Join</a>`}</li>`).join("")
       || `<li class="hint">None yet.</li>`;
     panel.querySelector("#running").innerHTML = lobby.running.map((r) => `<li>
       <span>${logos(r)}${r.players.map(esc).join(", ")} · ${r.turn ? `turn ${r.turn}` : "preparing chariots"}${r.paused ? " · <strong>paused</strong>" : ""}</span>
-      <a${r.code === yours ? "" : ` class="button"`} href="/r/${r.code}">${r.code === yours ? "Return" : "Watch"}</a></li>`).join("")
+      <a class="button" href="/r/${r.code}"${mine.has(r.code) ? ` target="${tabName(r.code)}">Open` : ">Watch"}</a></li>`).join("")
       || `<li class="hint">None right now.</li>`;
     panel.querySelector("#recent").innerHTML = lobby.recent.map((r) => `<li>
       <span>${logos(r)}${r.players.map(esc).join(", ")} · ${r.status === "finished"
@@ -131,6 +139,8 @@ export function renderHome(panel, me, { onError }) {
   };
   draw().catch(onError);
   listen();
+  // The lobby feed doesn't tick with every move, so "Your move" badges refresh on a timer.
+  setInterval(() => { if (busy && !document.hidden) draw().catch(() => {}); }, 8000);
 }
 
 function nameForm(me) {

@@ -544,6 +544,46 @@ struct Empty: Encodable {}
         try await app.asyncShutdown()
     }
 
+    @Test func aPlayerRacesInSeveralRacesAndTheLobbyListsWhatEachWaitsOn() async throws {
+        let app = try await Application.make(.testing)
+        do {
+            try await configure(app)
+            let store = RaceStore(db: app.db), directory = RaceDirectory(db: app.db)
+            let players = [Player(name: "Ann"), Player(name: "Bo"), Player(name: "Cy")]
+            for p in players { try await p.create(on: app.db) }
+            let ann = players[0].id!.uuidString, bo = players[1].id!.uuidString, cy = players[2].id!.uuidString
+            let registry = RoomRegistry(store: store, directory: directory)
+            let first = try await registry.create(track: Tracks.oval, host: Member(id: ann, name: "Ann"), seats: 2)
+            try await registry.join(first, Member(id: bo, name: "Bo"))
+            let second = try await registry.create(track: Tracks.oval, host: Member(id: cy, name: "Cy"), seats: 2)
+            try await registry.join(second, Member(id: ann, name: "Ann"))
+            try await registry.join(second, Member(id: ann, name: "Ann"))
+            try await first.start(by: ann)
+            let firstCode = await first.code, secondCode = await second.code
+
+            #expect(try await directory.races(of: ann) == [firstCode, secondCode])
+            var yours = try await registry.lobby(for: ann).yours
+            #expect(yours.map(\.code) == [firstCode, secondCode])
+            #expect(yours.map(\.need) == [.build, nil])
+            #expect(yours.map(\.status) == [.setup, .open])
+
+            let prep = Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1)
+            for e in try #require(await first.view(for: ann, since: nil).setup).entrants where e.owner == ann {
+                try await first.prepare(prep, for: e.faction, by: ann)
+            }
+            yours = try await registry.lobby(for: ann).yours
+            #expect(yours.first?.need == nil)
+
+            try await registry.stop(firstCode, by: ann)
+            #expect(try await directory.races(of: ann) == [secondCode])
+            #expect(try await registry.lobby(for: bo).yours.isEmpty)
+        } catch {
+            try await app.asyncShutdown()
+            throw error
+        }
+        try await app.asyncShutdown()
+    }
+
     @Test func theHostStartsOneRematchWithTheSamePlayersAndRules() async throws {
         let app = try await Application.make(.testing)
         do {
@@ -638,25 +678,24 @@ struct Empty: Encodable {}
         try await app.asyncShutdown()
     }
 
-    @Test func lobbyListsRacesAndKeepsOneRacePerPlayer() async throws {
+    @Test func lobbyListsRacesAndLetsAPlayerJoinSeveral() async throws {
         try await withApp { app in
             let ann = Client(app), bo = Client(app), cy = Client(app)
             let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 3)))
             let base = "api/rooms/\(room.code)"
 
             let lobby = try #require(try await bo.call(.GET, "api/lobby", as: LobbyView.self))
-            #expect(lobby.open.map(\.code) == [room.code] && lobby.running.isEmpty && lobby.yours == nil)
+            #expect(lobby.open.map(\.code) == [room.code] && lobby.running.isEmpty && lobby.yours.isEmpty)
 
-            try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 2), status: .conflict)
             try await bo.call(.POST, "\(base)/join", Empty())
             #expect(try await bo.call(.GET, "api/me", as: MeResponse.self)?.race == room.code)
-            #expect(try await bo.call(.GET, "api/lobby", as: LobbyView.self)?.yours == room.code)
+            #expect(try await bo.call(.GET, "api/lobby", as: LobbyView.self)?.yours.map(\.code) == [room.code])
 
             let other = try #require(try await cy.call(.POST, "api/rooms", CreateRoomRequest(seats: 2)))
-            try await bo.call(.POST, "api/rooms/\(other.code)/join", Empty(), status: .conflict)
-            try await bo.call(.POST, "\(base)/leave", Empty(), as: String.self, status: .noContent)
-            #expect(try await bo.call(.GET, "api/me", as: MeResponse.self)?.race == nil)
             try await bo.call(.POST, "api/rooms/\(other.code)/join", Empty())
+            #expect(try await bo.call(.GET, "api/me", as: MeResponse.self)?.races == [room.code, other.code])
+            try await bo.call(.POST, "\(base)/leave", Empty(), as: String.self, status: .noContent)
+            #expect(try await bo.call(.GET, "api/me", as: MeResponse.self)?.races == [other.code])
 
             try await ann.call(.POST, "\(base)/cancel", Empty(), as: String.self, status: .noContent)
             #expect(try await ann.call(.GET, "api/me", as: MeResponse.self)?.race == nil)

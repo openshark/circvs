@@ -381,6 +381,36 @@ actor Room {
         members.contains { $0.id == player }
     }
 
+    func stableEntries(of player: PlayerID) -> Set<UUID> {
+        Set(members.first { $0.id == player }?.stableEntries ?? [])
+    }
+
+    /// A member who hasn't left: their race list shows this race.
+    func isRacing(_ player: PlayerID) -> Bool {
+        members.contains { $0.id == player && $0.left != true }
+    }
+
+    func entry(for player: PlayerID) -> YourRace {
+        let s = summary
+        return YourRace(code: code, track: track.name, status: s.status, turn: s.turn, need: need(of: player), paused: s.paused)
+    }
+
+    /// What the race waits on from `player` right now.
+    private func need(of player: PlayerID) -> YourRace.Need? {
+        switch phase {
+        case .lobby: return nil
+        case .setup(let setup):
+            return setup.entrants.contains { $0.owner == player && setup.waitingFor.contains($0.faction) } ? .build : nil
+        case .racing(let race):
+            if book?.window == .pre, book?.waitingFor(racers: racers(race)).contains(player) == true { return .bets }
+            guard let (faction, decision) = race.nextDecision else { return nil }
+            if case .orders = decision {
+                return race.chariots.contains { $0.owner == player && race.awaitingOrders.contains($0.faction) } ? .orders : nil
+            }
+            return race.chariot(faction).owner == player ? .move : nil
+        }
+    }
+
     func observe(_ body: @escaping @Sendable (RaceSummary, Int) -> Void) {
         onSummary = body
         lastSummary = summary
@@ -1444,7 +1474,7 @@ actor RoomRegistry {
         let room = rooms[code]
         if let player {
             let inRoom = await room?.isMember(player) ?? false
-            let inRecord = try await directory?.current(player) == code
+            let inRecord = try await directory?.isIn(player, race: code) ?? false
             guard inRoom || inRecord else { throw Abort(.forbidden, reason: "Only someone in race \(code) can end it") }
         } else if room == nil {
             throw Abort(.notFound, reason: "No race with code \(code)")
@@ -1483,12 +1513,38 @@ actor RoomRegistry {
         listeners[id] = nil
     }
 
+    /// The player's live races, oldest first: the directory's, or the rooms held here when there is none.
+    func races(of player: PlayerID) async throws -> [YourRace] {
+        var codes = try await directory?.races(of: player) ?? []
+        if directory == nil {
+            for (code, room) in rooms.sorted(by: { $0.key < $1.key }) where await room.isRacing(player) { codes.append(code) }
+        }
+        var list: [YourRace] = []
+        for code in codes {
+            guard let room = try? await room(code), await room.isRacing(player) else { continue }
+            let entry = await room.entry(for: player)
+            if !entry.status.ended { list.append(entry) }
+        }
+        return list
+    }
+
+    /// A stable chariot races in one race at a time.
+    func requireFree(_ entries: [UUID], of player: PlayerID, except code: String) async throws {
+        guard !entries.isEmpty else { return }
+        for other in try await races(of: player) where other.code != code {
+            guard let room = rooms[other.code] else { continue }
+            if !(await room.stableEntries(of: player)).isDisjoint(with: entries) {
+                throw Abort(.conflict, reason: "That chariot is already entered in race \(other.code)")
+            }
+        }
+    }
+
     func lobby(for player: PlayerID) async throws -> LobbyView {
         await prune()
         var all: [RaceSummary] = []
         for room in rooms.values { all.append(await room.summary) }
         all.sort { $0.created > $1.created }
-        return LobbyView(version: lobbyVersion, yours: try await directory?.current(player),
+        return LobbyView(version: lobbyVersion, yours: try await races(of: player),
                          open: all.filter { $0.status == .open },
                          running: all.filter { $0.status == .setup || $0.status == .racing },
                          recent: try await directory?.recent() ?? [])

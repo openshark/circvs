@@ -961,9 +961,9 @@ try {
     newRace.addEventListener("click", () => { location.href = elsewhere ? "/lobby" : "/demo"; });
     me = await api.me();
     renderUserMenu(document.querySelector("body > header"), me, handlers);
-    // Coming back to the site returns a player to their race; /lobby shows the lobby regardless.
-    if (path === "/" && me.race) {
-      location.replace(`/r/${me.race}`);
+    // Coming back to the site returns a player to their race when they have just one; /lobby shows the lobby regardless.
+    if (path === "/" && me.races?.length === 1) {
+      location.replace(`/r/${me.races[0]}`);
     } else if (code && /^\/r\/[A-Za-z0-9]+\/replay\/?$/.test(path)) {
       await startReplay(code);
     } else if (code) {
