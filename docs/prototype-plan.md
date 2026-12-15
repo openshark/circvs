@@ -67,7 +67,7 @@ Not doing for now: fixed chart positions on the board, or free-floating windows;
 
 ## Dice
 
-Decision (2026-12-09, ttt): bone dice with a 3D cube roll. Demo: `Public/dice-demo.html`.
+Decision (2026-12-09, ttt): bone dice with a 3D cube roll.
 
 - Look: ivory dice with drilled pips. Original art, drawn as inline SVG.
 - Motion: a CSS 3D cube turns to the server's value in about 560 ms, plus a short stagger per extra die. Then the total pops and the chart row it hit flashes. Clicking the card skips to the result.
@@ -86,7 +86,7 @@ Decision (2026-12-09, ttt): bone dice with a 3D cube roll. Demo: `Public/dice-de
 
 ## Counters
 
-Decision (2026-12-09, ttt): top-down figures in faction colour (style A). Art in `Public/js/counters.js`; demo `Public/counters-demo.html`.
+Decision (2026-12-09, ttt): top-down figures in faction colour (style A). Art in `Public/js/counters.js`.
 
 - Car (2026-12-15, ttt): the body shows the type: small rounded shell (light), D shape (normal), D shape with a bronze rim and wider wheels (heavy). The faction emblem fills it and stays upright round the track. Scythe blades are spikes on the wheels.
 - Team: four grey horses (clear of team brown) with a faction yoke; a faster horse is drawn bigger, a horse cut free leaves a gap. A number shows team speed, its frame the starting quality: circle slow, box average, double box fast.
@@ -96,12 +96,13 @@ Decision (2026-12-09, ttt): top-down figures in faction colour (style A). Art in
 - Hovering a chariot shows its full race log.
 - Eggs and dolphins on stands along the spina.
 - Each counter fills one square and turns to face from car to team, so it follows the corners.
-- Drawn in the demo, not yet on the board: wreck, runaway team, driver on foot (combat and race-end milestones).
+- Wrecks keep their car's type and dead horses their team art; both are in the rules key.
+- `Public/js/figures.js` draws the rules figures from the board's counters, over `Public/img/arena-sand.webp`.
 - Each player can switch to Chits in Settings: faction discs with an upright emblem and a notch for heading (openshark/circvs#6).
 
 ## Track art and emblems
 
-Decision (2026-12-15, ttt): the **Realistic** arena is the default board, replacing Sunlit sand (2026-12-09), with faction emblems. Demo: `Public/arena-demo.html`.
+Decision (2026-12-15, ttt): the **Realistic** arena is the default board, replacing Sunlit sand (2026-12-09), with faction emblems.
 
 - Raked sand lanes, marble spina with turning posts in the rounded ends, a mid-wall obelisk and statues on columns, a low stone wall round the course, and plain stone seating tiers that follow its outline (ttt turned down a dotted crowd). The start boxes are a walled yard cut into the stands. Original art.
 - Each faction has an emblem (yellow sun, red flame, blue wave, green laurel, purple grapes, black crescent, brown horns, white star), so factions stay distinct without colour. It appears on the car counter and on every faction swatch (`Public/js/emblems.js`).

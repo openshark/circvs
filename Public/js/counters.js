@@ -82,6 +82,8 @@ export function team(look = {}, heading = 0) {
   ${speed == null ? "" : `<g class="factor${reduced ? " reduced" : ""}">${upright(heading, 0.29, 0, PLATE[quality] + value(speed, 0.28))}</g>`}`;
 }
 
+export const carcass = () => horse(0, { speed: 4, damage: 4 });
+
 export const egg = () => `
   <rect x="-0.16" y="0.26" width="0.32" height="0.08" rx="0.02" class="stand"/>
   <path d="M0 -0.36 C0.2 -0.36 0.24 -0.02 0.22 0.08 C0.2 0.22 0.1 0.27 0 0.27 C-0.1 0.27 -0.2 0.22 -0.22 0.08 C-0.24 -0.02 -0.2 -0.36 0 -0.36Z" class="shell"/>

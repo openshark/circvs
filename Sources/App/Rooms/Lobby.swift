@@ -139,6 +139,7 @@ struct Placing: Content, Equatable {
 struct PastRace: Content {
     var code: String
     var players: [String]
+    var entrants: [String]
     var status: Room.Status
     var winner: String?
     var turn: Int?
@@ -198,7 +199,7 @@ struct RaceDirectory: Sendable {
         let winners = try await winners(of: rows.compactMap { $0.winner == nil ? nil : $0.id })
         return rows.map { row in
             PastRace(code: row.id ?? "", players: (row.players ?? []).map { names[$0] ?? "?" },
-                     status: Room.Status(rawValue: row.status) ?? .stopped,
+                     entrants: row.players ?? [], status: Room.Status(rawValue: row.status) ?? .stopped,
                      winner: row.id.flatMap { winners[$0] } ?? row.winner.map { names[$0] ?? "?" }, turn: row.lastTurn, ended: row.endedAt)
         }
     }

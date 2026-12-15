@@ -23,8 +23,10 @@ import { recapHTML } from "./recap.js";
 import { moneyHTML, carryOverHTML } from "./aftermath.js";
 import { renderBook, openFieldBets, toteBoard, tickTote } from "./betting.js";
 
-initSettings(document.getElementById("settings"));
-initDicePreview(document.getElementById("settings"));
+const settingsMenu = document.getElementById("settings");
+initSettings(settingsMenu);
+document.addEventListener("click", (e) => { if (settingsMenu.open && !settingsMenu.contains(e.target)) settingsMenu.open = false; });
+initDicePreview(settingsMenu);
 
 const status = document.getElementById("status");
 const board = document.getElementById("board");
@@ -258,7 +260,7 @@ function show(view) {
   setStartPhase(board, inStart);
   drawLapMarkers(board, track, view.markers);
   drawChariots(board, track, view.chariots);
-  drawWrecks(board, track, view.wrecks, view.footDrivers);
+  drawWrecks(board, track, view.wrecks, view.footDrivers, view.chariots);
   drawHistory(board, track, view.trails, view.clashes, (view.declared ?? []).filter((d) => d.turn === view.turn));
   drawCombat(board, track, view.phase?.pendingAttack, view.chariots);
   const ranks = raceRanks(view);
@@ -593,7 +595,7 @@ function showStep() {
   const chariots = view.chariots.map((c) => ({ ...c, ...at[c.faction], next: {}, active: c.faction === s.faction,
     ownerName: names[c.owner] ?? c.owner }));
   drawChariots(board, track, chariots);
-  drawWrecks(board, track, wrecks, Object.values(drivers));
+  drawWrecks(board, track, wrecks, Object.values(drivers), chariots);
   const declared = (view.declared ?? []).filter((d) => d.turn === s.turn && (s.faction ? d.at < s.to : d.at <= s.to));
   drawHistory(board, track, trails, clashes, declared);
   drawCombat(board, track, null, chariots);
