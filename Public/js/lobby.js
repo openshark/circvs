@@ -21,7 +21,7 @@ export function renderHome(panel, me, { onError }) {
   document.body.classList.add("home-page");
   panel.innerHTML = `<div class="home">
     <a class="hero" href="/about">${heroArt()}<div class="hero-text"><h2>CIRCVS</h2>
-      <p>Chariot racing in the great arena, for 2 to 8 players. Write your speed in secret, whip your team through the corners, and ram or lash anyone in your way.</p>
+      <p>Chariot racing in the great arena, for 2 to 8 players. Lock in your speed in secret, whip your team through the corners, and ram or lash anyone in your way.</p>
       <span class="hero-more">About the game ›</span></div></a>
     <div class="home-grid">
       <div class="home-col col-play">
@@ -47,7 +47,7 @@ export function renderHome(panel, me, { onError }) {
         <section class="home-card"><h2>How to play</h2>
           <ol class="howto">
             <li><b>Build a chariot.</b> Spend points on driver, car, horses and endurance. Nobody sees yours until all are ready.</li>
-            <li><b>Write a Turn Speed.</b> Everyone writes theirs in secret, then chariots move in a random order.</li>
+            <li><b>Lock in a Turn Speed.</b> Everyone locks in theirs in secret, then chariots move in a random order.</li>
             <li><b>Take the corners.</b> Faster than the safe speed strains the team: endurance goes, and the chariot may slide or flip.</li>
             <li><b>Fight for position.</b> Ram wheels and horses, lash drivers, and steer around wrecks.</li>
             <li><b>Finish three laps.</b> The eggs and dolphins on the spina count the laps down.</li>

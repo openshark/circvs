@@ -12,7 +12,7 @@ export function raceLog(c, phase, turn, written) {
   if ((c.noInsideThroughTurn ?? 0) >= turn) bans.push("no moving in");
   const rows = [
     ["Team speed", (({ speed, max, title }) => `<span class="calc" title="${title}">${speed} (max Turn Speed ${max})</span>`)(speedBreakdown(s))],
-    ["Turn speed", phase ? `${phase.turnSpeed}${phase.strainAdded ? ` + ${phase.strainAdded} whip` : ""}` : written != null ? `${written} written` : "–"],
+    ["Turn speed", phase ? `${phase.turnSpeed}${phase.strainAdded ? ` + ${phase.strainAdded} whip` : ""}` : written != null ? `${written} locked in` : "–"],
     ["Endurance", `${enduranceCell(s.team)}${c.exhausted ? " (spent)" : ""}`],
     ["Driver", driverCell(s.driver)],
     ["Horses", horses + (s.team.fatigue ? ` <small>−${s.team.fatigue} tired</small>` : "")],

@@ -40,7 +40,7 @@ export const OPTIONALS = {
   detailedSpec: ["Detailed chariots", "Buy each chariot off the 32-point Specification Chart, with whips and scythe blades, instead of the 4-point roll (27.1)"],
   specialWeapons: ["Special weapons", "Dust, a throwing knife and a spear, bought with Detailed chariots; everyone can throw the small knife but then can't cut free (27.2)"],
   weather: ["Weather", "Rolled before the start: rain slows teams, roughens corners and makes lane changes slide; long rain turns to mud (27.7–27.9)"],
-  voluntaryStraining: ["Strain on the order", "Write an S with the Turn Speed to strain that turn; no S, no voluntary strain (27.6)"],
+  voluntaryStraining: ["Strain on the order", "Tick Strain (S) as you lock in the Turn Speed to strain that turn; no S, no voluntary strain (27.6)"],
 };
 
 export const gameOf = (r) => r.ruleset !== "advanced" ? "basic"
@@ -65,7 +65,7 @@ export function renderHostSetup(host, { onError }) {
     <details class="house"><summary></summary><div class="row">
       <label class="lockable">Teams <select name="teams">${Object.entries(TEAMS).map(([k, [name, what]]) =>
         `<option value="${k}" title="${what}">${name}</option>`).join("")}</select></label>
-      <label class="timer" title="Rule 11: time to write a Turn Speed, start a move, take each step or defend; then the player's chosen behaviour decides">Turn timer <select name="turnTimer">
+      <label class="timer" title="Rule 11: time to lock in a Turn Speed, start a move, take each step or defend; then the player's chosen behaviour decides">Turn timer <select name="turnTimer">
         ${Object.entries(TIMERS).map(([k, name]) => `<option value="${k}"${Number(k) === DEFAULT_TIMER ? " selected" : ""}>${name}</option>`).join("")}</select></label>
       <label title="Replays hold on the finished turn this long, to read the results before the next turn's Turn Speeds">End-of-turn pause <select name="roundPause">
         ${Object.entries(PAUSES).map(([k, name]) => `<option value="${k}"${Number(k) === DEFAULT_ROUND_PAUSE ? " selected" : ""}>${name}</option>`).join("")}</select></label>
@@ -149,7 +149,7 @@ export function renderHostSetup(host, { onError }) {
     const book = now.byTheBook;
     form.querySelector(".by-book").classList.toggle("on", book);
     form.querySelector(".book-what").textContent = book
-      ? `${TIMERS[now.turnTimer]} to write a Turn Speed, start a move or take each step (the book says 5 s; pick the pace below); time out and the book decides (11.3–11.7). Steps are final (11.2). No plotting ahead (11.4). Other house options follow the book.`
+      ? `${TIMERS[now.turnTimer]} to lock in a Turn Speed, start a move or take each step (the book says 5 s; pick the pace below); time out and the book decides (11.3–11.7). Steps are final (11.2). No plotting ahead (11.4). Other house options follow the book.`
       : "Exact rule timing and penalties. No undo, no plotting ahead.";
     form.turnTimer.querySelector('[value="0"]').hidden = book;
     for (const name of house) form[name].disabled = book || (quick && (name === "teams" || name === "fillLanes"));
