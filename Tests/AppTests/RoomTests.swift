@@ -556,10 +556,11 @@ struct Empty: Encodable {}
             try await registry.join(second, Member(id: ann, name: "Ann"))
             try await registry.join(second, Member(id: ann, name: "Ann"))
             try await first.start(by: ann)
+            let firstCode = await first.code, secondCode = await second.code
 
-            #expect(try await directory.races(of: ann) == [first.code, second.code])
+            #expect(try await directory.races(of: ann) == [firstCode, secondCode])
             var yours = try await registry.lobby(for: ann).yours
-            #expect(yours.map(\.code) == [first.code, second.code])
+            #expect(yours.map(\.code) == [firstCode, secondCode])
             #expect(yours.map(\.need) == [.build, nil])
             #expect(yours.map(\.status) == [.setup, .open])
 
@@ -570,8 +571,8 @@ struct Empty: Encodable {}
             yours = try await registry.lobby(for: ann).yours
             #expect(yours.first?.need == nil)
 
-            try await registry.stop(first.code, by: ann)
-            #expect(try await directory.races(of: ann) == [second.code])
+            try await registry.stop(firstCode, by: ann)
+            #expect(try await directory.races(of: ann) == [secondCode])
             #expect(try await registry.lobby(for: bo).yours.isEmpty)
         } catch {
             try await app.asyncShutdown()
