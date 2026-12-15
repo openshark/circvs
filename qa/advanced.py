@@ -153,7 +153,8 @@ class AdvancedMixin:
         # Ruling 27.3: the cutting chariot doesn't jump its carcass as it drives off; a later lap does.
         jumped |= {s for s, (f, t) in self.carcass_of.items() if f == c.f and t == self.turn}
         hit = next((s for s in reversed(path) if s in self.wrecks and s not in jumped), None)
-        hit = hit or next((s for s in (c.team, c.car) if s in self.wrecks), None)
+        if hit is None:
+            hit = next((s for s in (c.team, c.car) if s in self.wrecks), None)
         jumped.add(hit)
         return hit
 

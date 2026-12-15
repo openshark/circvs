@@ -1250,11 +1250,13 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
         c, p = self.c[b["_0"]], self.phase
         rest = (p["cap"] if p["cap"] is not None else self.avail()) - p["used"]
         # Ruling (6.7): sideslip only while blocked; a barred chariot can't slip into a new strain check either.
-        can_slip = self.blocked(c) and any(
-            self.t.sideslip_target(c.team, s) is not None and rest >= 3
-            and not self.occupied(self.t.sideslip_target(c.team, s), c.f)
-            and not self.occupied(self.t.car_behind(self.t.sideslip_target(c.team, s), c.car) or -1, c.f)
-            and not self.slip_barred(c, s, rest) for s in ("inside", "outside"))
+        def slip_open(side):
+            team = self.t.sideslip_target(c.team, side)
+            car = self.t.car_behind(team, c.car) if team is not None else None
+            return (car is not None and not self.occupied(team, c.f) and not self.occupied(car, c.f)
+                    and not self.slip_barred(c, side, rest))
+
+        can_slip = self.blocked(c) and rest >= 3 and any(slip_open(s) for s in ("inside", "outside"))
         # 9.5.2: no braking on the turn it cuts a horse free; ruling (ttt, 2026-12-14): those MFs are just lost.
         cutting = c.cut_free_turn == self.turn
         self.ok("6.7.4", self.no_moves(c, rest) and not can_slip and (cutting or c.endurance < rest),
