@@ -350,6 +350,16 @@ private let oval = Tracks.oval
         #expect(race.chariot(.red).stats.team.endurance == 40)
     }
 
+    @Test func reachCountsStrainChecksOnTheWay() throws {
+        let home = oval.squares(lane: 1, segment: "home").count
+        let race = try moving([chariot(.red, on: oval, lane: 1, at: home - 4)], speed: 18)
+        let map = race.reach()
+        let straight = try #require(map[square(oval, 1, "home", home - 1)])
+        #expect(straight.checks == 0 && straight.strainChance == 0)
+        let corner = try #require(map[square(oval, 1, "turn1", 0)])
+        #expect(corner.cost == 4 && corner.checks == 1 && corner.strainChance > 0)
+    }
+
     @Test func commitStopsAtAChanceResult() throws {
         var race = try moving([chariot(.red, on: oval, lane: 1)], speed: 18)
         var dice = ScriptedDice([1, 1, 3])

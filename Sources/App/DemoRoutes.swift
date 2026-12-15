@@ -148,6 +148,19 @@ struct RouteResponse: Content {
     var path: [MoveAction]
 }
 
+/// Each reachable square with the last step of its cheapest route, so the client can draw any route.
+struct ReachResponse: Content {
+    struct Entry: Content {
+        var square: SquareID
+        var step: ReachStep
+    }
+    var squares: [Entry]
+
+    init(_ race: Race) {
+        squares = race.reach().map { Entry(square: $0.key, step: $0.value) }.sorted { $0.square < $1.square }
+    }
+}
+
 struct BeginRequest: Content {
     var strain: Bool
     var boost: Bool?
@@ -252,6 +265,10 @@ actor DemoRace {
         return RouteResponse(path: path + extra)
     }
 
+    func reach(from path: [MoveAction]) throws -> ReachResponse {
+        ReachResponse(try race.preview(path))
+    }
+
     func commit(_ path: [MoveAction]) throws -> RaceView {
         let before = race.events.count
         let outcome = try race.commit(path, dice: &dice)
@@ -325,6 +342,7 @@ func demoRaceRoutes(_ app: Application, demos: DemoRaces) {
         let body = try req.content.decode(RouteRequest.self)
         return try await demo(req).route(from: body.path, to: body.to)
     }
+    r.post("reach") { req in try await demo(req).reach(from: try req.content.decode(PathRequest.self).path) }
     r.post("commit") { req in try await demo(req).commit(try req.content.decode(PathRequest.self).path) }
 }
 

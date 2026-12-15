@@ -255,6 +255,9 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
             return try await room.route(from: body.path, to: body.to, by: me)
         }
     }
+    room.post("reach") { req in
+        try await handle(req) { room, me in try await room.reach(from: try req.content.decode(PathRequest.self).path, by: me) }
+    }
     room.post("commit") { req in
         try await handle(req) { room, me in try await room.commit(try req.content.decode(PathRequest.self).path, by: me) }
     }

@@ -89,13 +89,22 @@
       <div class="tldr" aria-label="Moving in short">
         <p class="tldr-title">Moving, in short</p>
         <ol>
-          <li><b>Click</b> a highlighted square, or press <kbd>↑</kbd> <kbd>←</kbd> <kbd>→</kbd>.</li>
+          <li><b>Click</b> a highlighted square, or any shaded square further on, or press <kbd>↑</kbd> <kbd>←</kbd> <kbd>→</kbd>.</li>
           <li><b>Changed your mind?</b> Click your team, or <kbd>Backspace</kbd>. Take back any steps (undo) until something happens: a dice roll, an attack, or the end of your move. <a href="#undo">Undo, in full</a></li>
           <li><b>Done?</b> Click <b>End move</b>, or <kbd>Enter</kbd>.</li>
         </ol>
         <p class="tldr-note">That's it. The game counts the movement factors, finds the route, flags risky corners and rolls the dice. The rest of this section is for when you want the details.</p>
       </div>
       <p>When it's your chariot's turn to move, the board highlights every square it can reach with its next step. You build the move one step at a time, see the cost and any corner risk in the Move panel, and nothing happens on the track until you send it.</p>
+      <h3 id="reachability">Reachability map</h3>
+      <p>Around those next steps, the board also shades every square the rest of your move can reach with the movement factors left, using forward steps and lane changes:</p>
+      <ul>
+        <li><b>Shaded green:</b> reachable this move.</li>
+        <li><b>Outlined:</b> the cheapest route there spends every movement factor, so the move would end there.</li>
+        <li><b>Shaded red:</b> the cheapest route there takes a corner too fast for its lane, so it needs a corner strain check (7.3).</li>
+      </ul>
+      <p>Hover a shaded square to see the route a click would plot, with its cost, the MF left and the chance that a strain check has any effect. Click it to plot that route. Each square is reached by its cheapest route in MF and, between routes of equal cost, by the one with the fewest strain checks. Every step stays in the Move panel to check or take back.</p>
+      <p>Press <kbd>R</kbd>, or use <b>Reachability map</b> in Settings, to hide or show it. The map goes with undo: a race without undo, and any race by the book, has no map. On a touch screen there is no hover, so a tap plots the route straight away.</p>
       <p>Moves can be entered with the mouse, with the arrow keys, or both in the same move: a click and a key press add to the same plan. The arrows are read from the driver's seat, not the screen. <kbd>↑</kbd> is always one square forward, <kbd>←</kbd> one lane inside (towards Lane 1 and the spina) and <kbd>→</kbd> one lane outside, whichever way the chariot is facing on the board.</p>
       <table class="keys">
         <thead><tr><th>To</th><th>Mouse</th><th>Keyboard</th><th>Touch</th></tr></thead>
@@ -103,7 +112,8 @@
           <tr><td>Step forward</td><td rowspan="3">Click a highlighted square</td><td><kbd>↑</kbd></td><td rowspan="3">Tap a highlighted square (a near miss picks the closest one)</td></tr>
           <tr><td>Change lane inside</td><td><kbd>←</kbd></td></tr>
           <tr><td>Change lane outside</td><td><kbd>→</kbd></td></tr>
-          <tr><td>Plot several steps</td><td>Click a square further ahead: the cheapest route there in MF is filled in</td><td>Repeat the arrows, in the order you choose</td><td>Tap a square further ahead</td></tr>
+          <tr><td>Plot several steps</td><td>Click a square further ahead: the cheapest route there in MF is filled in. Hover first to see it on the <a href="#reachability">reachability map</a></td><td>Repeat the arrows, in the order you choose</td><td>Tap a square further ahead</td></tr>
+          <tr><td>Show or hide the reachability map</td><td>Settings, Reachability map</td><td><kbd>R</kbd></td><td>Settings, Reachability map</td></tr>
           <tr><td>Take back a step</td><td>Click your team, or Undo</td><td><kbd>Backspace</kbd></td><td>Tap your team, or Undo</td></tr>
           <tr><td>Send the move</td><td>Move so far, or End move</td><td><kbd>Enter</kbd></td><td>Tap Move so far or End move, then tap it again to confirm</td></tr>
           <tr><td>Brake, sideslip, attack</td><td colspan="3">Buttons in the Move panel, shown only when they are possible</td></tr>
@@ -121,7 +131,7 @@
         <li><b>Plotted steps can always be taken back.</b> Until you press Move so far, End move or <kbd>Enter</kbd>, the steps are only a plan. Corner risks shown while plotting are forecasts, and no dice are rolled.</li>
         <li><b>Steps already sent with Move so far can be taken back too</b>, one send at a time, but only while all of these hold:
           <ul>
-            <li>the host left <b>Allow undo</b> on when creating the race (Race info shows it),</li>
+            <li>the host left <b>Allow undo and reachability map</b> on when creating the race (Race info shows it),</li>
             <li>your own <b>Undo plain moves</b> setting is on (in Settings; greyed out when the race has undo off),</li>
             <li>those steps only moved your chariot: no dice were rolled, so no corner strain, wheel check or other roll,</li>
             <li>and your move has not ended.</li>
@@ -136,7 +146,7 @@
         <li>One countdown to lock in your Turn Speed. Miss it and you repeat your last one, or the fastest you can now manage (11.7).</li>
         <li>One countdown to start your move, including any strain, and one for each step or attack after that (11.3, 11.6). Miss it and your team runs straight ahead at its Turn Speed with no attacks.</li>
         <li>No time limit on defences or chart checks (11.5).</li>
-        <li>Each step is sent as you take it and is final (11.2). There is no undo, no Move so far and no route or strain forecast, because squares may not be counted out ahead (11.4).</li>
+        <li>Each step is sent as you take it and is final (11.2). There is no undo, no Move so far, no reachability map and no route or strain forecast, because squares may not be counted out ahead (11.4).</li>
         <li>The rest follows the book too: teams by the book, no bots in empty lanes, and a player who leaves keeps missing every countdown.</li>
       </ul>
 

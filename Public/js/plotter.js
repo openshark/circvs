@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { settings } from "./settings.js";
+import { settings, saveSetting } from "./settings.js";
 import { APPROACH, TARGET } from "./events.js";
 import { who } from "./names.js";
 
@@ -34,6 +34,17 @@ function runs(path) {
 }
 
 const coarse = matchMedia("(pointer: coarse)");
+
+/// One floating label for the hovered route, shared by every plotter.
+function reachTip() {
+  let tip = document.getElementById("reach-tip");
+  if (!tip) {
+    tip = Object.assign(document.createElement("div"), { id: "reach-tip", hidden: true });
+    tip.setAttribute("role", "tooltip");
+    document.body.append(tip);
+  }
+  return tip;
+}
 const TAP_SLOP = 24;
 
 /// A fingertip covers several squares when zoomed out, so a near miss counts as the closest highlighted one.
@@ -50,8 +61,12 @@ function nearestOption(board, e) {
 /// Builds a path one step at a time against server previews, then commits it (plan: Move input).
 /// Strict (by the book): each step commits as it is taken (11.2), with no previews (11.4).
 export class MovePlotter {
-  constructor({ board, panel, track, view, show, top, onCommitted, onError, strict = false }) {
+  constructor({ board, panel, track, view, show, top, onCommitted, onError, strict = false, reachable = !strict }) {
     Object.assign(this, { board, panel, track, show, top, onCommitted, onError, strict });
+    // The reachability map goes with undo: off by the book (11.4) and where the host turned undo off.
+    this.reachable = reachable && !strict;
+    this.reach = new Map();
+    this.hover = null;
     this.faction = view.stage.faction;
     this.start = view;
     this.preview = view;
@@ -59,9 +74,69 @@ export class MovePlotter {
     this.queue = Promise.resolve();
     this.onClick = (e) => this.serial(() => this.click(e));
     this.onKey = (e) => this.key(e);
+    this.onHover = (e) => this.hovered(e);
+    this.onLeave = () => this.hovered(null);
+    this.onReachSetting = () => this.serial(() => this.loadReach().then(() => this.render()));
     board.addEventListener("click", this.onClick);
+    board.addEventListener("mousemove", this.onHover);
+    board.addEventListener("mouseleave", this.onLeave);
     document.addEventListener("keydown", this.onKey);
+    document.addEventListener("reachchange", this.onReachSetting);
     this.render();
+    if (this.reachable) this.onReachSetting();
+  }
+
+  get showReach() {
+    return this.reachable && settings.showReach && !this.done;
+  }
+
+  /// Every square the rest of this move can reach, each with the last step of its cheapest route.
+  async loadReach() {
+    this.reach = new Map();
+    if (!this.showReach) return;
+    try {
+      const { squares } = await api.reach(this.path);
+      this.reach = new Map(squares.map((e) => [e.square, e.step]));
+    } catch {
+      // The map is only a help: without it, plotting works as before.
+    }
+  }
+
+  /// The plotted steps from the head to `id`, walking the map back.
+  routeTo(id) {
+    const steps = [];
+    for (let at = id; at != null;) {
+      const step = this.reach.get(at);
+      if (!step) return null;
+      steps.unshift({ square: at, ...step });
+      at = step.from;
+    }
+    return steps;
+  }
+
+  /// Desktop: the route a click would plot, with its cost and strain risk.
+  hovered(e) {
+    const id = e && !coarse.matches ? Number(e.target.closest?.("[data-id]")?.dataset.id) : NaN;
+    const hover = this.showReach && this.reach.has(id) ? id : null;
+    const tip = reachTip();
+    if (hover !== this.hover) {
+      this.hover = hover;
+      for (const node of this.board.querySelectorAll(".reach-route")) node.classList.remove("reach-route");
+      if (hover == null) { tip.hidden = true; return; }
+      const route = this.routeTo(hover);
+      for (const s of route) this.mark(s.square, "reach-route");
+      const last = route.at(-1);
+      const pct = last.strainChance > 0 && last.strainChance < 0.01 ? "<1" : Math.round(last.strainChance * 100);
+      tip.innerHTML = `<strong>${last.cost} MF · ${last.left ? `${last.left} left` : "ends the move here"}</strong>
+        <span>${runs(route.map((s) => s.action)).map(({ action, n }) => `${LABEL[action.type](action)}${n > 1 ? ` ×${n}` : ""}`).join(", ")}</span>
+        ${last.checks ? `<span class="danger">${last.checks} strain check${last.checks > 1 ? "s" : ""} · ${pct}% chance of an effect</span>` : ""}`;
+      tip.hidden = false;
+    }
+    if (hover != null) {
+      const beside = (at, size, limit) => (at + 14 + size > limit ? Math.max(0, at - 14 - size) : at + 14);
+      tip.style.left = `${beside(e.clientX, tip.offsetWidth, innerWidth)}px`;
+      tip.style.top = `${beside(e.clientY, tip.offsetHeight, innerHeight)}px`;
+    }
   }
 
   /// Steps build on the previous preview, so input is handled one at a time.
@@ -72,7 +147,11 @@ export class MovePlotter {
 
   stop() {
     this.board.removeEventListener("click", this.onClick);
+    this.board.removeEventListener("mousemove", this.onHover);
+    this.board.removeEventListener("mouseleave", this.onLeave);
     document.removeEventListener("keydown", this.onKey);
+    document.removeEventListener("reachchange", this.onReachSetting);
+    reachTip().hidden = true;
     this.clearMarks();
   }
 
@@ -88,9 +167,12 @@ export class MovePlotter {
     try {
       this.preview = path.length ? await api.preview(path) : this.start;
       this.path = path;
+      await this.loadReach();
     } catch (err) {
       this.onError(err);
     }
+    this.hover = null;
+    reachTip().hidden = true;
     this.render();
   }
 
@@ -166,6 +248,8 @@ export class MovePlotter {
     const option = this.preview.options.find((o) => o.team === id && o.action.type !== "brake");
     if (option) return this.push(option.action);
     if (this.done || this.strict) return;
+    const route = this.showReach && this.routeTo(id);
+    if (route) return this.setPath([...this.path, ...route.map((s) => s.action)]);
     try {
       const { path } = await api.route(this.path, id);
       await this.setPath(path);
@@ -186,6 +270,8 @@ export class MovePlotter {
         const option = this.preview.options.find((o) => same(o.action, moves[e.key]));
         if (option) return this.push(option.action);
       });
+    } else if (e.key.toLowerCase() === "r" && this.reachable && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      saveSetting("showReach", !settings.showReach);
     } else if (e.key === "Backspace") {
       this.serial(() => this.undo());
     } else if (e.key === "Enter") {
@@ -197,8 +283,8 @@ export class MovePlotter {
   }
 
   clearMarks() {
-    for (const node of this.board.querySelectorAll(".option, .path-step, .path-head, .strain-risk, .attack-target")) {
-      node.classList.remove("option", "path-step", "path-head", "strain-risk", "attack-target");
+    for (const node of this.board.querySelectorAll(".option, .path-step, .path-head, .strain-risk, .attack-target, .reach, .reach-end, .reach-strain, .reach-route")) {
+      node.classList.remove("option", "path-step", "path-head", "strain-risk", "attack-target", "reach", "reach-end", "reach-strain", "reach-route");
     }
   }
 
@@ -217,6 +303,13 @@ export class MovePlotter {
     else if (final) squares = this.preview.trails?.find((t) => t.faction === this.faction)?.squares ?? [startTeam, this.head];
     for (const id of squares) this.mark(id, "path-step");
     this.mark(this.head, "path-head");
+    if (this.showReach) {
+      for (const [id, step] of this.reach) {
+        this.mark(id, "reach");
+        if (!step.left) this.mark(id, "reach-end");
+        if (step.checks) this.mark(id, "reach-strain");
+      }
+    }
     if (!this.done) {
       for (const o of this.preview.options) if (o.action.type !== "brake") this.mark(o.team, "option");
     }
@@ -261,7 +354,9 @@ export class MovePlotter {
       ${boxedIn ? `<p class="warn">Boxed in: no free square ahead or beside you. Every MF must be spent (6.2.2), so brake the rest at 1 endurance each${attacks.length ? ", or attack" : ""}.</p>`
         : this.strict ? `<p class="hint">${coarse.matches ? "Tap a highlighted square." : "Click a highlighted square, or ↑ forward, ← inside, → outside."} <a href="/rules#controls" target="_blank" rel="noopener">Controls</a></p>`
         : coarse.matches ? `<p class="hint">Tap a highlighted square. Tap your team to undo. <a href="/rules#controls" target="_blank" rel="noopener">Controls</a></p>`
-          : `<p class="hint">Click a highlighted square or one further ahead, or ↑ forward, ← inside, → outside. Click your team or Backspace to undo. Enter moves. <a href="/rules#controls" target="_blank" rel="noopener">Controls</a></p>`}
+          : `<p class="hint">${this.showReach
+            ? "Click any shaded square for the cheapest route there (outlined: spends every MF; red: strain check on the way), or step with ↑ forward, ← inside, → outside. Click your team or Backspace to undo. Enter moves. R hides the map."
+            : `Click a highlighted square or one further ahead, or ↑ forward, ← inside, → outside. Click your team or Backspace to undo. Enter moves.${this.reachable ? " R shows the reachability map." : ""}`} <a href="/rules#controls" target="_blank" rel="noopener">Controls</a></p>`}
       ${attackButtons ? `<div class="actions attacks"><span class="hint">Attack (1 MF):</span> ${attackButtons}</div>` : ""}
       ${weaponButtons ? `<div class="actions attacks"><span class="hint">Weapons (27.2):</span> ${weaponButtons}</div>` : ""}
       <div class="actions">

@@ -222,7 +222,13 @@ body.arena-evening #board .chariot .body, body.arena-evening #board .chariot .yo
 #board .combat .badge-text { fill: #1b1206; font-size: 0.32px; font-weight: 700; text-anchor: middle; }
 #roster tr.active td { background: rgba(242, 193, 78, 0.14); }
 #roster tr.active td:first-child { box-shadow: inset 2px 0 0 var(--label); }
-#board .square.option { fill: var(--arena-option); cursor: pointer; }
+/* Reachability map: everything this move can reach, under the next-step options. */
+#board .square.reach { fill: var(--arena-option); fill-opacity: 0.4; cursor: pointer; }
+#board .square.reach.reach-strain { fill: #b5553b; fill-opacity: 0.5; }
+#board .square.reach.reach-end { stroke: var(--arena-option); stroke-width: 0.1; }
+#board .square.reach.reach-strain.reach-end { stroke: #8a3b2a; }
+#board .square.reach:hover, #board .square.reach-route { fill-opacity: 0.75; stroke: var(--label); stroke-width: 0.07; stroke-dasharray: 0.16 0.1; }
+#board .square.option { fill: var(--arena-option); fill-opacity: 1; cursor: pointer; }
 #board .square.option:hover { fill: var(--arena-option-hover); }
 #board .square.path-step { fill: var(--arena-path); }
 #board .square.path-head { stroke: var(--label); stroke-width: 0.08; cursor: pointer; }
@@ -1172,3 +1178,9 @@ body.coached #board { max-height: 56vh; }
   body.coached #board { max-height: 36dvh; }
   #panel .first-race { flex-direction: column; align-items: stretch; }
 }
+
+#reach-tip { position: fixed; z-index: 30; pointer-events: none; width: max-content; max-width: 18rem; padding: 0.4rem 0.6rem; border-radius: 6px;
+  background: rgb(29 26 20 / 0.94); color: #f4ead6; font-size: 0.8rem; line-height: 1.35; box-shadow: 0 2px 8px rgb(0 0 0 / 0.35); }
+#reach-tip[hidden] { display: none; }
+#reach-tip strong, #reach-tip span { display: block; }
+#reach-tip .danger { color: #ff9b85; }

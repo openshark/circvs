@@ -1117,6 +1117,16 @@ actor Room {
         return RouteResponse(path: path + extra)
     }
 
+    /// The reachability map goes with undo: the host's undo option allows both, by the book neither.
+    func reach(from path: [MoveAction], by player: PlayerID) throws -> ReachResponse {
+        try requireRunning()
+        try forbidPlotting()
+        guard rules.undo else { throw Abort(.forbidden, reason: "Undo and the reachability map are off for this race") }
+        let race = try race()
+        try requireOwner(mover, player, race)
+        return ReachResponse(try race.preview(path))
+    }
+
     /// 11.4: no counting squares ahead of the move.
     private func forbidPlotting() throws {
         if rules.byTheBook { throw Abort(.forbidden, reason: "By the book: no plotting ahead (11.4)") }
