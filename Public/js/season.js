@@ -6,7 +6,7 @@ import { logo, renderLogoPicker } from "./logos.js";
 const STATUS = { forming: "Forming", running: "Under way", finished: "Over" };
 const RACE = { live: "on now", finished: "finished", void: "void" };
 
-const claimed = (me) => me.google || me.passkeys > 0;
+const claimed = (me) => me.google || me.apple || me.passkeys > 0;
 const signInPrompt = (what) => `<p class="sign-in-prompt">Sign in to ${what}, so a cleared browser doesn't lose your season.
   <button type="button" data-open-account>Sign in</button></p>`;
 function wireSignIn(panel) {

@@ -44,7 +44,14 @@ public func configure(_ app: Application) async throws {
     app.migrations.add(CreateLoans())
     app.migrations.add(CreateLogos())
     app.migrations.add(DropOneRacePerPlayer())
+    app.migrations.add(AddAppleIdentities())
     if let clientID = Environment.get("GOOGLE_CLIENT_ID") { app.googleSignIn = GoogleSignIn(clientID: clientID) }
+    do {
+        app.appleSignIn = try AppleSignIn(environment: Environment.get)
+    } catch {
+        // A bad key shouldn't keep races offline.
+        app.logger.error("Apple sign-in is off: APPLE_PRIVATE_KEY isn't a readable .p8 key")
+    }
     try await app.autoMigrate()
 
     app.middleware.use(RevalidateMiddleware())

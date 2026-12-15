@@ -79,7 +79,7 @@ private struct IssuedTokenKey: StorageKey {
     typealias Value = String
 }
 
-private extension [UInt8] {
+extension [UInt8] {
     static func random(count: Int) -> [UInt8] {
         var g = SystemRandomNumberGenerator()
         return (0..<count).map { _ in UInt8.random(in: .min ... .max, using: &g) }

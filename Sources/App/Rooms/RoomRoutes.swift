@@ -50,6 +50,9 @@ struct MeResponse: Content {
     /// nil: Google sign-in is not configured on this server.
     var googleClientID: String?
     var googlePicture: String?
+    var apple: Bool
+    /// false: Apple sign-in is not configured on this server.
+    var appleSignIn: Bool
 }
 
 struct RenameRequest: Content {
