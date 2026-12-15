@@ -7,25 +7,25 @@ RUN export DEBIAN_FRONTEND=noninteractive DEBCONF_NONINTERACTIVE_SEEN=true \
 
 WORKDIR /build
 
-COPY ./Package.* ./
-RUN swift package resolve \
-        $([ -f ./Package.resolved ] && echo "--force-resolved-versions" || true)
-
 COPY . .
 
+# `.build` is a cache mount, so it exists only during this RUN: stage everything needed from it here.
 # N.B.: The static version of jemalloc is incompatible with the static Swift runtime.
-RUN swift build -c release \
+RUN --mount=type=cache,id=circvs-swift-build,target=/build/.build,sharing=locked \
+    set -e; \
+    swift package resolve --force-resolved-versions; \
+    swift build -c release \
         --product App \
         --static-swift-stdlib \
-        -Xlinker -ljemalloc
+        -Xlinker -ljemalloc; \
+    bin="$(swift build -c release --show-bin-path)"; \
+    mkdir /staging; \
+    cp "$bin/App" /staging/; \
+    find -L "$bin/" -regex '.*\.resources$' -exec cp -Ra {} /staging/ \;
 
 WORKDIR /staging
 
-RUN cp "$(swift build --package-path /build -c release --show-bin-path)/App" ./
-
 RUN cp "/usr/libexec/swift/linux/swift-backtrace-static" ./
-
-RUN find -L "$(swift build --package-path /build -c release --show-bin-path)/" -regex '.*\.resources$' -exec cp -Ra {} ./ \;
 
 RUN [ -d /build/Public ] && { mv /build/Public ./Public && chmod -R a-w ./Public; } || true
 RUN [ -d /build/Resources ] && { mv /build/Resources ./Resources && chmod -R a-w ./Resources; } || true
