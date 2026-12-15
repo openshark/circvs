@@ -180,6 +180,16 @@ private func bolts(_ race: Race) -> [Int] {
         #expect(red.team == track.square(twin.previous!).previous!)
     }
 
+    @Test func aWrongWayTeamPushedIntoACornerCountsNothing() {
+        var red = chariot(.red, team: sq(4, 0, "turn1"))
+        red.status = .runaway
+        red.wrongWay = true
+        var race = Race(track: track, chariots: [red], turn: 2)
+        let finished = race.passedMarker(0)
+        #expect(!finished)
+        #expect(race.chariot(.red).cornersEntered == 0)
+    }
+
     @Test func clearsTheRollOnLeaving() {
         let (race, _) = bolting([3], mfs: 30)
         #expect(bolts(race) == [3])

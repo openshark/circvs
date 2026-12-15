@@ -87,3 +87,75 @@ class FigureEightMixin:
         for _ in range(b["points"]):
             self.expect_wound(dfn)
         return True
+
+    # 28.4 Bolting
+
+    def runaway_ahead(self, c, at=None):
+        sq = self.t.sq[c.team if at is None else at]
+        return sq["next"] if getattr(c, "heading", 1) > 0 else sq.get("previous")
+
+    def centre(self, i):
+        shape = self.t.sq[i]["shape"]
+        if "rect" in shape:
+            r = shape["rect"]
+            return r["origin"]["x"] + r["width"] / 2, r["origin"]["y"] + r["height"] / 2
+        pts = shape["polygon"]["points"]
+        return sum(p["x"] for p in pts) / len(pts), sum(p["y"] for p in pts) / len(pts)
+
+    def bolt_check(self, c, old):
+        """Rulings 28.4: a die each time the team enters the crossing's shared squares."""
+        if self.t.sq[c.team].get("coincident") is None or self.t.sq[old].get("coincident") is not None:
+            return
+        if not self.phase.get("runaway"):
+            # Ruling 28.4: reached while finishing the flipped chariot's move; rolled as its own next move starts.
+            c.bolt_due = True
+            return
+        self.expect_bolt(c)
+
+    def bolt_at_start(self, c):
+        # Also a runaway put on the crossing by anything but its own move, such as an evasion.
+        last = getattr(c, "own_end", None)
+        moved_on = c.team != last and (last is None or self.t.sq[last].get("coincident") is None)
+        if (getattr(c, "bolt_due", False) or moved_on) and self.t.sq[c.team].get("coincident") is not None:
+            self.expect_bolt(c)
+        c.bolt_due = False
+
+    def expect_bolt(self, c):
+        heading = getattr(c, "heading", 1)
+
+        def bolt(b, c=c, heading=heading, at=c.team):
+            fa = self.faces(0)
+            turned = len(fa) == 1 and fa[0] in (1, 6)
+            self.ok("28.4", len(fa) == 1 and b["roll"] == fa[0], "%s bolt die %s %s" % (c.f, b, fa))
+            if not turned:
+                self.ok("28.4", (b["team"], b["car"]) == (at, c.car if c.dragged else at) and "left" not in b, "%s bolted on a %d: %s" % (c.f, fa[0], b))
+                return True
+            twin = self.t.sq[at]["coincident"]
+            self.ok("28.4", b["team"] == twin and (b["car"] == twin or c.dragged), "%s bolted to %s, want %s" % (c.f, b["team"], twin))
+            # Screen coordinates (y down): the driver's left of heading (x, y) is (y, -x).
+            x0, y0 = self.centre(at)
+            x1, y1 = self.centre(self.runaway_ahead(c, at))
+            hx, hy = (x1 - x0, y1 - y0)
+            turn = (hy, -hx) if b.get("left") else (-hy, hx)
+            fx, fy = self.centre(self.t.sq[twin]["next"])
+            tx, ty = self.centre(twin)
+            c.heading = 1 if (fx - tx) * turn[0] + (fy - ty) * turn[1] > 0 else -1
+            c.team = twin
+            if not c.dragged:
+                c.car = twin
+            else:
+                c.car = b["car"]
+            self.ok("28.4", True)
+            return True
+        self.expect("bolted", c.f, "28.4", bolt)
+
+    def on_bolted(self, kind, b):
+        c = self.c[b["_0"]]
+        p = self.phase
+        if c.status == "runaway" and (not p or p["f"] != c.f):
+            # A bolt owed from the flipped chariot's move comes as the runaway's own move starts.
+            self.start_runaway_phase(c)
+        match = self.take_pending("bolted", c.f)
+        self.ok("28.4", match is not None, "unexpected bolted %s" % b)
+        if match:
+            match["check"](b)

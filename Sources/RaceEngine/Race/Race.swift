@@ -81,6 +81,7 @@ public struct DragCheck: Codable, Sendable, Hashable {
     public var turn: Int?
     /// Car squares the driver was dragged through since the flip, for where he comes free (16.2).
     public var trail: [SquareID]?
+    public var flippedAt: SquareID?
 }
 
 /// 17: a driver who cut himself free, on foot on the track.
@@ -1159,7 +1160,8 @@ public struct Race: Codable, Sendable {
     @discardableResult
     mutating func passedMarker(_ i: Int, remaining runawayLeft: Int? = nil) -> Bool {
         let c = chariots[i]
-        guard enteringCorner(c, team: c.team) else { return false }
+        // Rulings 28.4: a wrong-way team counts no corners, however it is moved.
+        guard c.wrongWay != true, enteringCorner(c, team: c.team) else { return false }
         chariots[i].cornersEntered += 1
         let n = chariots[i].cornersEntered
         let removed = LapMarkers.total - markers.eggs - markers.dolphins
