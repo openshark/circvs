@@ -8,7 +8,7 @@ import * as spec from "./spec.js";
 import { withDie } from "./randomnames.js";
 import * as figures from "./counters.js";
 import * as chits from "./chits.js";
-import { renderStablePicker } from "./season.js";
+import { renderSeasonsPanel, renderStablePicker } from "./season.js";
 import { logo, raceLogo } from "./logos.js";
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -41,9 +41,9 @@ export function renderHome(panel, me, { onError }) {
           <form id="join"><label>Join with a code <input name="code" maxlength="6" autocomplete="off" placeholder="ABC123"></label>
             <button type="submit">Go</button></form>
           <h3>Open races</h3><ul id="open" class="races"></ul></section>
-        <section class="home-card"><h2>Seasons</h2>
+        <section class="home-card seasons-card"><h2>Seasons</h2>
           <p>Ten races, one stable of five chariots, and injuries that carry from race to race.</p>
-          <p class="home-links"><a class="button" href="/seasons">Seasons</a></p></section>
+          <div id="seasons-panel"><p class="hint">…</p></div></section>
       </div>
       <div class="home-col col-host">
         <section class="home-card"><h2>Start a race</h2>
@@ -99,7 +99,8 @@ export function renderHome(panel, me, { onError }) {
     if (code) location.href = `/r/${code}`;
   });
   const draw = async () => {
-    const lobby = await api.lobby();
+    const [lobby, seasons] = await Promise.all([api.lobby(), api.seasons().catch(() => [])]);
+    renderSeasonsPanel(panel.querySelector("#seasons-panel"), me, seasons, lobby.yours);
     const yours = lobby.yours;
     const mine = new Set(yours.map((r) => r.code));
     busy = yours.length > 0;
