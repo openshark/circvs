@@ -25,8 +25,7 @@ function canvas(w, h) {
 /// Phone browsers cap total canvas memory, and wait for garbage collection to give it back.
 const release = (c) => { c.width = c.height = 0; };
 
-export function paintTrack(track, [vx, vy, vw, vh]) {
-  const scale = Math.min(64, 3600 / vw);
+export function paintTrack(track, [vx, vy, vw, vh], scale = Math.min(64, 3600 / vw)) {
   const random = seeded(7);
   const W = vw * scale, H = vh * scale;
 

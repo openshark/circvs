@@ -109,14 +109,23 @@ function tieLine(first, second) {
   return `Level with ${who(second.faction)} on ${first.finishRemaining} MF left; drawn earlier in the final turn, so wins (10.5).`;
 }
 
-const arena = (c) => `<svg class="victory" viewBox="0 0 24 8" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(who(c.faction))} crosses the line">
+const flatStage = () => `
   <defs><linearGradient id="scene-sand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9a46a"/><stop offset="1" stop-color="#e8cf9c"/></linearGradient></defs>
   <rect width="24" height="8" fill="url(#scene-sand)"/>
   <rect y="0" width="24" height="1.3" class="tiers"/>
   <rect x="0" y="1.3" width="24" height="0.35" class="spina"/>
   <path d="M15 1.65 V8" class="finish-line"/>
-  <g class="dust">${[0, 1, 2].map((i) => `<ellipse cx="${11 - i * 1.4}" cy="${4.1 + (i % 2) * 0.3}" rx="${1.2 - i * 0.2}" ry="0.35"/>`).join("")}</g>
-  <g transform="translate(13 3.9) scale(2.4)"><g class="drive">${figure(c)}</g></g>
+  <g class="dust">${[0, 1, 2].map((i) => `<ellipse cx="${11 - i * 1.4}" cy="${4.1 + (i % 2) * 0.3}" rx="${1.2 - i * 0.2}" ry="0.35"/>`).join("")}</g>`;
+
+const paintedStage = () => `
+  <defs><radialGradient id="scene-dust"><stop offset="0" stop-color="#fff1d0"/><stop offset="1" stop-color="#fff1d0" stop-opacity="0"/></radialGradient></defs>
+  <image href="/img/arena-finish.webp" width="24" height="8"/>
+  <path d="M15 2.6 V8" class="chalk-edge"/><path d="M15 2.6 V8" class="chalk"/><circle cx="15" cy="2.45" r="0.32" class="post"/>
+  <g class="haze">${[[11.2, 1.5, 0.7], [9.2, 1.9, 0.5], [6.8, 2.3, 0.3]].map(([x, r, o]) => `<circle cx="${x}" cy="4.4" r="${r}" fill="url(#scene-dust)" opacity="${o}"/>`).join("")}</g>`;
+
+const arena = (c) => `<svg class="victory" viewBox="0 0 24 8" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(who(c.faction))} crosses the line">
+  ${settings.arenaLook === "real" ? paintedStage() : flatStage()}
+  <g transform="translate(13 ${settings.arenaLook === "real" ? 4.4 : 3.9}) scale(2.4)"><g class="drive">${figure(c)}</g></g>
 </svg>`;
 
 /// Issue 9: the winner large, 2nd and 3rd below; no finisher, no scene.

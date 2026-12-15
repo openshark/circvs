@@ -1,30 +1,33 @@
 import * as art from "./counters.js";
 
-const chariot = (faction, x, y, s) => `<g class="chariot faction-${faction}" transform="translate(${x} ${y}) scale(${s})">
-  <ellipse cx="-1.4" cy="0" rx="1.1" ry="0.32" class="dust"/>
-  <g>${art.car(faction)}</g><g transform="translate(1 0)">${art.team()}</g></g>`;
+// The right-hand turn of the oval as painted in /img/arena-turn.webp, in board units.
+const TURN = { x: 34, y: 0 };
 
-/// Original arena scene: stands, spina and a field of chariots at full gallop.
+/// `angle` runs anticlockwise round the turn: 0 is halfway, negative is past it.
+const heading = (angle) => angle - 90;
+function onTurn(angle, radius) {
+  const a = (angle * Math.PI) / 180;
+  return `translate(${TURN.x + radius * Math.cos(a)} ${TURN.y + radius * Math.sin(a)}) rotate(${heading(angle)})`;
+}
+
+const SIZE = 1.5;
+
+function chariot(faction, angle, radius) {
+  const ahead = ((SIZE / radius) * 180) / Math.PI;
+  const at = (offset, drawing, cls = "") => `<g transform="${onTurn(angle - offset * ahead, radius)} scale(${SIZE})" class="${cls}">${drawing}</g>`;
+  const dust = [[-0.75, 0.5, 0.5], [-1.4, 0.65, 0.34], [-2.1, 0.8, 0.2]]
+    .map(([offset, r, opacity]) => at(offset, `<circle r="${r}" fill="url(#hero-dust)" opacity="${opacity}"/>`)).join("");
+  return `${dust}<g class="chariot faction-${faction}">${at(0, art.car(faction, {}, heading(angle)))}${at(1, art.team())}</g>`;
+}
+
 export function heroArt() {
-  const arches = Array.from({ length: 25 }, (_, i) => `<path d="M${i - 0.38} 2.2 v-0.5 a0.38 0.38 0 0 1 0.76 0 v0.5z"/>`).join("");
-  const markers = [0, 1, 2].map((i) => `<g transform="translate(${4.2 + i * 0.7} 3.05) scale(0.55)">${art.egg()}</g>`).join("")
-    + [0, 1, 2].map((i) => `<g transform="translate(${18.4 + i * 0.7} 3.05) scale(0.55)">${art.dolphin()}</g>`).join("");
-  return `<svg class="hero-art" viewBox="0 0 24 8" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Chariots racing past the spina">
-    <defs>
-      <linearGradient id="hero-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2a4a"/><stop offset="1" stop-color="#c9774a"/></linearGradient>
-      <linearGradient id="hero-sand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9a46a"/><stop offset="1" stop-color="#e2c48d"/></linearGradient>
-    </defs>
-    <rect width="24" height="2.6" fill="url(#hero-sky)"/>
-    <rect y="1.5" width="24" height="1.1" class="tiers"/>
-    <g class="arches">${arches}</g>
-    <rect y="2.55" width="24" height="5.45" fill="url(#hero-sand)"/>
-    <rect x="2.5" y="3.25" width="19" height="0.5" rx="0.25" class="spina"/>
-    <path d="M11.82 3.3 L11.92 0.9 L12 0.75 L12.08 0.9 L12.18 3.3 Z" class="obelisk"/>
-    <g class="lap-markers">${markers}</g>
-    ${chariot("red", 20.2, 4.35, 1.3)}
-    ${chariot("blue", 16.6, 5.15, 1.45)}
-    ${chariot("yellow", 12.6, 4.3, 1.3)}
-    ${chariot("green", 9.2, 5.2, 1.45)}
-    ${chariot("white", 5.2, 4.45, 1.3)}
+  return `<svg class="hero-art" viewBox="22.5 -4 24 8" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Chariots rounding the turn, seen from above">
+    <defs><radialGradient id="hero-dust"><stop offset="0" stop-color="#fff1d0"/><stop offset="1" stop-color="#fff1d0" stop-opacity="0"/></radialGradient></defs>
+    <image href="/img/arena-turn.webp" x="22.5" y="-4" width="24" height="8"/>
+    ${chariot("red", -42, 3.3)}
+    ${chariot("yellow", -12, 5.4)}
+    ${chariot("blue", 6, 3.4)}
+    ${chariot("white", 29, 5.2)}
+    ${chariot("green", 8, 7.5)}
   </svg>`;
 }
