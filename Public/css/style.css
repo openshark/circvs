@@ -1010,3 +1010,6 @@ body.setup-preview .preview-note a { color: var(--label); }
 .combat-figure .tint { fill: var(--faction); fill-opacity: 0.3; stroke: var(--faction); stroke-width: 1; }
 .combat-figure .tint.target { fill-opacity: 0.6; stroke-width: 3; }
 .combat-figure .ctag { font: 600 9px system-ui, sans-serif; fill: #2a1d12; text-anchor: middle; }
+.combat-figure .mark { font: 700 13px system-ui, sans-serif; text-anchor: middle; }
+.combat-figure .mark.ok { fill: #1f5c3a; }
+.combat-figure .mark.no { fill: #4a4440; }
