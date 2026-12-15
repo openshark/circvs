@@ -1001,3 +1001,6 @@ main.rules .tldr kbd { font-size: 1rem; }
 main.rules .tldr-note { margin: 0.5rem 0 0; color: var(--muted); }
 main.rules.single { grid-template-columns: minmax(0, 46rem); }
 main.rules .more { font-weight: 600; }
+.corner-figure .land.no { fill: #8f3b3b; }
+.combat-figure .rival { fill: #8f3b3b; fill-opacity: 0.6; }
+.combat-figure .rival.team { fill-opacity: 0.85; }
