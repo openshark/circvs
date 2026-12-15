@@ -175,7 +175,7 @@ struct FakeAuthenticator {
 
             app.googleSignIn = GoogleSignIn(clientID: "test-client") { _, token in
                 guard token.hasPrefix("ok:") else { throw JWTError.signatureVerificationFailed }
-                return String(token.dropFirst(3))
+                return GoogleProfile(subject: String(token.dropFirst(3)))
             }
             let ann = try #require(try await laptop.call(.POST, "api/google", GoogleSignInRequest(credential: "ok:ann"), as: MeResponse.self))
             #expect(ann.google && ann.passkeys == 0 && ann.googleClientID == "test-client")

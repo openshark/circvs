@@ -4,6 +4,7 @@ import * as chits from "./chits.js";
 import { settings } from "./settings.js";
 import { brief } from "./events.js";
 import { badge } from "./emblems.js";
+import { raceLogo } from "./logos.js";
 import { whoText } from "./names.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -346,7 +347,7 @@ export function renderRoster(table, entrants) {
     const cells = [
       `<span title="Currently in lane ${e.lane}">${e.lane}</span>`,
       e.drawn ? `<span class="draw-badge" title="Drawn ${ordinal(e.drawn)} to move this turn">${e.drawn}</span>` : "",
-      `<span class="swatch" title="${e.faction}"></span>${c?.name ? `<span class="chariot-name">${esc(c.name)}</span> ` : ""}${esc(e.ownerName ?? e.owner)}`,
+      `<span class="swatch" title="${e.faction}"></span>${raceLogo(e.owner)}${c?.name ? `<span class="chariot-name">${esc(c.name)}</span> ` : ""}${esc(e.ownerName ?? e.owner)}`,
       c ? driverCell(c.driver) : "–",
       c ? `<span class="car-type car-${c.car.type}" title="${c.car.type}">${CAR_LETTER[c.car.type]}</span>` : "–",
       c ? horsesCell(c.team) : "–",

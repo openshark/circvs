@@ -5,6 +5,7 @@ export const BOTS = {
   daredevil: ["Daredevil", "Light car, flat out and whipping, and takes corners up to 3 over the safe speed."],
   holding: ["Holding speed", "Repeats its last Turn Speed in its lane."],
   coasting: ["Coasting", "Slows each turn and stays in its lane."],
+  book: ["By the book", "Repeats its last Turn Speed, straight ahead, with no attacks."],
 };
 
 export const PRESET_BOTS = ["steady", "brawler", "veteran", "daredevil"];

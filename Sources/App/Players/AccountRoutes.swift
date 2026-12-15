@@ -35,15 +35,21 @@ actor PasskeyChallenges {
     }
 }
 
+struct GoogleProfile: Sendable {
+    var subject: String
+    var picture: String?
+}
+
 struct GoogleSignIn: Sendable {
     var clientID: String
-    /// Returns the token's subject; tests swap in their own.
-    var verify: @Sendable (Request, String) async throws -> String
+    /// Tests swap in their own.
+    var verify: @Sendable (Request, String) async throws -> GoogleProfile
 
-    init(clientID: String, verify: (@Sendable (Request, String) async throws -> String)? = nil) {
+    init(clientID: String, verify: (@Sendable (Request, String) async throws -> GoogleProfile)? = nil) {
         self.clientID = clientID
         self.verify = verify ?? { req, token in
-            try await req.jwt.google.verify(token, applicationIdentifier: clientID).subject.value
+            let token = try await req.jwt.google.verify(token, applicationIdentifier: clientID)
+            return GoogleProfile(subject: token.subject.value, picture: token.picture)
         }
     }
 }
@@ -66,10 +72,11 @@ extension Application {
 extension MeResponse {
     init(_ player: Player, on req: Request, directory: RaceDirectory?) async throws {
         let id = try player.requireID()
+        let google = try await Identity.query(on: req.db).filter(\.$player.$id == id).filter(\.$kind == .google).first()
         self.init(id: id.uuidString, name: player.name, race: try await directory?.current(id.uuidString),
                   passkeys: try await Passkey.query(on: req.db).filter(\.$player.$id == id).count(),
-                  google: try await Identity.query(on: req.db).filter(\.$player.$id == id).filter(\.$kind == .google).count() > 0,
-                  googleClientID: req.application.googleSignIn?.clientID)
+                  google: google != nil, googleClientID: req.application.googleSignIn?.clientID,
+                  googlePicture: google?.picture.flatMap(Logos.googleURL)?.string)
     }
 }
 
@@ -170,14 +177,16 @@ func accountRoutes(_ app: Application, directory: RaceDirectory?) {
     /// A known Google account signs in to its player; a new one is added to this player.
     api.post("google") { req -> MeResponse in
         guard let google = req.application.googleSignIn else { throw Abort(.notFound, reason: "Google sign-in isn't set up here.") }
-        let subject: String
+        let profile: GoogleProfile
         do {
-            subject = try await google.verify(req, try req.content.decode(GoogleSignInRequest.self).credential)
+            profile = try await google.verify(req, try req.content.decode(GoogleSignInRequest.self).credential)
         } catch let error as JWTError {
             throw Abort(.unauthorized, reason: "Google sign-in didn't check out (\(error.reason ?? "invalid token")).")
         }
-        if let known = try await Identity.query(on: req.db).filter(\.$kind == .google).filter(\.$secretHash == googleHash(subject))
+        if let known = try await Identity.query(on: req.db).filter(\.$kind == .google).filter(\.$secretHash == googleHash(profile.subject))
             .with(\.$player).first() {
+            known.picture = profile.picture
+            try await known.update(on: req.db)
             try await signIn(to: known.player, on: req, directory: directory)
             return try await MeResponse(known.player, on: req, directory: directory)
         }
@@ -185,7 +194,8 @@ func accountRoutes(_ app: Application, directory: RaceDirectory?) {
         guard try await Identity.query(on: req.db).filter(\.$player.$id == player.requireID()).filter(\.$kind == .google).count() == 0 else {
             throw Abort(.conflict, reason: "This player already has a different Google account.")
         }
-        try await Identity(playerID: player.requireID(), kind: .google, secretHash: googleHash(subject)).create(on: req.db)
+        try await Identity(playerID: player.requireID(), kind: .google, secretHash: googleHash(profile.subject), picture: profile.picture)
+            .create(on: req.db)
         return try await MeResponse(player, on: req, directory: directory)
     }
 
@@ -213,6 +223,7 @@ private func absorb(_ guest: Player, into account: Player, on req: Request, dire
             + RaceResult.query(on: db).filter(\.$player == from).all().map(\.race)
         try await RaceMembership.query(on: db).filter(\.$player == from).set(\.$player, to: to).update()
         try await Stables.move(from: from, to: to, on: db)
+        try await Logos.move(from: from, to: to, on: db)
         try await Ledger.move(from: from, to: to, on: db)
         try await Seasons.move(from: from, to: to, on: db)
         try await RaceRecord.query(on: db).filter(\.$host == from).set(\.$host, to: to).update()

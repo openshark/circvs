@@ -217,6 +217,34 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 }
 .swatch::after { content: ""; position: absolute; inset: 0; background: var(--on); mask: var(--emblem) center / 100% no-repeat; }
 
+.logo { width: 1.6em; height: 1.6em; margin-right: 0.4em; border-radius: 50%; object-fit: cover; vertical-align: -0.45em; flex: none; box-shadow: 0 0 0 1px #0e0f12; }
+.logo.md { width: 2rem; height: 2rem; margin: 0; vertical-align: middle; }
+.logo.lg { width: 2.75rem; height: 2.75rem; margin: 0; }
+/* The cog teeth are the bot's silhouette: no round crop or shadow. */
+.logo.bot { border-radius: 0; box-shadow: none; }
+.stand-in { position: relative; display: inline-block; flex: none; }
+.stand-in .bot { position: absolute; right: -0.1em; bottom: -0.35em; width: 1.05em; height: 1.05em; margin: 0; }
+.logos { margin-right: 0.4em; white-space: nowrap; }
+.logos .logo { margin: 0 -0.35em 0 0; }
+.logos .logo:last-child { margin: 0; }
+#roster .logo { width: 1.5em; height: 1.5em; margin-right: 0.35em; }
+.standings .logo { margin: 0; }
+#panel .season-table td.with-logo { position: relative; padding-left: 2.9rem; }
+.with-logo > .logo { position: absolute; left: 0.4rem; top: 0.4rem; }
+.logo-menu > summary { cursor: pointer; }
+.logo-menu > summary .logo { margin-right: 0.5rem; }
+.logo-picker { display: grid; gap: 0.4rem; margin-top: 0.6rem; max-width: 26rem; }
+.logo-option { display: flex; align-items: center; gap: 0.6rem; min-height: 3rem; padding: 0.4rem 0.6rem; border: 1px solid var(--line); border-radius: 6px; }
+.logo-option.on { border-color: var(--label); background: rgba(242, 193, 78, 0.08); }
+.logo-option > div { flex: 1; min-width: 0; }
+.logo-option b, .logo-option small { display: block; }
+.logo-option b { font-weight: 600; font-size: 0.85rem; }
+.logo-option small { color: var(--muted); font-size: 0.75rem; }
+.logo-option button, .logo-email button { width: auto; margin: 0; }
+.logo-email { display: flex; gap: 0.4rem; }
+.logo-email[hidden] { display: none; }
+.logo-email input { flex: 1; min-width: 0; width: auto; }
+
 #board .square.strain-risk { fill: #8a3b2a; }
 #roster tr.out { opacity: 0.4; text-decoration: line-through; }
 #panel .risk { padding-left: 1.1rem; font-size: 0.8rem; color: #f0a070; }
@@ -673,7 +701,6 @@ body.motion-low #panel .host-setup .switch::after { transition: none; }
 #panel form#orders .name { overflow: hidden; text-overflow: ellipsis; }
 #user-menu { position: relative; font-size: 0.85rem; }
 #user-menu > summary { cursor: pointer; list-style: none; color: var(--muted); max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#user-menu > summary::before { content: "👤 "; }
 #user-menu[open] > summary { color: var(--label); }
 #user-menu .menu { position: absolute; right: 0; top: 1.6rem; z-index: 5; width: min(18rem, 90vw); display: grid;
   background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 0 1rem; box-shadow: 0 8px 24px #0008; }
@@ -684,8 +711,7 @@ body.motion-low #panel .host-setup .switch::after { transition: none; }
 #user-menu .menu p { margin: 0; line-height: 1.4; }
 #user-menu .menu .hint { color: var(--muted); }
 #user-menu .who { display: flex; gap: 0.7rem; align-items: center; }
-#user-menu .avatar { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%;
-  background: var(--label); color: var(--bg); font-weight: 700; text-transform: uppercase; }
+#user-menu .logo-menu > summary h3 { display: inline; }
 #user-menu .id { flex: 1; min-width: 0; display: grid; gap: 0.1rem; }
 #user-menu .id strong { font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #user-menu .id .hint { font-size: 0.75rem; }

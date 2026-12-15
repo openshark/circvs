@@ -1,3 +1,4 @@
+import { raceLogo } from "./logos.js";
 import * as figures from "./counters.js";
 import * as chits from "./chits.js";
 import { settings, lowMotion } from "./settings.js";
@@ -62,7 +63,7 @@ export function build(c, lane, footer = "") {
   const extras = [driver.longWhip && "long whip", ...arms, ...blades].filter(Boolean);
   const owner = c.stats.name || c.ownerName !== who(c.faction) ? `<span class="owner">${esc(c.ownerName ?? "")}</span>` : "";
   return `<article class="build faction-${c.faction}">
-    <header><span class="swatch"></span><strong>${who(c.faction)}</strong>${owner}<span class="lane">Lane ${lane}</span></header>
+    <header><span class="swatch"></span><strong>${raceLogo(c.owner)}${who(c.faction)}</strong>${owner}<span class="lane">Lane ${lane}</span></header>
     ${mini(c)}
     <dl>
       <dt>Driver</dt><dd>${signed(driver.modifier)} · ${driver.hits} hits</dd>
@@ -123,9 +124,9 @@ export function winnerScene(view, race, finishers) {
   if (!finishers.length || !settings.winnerScene || !once(`${race}:winner`)) return;
   const [first, ...rest] = finishers;
   const podium = rest.slice(0, 2).map((c, i) => `<li class="faction-${c.faction}"><span class="place">${i + 2}${i ? "rd" : "nd"}</span>
-    ${mini(c, "small")}<span class="swatch"></span>${who(c.faction)}<span class="hint">${c.finishRemaining} MF left</span></li>`).join("");
+    ${mini(c, "small")}<span class="swatch"></span>${raceLogo(c.owner)}${who(c.faction)}<span class="hint">${c.finishRemaining} MF left</span></li>`).join("");
   overlay("winner", "Winner", `<div class="stage faction-${first.faction}">${arena(first)}
-    <div class="laurel"><span class="swatch"></span><h2>${who(first.faction)} wins</h2>
+    <div class="laurel"><span class="swatch"></span><h2>${raceLogo(first.owner)}${who(first.faction)} wins</h2>
     <p>${first.stats?.name || who(first.faction) !== esc(first.ownerName ?? "") ? `${esc(first.ownerName ?? "")} · ` : ""}${first.finishRemaining} MF left at the line</p></div></div>
     ${tieLine(first, rest[0]) ? `<p class="tie">${tieLine(first, rest[0])}</p>` : ""}
     ${podium ? `<ol class="podium">${podium}</ol>` : ""}`, 8);
