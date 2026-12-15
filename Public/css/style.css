@@ -1018,7 +1018,9 @@ body.setup-preview .preview-note a { color: var(--label); }
 .f8-figure .lnum { font: 600 10px system-ui, sans-serif; fill: var(--arena-spina); }
 .f8-figure .band { fill: none; stroke: var(--arena-lane-a); stroke-width: 72; stroke-linejoin: round; }
 .f8-figure .band-edge { fill: none; stroke: var(--arena-line); stroke-width: 74; stroke-linejoin: round; }
-.f8-figure .finish { stroke: #fff; stroke-width: 2; }
+.f8-figure .finish { stroke: #c8423b; stroke-width: 2.5; stroke-dasharray: 5 3; }
+.f8-figure .start-line { stroke: var(--arena-speed); stroke-width: 2.5; }
+.f8-figure .gridbox { fill: #b9b4a8; fill-opacity: 0.75; stroke: var(--arena-speed); stroke-width: 0.6; }
 .f8-figure .tag.dark { fill: #2a1d12; text-anchor: start; font-size: 10px; }
 main.rules .f8-figure.narrow svg { max-width: 18rem; }
 .f8-figure .tag.dark.end { text-anchor: end; }
