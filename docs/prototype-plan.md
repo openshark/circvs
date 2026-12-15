@@ -75,6 +75,15 @@ Decision (2026-12-09, ttt): bone dice with a 3D cube roll. Demo: `Public/dice-de
 - Each player picks, in Settings: style Bone, Enamel (the roller's faction colour) or Bronze (I–VI); roll Cube 3D, Tumble 2D (about 420 ms) or Off (openshark/circvs#4). Stored in `localStorage` until accounts can be claimed.
 - Motion Low / High (openshark/circvs#55). Low: dice fade in over 120 ms and other animation is instant or a brief fade. The default follows `prefers-reduced-motion`; an explicit High overrides it.
 
+## Sound
+
+- Off by default; Settings > Sound has the switch and the volume, kept per browser.
+- `Public/js/sound.js` synthesises every sound with Web Audio. No audio files, so no licences to track.
+- `cues` maps race events to sounds: hooves, whip, ram, skid, crash and the crowd. The same events drive live play, playback and replays.
+- The last 5 seconds of a turn timer tick while the race waits on this player.
+- Dice clatter when a result card's dice roll; with Roll set to Off they are silent.
+- Browsers start audio only after a click or key, so a replay opened from a link is silent until then.
+
 ## Counters
 
 Decision (2026-12-09, ttt): top-down figures in faction colour (style A). Art in `Public/js/counters.js`; demo `Public/counters-demo.html`.
