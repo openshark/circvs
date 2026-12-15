@@ -5,6 +5,7 @@ import { renderHostSetup, TEAMS, TIMERS } from "./hostsetup.js";
 import { setupCharts, setupRanges } from "./events.js";
 import { settings } from "./settings.js";
 import * as spec from "./spec.js";
+import { withDie } from "./randomnames.js";
 import * as figures from "./counters.js";
 import * as chits from "./chits.js";
 import { renderStablePicker } from "./season.js";
@@ -246,7 +247,7 @@ export function renderSetup(panel, room, me, names, { onError, onChange }) {
   const cards = pending.map((e) => `<form class="prep faction-${e.faction}" data-faction="${e.faction}" role="tabpanel"${e.faction === selected ? "" : " hidden"}>
       <div class="prep-main">
         <header>${chariotArt(e.faction)}<div><h3><span class="swatch"></span>Lane ${e.lane}</h3>
-          <input name="name" maxlength="24" placeholder="Name your chariot" autocomplete="off" aria-label="Chariot name"></div></header>
+          ${withDie(`<input name="name" maxlength="24" placeholder="Name your chariot" autocomplete="off" aria-label="Chariot name">`)}</div></header>
         ${body}
       </div>
       ${detailed ? "" : `<div class="prep-charts"></div>`}

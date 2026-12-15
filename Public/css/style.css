@@ -506,6 +506,8 @@ body.setup-phase #panel { grid-column: 1 / -1; }
   padding: 0.75rem; border: 1px solid var(--line, #333); border-left: 4px solid var(--faction); border-radius: 6px; margin: 0; }
 #panel form.prep header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; }
 #panel form.prep header input { width: 100%; }
+.name-box { display: inline-flex; align-items: center; gap: 0.3rem; }
+#panel .name-box button { flex: none; width: auto; margin: 0; padding: 0.1rem 0.35rem; line-height: 1.2; }
 #panel .prep-art { width: 5.5rem; height: auto; flex: none; }
 #panel .quick { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.5rem; }
 #panel .quick button { width: auto; margin: 0; padding: 0.15rem 0.55rem; font-size: 0.75rem; border-radius: 999px; }

@@ -1,6 +1,7 @@
 import { api } from "./api.js";
 import { esc, CAR_COST, QUICK } from "./lobby.js";
 import { loadTables, setupRanges } from "./events.js";
+import { randomName, withDie } from "./randomnames.js";
 
 // Filled on first render: lobby.js and this module import each other, so QUICK is unset at load.
 let PRESETS;
@@ -10,8 +11,6 @@ const TEAMS = {
   "Iron stable": ["Tough", "Tough", "Brawler", "Balanced", "Tough"],
   Mixed: ["Balanced", "Fast", "Tough", "Skilled", "Stayer"],
 };
-const NAMES = ["Aquila", "Fulmen", "Ventus", "Sagitta", "Procella", "Celer", "Ferox", "Lupus", "Turbo", "Fortis", "Audax",
-  "Tonitrus", "Draco", "Vulpes", "Ignis", "Gladius", "Comet", "Velox", "Leo", "Aurora"];
 const SLOTS = 5;
 const spent = (p) => p.driver + CAR_COST[p.car] + p.teamSpeed + p.endurance;
 const presetOf = (p) => Object.keys(PRESETS).find((k) => ["driver", "car", "teamSpeed", "endurance"].every((f) => PRESETS[k][f] === p[f])) ?? "";
@@ -36,7 +35,7 @@ export async function renderStableBuilder(card, season, stable, { onError, onDon
     ? `${ranges.hits[p.driver]} hits · speed ${ranges.speed[p.teamSpeed]} · end. ${ranges.endurance[p.endurance]}` : "";
   const row = (p, i) => {
     const n = spent(p);
-    return `<tr data-slot="${i}"><td><input name="name" maxlength="24" value="${esc(p.name)}" aria-label="Chariot ${i + 1} name"></td>
+    return `<tr data-slot="${i}"><td>${withDie(`<input name="name" maxlength="24" value="${esc(p.name)}" aria-label="Chariot ${i + 1} name">`)}</td>
       <td><select name="preset" aria-label="Preset">${options(["", ...Object.keys(PRESETS)], presetOf(p), (k) => k || "Custom")}</select></td>
       <td data-label="Driver"><select name="driver" aria-label="Driver">${options([0, 1, 2], p.driver, (v) => `+${v}`)}</select></td>
       <td data-label="Car"><select name="car" aria-label="Car">${options(["light", "normal", "heavy"], p.car, (v) => v[0].toUpperCase() + v.slice(1))}</select></td>
@@ -48,7 +47,7 @@ export async function renderStableBuilder(card, season, stable, { onError, onDon
     const ok = slots.every((p) => spent(p) === 4);
     el.innerHTML = `<h2>Build your stable</h2>
       <p class="hint">Five chariots, four Preparation Points each (20.1, 3.6). Dice are rolled when you confirm; you can rebuild until your first race.</p>
-      <div class="builder-bar"><label>Stable <input name="stable" maxlength="24" value="${esc(stableName)}"></label>
+      <div class="builder-bar"><label>Stable ${withDie(`<input name="stable" maxlength="24" value="${esc(stableName)}">`)}</label>
         <span class="teams">${Object.keys(TEAMS).map((t) => `<button type="button" data-team="${t}">${t}</button>`).join("")}</span>
         <button type="button" class="primary" data-auto>Build it for me</button></div>
       <div class="table-scroll"><table class="season-table builder-table"><thead><tr><th>Chariot</th><th>Preset</th><th>Driver</th><th>Car</th><th>Speed</th><th>End.</th><th class="num">Points</th><th>Rolls</th></tr></thead>
@@ -74,7 +73,8 @@ export async function renderStableBuilder(card, season, stable, { onError, onDon
     const team = e.target.closest("[data-team]")?.dataset.team;
     if (team) return applyTeam(TEAMS[team]);
     if (e.target.closest("[data-auto]")) {
-      const names = shuffle(NAMES);
+      const names = [];
+      while (names.length < SLOTS) names.push(randomName(names));
       slots = shuffle(Object.keys(PRESETS)).slice(0, SLOTS).map((k, i) => ({ name: names[i], ...PRESETS[k] }));
       return draw();
     }
