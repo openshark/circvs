@@ -902,6 +902,8 @@ main.rules .corner-figure figcaption { color: var(--muted); font-size: 0.8rem; m
 .scene .build .owner { grid-column: 2 / -1; grid-row: 2; color: var(--muted); font-size: 0.85rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scene .build .lane { margin-left: auto; color: var(--muted); font-size: 0.8rem; }
 .scene-figure { display: block; width: 100%; max-width: 11rem; height: auto; margin: 0.4rem auto; background: #d6c095; border-radius: 6px; }
+body.arena-real .scene-figure { background: #d6c095 url("/img/arena-finish.webp") 75% 97% / auto 500%; }
+body.arena-real .scene-figure .chariot { filter: drop-shadow(0.07px 0.05px 0.03px rgb(40 24 8 / 0.55)); }
 .scene-figure.small { width: 4.5rem; display: inline-block; margin: 0 0.4rem; vertical-align: middle; }
 .scene .build dl { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.6rem; margin: 0; font-size: 0.85rem; }
 .scene .build dt { color: var(--muted); }
