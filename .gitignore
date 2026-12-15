@@ -11,3 +11,5 @@ dev.sqlite*
 
 # Simulation QA race dumps
 qa/runs/
+qa/series-runs/
+qa/series-report.md

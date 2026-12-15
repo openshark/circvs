@@ -10,6 +10,8 @@ extension Chariot {
         c.team.endurance = c.team.startingEndurance
         c.team.fatigue = 0
         c.team.weather = nil
+        c.team.horsesLost = 0
+        c.team.cutLoose = nil
         c.driver.daze = nil
         c.driver.hasWhip = true
         return c
@@ -126,13 +128,18 @@ extension Chariot {
         loseEndurance(dice.d6())
     }
 
-    /// 21.4.1–21.4.3: a dead horse only; the team loses a die of endurance.
+    /// 21.4.1–21.4.3: a dead horse, or at `i == horses.count` one cut free; the team loses a die of endurance.
     public mutating func replaceHorse(_ i: Int, spend: Int, dice: inout some Dice) throws(Purchase.Failure) {
-        guard team.horses.indices.contains(i), team.horses[i].isDead else { throw .notNeeded }
+        let cutFree = i == team.horses.count && team.horses.count < 4
+        guard cutFree || (team.horses.indices.contains(i) && team.horses[i].isDead) else { throw .notNeeded }
         let roll = dice.d6() + dice.d6()
         guard let speed = Purchase.horseSpeed(roll: roll, spend: spend) else { throw .badSpend }
-        team.horses[i] = Horse(speed: speed)
-        team.horsesLost = 0
+        if cutFree {
+            team.horses.append(Horse(speed: speed))
+        } else {
+            team.horses[i] = Horse(speed: speed)
+        }
+        team.horsesLost = 4 - team.horses.count + team.horses.filter(\.isDead).count
         loseEndurance(dice.d6())
     }
 

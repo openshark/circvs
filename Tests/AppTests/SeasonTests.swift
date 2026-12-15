@@ -31,10 +31,11 @@ import VaporTesting
 
     /// Ends the race with `order` finishing in that order and every other chariot flipped, as the server records it.
     @discardableResult
-    private func finish(_ app: Application, _ code: String, order: [Faction]) async throws -> Room {
+    private func finish(_ app: Application, _ code: String, order: [Faction], team: (inout Team) -> Void = { _ in }) async throws -> Room {
         var snapshot = try await saved(app, code)
         guard case .racing(var race) = snapshot.phase else { throw Abort(.conflict, reason: "race \(code) is not racing") }
         for i in race.chariots.indices {
+            team(&race.chariots[i].stats.team)
             if let place = order.firstIndex(of: race.chariots[i].faction) {
                 race.chariots[i].status = .finished
                 race.chariots[i].finishRemaining = 10 - place
@@ -352,6 +353,71 @@ import VaporTesting
             let view = try #require(try await ann.call(.GET, "api/seasons/\(season.id)", as: SeasonView.self))
             #expect(view.status == .running && view.live == room.code && view.schedule.map(\.number) == [1])
             try await ann.call(.POST, "api/rooms/\(room.code)/rematch", Empty(), status: .conflict)
+        }
+    }
+
+    /// `cut` horses are cut free and the rest of `lost` die in the traces.
+    @Test(arguments: [(2, 0), (2, 1), (2, 2), (3, 1), (3, 3), (4, 2), (4, 4)], [false, true])
+    func horsesLostTogetherAreBoughtBackOneByOne(loss: (lost: Int, cut: Int), inSeason: Bool) async throws {
+        try await withApp { app in
+            let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp()
+            let room: RoomView, query: String
+            if inSeason {
+                let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 3), as: SeasonView.self))
+                try await bo.call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self)
+                room = try #require(try await ann.call(.POST, "api/seasons/\(season.id)/next", Empty()))
+                query = "?season=\(season.id)"
+            } else {
+                room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 2, stableEntries: true)))
+                try await bo.call(.POST, "api/rooms/\(room.code)/join", Empty())
+                for player in [ann, bo] {
+                    let stable = try #require(try await player.call(.POST, "api/stable", CreateStableRequest(), as: StableView.self))
+                    try await player.call(.POST, "api/rooms/\(room.code)/entry", EntryRequest(entries: [stable.entries[0].id]))
+                }
+                query = ""
+            }
+            try await ann.call(.POST, "api/rooms/\(room.code)/start", Empty())
+            let snapshot = try await saved(app, room.code)
+            guard case .racing(let race) = snapshot.phase else { return }
+            let faction = try #require(race.chariots.first { $0.owner == room.host }).faction
+            let entry = try #require(snapshot.stableFactions?[faction])
+
+            // The first `cut` dead horses are cut free; the last horse is hurt when it lives.
+            let finished = try await finish(app, room.code, order: []) { team in
+                for h in 0..<loss.lost { team.horses[h].damage = team.horses[h].speed }
+                if loss.lost < 4 { team.horses[3].damage = 1 }
+                team.horses.removeFirst(loss.cut)
+                team.cutLoose = Array(0..<loss.cut)
+                team.horsesLost = loss.lost
+            }
+            let carry = try #require(await finished.view(for: room.host, since: nil).carryOver?.first { $0.entry == entry })
+            #expect(carry.horses.map(\.dead) == (0..<4).map { $0 < loss.lost } && carry.bench.contains(.horseKilled))
+            if loss.lost < 4 { #expect(carry.horses[3].hurt == 1 && carry.horses[3].damage == 0) }
+
+            let owner = try #require(UUID(uuidString: room.host))
+            let row = try #require(try await StableEntry.find(entry, on: app.db))
+            let season = try await Stable.find(row.$stable.id, on: app.db)?.season
+            #expect(row.chariot.team.horses.count == 4 - loss.cut && row.outOfAction)
+            // Only the horses are under test.
+            row.carLost = false
+            row.driverKilled = false
+            try await row.update(on: app.db)
+
+            for left in stride(from: loss.lost, to: 0, by: -1) {
+                await #expect(throws: Abort.self) { try await Stables.pick([entry], of: owner, season: season, on: app.db) }
+                let view = try #require(try await ann.call(.GET, "api/stable\(query)", as: StableView.self)?.entries.first { $0.id == entry })
+                let team = view.chariot.team
+                let slot = team.horses.firstIndex(where: \.isDead) ?? team.horses.count
+                #expect(team.horses.filter(\.isDead).count + 4 - team.horses.count == left)
+                let bought = try #require(try await ann.call(.POST, "api/stable/entries/\(entry)/buy", BuyRequest(item: .horse, horse: slot, spend: 500), as: StableView.self))
+                #expect(bought.coins == 10_000 - 500 * (loss.lost - left + 1))
+            }
+            let home = try #require(try await StableEntry.find(entry, on: app.db)).chariot.team
+            #expect(home.horses.count == 4 && !home.needsHorse && home.horsesLost == 0 && home.startingEndurance >= 1)
+            #expect(try await Stables.pick([entry], of: owner, season: season, on: app.db).count == 1)
+            for extra in [0, 4] {
+                try await ann.call(.POST, "api/stable/entries/\(entry)/buy", BuyRequest(item: .horse, horse: extra, spend: 500), as: StableView.self, status: .conflict)
+            }
         }
     }
 

@@ -1,5 +1,9 @@
 // swift-tools-version:6.0
+import Foundation
 import PackageDescription
+
+// Debug test builds spend nearly all their time playing races; `make test` and `make series` set this.
+let engineSettings: [SwiftSetting] = ProcessInfo.processInfo.environment["FAST_ENGINE"] == nil ? [] : [.unsafeFlags(["-O"])]
 
 let package = Package(
     name: "circvs",
@@ -13,7 +17,7 @@ let package = Package(
         .package(url: "https://github.com/vapor/jwt.git", from: "5.2.0"),
     ],
     targets: [
-        .target(name: "RaceEngine"),
+        .target(name: "RaceEngine", swiftSettings: engineSettings),
         .executableTarget(
             name: "App",
             dependencies: [
