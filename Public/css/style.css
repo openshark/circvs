@@ -1013,3 +1013,12 @@ body.setup-preview .preview-note a { color: var(--label); }
 .combat-figure .mark { font: 700 13px system-ui, sans-serif; text-anchor: middle; }
 .combat-figure .mark.ok { fill: #1f5c3a; }
 .combat-figure .mark.no { fill: #4a4440; }
+.f8-figure .sq.shared { fill: var(--arena-lane-b); filter: brightness(0.85); }
+.f8-figure .flip { stroke: var(--arena-speed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.f8-figure .lnum { font: 600 10px system-ui, sans-serif; fill: var(--arena-spina); }
+.f8-figure .band { fill: none; stroke: var(--arena-lane-a); stroke-width: 72; stroke-linejoin: round; }
+.f8-figure .band-edge { fill: none; stroke: var(--arena-line); stroke-width: 74; stroke-linejoin: round; }
+.f8-figure .finish { stroke: #fff; stroke-width: 2; }
+.f8-figure .tag.dark { fill: #2a1d12; text-anchor: start; font-size: 10px; }
+main.rules .f8-figure.narrow svg { max-width: 18rem; }
+.f8-figure .tag.dark.end { text-anchor: end; }
