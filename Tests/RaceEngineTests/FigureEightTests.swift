@@ -51,6 +51,28 @@ private func crossing(_ step: (Square) -> SquareID, of blueSquare: (RaceChariot)
         #expect(Set(lengths).count == 1)
     }
 
+    @Test func startGridIsStaggeredLikeTheOval() {
+        let boxes = (1...8).map { track.squares(lane: $0, segment: "start") }
+        #expect(boxes.map(\.count) == [16, 15, 14, 13, 12, 11, 10, 9])
+        for start in track.startPositions {
+            let lane = boxes[start.lane - 1]
+            #expect(start.car == lane[0].id && start.team == lane[1].id)
+            #expect(zip(lane, lane.dropFirst()).allSatisfy { $0.next == $1.id && $1.previous == $0.id })
+            #expect(lane.last!.next == sq(start.lane, 0, "home"))
+        }
+    }
+
+    /// Races saved on the level grid hold these ids.
+    @Test func staggeringKeepsTheOldSquareIDs() {
+        var level = Tracks.figureEightSpec
+        level.startBoxesPerLane = Array(repeating: 9, count: 8)
+        let old = FigureEightTrackBuilder.build(level)
+        #expect(old.squares.count + 28 == track.squares.count)
+        for (a, b) in zip(old.squares, track.squares) {
+            #expect(a.shape == b.shape && a.lane == b.lane && a.segment == b.segment && a.next == b.next)
+        }
+    }
+
     @Test func crossingIsEightByEightSharedSquares() {
         let shared = track.squares.filter { $0.coincident != nil }
         #expect(shared.count == 2 * 64)
