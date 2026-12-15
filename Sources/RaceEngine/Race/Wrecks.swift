@@ -159,8 +159,8 @@ extension Race {
         let dragging = chariots[i].stats.driver.hitsLeft > 0
         chariots[i].status = .runaway
         chariots[i].dragging = dragging
-        chariots[i].pendingDrag = DragCheck(cutLoose: dragging, moved: false, turn: turn, trail: [])
         if !dragging { chariots[i].car = chariots[i].team }
+        chariots[i].pendingDrag = DragCheck(cutLoose: dragging, moved: false, turn: turn, trail: [], flippedAt: chariots[i].car)
     }
 
     /// 15.2.2: always at full team speed, with no driver to add a modifier.
@@ -284,7 +284,7 @@ extension Race {
             if freed {
                 // 16.2: dragged as far as the adjusted roll, but no further than the team went.
                 let trail = check.trail ?? []
-                let square = min(total, trail.count) > 0 ? trail[min(total, trail.count) - 1] : chariots[i].car
+                let square = min(total, trail.count) > 0 ? trail[min(total, trail.count) - 1] : check.flippedAt ?? chariots[i].car
                 release(i)
                 if chariots[i].stats.driver.hitsLeft > 0 {
                     footDrivers.append(FootDriver(faction: chariots[i].faction, square: square, movesFrom: (check.turn ?? turn) + 1))
@@ -370,9 +370,12 @@ extension Race {
             var climbs: [RaceEvent] = []
             var escaped = false
             let lane = track.square(d.square).lane
-            let side: Track.Side = lane - 1 <= track.laneCount - lane ? .inside : .outside
+            let start: Track.Side = lane - 1 <= track.laneCount - lane ? .inside : .outside
+            // The same wall stays on the same hand where the lane numbering flips (rulings 28).
+            let wallOnLeft = track.isLeft(start, at: d.square)
             while steps > 0, !escaped {
                 steps -= 1
+                let side: Track.Side = track.isLeft(.inside, at: d.square) == wallOnLeft ? .inside : .outside
                 if isWall(track.square(d.square), side) {
                     d.square = track.square(d.square).next
                     path.append(d.square)

@@ -1052,7 +1052,8 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin):
             self.expect("lashedDriver", dfn.f, "9.4.2", lambda e: self.lash_driver(att, dfn, e, acdm, dcdm, a))
         elif a["target"] == "team":
             horse = 1 if self.t.is_left(a["side"], dfn.team) else len(dfn.horses)
-            mod = CAR_MOD[att.car_type] + (0 if a.get("fromAhead") or a.get("fromWreck") else self.blade(att, a, attacker=True))
+            side_on = a.get("approach") == "front" or not (a.get("fromAhead") or a.get("fromWreck"))
+            mod = CAR_MOD[att.car_type] + (self.blade(att, a, attacker=True) if side_on else 0)
             if a.get("fromAhead"):
                 self.expect("horseInjured", dfn.f, "9.6.1",
                             lambda e: self.horse_ram(dfn, e, e["horse"], mod, "9.5"))

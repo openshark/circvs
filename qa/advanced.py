@@ -9,9 +9,34 @@ from rules import WRECK_LOCATION, critical_hit, wheel_damage, wreck_jump
 EPS = 1e-9
 
 
+class CellDict(dict):
+    """Wrecks by patch of ground: a crossing square and its twin hold the same wreck (rulings 28)."""
+    def __init__(self, track):
+        super().__init__()
+        self.cell = track.cell
+
+    def __getitem__(self, k):
+        return super().__getitem__(self.cell(k))
+
+    def __setitem__(self, k, v):
+        super().__setitem__(self.cell(k), v)
+
+    def __contains__(self, k):
+        return k is not None and super().__contains__(self.cell(k))
+
+    def __delitem__(self, k):
+        super().__delitem__(self.cell(k))
+
+    def get(self, k, default=None):
+        return super().get(self.cell(k), default) if k is not None else default
+
+    def pop(self, k, *default):
+        return super().pop(self.cell(k), *default)
+
+
 class AdvancedMixin:
     def adv_reset(self):
-        self.wrecks = {}
+        self.wrecks = CellDict(self.t)
         self.landing_on = {}
         self.falling = {}
         self.foot = {}
@@ -367,12 +392,13 @@ class AdvancedMixin:
                       "path": [], "drag_done": False}
         # 15.2.2: full team speed, so speed losses owed (M results, evasions) lapse.
         c.next = {"speedLoss": 0, "forcedBoost": 0, "optionalBoost": 0}
+        self.bolt_at_start(c)
 
     def runaway_move(self, c, b):
         p = self.phase
         t = b["_1"]["type"]
         if t != "forward":
-            ahead = self.t.sq[c.team]["next"]
+            ahead = self.runaway_ahead(c)
             self.ok("15.2.1", self.occupied(ahead, c.f) is not None or ahead in self.wrecks,
                     "runaway %s went %s with nothing ahead" % (c.f, b["_1"]))
         self.ok("15.2.3", t != "brake", "runaway %s braked" % c.f)
@@ -387,6 +413,11 @@ class AdvancedMixin:
         self.check_ran_into(c)
         msg = self.occupancy_ok()
         self.ok("6.2.3", msg is None, msg or "")
+        if t == "forward":
+            self.ok("15.2.1", c.team == self.runaway_ahead(c, old), "runaway %s ran to %s from %s" % (c.f, c.team, old))
+        self.bolt_check(c, old)
+        if getattr(c, "heading", 1) < 0:
+            return
         # Ruling: a runaway with no driver behind it takes no lap marker.
         self.lap_progress(c, old, c.team, marker=c.dragged)
         if c.dragged:
@@ -398,10 +429,11 @@ class AdvancedMixin:
 
     def end_runaway_phase(self, c):
         p = self.phase
+        c.own_end = c.team
         self.ok("15.2.4", True)
         if not p["stopped"] and c.status == "runaway":
             full = self.avail()
-            stopped = self.occupied(self.t.sq[c.team]["next"], c.f) is not None
+            stopped = self.occupied(self.runaway_ahead(c), c.f) is not None
             self.ok("15.2.2", p["used"] == full or (p["used"] < full and stopped),
                     "runaway %s used %d of team speed %d" % (c.f, p["used"], full))
         if c.dragged and p["moved"]:

@@ -115,7 +115,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Rear attack (28.1, 28.2): the attacker's car is on the square directly behind the defender's car, across the crossing. Ram only; the defender cannot brake and evades at −2. The defender picks a wheel or the driver for the damage; the default is the less damaged wheel.
 - Front attack (28.3, 28.5): the attacker's car is on the square directly ahead of the defender's team. Evasion tries the outside first, then the inside.
 - Front lash: one die each plus CDM. A miss does nothing. A hit is not a strain; the defender then rolls 5d6 + CDM and flips unless it beats the MFs for this turn (the speed used if it has already moved, otherwise the written speed).
-- Bolting (28.4): a runaway rolls a die each time its team enters the crossing's shared squares. On a 1 or 6 it turns 90° left or right onto the other leg on the same square, at no MF cost, and runs on that way, against the race direction if that is where it points. A wrong-way team takes no lap markers.
+- Bolting (28.4): a runaway rolls a die each time its team enters the crossing's shared squares. On a 1 or 6 it turns 90° left or right onto the other leg on the same square, at no MF cost, and runs on that way, against the race direction if that is where it points. A wrong-way team counts no corners and takes no lap markers, however it is moved.
 - A team that reaches the crossing while finishing its flipped chariot's move rolls at the start of its own next move, if it is still there.
 
 ## Advanced Game
@@ -137,12 +137,12 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - A team held by a dead horse doesn't run away; it leaves the race where it flipped.
 - A runaway with no driver behind it takes no lap marker, can't start the final turn and leaves the track at the finish. The race ends when no chariot is racing and no dragged driver is left.
 - Cutting loose (16.2) subtracts the driver's current modifier.
-- A driver gets one try at cutting loose (16.2), after the phase his chariot flipped in. If he comes free, or the team didn't move after the flip, he takes no drag damage that phase.
+- A driver gets one try at cutting loose (16.2), after the phase his chariot flipped in. If he comes free, or the team didn't move after the flip, he takes no drag damage that phase. He comes free as many squares along the car's track from where it flipped as his adjusted roll, at most to where it is now; an evasion since the flip counts as a square of that track.
 - A runaway team (15.2.5) defends at modifier 0 and may hold or evade, never brake, even in the turn its driver cut a horse free. Its owner chooses, as for any chariot.
 - A runaway team with a dead horse becomes a wreck jumped at +3. A driver still tied to it comes free on foot in his square. The rule's "horse injuries to both teams" on such a jump is not modelled.
 - A dragged driver doesn't block his square, so a team can come onto it to ram him (16.5).
 - A chariot that leaves a wreck's square twice in one phase jumps it twice. Wrecks sharing a square, a horse carcass included, are jumped at the worst modifier among them (ttt, 2026-12-14).
-- A driver on foot (17) moves by himself at the end of each turn, from the turn after he came free. He runs sideways to the nearer wall, then forward along it, trying to climb at each wall square. He goes past chariots and wrecks as if they weren't there.
+- A driver on foot (17) moves by himself at the end of each turn, from the turn after he came free. He runs sideways to the nearer wall, then forward along it, trying to climb at each wall square. On the figure 8 he keeps to the same wall where the lane numbering flips. He goes past chariots and wrecks as if they weren't there.
 - A chariot running down a driver on foot loses its die of MFs before its next step; the plotted path stops there. A runaway team that runs one down loses nothing.
 - Optional rules (27) are picked by the host and only apply in the Advanced Game.
 - First-turn acceleration (27.5) replaces the standing-start die on turn 1.
@@ -155,7 +155,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Skids (27.8.4) apply to the mover's own lane changes, not to evading or forced moves. A skid stops the plotted path. A skidding lane change is strain-checked once, after the skid, at the slowest corner square reached.
 - In mud, a dragged driver takes a third of the die and a driver on foot moves one square per three hits, both rounded up.
 - Detailed chariots (27.1): up to 32 points, and unspent points are lost. Every car is a normal car, since the chart has no car type. Nothing is rolled.
-- Mixed blades with one regular and one long cost 4 + 6. Blades add to damage rolls from the attacker's wheel facing the target in side rams on the car or team. Rear rams get no blade bonus.
+- Mixed blades with one regular and one long cost 4 + 6. Blades add to damage rolls from the attacker's wheel facing the target in side rams on the car or team. Rear rams get no blade bonus, and neither do team rams from the chariot ahead or from a falling wreck. A front ram at the figure 8 crossing (28.3) is side-on, so the blades count.
 - A long whip adds 2 to the Lash Factor on lashes at the driver only. A grabbed long whip stays long.
 - Special weapons (27.2) are bought out of Detailed chariots' 32 points. Without Detailed chariots, only the small knife is in play.
 - Dust and the spear reach a driver or team the thrower's car is beside, as for attacks. A knife reaches up to 3 squares plus the thrower's modifier, counted forward, back or sideways.

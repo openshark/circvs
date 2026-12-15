@@ -246,6 +246,7 @@ extension Race {
         let car = alone ? team : landing
         chariots[i].team = team
         chariots[i].car = car
+        chariots[i].pendingDrag?.trail?.append(car)
         chariots[i].next.speedLoss += MoveAction.laneChange(side).cost
         chariots[i].next.evaded = (chariots[i].next.evaded ?? 0) + MoveAction.laneChange(side).cost
         events.append(.evaded(chariots[i].faction, team: team, car: car))
@@ -278,7 +279,9 @@ extension Race {
             let horses = chariots[di].stats.team.horses
             let nearest = track.isLeft(attack.side, at: chariots[di].team) ? 0 : horses.count - 1
             let pick = horse.flatMap { attack.fromAhead && horses.indices.contains($0) ? $0 : nil }
-            let blades = chariots[ai].stats.car.bladeBonus(left: track.isLeft(attack.side.opposite, at: chariots[ai].car))
+            // Rulings 27.1.2c: blades cut only side-on, so not from the car ahead or a falling wreck.
+            let sideOn = attack.fromWreck != true && (!attack.fromAhead || attack.approach == .front)
+            let blades = sideOn ? chariots[ai].stats.car.bladeBonus(left: track.isLeft(attack.side.opposite, at: chariots[ai].car)) : 0
             injureHorse(di, horse: pick ?? nearest, modifier: chariots[ai].stats.car.type.opponentDamageModifier + blades, critical: true, dice: &dice)
         case (.ram, .car) where attack.approach == .rear: ramRear(ai, di, attack, pick: rearDamage, dice: &dice)
         case (.ram, .car): ramCar(ai, di, attack, dice: &dice)
