@@ -11,6 +11,7 @@ import { replaySteps, replay, PLACED } from "./rewind.js";
 import { renderSeasons, renderSeason } from "./season.js";
 import { initSettings, settings } from "./settings.js";
 import { zoomable, phone } from "./zoom.js";
+import { playEvents } from "./sound.js";
 import { initTabs } from "./tabs.js";
 import { announce } from "./alerts.js";
 import { raceInfo } from "./raceinfo.js";
@@ -515,16 +516,25 @@ async function refresh(view, instant = false) {
   plotter = null;
   const fresh = takeNewEvents(view);
   const frames = instant ? [] : playbackFrames(drawn, view, fresh);
+  let heard = 0;
+  const hear = (to) => {
+    playEvents(fresh.events.slice(heard, to), fresh.dice.slice(heard, to));
+    heard = to;
+  };
   if (frames.length) {
     const before = drawn;
-    const skipped = await play(frames, (fr) => drawFrame(before, view, fresh, fr));
+    const skipped = await play(frames, (fr) => {
+      drawFrame(before, view, fresh, fr);
+      hear(fr.to);
+    });
     markPlayed(fresh.id);
     if (rewind) return;
+    if (!skipped) hear(fresh.events.length);
     if (latest !== view) {
       drawn = view;
       return refresh(latest, skipped);
     }
-  }
+  } else if (!instant) hear(fresh.events.length);
   drawn = view;
   if (!chartsPanel.hidden) showCharts(true);
   if (!tote.el.hidden) tote.show(true);
@@ -589,6 +599,7 @@ function showStep() {
   const table = chariotsAt(view, s.to, view.chariots, at);
   for (const c of table.chariots) c.cornersEntered = at[c.faction].cornersEntered;
   rosterAt(table, s.faction, movedSoFar(declared));
+  playEvents(view.events.slice(s.from, s.to), view.dice.slice(s.from, s.to));
   const past = resultCard(view.events.slice(s.from, s.to), 100000 + i, view.dice.slice(s.from, s.to), { acked: true });
   panel.innerHTML = `<div class="live-info">${past}</div><div class="controls"><h2>${replayMode ? "Replay" : "Looking back"}: turn ${s.turn}, ${s.faction ? who(s.faction) : "move in progress"}</h2>
     <p class="hint">${table.exact ? "The board, table and results are as they were after this move."

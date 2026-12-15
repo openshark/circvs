@@ -1,4 +1,5 @@
 import { settings, lowMotion } from "./settings.js";
+import { playSound } from "./sound.js";
 
 const PIPS = {
   1: [[50, 50]],
@@ -54,12 +55,15 @@ export const markPlayed = (id) => played.add(String(id));
 
 /// Rolls the dice of each result card the first time it appears; re-renders show it settled.
 export function playDice(root) {
+  let rolled = false;
   for (const card of root.querySelectorAll(".result-card[data-card]")) {
     const id = card.dataset.card;
     if (played.has(id)) continue;
     played.add(id);
     roll(card);
+    rolled ||= card.querySelector(".die") != null;
   }
+  if (rolled && settings.diceMotion !== "off") playSound("dice");
 }
 
 /// Plays back faces already on the card; nothing here picks a rolled value.
@@ -126,7 +130,7 @@ export function initDicePreview(root) {
     roll(box);
   };
   const sub = root.querySelector(".submenu.dice");
-  sub.querySelector("[data-preview-roll]").addEventListener("click", show);
+  sub.querySelector("[data-preview-roll]").addEventListener("click", () => { show(); playSound("dice"); });
   for (const pick of sub.querySelectorAll("select[data-setting]")) pick.addEventListener("change", show);
   sub.addEventListener("toggle", () => { if (sub.open) show(); });
 }
