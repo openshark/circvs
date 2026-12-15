@@ -311,7 +311,8 @@ func probe(_ name: String, ruleset: Ruleset, optionals: Set<OptionalRule>, races
         let why = (causes[k] ?? [:]).sorted { $0.value > $1.value }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")
         print("| \(k.name) | \(won[k] ?? 0) | \(pct(won[k], played)) | \(pct(finished[k], n)) | \(pct(wrecked[k], n)) | \(String(format: "%.1f", Double(laps[k] ?? 0) / Double(max(n, 1)))) | \(why) |")
     }
-    fflush(stdout)
+    // Every stream: Linux rejects the global `stdout` under Swift 6 concurrency checks.
+    fflush(nil)
 }
 
 let fields: [(key: String, name: String, ruleset: Ruleset, optionals: Set<OptionalRule>)] = [
