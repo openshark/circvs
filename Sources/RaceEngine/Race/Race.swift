@@ -680,8 +680,9 @@ public struct Race: Codable, Sendable {
     func occupant(_ id: SquareID, ignoring faction: Faction? = nil) -> Faction? {
         let cell = track.cell(id)
         // 16.5: a dragged driver doesn't hold his square; a team may come onto it to ram him.
-        return onTrack.first {
-            $0.faction != faction && (track.cell($0.team) == cell || ($0.status == .racing && track.cell($0.car) == cell))
+        return chariots.first {
+            ($0.status == .racing || $0.status == .runaway) && $0.faction != faction
+                && (track.cell($0.team) == cell || ($0.status == .racing && track.cell($0.car) == cell))
         }?.faction
     }
 
@@ -826,7 +827,11 @@ public struct Race: Codable, Sendable {
 
     /// The path's outcome assuming every corner strain check comes up "no effect".
     public func preview(_ path: [MoveAction]) throws -> Race {
-        var trial = self
+        try preview(path, from: self)
+    }
+
+    private func preview(_ path: [MoveAction], from start: Race) throws -> Race {
+        var trial = start
         for action in path {
             try trial.perform(action)
             trial.skipPendingCheck()
@@ -834,11 +839,19 @@ public struct Race: Codable, Sendable {
         return trial
     }
 
+    /// A copy without the logs, for trying steps: appending to a shared log would copy all of it.
+    func scratch() -> Race {
+        var r = self
+        r.events = []
+        r.snapshots = []
+        return r
+    }
+
     /// A plotted path is checked whole, then applied until a chance result changes things;
     /// the player plots the rest from there.
     @discardableResult
     public mutating func commit(_ path: [MoveAction], dice: inout some Dice) throws -> CommitOutcome {
-        _ = try preview(path)
+        _ = try preview(path, from: scratch())
         var trial = self
         for (n, action) in path.enumerated() {
             try trial.perform(action)

@@ -57,7 +57,7 @@ extension Race {
             for id in frontier {
                 let s = track.square(id)
                 let around = [s.next, s.previous].compactMap { $0 }.filter { $0 >= 0 }
-                    + track.beside(id, side: .inside).map(\.id) + track.beside(id, side: .outside).map(\.id)
+                    + track.besideIDs(id, side: .inside) + track.besideIDs(id, side: .outside)
                 for n in around where seen.insert(track.cell(n)).inserted {
                     if track.cell(n) == track.cell(goal) { return step }
                     next.append(n)
