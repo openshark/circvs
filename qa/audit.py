@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from advanced import AdvancedMixin
 from figure8 import FigureEightMixin  # noqa: E402
 from optional import OptionalMixin  # noqa: E402
+from timeouts import TimeoutMixin  # noqa: E402
 from rules import (CAR_COST, CAR_MOD, DEAD_HORSE_SHARE, DRIVER_HITS, ENDURANCE, RULES, TEAM_SPEED,  # noqa: E402
                    car_damage, corner_strain, horse_injury, lash_result, wheel_damage)
 
@@ -125,7 +126,6 @@ class Chariot:
         self.finish_remaining = None
         self.cut_free_turn = None
         self.dragged = False
-        self.arm_wound = False
         self.weather_loss = 0
         self.blind_speed = None
         self.flip_path = None
@@ -138,6 +138,7 @@ class Chariot:
         self.car_type = c["type"]
         self.boxes = {"left": c.get("leftBoxes") or 10, "right": c.get("rightBoxes") or 10}
         self.long_whip = bool(d.get("longWhip"))
+        self.arm_wound = bool(d.get("armWound"))
         self.blades = {"left": c.get("leftBlades"), "right": c.get("rightBlades")}
         self.wheels = {"left": c["leftWheelDamage"], "right": c["rightWheelDamage"]}
         self.horses = [[h["speed"], h["damage"]] for h in t["horses"]]
@@ -147,6 +148,10 @@ class Chariot:
     def team_speed(self):
         return max(sum(max(s - d, 0) for s, d in self.horses) - self.fatigue - self.weather_loss, 0)
 
+    def spent(self):
+        # Ruling 8.4.3: rain and bribes can lift; fatigue and the driver's own modifier can't.
+        return self.exhausted and sum(max(s - d, 0) for s, d in self.horses) - self.fatigue + self.dm <= 0
+
     def max_turn_speed(self):
         return max(self.team_speed() + self.cdm, 0)
 
@@ -154,7 +159,7 @@ class Chariot:
         return any(d >= s for s, d in self.horses)
 
 
-class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin):
+class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
     def __init__(self):
         self.checked = collections.Counter()
         self.violations = collections.defaultdict(list)
@@ -175,6 +180,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin):
         self.adv = rec.get("ruleset") == "advanced"
         self.adv_reset()
         self.opt_reset(rec)
+        self.to_reset(rec)
         race = rec["race"]
         self.ev, self.dice = race["events"], race["eventDice"]
         setup = rec["setup"]
@@ -198,6 +204,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin):
         self.finishers = []
         self.orders_max = {}
         for self.i, e in enumerate(self.ev):
+            self.take_forfeits()
             if self.i in self.declared:
                 self.start_phase(self.declared[self.i])
             (kind, body), = e.items()
@@ -221,16 +228,20 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin):
             self.ok("3.2", lanes[e["lane"]] == 1 and e["car"] == s["car"] and e["team"] == s["team"]
                     and self.t.sq[e["car"]]["isStart"] and self.t.sq[e["car"]].get("previous") is None
                     and self.t.sq[e["car"]]["next"] == e["team"], "%s placed %s/%s" % (e["faction"], e["team"], e["car"]))
+        preps = dict(zip(setup["preparations"][::2], setup["preparations"][1::2]))
+        by_f = {e["faction"]: e for e in ents}
+        sheets = rec.get("stable") or {}
+        self.ok("20.1", set(sheets) | set(preps) == set(by_f) and not set(sheets) & set(preps), "entries %s preps %s" % (sorted(sheets), sorted(preps)))
+        for f, sheet in sheets.items():
+            self.stable_entry(f, sheet, by_f[f]["chariot"])
         if setup.get("detailed"):
             self.detailed_setup(setup)
             return
-        preps = dict(zip(setup["preparations"][::2], setup["preparations"][1::2]))
         rolls = [rec["dice"][k][1] + 1 for k in rec["revealDice"]]
         order = ["yellow", "red", "blue", "green", "purple", "black", "brown", "white"]
-        by_f = {e["faction"]: e for e in ents}
         k = 0
         for f in order:
-            if f not in by_f:
+            if f not in by_f or f not in preps:
                 continue
             p, ch = preps[f], by_f[f]["chariot"]
             spent = p["driver"] + CAR_COST[p["car"]] + p["teamSpeed"] + p["endurance"]
@@ -243,6 +254,23 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin):
             self.ok("3.6.3", [h["speed"] for h in ch["team"]["horses"]] == want, "%s horses %s want %s" % (f, ch["team"]["horses"], want))
             self.ok("3.6.4", ch["team"]["endurance"] == ENDURANCE[p["endurance"]][end_die - 1], "%s endurance" % f)
             self.ok("3.6", ch["car"]["type"] == p["car"], "%s car" % f)
+
+    def stable_entry(self, f, sheet, ch):
+        """22.2: injuries carry over; the rest of what the last race spent does not. 22.4: no dead horse."""
+        sd, d, st, t = sheet["driver"], ch["driver"], sheet["team"], ch["team"]
+        self.ok("22.2", d["hits"] == sd["hits"] and d["hitsTaken"] == sd["hitsTaken"]
+                and [(h["speed"], h["damage"]) for h in t["horses"]] == [(h["speed"], h["damage"]) for h in st["horses"]]
+                and bool(d.get("armWound")) == bool(sd.get("armWound")) and d.get("blindLeft") == sd.get("blindLeft"),
+                "%s injuries %s/%s want %s/%s" % (f, d["hitsTaken"], t["horses"], sd["hitsTaken"], st["horses"]))
+        self.ok("22.4", all(h["damage"] < h["speed"] for h in t["horses"]), "%s races a dead horse" % f)
+        self.ok("22.2 fresh", t["endurance"] == t["startingEndurance"] == st["startingEndurance"] and t["fatigue"] == 0
+                and not t.get("weather") and d["hasWhip"] and not d.get("daze"), "%s starts with %s" % (f, t))
+        # Ruling: the hit thresholds already passed apply from the start; 8.4.4 and 13 losses ended with the last race.
+        taken, hits = sd["hitsTaken"], sd["hits"]
+        want = sd["modifier"] - (1 if 2 * taken >= hits else 0) - (1 if 3 * (hits - taken) <= hits else 0)
+        self.ok("22.2 modifier", d["modifier"] == want and d["currentModifier"] == want,
+                "%s modifier %s/%s want %d" % (f, d["modifier"], d["currentModifier"], want))
+        self.ok("22.3", ch["car"]["type"] == sheet["car"]["type"], "%s car" % f)
 
     def faces(self, n=None):
         d = self.dice[self.i]
@@ -575,6 +603,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin):
         pre = getattr(self, "orders_max_pre", {})
         self.orders_max = {f: c.max_turn_speed() + max(c.weather_loss - pre.get(f, c.weather_loss), 0) for f, c in self.c.items()}
         self.orders_max_pre = {}
+        self.orders_lo = {f: c.max_turn_speed() for f, c in self.c.items()}
 
     def start_phase(self, d):
         f = d["faction"]
@@ -585,6 +614,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin):
         w = d["speed"]
         self.ok("6.1.2", 0 <= w <= self.orders_max.get(f, w), "%s wrote %d, max %s" % (f, w, self.orders_max.get(f)))
         self.ok("4", 0 <= w <= self.orders_max.get(f, w))
+        self.phase_started(f, w, d["turn"], d.get("strainOrder"))
         base = min(w, c.max_turn_speed())
         loss = c.next["speedLoss"]
         if loss:
@@ -664,6 +694,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin):
         self.phase = None
 
     def handle(self, kind, b):
+        self.watch_forfeit(kind, b)
         f = b.get("_0") if isinstance(b.get("_0"), str) else None
         if kind == "wheelCheck" and self.phase and self.phase["prelude"] and self.phase["f"] == f:
             self.wheel_check(b)
@@ -683,6 +714,12 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin):
                 and self.ev[self.i + 1].get("wreckJump", {}).get("_0") == f:
             # 14.2: the jump's endurance die is rolled, and can exhaust the team, before the jump's own event.
             self.on_exhausted_effects(self.c[f])
+            return
+        if match is None and kind == "wheelCheck" and self.c[f].wheels["left" if b["left"] else "right"] > 0 \
+                and any(p["kind"] == "cornerStrain" and p["f"] == f for p in self.pending):
+            # Ruling 7.4.1: a wheel damaged by a wreck jumped on the strain check's own step is checked with it.
+            self.ok("7.4.1", True)
+            self.after_consequence(kind, b)
             return
         if match is None:
             self.ok(CONSEQUENCES[kind], False, "unexpected %s %s" % (kind, json.dumps(b)))
@@ -909,7 +946,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin):
             self.ok("15.2.3", att.status == "racing", "runaway %s attacked" % att.f)
             if dfn.status == "runaway" and a["target"] == "car":
                 # 16.5: the attacking team rams the dragged driver from his own square.
-                self.ok("16.5", dfn.dragged and a["kind"] == "ram" and att.team == dfn.car,
+                self.ok("16.5", dfn.dragged and a["kind"] == "ram" and self.t.cell(att.team) == self.t.cell(dfn.car),
                         "%s rammed %s's dragged driver from %s, driver at %s" % (att.f, dfn.f, att.team, dfn.car))
                 if p:
                     p["used"] += 1
@@ -994,15 +1031,16 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin):
                     and not self.occupied(tgt, dfn.f) and not self.occupied(ncar, dfn.f))
             if b["succeeded"]:
                 self.ok("9.3.1.3", a.get("fromWreck") or (free and not cutting), "%s evaded %s but cannot change lanes" % (dfn.f, away))
-                if away == "inside":
-                    self.ok("7.3.3", dfn.no_inside_through < self.turn, "%s evaded inside after a sideslip result" % dfn.f)
-
                 def ev(e, dfn=dfn, tgt=tgt, ncar=ncar, away=away):
                     if a.get("fromWreck") and e["team"] != tgt:
                         # 12.4: a wreck falls from above, so the defender may evade to either side.
                         away = "inside" if away == "outside" else "outside"
                         tgt = self.t.lane_change_target(dfn.team, away)
                         ncar = self.t.car_behind(tgt, dfn.car) if tgt is not None else None
+                        if dfn.status == "runaway" and not dfn.dragged:
+                            ncar = tgt
+                    if away == "inside":
+                        self.ok("7.3.3", dfn.no_inside_through < self.turn, "%s evaded inside after a sideslip result" % dfn.f)
                     self.ok("9.3.1", (e["team"], e["car"]) == (tgt, ncar), "%s evaded to %s/%s want %s/%s" % (dfn.f, e["team"], e["car"], tgt, ncar))
                     cost = 2 if away == "inside" else 1
                     in_phase = self.phase and self.phase["f"] == dfn.f
@@ -1243,7 +1281,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin):
         self.ok("10.4", b["standings"] == want, "standings %s want %s" % (b["standings"], want))
         ties = [x for x in fin if sum(1 for y in fin if y[1] == x[1]) > 1]
         self.ok("10.5", b["standings"] == want or not ties)
-        racing = [c for c in self.c.values() if c.status == "racing"]
+        racing = [c for c in self.c.values() if c.status == "racing" and not c.spent()]
         self.ok("10.2", self.final_turn == self.turn or not racing, "race ended in turn %d, final %s" % (self.turn, self.final_turn))
 
     def on_other(self, kind, b):

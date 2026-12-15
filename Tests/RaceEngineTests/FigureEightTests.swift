@@ -107,6 +107,20 @@ private func crossing(_ step: (Square) -> SquareID, of blueSquare: (RaceChariot)
         #expect(race.chariot(.blue).stats.car.leftWheelDamage == 0)
     }
 
+    @Test func bothCarsHurtInARearRamTakeTheDefendersDamageFirst() throws {
+        var race = try crossing({ $0.previous! }, of: \.car)
+        let red = race.index(of: .red)
+        race.chariots[red].stats.car.leftWheelDamage = 7
+        race.chariots[red].stats.car.rightWheelDamage = 7
+        try race.attack(.blue, kind: .ram, target: .car, approach: .rear)
+        // 3 + 3 + 2 = 8: both cars; the driver hit (1 + 1) comes before red's wheel goes.
+        var dice = ScriptedDice([3, 3, 2, 1, 1, 6, 6] + Array(repeating: 3, count: 20))
+        try race.defend(.hold, rearDamage: .driver, dice: &dice)
+        let hit = race.events.firstIndex { if case .driverHit(.blue, _, _) = $0 { true } else { false } }
+        let flip = race.events.firstIndex { if case .flipped(.red, _) = $0 { true } else { false } }
+        #expect(hit != nil && flip != nil && hit! < flip!)
+    }
+
     @Test func frontLashThatLandsCanRearTheHorsesOver() throws {
         var race = try crossing({ $0.next }, of: \.team)
         race.chariots[race.index(of: .blue)].lastSpeed = 12

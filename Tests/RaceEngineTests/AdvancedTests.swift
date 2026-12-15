@@ -190,6 +190,21 @@ private func movingPast(_ wrecks: [SquareID], speed: Int, ruleset: Ruleset = .ad
         #expect(race.wrecks.last == Wreck(faction: .red, square: oval.square(sq(4, 11)).next))
     }
 
+    @Test func theLastMoversWreckLandsBeforeTheTurnEnds() throws {
+        var blue = chariot(.blue, lane: 6, at: 2)
+        blue.stats.driver.currentModifier = blue.stats.driver.modifier - 1
+        var race = try movingPast([sq(4, 12)], speed: 6, others: [blue])
+        var dice = ScriptedDice([1, 6, 6, 6])
+        try race.commit([.forward, .forward, .forward, .forward], dice: &dice)
+        #expect(race.stage == .orders && race.turn == 2)
+        #expect(race.chariot(.blue).stats.driver.currentModifier == blue.stats.driver.modifier - 1)
+        var settle = ScriptedDice([1, 1, 2, 2])
+        race.landFallingWrecks(dice: &settle)
+        #expect(race.fallingWrecks.isEmpty)
+        #expect(race.chariot(.blue).stats.driver.currentModifier == blue.stats.driver.modifier)
+        #expect(race.turn == 3)
+    }
+
     @Test func theStandardGameLeavesNoWrecks() throws {
         var race = try movingPast([], speed: 2, ruleset: .standard)
         race.flip(0, .wall)
@@ -632,6 +647,35 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         #expect(!r.events.contains { if case .weather = $0 { true } else { false } })
     }
 
+    @Test func aTeamThatHasLeftStartsNoNewLap() throws {
+        var red = chariot(.red, lane: 4, at: 10)
+        red.cornersEntered = 4
+        var blue = chariot(.blue, lane: 6, at: 10)
+        blue.cornersEntered = 6
+        blue.status = .flipped
+        var r = Race(track: oval, chariots: [red, blue], turn: 9)
+        r.ruleset = .advanced
+        r.optionals = [.weather]
+        r.weather = Weather(raining: false, mud: false, unsettled: true, lapChecked: 3)
+        try r.submitTurnSpeed(5, for: .red, by: "p")
+        var dice = ScriptedDice([1, 1])
+        r.startTurnIfReady(dice: &dice)
+        #expect(!r.events.contains { if case .weather = $0 { true } else { false } })
+    }
+
+    @Test func theRaceEndsWhenOnlySpentTeamsAreLeft() throws {
+        var red = chariot(.red, lane: 4, at: 10)
+        red.exhausted = true
+        red.stats.team.fatigue = 40
+        var r = Race(track: oval, chariots: [red], turn: 9)
+        r.ruleset = .advanced
+        try r.submitTurnSpeed(0, for: .red, by: "p")
+        var dice = ScriptedDice([1, 1, 1, 1])
+        r.startTurnIfReady(dice: &dice)
+        try r.play(bots: [.red: BotKind.steady.driver], dice: &dice, limit: 10)
+        #expect(r.stage == .over)
+    }
+
     @Test func wetLaneChangesMaySkid() throws {
         var r = try movingPast([], speed: 4)
         r.optionals = [.weather]
@@ -641,6 +685,27 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         #expect(r.events.contains(.skid(.red, roll: 5, skidded: true)))
         #expect(outcome.interrupted)
         #expect(oval.square(r.chariot(.red).team).lane == 6)
+    }
+
+    @Test func anInwardSkidTakesTheOnlyStrainCheck() throws {
+        let last = oval.squares(lane: 4, segment: "home").count - 1
+        var r = try movingPast([], speed: 18, others: [])
+        r.chariots[0].team = oval.squares(lane: 4, segment: "home")[last].id
+        r.chariots[0].car = oval.square(r.chariots[0].team).previous!
+        r.optionals = [.weather]
+        r.weather = Weather(raining: true)
+        let endurance = r.chariot(.red).stats.team.endurance
+        var dice = ScriptedDice([5] + Array(repeating: 3, count: 30))
+        try r.commit([.laneChange(.inside)], dice: &dice)
+        r.resolveStrainCheck(dice: &dice)
+        var checks: [(square: SquareID, lost: Int)] = []
+        for e in r.events {
+            if case .cornerStrain(_, let square, _, let lost, _, _, _) = e { checks.append((square, lost)) }
+        }
+        #expect(checks.count == 1)
+        // At the skid's square, two lanes in, with the lane change's endurance given back.
+        #expect(checks.first.map { oval.square($0.square).lane } == 2)
+        #expect(r.chariot(.red).stats.team.endurance == endurance - (checks.first?.lost ?? 0))
     }
 
     @Test func rainRoughensTheCornerStrainRoll() {
@@ -750,6 +815,16 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         while r.stage != .awaitingStart(.red) { try r.beginMove(strain: false, dice: &none) }
         try r.beginMove(strain: false, dice: &none)
         return r
+    }
+
+    @Test func aMissedMoveThrowsNothing() throws {
+        let r = try race(arms: Arms(spear: true))
+        #expect(r.weaponOptions().contains { $0.weapon == .spear })
+        guard case .steps(let steps) = BotKind.onTimeout(nil, byTheBook: true).move(r, for: .red) else {
+            Issue.record("a missed move attacked")
+            return
+        }
+        #expect(steps.first == .forward)
     }
 
     @Test func everyoneMayThrowTheSmallKnife() throws {

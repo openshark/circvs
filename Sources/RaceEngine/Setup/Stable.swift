@@ -2,14 +2,24 @@
 extension Chariot {
     /// What the next race starts from: driver and horse injuries carry over (22.2);
     /// spent endurance, fatigue, weather, dazes and a lost whip do not.
+    /// The stable keeps the driver's own modifier; the 13 hit thresholds already passed apply from the start.
     public var carriedOver: Chariot {
         var c = self
+        c.driver.modifier -= Driver.woundPenalty(hits: c.driver.hits, taken: c.driver.hitsTaken)
+        c.driver.currentModifier = c.driver.modifier
         c.team.endurance = c.team.startingEndurance
         c.team.fatigue = 0
         c.team.weather = nil
         c.driver.daze = nil
         c.driver.hasWhip = true
         return c
+    }
+}
+
+extension Driver {
+    /// 13: one off at half the original hits lost, one more at a third or fewer left.
+    public static func woundPenalty(hits: Int, taken: Int) -> Int {
+        (2 * taken >= hits ? 1 : 0) + (3 * (hits - taken) <= hits ? 1 : 0)
     }
 }
 

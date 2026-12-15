@@ -68,7 +68,7 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
                                        dust: true, knife: true))
         case .holding: StyleBot(build: .walkAway, lane: nil, speed: .hold)
         case .coasting: StyleBot(build: .walkAway, lane: nil, speed: .coast)
-        case .book: StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .hold, contest: false)
+        case .book: StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .hold, contest: false, throwsWeapons: false)
         }
     }
 }
@@ -127,6 +127,7 @@ public struct StyleBot: BotDriver {
     var cutsInside = false
     /// False holds against every attack (no contest).
     var contest = true
+    var throwsWeapons = true
     /// The 27.1 build when the race uses detailed specifications. Measured: faster, flimsier builds wrecked more whipping bots.
     var spec = Spec(horses: [6, 5, 4, 5], driver: 1, hits: 6, whip: .regular, leftWheel: 8, rightWheel: 8, endurance: 25)
 
@@ -195,7 +196,7 @@ public struct StyleBot: BotDriver {
     }
 
     public func move(_ race: Race, for faction: Faction) -> BotMove {
-        if let weapon = pickWeapon(race) { return weapon }
+        if throwsWeapons, let weapon = pickWeapon(race) { return weapon }
         if let attack = pickAttack(race, faction) { return attack }
         let c = race.chariot(faction)
         let here = race.track.square(c.team).lane

@@ -320,7 +320,7 @@ class AdvancedMixin:
             prev = p["path"][-1] if p and p.get("path") else None
             # 6.4.1: a lane change passes through the square ahead before going sideways.
             passed = {c.team} | ({self.t.sq[prev]["next"]} if prev is not None else set())
-            self.ok("17.4", sq in passed, "%s ran down a driver at %s but entered %s" % (c.f, sq, c.team))
+            self.ok("17.4", self.t.cell(sq) in {self.t.cell(x) for x in passed}, "%s ran down a driver at %s but entered %s" % (c.f, sq, c.team))
             c.ran_into = None
 
     def run_down_loss(self, c, e):

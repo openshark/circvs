@@ -299,8 +299,12 @@ enum Stables {
             .prefix(count).map { Room.StablePick(id: $0.id!, chariot: $0.racing, driverExperience: $0.driverExperience, teamExperience: $0.teamExperience) }
     }
 
-    static func afterRace(_ chariot: Chariot, fate: ChariotOutcome.Fate) -> (chariot: Chariot, driverKilled: Bool, carLost: Bool) {
+    /// `stable`: the chariot as the stable entered it.
+    static func afterRace(_ chariot: Chariot, from stable: Chariot, fate: ChariotOutcome.Fate) -> (chariot: Chariot, driverKilled: Bool, carLost: Bool) {
         var chariot = chariot
+        // 8.4.4, 13: modifier losses last the race only.
+        chariot.driver.modifier = stable.driver.modifier
+        chariot.driver.currentModifier = stable.driver.modifier
         // 24.4.3: drugged horses recover, even a collapsed one; a bribe lasts the race.
         for h in chariot.team.horses.indices {
             chariot.team.horses[h].damage -= chariot.team.horses[h].drugged ?? 0
@@ -322,7 +326,7 @@ enum Stables {
         var stables: Set<UUID> = []
         for placing in results {
             guard let id = StableEntry.id(fromEntrant: placing.entrant), let row = try await StableEntry.find(id, on: db) else { continue }
-            let after = afterRace(placing.state.chariot, fate: placing.fate)
+            let after = afterRace(placing.state.chariot, from: row.chariot, fate: placing.fate)
             var chariot = after.chariot
             chariot.faction = row.chariot.faction
             row.races += 1
@@ -525,7 +529,7 @@ struct CarryOver: Content, Equatable {
 
     init(_ outcome: ChariotOutcome, entry: UUID, start pick: Room.StablePick) {
         let start = pick.chariot.carriedOver
-        let after = Stables.afterRace(outcome.state.chariot, fate: outcome.fate)
+        let after = Stables.afterRace(outcome.state.chariot, from: pick.chariot, fate: outcome.fate)
         let home = after.chariot.recovered
         let injury = { (c: Chariot) in (after.driverKilled ? 0 : c.driver.hitsTaken) + c.team.horses.filter { !$0.isDead }.reduce(0) { $0 + $1.damage } }
         faction = outcome.faction
