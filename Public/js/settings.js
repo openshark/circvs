@@ -3,7 +3,7 @@ const KEY = "circvs.settings";
 const DEFAULTS = {
   expandCharts: true, showPaths: true, showClashes: true, allowUndo: true, showMarkers: false, turnAlerts: false,
   winnerScene: true, buildReveal: true,
-  diceStyle: "bone", arena: "sand", counterStyle: "figures", diceMotion: "cube", motion: "auto", onTimeout: "book", playback: "highlights", moveDelay: "2",
+  diceStyle: "bone", arenaLook: "real", counterStyle: "figures", diceMotion: "cube", motion: "auto", onTimeout: "book", playback: "highlights", moveDelay: "2",
 };
 
 let saved = {};
@@ -26,9 +26,10 @@ const APPLY = {
     document.body.classList.remove("dice-bone", "dice-enamel", "dice-bronze");
     document.body.classList.add(`dice-${style}`);
   },
-  arena: (theme) => {
-    document.body.classList.remove("arena-sand", "arena-evening");
+  arenaLook: (theme) => {
+    document.body.classList.remove("arena-sand", "arena-evening", "arena-real");
     document.body.classList.add(`arena-${theme}`);
+    document.dispatchEvent(new Event("arenatheme"));
   },
   counterStyle: () => document.dispatchEvent(new Event("counterstyle")),
   motion: applyMotion,

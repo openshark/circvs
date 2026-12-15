@@ -41,21 +41,44 @@ main { padding: 0 0.75rem 0.75rem; }
 /* Arena themes: colours only, so every theme shares one board and one set of overlays. */
 body, body.arena-sand {
   --arena-lane-a: #dcc79c; --arena-lane-b: #d2bb8c; --arena-line: #b89d68; --arena-start: #c4ab7a;
-  --arena-spina: #efe8da; --arena-spina-edge: #b9ad94; --arena-finish: #fff; --arena-tier: #8f7f63; --arena-tier-edge: #786a52;
+  --arena-spina: #efe8da; --arena-spina-edge: #b9ad94; --arena-finish: #fff; --arena-tier: #9c8b6e; --arena-tier-edge: #85755a;
+  --arena-wall: #d9ccb0; --arena-wall-edge: #6b5c44; --arena-ground: #b79f70; --arena-bed: #e2d7c0; --arena-stone: #f8f3e8; --arena-shade: #cfc2a6; --arena-rake: #a98d57;
   --arena-speed: #6e5838; --arena-path: #5b5440; --arena-option: #2f6f4f; --arena-option-hover: #3f9a6a;
 }
 body.arena-evening {
   --arena-lane-a: #3e3b35; --arena-lane-b: #383530; --arena-line: #57503f; --arena-start: #4c483f;
-  --arena-spina: #d8d2c4; --arena-spina-edge: #8f8778; --arena-finish: #e8e4da; --arena-tier: #2b2d33; --arena-tier-edge: #32343b;
+  --arena-spina: #d8d2c4; --arena-spina-edge: #8f8778; --arena-finish: #e8e4da; --arena-tier: #2b2d33; --arena-tier-edge: #22242a;
+  --arena-wall: #5c5748; --arena-wall-edge: #17181c; --arena-ground: #2f2c27; --arena-bed: #c6bfaf; --arena-stone: #ece7db; --arena-shade: #a9a191; --arena-rake: #6a624e;
   --arena-speed: #f2c14e; --arena-path: #6e6448; --arena-option: #2f7a55; --arena-option-hover: #44a874;
 }
+/* Lanes are tints over the painted sand. */
+body.arena-real {
+  --arena-lane-a: rgb(255 244 218 / 0.14); --arena-lane-b: rgb(110 72 30 / 0.13); --arena-line: rgb(104 72 36 / 0.6); --arena-start: rgb(92 58 22 / 0.12);
+  --arena-tier: #9d8d72; --arena-wall-edge: #4a3720; --arena-speed: #4a3014;
+}
+#board .painting { display: none; pointer-events: none; }
+body.arena-real #board .painting { display: inline; }
+body.arena-real #board:not(.start-phase) .start-boxes .painting { display: none; }
+body.arena-real #board :is(.stands, .spinas, .rake) { display: none; }
+body.arena-real #board .speed { stroke: rgb(255 240 208 / 0.75); stroke-width: 0.09; paint-order: stroke; }
+body.arena-real #board :is(.chariot, .egg, .dolphin) { filter: drop-shadow(0.07px 0.05px 0.03px rgb(40 24 8 / 0.55)); }
+body.arena-real #board .chariot.active { filter: drop-shadow(0 0 0.15px var(--label)) drop-shadow(0 0 0.35px var(--label)); }
 /* Black cars vanish on dark lanes without a light edge. */
 body.arena-evening #board .chariot .body, body.arena-evening #board .chariot .yoke, body.arena-evening #board .chariot .chit, body.arena-evening #board .badge { stroke: #9a958a; }
-#board .stands { fill: url(#seating); }
-#board .tier { fill: var(--arena-tier); }
-#board .tier-edge { fill: var(--arena-tier-edge); }
-#board .spina { stroke: var(--arena-spina-edge); stroke-width: 0.06; }
-#board .monument { fill: var(--arena-spina); stroke: var(--arena-spina-edge); stroke-width: 0.05; }
+#board { background: var(--arena-tier); }
+#board .stands { pointer-events: none; }
+#board .stands path { fill: none; stroke-linejoin: round; }
+#board .stands .tier { stroke: var(--arena-tier); }
+#board .stands .tier-edge { stroke: var(--arena-tier-edge); }
+#board .stands .wall { stroke: var(--arena-wall); }
+#board .stands .wall-edge { stroke: var(--arena-wall-edge); }
+#board .stands .ground { fill: var(--arena-ground); }
+#board .spina { stroke: none; }
+#board .spina-edge { fill: none; stroke: var(--arena-spina-edge); stroke-width: 0.16; stroke-linejoin: round; }
+#board .spina-bed { fill: var(--arena-bed); stroke: var(--arena-spina-edge); stroke-width: 0.04; }
+#board .monument { fill: var(--arena-stone); stroke: var(--arena-spina-edge); stroke-width: 0.05; stroke-linejoin: round; }
+#board .monument-shade { fill: var(--arena-shade); }
+#board .rake { fill: none; stroke: var(--arena-rake); stroke-width: 0.025; opacity: 0.22; pointer-events: none; }
 #board .monument-base { fill: var(--arena-spina-edge); }
 #board .speed { fill: var(--arena-speed); }
 #board .lane-label { fill: #fff; stroke: #3d2614; stroke-width: 0.08; paint-order: stroke; }
@@ -84,11 +107,14 @@ body.arena-evening #board .chariot .body, body.arena-evening #board .chariot .yo
   dominant-baseline: central;
 }
 
-.finish { stroke: var(--finish); stroke-width: 0.12; stroke-dasharray: 0.2 0.2; }
+#board .finish { --mark: var(--finish); }
+#board .start-line { --mark: var(--label); }
+#board :is(.finish, .start-line) { pointer-events: none; }
+#board :is(.finish, .start-line) .line { stroke: var(--mark); stroke-width: 0.14; }
+#board :is(.finish, .start-line) .line-edge { stroke: var(--arena-wall-edge); stroke-width: 0.22; }
+#board :is(.finish, .start-line) .post { fill: var(--mark); stroke: var(--arena-wall-edge); stroke-width: 0.06; }
 
-.start-line { stroke: var(--label); stroke-width: 0.08; }
-
-.start-boxes .square.start { fill: none; stroke: var(--muted); stroke-width: 0.03; stroke-dasharray: 0.1 0.1; opacity: 0.35; }
+.start-boxes .square.start { fill: none; stroke: none; }
 .start-labels { display: none; }
 .start-boxes { pointer-events: none; }
 
