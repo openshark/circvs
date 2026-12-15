@@ -141,14 +141,20 @@ Decision (2026-12-09, ttt): guest-first accounts that can be claimed later. Gett
 
 - First visit creates an anonymous `Player` with a random ID in a long-lived cookie. Pick a display name, join from a link, no signup.
 - The guest is a real Postgres row (Fly Postgres, as in guts2). Race results are recorded against the player ID from day one.
-- Later a guest attaches Sign in with Apple, a passkey or email to the same `Player`, losing nothing; signing in on another device merges into it.
-- Identity is separate from the player: a `Player` has many `Identities` (guest token, Apple, email). Campaign, faction and stats data belong to `Player` only, so adding a login method never touches game data.
+- A guest attaches Google, Apple or a passkey (email later) to the same `Player`, losing nothing; signing in on another device merges into it.
+- Identity is separate from the player: a `Player` has many `Identities` (guest token, Google, Apple). Campaign, faction and stats data belong to `Player` only, so adding a login method never touches game data.
 - Accepted risk: a guest who clears cookies loses their history until they claim an account.
-- Passkeys (issues 39 and 40): the home page adds a passkey to the current player, or signs in with one. Credentials live in `passkeys`; the relying party is the page's own host, so a passkey made on localhost doesn't work on circvs.fly.dev. Signing in on a device whose guest has no passkey moves that guest's finished races to the account and removes the guest; a guest in a live race must finish or leave it first, because live race state names players by ID. Sign-out needs a passkey.
+- Passkeys (issues 39 and 40): the player menu adds a passkey to the current player, or signs in with one. Credentials live in `passkeys`; the relying party is the page's own host, so a passkey made on localhost doesn't work on circvs.fly.dev. Signing in on a device whose guest has no login moves that guest's finished races to the account and removes the guest; a guest in a live race must finish or leave it first, because live race state names players by ID. Sign-out needs a login.
 - Profile (issue 41): finished races write one `race_results` row per chariot; the home page shows races, wins, average best finish and most-raced faction.
 - Results (championship prerequisite): each `race_results` row names its entrant (the player's ID, or `bot:<preset>` so a preset adds up across races; bots have no player ID), how the chariot's race ended (finished, retired, driver killed, flipped, wrecked, running), half laps begun, and the chariot as it ended plus attacks made and received (`state`, JSON). `races.entrants` parallels `races.players`; `races.winner_entrant` names the winner. Profile stats count only the player's own rows.
 - Google (ttt, 2026-12-10: before Apple): Google Identity Services button; the server verifies the ID token for `GOOGLE_CLIENT_ID` and stores an `Identity` of kind `google`. A known Google account signs in to its player, a new one attaches to the current player. Hidden when `GOOGLE_CLIENT_ID` is unset.
-- Sign in with Apple and email: later; Apple waits on an Apple Developer account, email on a sending service.
+- Apple (issue 39): same rules as Google, and hidden unless all four `APPLE_` settings are there (Deploy, below).
+  - The button goes to `/api/apple/start`, which sends the browser to Apple. Apple posts back to `/api/apple/callback`, then `/api/apple/finish` does the sign-in and returns to the page the player was on.
+  - The callback is a cross-site POST, so the `SameSite=Lax` guest cookie isn't on it. It only parks Apple's code under the one-use `state`; `finish` is a same-site GET with the cookie and must come from the guest who started.
+  - The server signs an ES256 client secret, trades the code for an ID token, and checks its signature, issuer, audience, expiry and nonce. The `Identity` of kind `apple` is keyed by Apple's `sub`.
+  - `identities.email` (often a private relay address) and `identities.name` are kept for Apple logins. Apple sends the name only with the first approval. Neither is shown to anyone.
+  - Sign-ins under way live in memory for 15 minutes, so a deploy in the middle means trying again.
+- Email sign-in: later; it waits on a sending service.
 
 ## Deploy (Fly.io)
 
@@ -162,6 +168,30 @@ Modeled on guts2's working setup (`openshark/guts2`: `fly.toml`, `Dockerfile`, `
 - **Account**: flyctl is installed on this Mac but not logged in. The Fly account needs a card on file, or trial mode stops machines after 5 minutes (guts2 hit this).
 - App `circvs` in region `sjc`. First deploy happens at milestone 7 (online play).
 - **Database**: Fly Postgres (ttt, 2026-12-09), attached as the `DATABASE_URL` secret. Without it the app uses SQLite at `SQLITE_PATH`, or `circvs.sqlite` in the working directory locally. Tests use in-memory SQLite.
+
+### Sign in with Apple settings
+
+In the Apple Developer account (paid membership needed): an App ID with Sign in with Apple on, a Services ID grouped under it, and a Sign in with Apple key. On the Services ID's web settings:
+
+- Domain: `circvs.fly.dev`
+- Return URL: `https://circvs.fly.dev/api/apple/callback`
+
+Apple accepts neither `http` nor `localhost`, so the real flow can't run on a local server.
+
+| Fly secret | What it is |
+|---|---|
+| `APPLE_TEAM_ID` | The account's 10-character team ID |
+| `APPLE_SERVICES_ID` | The Services ID's identifier, which is the OAuth client ID |
+| `APPLE_KEY_ID` | The key's 10-character ID |
+| `APPLE_PRIVATE_KEY` | Everything in the downloaded `.p8` file |
+
+Setting secrets restarts the app:
+
+```bash
+fly secrets set -a circvs APPLE_TEAM_ID=… APPLE_SERVICES_ID=… APPLE_KEY_ID=… APPLE_PRIVATE_KEY="$(cat AuthKey_….p8)"
+```
+
+With any of them missing, or a key that can't be read (logged at startup), the button stays hidden and the rest of the site runs as usual.
 
 ## Saved races across deploys
 
