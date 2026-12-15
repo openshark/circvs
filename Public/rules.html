@@ -32,8 +32,8 @@
     </nav>
     <article>
       <h2 id="overview">Overview</h2>
-      <p>Up to eight chariots race three laps round the spina. Each turn every player secretly writes how fast their chariot will go, then the chariots move one at a time in a random order. Speed wins races. Speed in the corners also tires the horses and can flip the chariot. Drivers may ram and lash each other on the way round.</p>
-      <p>Rule numbers in brackets, such as (6.4), match the numbers circvs shows in the results, charts and Race info, so you can trace any roll back to the rule that made it.</p>
+      <p>Up to eight chariots race three laps round the spina. Each turn every player secretly locks in how fast their chariot will go, then the chariots move one at a time in a random order. Speed wins races. Speed in the corners also tires the horses and can flip the chariot. Drivers may ram and lash each other on the way round.</p>
+      <p>Rule numbers in brackets, such as (6.4), match the numbers circvs shows in the results, <a href="/lobby#charts" target="_blank" rel="noopener">charts</a> and Race info, so you can trace any roll back to the rule that made it.</p>
 
       <h2 id="setup">Building a chariot (3)</h2>
       <ul>
@@ -41,24 +41,25 @@
         <li>Each chariot gets 4 points to spend across four categories, 0 to 2 points each: driver skill, car weight, team speed and endurance.</li>
         <li><b>Driver</b> points add to the driver modifier, which raises the top Turn Speed and helps most driving rolls. They also buy more hit boxes.</li>
         <li><b>Car</b>: light cars are cheap and fragile; heavy cars hit harder. The car type changes the damage dice when you ram someone.</li>
-        <li><b>Team speed</b> and <b>endurance</b> are rolled from tables once everyone is ready, so points buy better odds, not exact numbers.</li>
+        <li><b>Team speed</b> and <b>endurance</b> are rolled from <a href="/lobby#charts" target="_blank" rel="noopener">tables</a> once everyone is ready, so points buy better odds, not exact numbers.</li>
         <li>Choices stay secret until every chariot is ready.</li>
       </ul>
+      <p class="more"><a href="/rules/setup">Try the chariot setup screen ›</a> The real screen with sample chariots, charts included. Nothing is sent.</p>
 
       <h2 id="turn">A turn (4–5)</h2>
       <ol>
-        <li>Everyone writes a Turn Speed: from 0 up to team speed plus driver modifier.</li>
+        <li>Everyone locks in a Turn Speed, in secret: from 0 up to <a href="#setup">team speed plus driver modifier</a>.</li>
         <li>The move order is set at random each turn. When its turn comes, a chariot makes its whole move.</li>
-        <li><b>First turn only: the standing start.</b> Each chariot rolls one die as it moves and loses that much from its Turn Speed, as the teams get going from a standstill.</li>
-        <li><b>Voluntary straining.</b> A driver may choose to whip the team at the start of the move. A die is added to the speed, and the same comes off endurance. It's allowed on most moves, the first-turn standing start included, but not once the team is out of endurance, the driver has lost the whip, or the driver modifier has dropped below zero.</li>
+        <li><b>First turn only: the standing start.</b> Each chariot rolls one die as it moves and loses that much from its Turn Speed, as the teams get going from a standstill. The optional <a href="#optional">first-turn acceleration</a> rule makes it harsher.</li>
+        <li><b>Voluntary straining.</b> A driver may choose to whip the team at the start of the move. A die is added to the speed, and the same comes off <a href="#corners">endurance</a>. It's allowed on most moves, the first-turn standing start included, but not once the team is out of endurance, the driver has lost the whip, or the driver modifier has dropped below zero.</li>
       </ol>
 
       <h2 id="moving">Moving (6)</h2>
       <ul>
-        <li>The speed is spent in movement factors (MF). A step forward costs 1, a lane change outward 1, a lane change inward 2.</li>
+        <li>The speed is spent in movement factors (MF). A step forward costs 1, a lane change outward 1, a lane change inward 2 (<a href="#corner-lanes">in corners</a>, <a href="/rules/moving">examples</a>).</li>
         <li>The car always follows directly behind its team.</li>
         <li>Every MF must be used. A chariot boxed in can brake, at a cost in endurance, or sideslip three MF sideways.</li>
-        <li>Hitting the spina or the outer wall flips the chariot.</li>
+        <li>Hitting the spina or the outer wall flips the chariot (in the <a href="#advanced">Advanced Game</a> it leaves a wreck).</li>
       </ul>
 
       <h2 id="controls">Controls and undo</h2>
@@ -91,6 +92,7 @@
       </table>
       <p>The route filled in by a click ahead uses only forward steps and lane changes. Check the steps listed in the Move panel before you send it: the cheapest route may take a corner in a lane with a lower safe speed than you meant. The arrow keys put each lane change exactly where you want it.</p>
       <p class="more"><a href="/rules/moving">Worked examples: moving with the mouse and the arrow keys ›</a></p>
+      <p>To try the controls on a real board, start a <a href="/demo">hot-seat demo race</a>: every chariot is yours to move.</p>
       <h3 id="undo">Undo</h3>
       <ul>
         <li><b>Plotted steps can always be taken back.</b> Until you press Move so far, End move or <kbd>Enter</kbd>, the steps are only a plan. Corner risks shown while plotting are forecasts, and no dice are rolled.</li>
@@ -108,7 +110,7 @@
       <p>A host can make a race <b>By the book</b>. It follows the reaction-time rules (11) exactly, in every game:</p>
       <ul>
         <li>The host sets the countdown. The book says 5 seconds, which can be harsh over the internet, so hosts can pick a longer one.</li>
-        <li>One countdown to write your Turn Speed. Miss it and you repeat your last one, or the fastest you can now manage (11.7).</li>
+        <li>One countdown to lock in your Turn Speed. Miss it and you repeat your last one, or the fastest you can now manage (11.7).</li>
         <li>One countdown to start your move, including any strain, and one for each step or attack after that (11.3, 11.6). Miss it and your team runs straight ahead at its Turn Speed with no attacks.</li>
         <li>No time limit on defences or chart checks (11.5).</li>
         <li>Each step is sent as you take it and is final (11.2). There is no undo, no Move so far and no route or strain forecast, because squares may not be counted out ahead (11.4).</li>
@@ -117,8 +119,8 @@
 
       <h2 id="corners">Corners and endurance (7–8)</h2>
       <ul>
-        <li>Every corner lane has a safe speed, printed on the board. Inside lanes are slower.</li>
-        <li>Entering a corner over its safe speed strains the team. The difference comes off endurance, and three dice on the Corner Strain chart decide what happens: nothing, a slide, a jostled driver, an injured horse or a flip.</li>
+        <li>Every corner lane has a safe speed, printed on the board and in the <a href="/lobby#charts" target="_blank" rel="noopener">charts</a>. Inside lanes are slower.</li>
+        <li>Entering a corner over its safe speed strains the team. The difference comes off endurance, and three dice on the <a href="/lobby#charts" target="_blank" rel="noopener">Corner Strain chart</a> decide what happens: nothing, a slide, a jostled driver, an injured horse or a flip.</li>
         <li>Damaged wheels are checked in corners and before very fast moves. A wheel that fails flips the chariot.</li>
         <li>A team out of endurance tires: the driver modifier drops, team speed falls each turn, and the team can no longer be whipped. A corner taken too fast with no endurance left flips the chariot.</li>
       </ul>
@@ -129,7 +131,6 @@
       <ul>
         <li><b>Inside</b> (2 MF): the chariot drops into the inner-lane square that holds F's back edge. It lands a little behind where it was heading.</li>
         <li><b>Outside</b> (1 MF): the chariot moves out to the furthest-forward outer-lane square that overlaps F. It lands a little ahead.</li>
-        <li><b>Straight across</b>: where squares of both lanes meet on the same line, at the ends of the corner and at two lines inside it, the chariot moves straight sideways.</li>
       </ul>
       <figure class="corner-figure">
         <svg viewBox="0 0 470 240" role="img" aria-labelledby="corner-fig-title">
@@ -176,6 +177,53 @@
         </svg>
         <figcaption>Travel runs right to left, turning left round the spina as on the track. The numbers on the left are each lane's safe speed.</figcaption>
       </figure>
+      <p><b>Straight across</b>: every 60° of the bend, at the ends of the corner and at two lines inside it, the squares of all lanes meet on one line. A lane change whose F starts or ends on that line moves straight sideways and lands level with F, still for 2 MF inside or 1 MF outside.</p>
+      <figure class="corner-figure">
+        <svg viewBox="0 -18 470 258" role="img" aria-labelledby="corner-fig60-title">
+          <title id="corner-fig60-title">A corner at a 60 degree line, turning left: a chariot in Lane 3 steps forward to F across the line, then moves straight sideways, inside to Lane 2 or outside to Lane 4, level with F</title>
+          <defs><marker id="cw-head-60" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="context-stroke"/></marker></defs>
+<path d="M295.0,200.1L316.0,163.7A192 192 0 0 0 220.0,138.0L220.0,180.0A150 150 0 0 1 295.0,200.1Z" class="sq b"/>
+<path d="M220.0,180.0L220.0,138.0A192 192 0 0 0 124.0,163.7L145.0,200.1A150 150 0 0 1 220.0,180.0Z" class="sq a"/>
+<path d="M285.7,149.6L300.0,110.1A234 234 0 0 0 220.0,96.0L220.0,138.0A192 192 0 0 1 285.7,149.6Z" class="sq b"/>
+<path d="M220.0,138.0L220.0,96.0A234 234 0 0 0 140.0,110.1L154.3,149.6A192 192 0 0 1 220.0,138.0Z" class="sq a"/>
+<path d="M337.0,127.4L358.0,91.0A276 276 0 0 0 291.4,63.4L280.6,104.0A234 234 0 0 1 337.0,127.4Z" class="sq a"/>
+<path d="M280.6,104.0L291.4,63.4A276 276 0 0 0 220.0,54.0L220.0,96.0A234 234 0 0 1 280.6,104.0Z" class="sq b"/>
+<path d="M220.0,96.0L220.0,54.0A276 276 0 0 0 148.6,63.4L159.4,104.0A234 234 0 0 1 220.0,96.0Z" class="sq a"/>
+<path d="M159.4,104.0L148.6,63.4A276 276 0 0 0 82.0,91.0L103.0,127.4A234 234 0 0 1 159.4,104.0Z" class="sq b"/>
+<path d="M382.2,106.7L406.9,72.7A318 318 0 0 0 349.3,39.5L332.3,77.9A276 276 0 0 1 382.2,106.7Z" class="sq b"/>
+<path d="M332.3,77.9L349.3,39.5A318 318 0 0 0 286.1,18.9L277.4,60.0A276 276 0 0 1 332.3,77.9Z" class="sq a"/>
+<path d="M277.4,60.0L286.1,18.9A318 318 0 0 0 220.0,12.0L220.0,54.0A276 276 0 0 1 277.4,60.0Z" class="sq b"/>
+<path d="M220.0,54.0L220.0,12.0A318 318 0 0 0 153.9,18.9L162.6,60.0A276 276 0 0 1 220.0,54.0Z" class="sq a"/>
+<path d="M162.6,60.0L153.9,18.9A318 318 0 0 0 90.7,39.5L107.7,77.9A276 276 0 0 1 162.6,60.0Z" class="sq b"/>
+<path d="M107.7,77.9L90.7,39.5A318 318 0 0 0 33.1,72.7L57.8,106.7A276 276 0 0 1 107.7,77.9Z" class="sq a"/>
+<path d="M288.0,212.2A136 136 0 0 0 152.0,212.2L145.0,200.1A150 150 0 0 1 295.0,200.1Z" class="spina"/>
+<path d="M337.0,127.4L358.0,91.0A276 276 0 0 0 291.4,63.4L280.6,104.0A234 234 0 0 1 337.0,127.4Z" class="car"/>
+<text x="317.6" y="98.4" class="tag">car</text>
+<path d="M280.6,104.0L291.4,63.4A276 276 0 0 0 220.0,54.0L220.0,96.0A234 234 0 0 1 280.6,104.0Z" class="team"/>
+<text x="253.3" y="81.2" class="tag">team</text>
+<path d="M220.0,96.0L220.0,54.0A276 276 0 0 0 148.6,63.4L159.4,104.0A234 234 0 0 1 220.0,96.0Z" class="fwd"/>
+<text x="186.7" y="81.2" class="tag">F</text>
+<path d="M220.0,138.0L220.0,96.0A234 234 0 0 0 140.0,110.1L154.3,149.6A192 192 0 0 1 220.0,138.0Z" class="land in"/>
+<text x="183.0" y="124.2" class="tag">in</text>
+<path d="M220.0,54.0L220.0,12.0A318 318 0 0 0 153.9,18.9L162.6,60.0A276 276 0 0 1 220.0,54.0Z" class="land out"/>
+<text x="189.0" y="38.6" class="tag">out</text>
+<line x1="266.4" y1="67.1" x2="196.7" y2="64.0" class="arr " marker-end="url(#cw-head-60)"/>
+<line x1="164.0" y1="87.4" x2="170.5" y2="115.6" class="arr in" marker-end="url(#cw-head-60)"/>
+<line x1="206.1" y1="64.4" x2="204.8" y2="40.4" class="arr out" marker-end="url(#cw-head-60)"/>
+<line x1="220.0" y1="190.0" x2="220.0" y2="4.0" class="line60"/>
+<text x="220.0" y="-2.0" class="note" text-anchor="middle">60° line</text>
+<text x="327.6" y="201.1" class="lane" text-anchor="start">Lane 1</text>
+<text x="110.1" y="203.0" class="speed" text-anchor="end">8</text>
+<text x="354.0" y="168.5" class="lane" text-anchor="start">Lane 2</text>
+<text x="83.1" y="170.8" class="speed" text-anchor="end">9</text>
+<text x="380.5" y="135.8" class="lane" text-anchor="start">Lane 3</text>
+<text x="56.1" y="138.7" class="speed" text-anchor="end">12</text>
+<text x="406.9" y="103.2" class="lane" text-anchor="start">Lane 4</text>
+<text x="29.1" y="106.5" class="speed" text-anchor="end">15</text>
+<text x="220.0" y="209.0" class="note" text-anchor="middle">spina</text>
+        </svg>
+        <figcaption>At a 60° line (dashed) the squares of every lane line up, so a lane change lands level with F. Travel runs right to left; the numbers on the left are each lane's safe speed.</figcaption>
+      </figure>
       <ul>
         <li><b>The trade-off</b>: an inner lane takes the bend in fewer squares, but its safe speed is lower (8 in Lane 1 up to 28 in Lane 8), and moving inside costs an extra MF.</li>
         <li>Safe speed is compared with the whole move's speed, not with the MF left. Moving inside during a corner brings that lane's lower safe speed into play, and the lowest safe speed entered this move is the one that counts.</li>
@@ -183,13 +231,171 @@
       </ul>
 
       <h2 id="combat">Combat (9)</h2>
+      <div class="tldr" aria-label="Attacking in short">
+        <p class="tldr-title">Attacking, in short</p>
+        <ol>
+          <li><b>Move</b> until your <b>car</b> is beside a rival in the next lane.</li>
+          <li><b>Press an attack button</b> in the Move panel, ram or lash. It costs 1 MF.</li>
+          <li><b>Keep moving</b> if you have MF left. You get one attack from each square your car is on.</li>
+        </ol>
+        <p class="tldr-note">Attacks come from your car's square, not your team's. The buttons only appear when an attack is possible.</p>
+      </div>
       <ul>
-        <li>Attacks cost 1 MF and are made from beside the target: car level with the other team or car.</li>
-        <li><b>Ram</b> the car to damage a wheel, or the team to injure a horse. <b>Lash</b> the horses to tire them and speed them up, or the driver to wound, slow or swerve him.</li>
-        <li>The defender answers first: hold, brake back, or evade a lane sideways.</li>
-        <li>Wounds lower the driver modifier. A driver with no hits left is out, and so is the chariot.</li>
+        <li>Attacks cost 1 MF and are made from your car's square, at a team or car in the next lane. Your car must be level with the target, or overlap it while sitting a little ahead. No attacks from the starting grid.</li>
+        <li><b>Ram</b> the car to damage a wheel, or the team to injure a horse (<a href="/lobby#charts" target="_blank" rel="noopener">horse injury, car and wheel damage charts</a>). <b>Lash</b> the horses to tire them and speed them up, or the driver to wound, slow or swerve him.</li>
+        <li>The defender answers first: hold, brake back, or evade a lane sideways. <a href="#combat-examples">Examples</a></li>
+        <li>Wounds lower the <a href="#setup">driver modifier</a>. A driver with no hits left is out, and so is the chariot.</li>
         <li>A dead horse stops the chariot until it is cut free at the start of its next move.</li>
       </ul>
+      <h3 id="combat-examples">Examples</h3>
+      <p><b>On a straight</b>, squares sit side by side, so "beside" is simple: whatever is in the square next to your car.</p>
+      <figure class="corner-figure combat-figure">
+        <svg viewBox="0 0 600 214" role="img" aria-labelledby="combat-straight-title">
+          <title id="combat-straight-title">On a straight: your car in Lane 3 is level with chariot B's team in Lane 2 and with chariot C's car in Lane 4, so it can attack either</title>
+          <defs><marker id="cb-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="context-stroke"/></marker></defs>
+<rect x="40" y="20" width="80" height="56" class="sq a"/>
+<rect x="120" y="20" width="80" height="56" class="sq b"/>
+<rect x="200" y="20" width="80" height="56" class="sq a"/>
+<rect x="280" y="20" width="80" height="56" class="sq b"/>
+<rect x="360" y="20" width="80" height="56" class="sq a"/>
+<rect x="440" y="20" width="80" height="56" class="sq b"/>
+<rect x="40" y="76" width="80" height="56" class="sq b"/>
+<rect x="120" y="76" width="80" height="56" class="sq a"/>
+<rect x="200" y="76" width="80" height="56" class="sq b"/>
+<rect x="280" y="76" width="80" height="56" class="sq a"/>
+<rect x="360" y="76" width="80" height="56" class="sq b"/>
+<rect x="440" y="76" width="80" height="56" class="sq a"/>
+<rect x="40" y="132" width="80" height="56" class="sq a"/>
+<rect x="120" y="132" width="80" height="56" class="sq b"/>
+<rect x="200" y="132" width="80" height="56" class="sq a"/>
+<rect x="280" y="132" width="80" height="56" class="sq b"/>
+<rect x="360" y="132" width="80" height="56" class="sq a"/>
+<rect x="440" y="132" width="80" height="56" class="sq b"/>
+<rect x="200" y="76" width="80" height="56" class="tint faction-red own"/><g class="chariot faction-red" data-counter="team" transform="translate(240 98) rotate(180) scale(34)"></g><text x="240" y="127" class="ctag">your team</text>
+<rect x="280" y="76" width="80" height="56" class="tint faction-red own"/><g class="chariot faction-red" data-counter="car" transform="translate(320 98) rotate(180) scale(34)"></g><text x="320" y="127" class="ctag">your car</text>
+<rect x="280" y="132" width="80" height="56" class="tint faction-blue target"/><g class="chariot faction-blue" data-counter="team" transform="translate(320 154) rotate(180) scale(34)"></g><text x="320" y="183" class="ctag">B team</text>
+<rect x="360" y="132" width="80" height="56" class="tint faction-blue "/><g class="chariot faction-blue" data-counter="car" transform="translate(400 154) rotate(180) scale(34)"></g><text x="400" y="183" class="ctag">B car</text>
+<rect x="200" y="20" width="80" height="56" class="tint faction-yellow "/><g class="chariot faction-yellow" data-counter="team" transform="translate(240 42) rotate(180) scale(34)"></g><text x="240" y="71" class="ctag">C team</text>
+<rect x="280" y="20" width="80" height="56" class="tint faction-yellow target"/><g class="chariot faction-yellow" data-counter="car" transform="translate(320 42) rotate(180) scale(34)"></g><text x="320" y="71" class="ctag">C car</text>
+<line x1="342" y1="118" x2="342" y2="144" class="arr in" marker-end="url(#cb-head)"/>
+<line x1="342" y1="90" x2="342" y2="64" class="arr in" marker-end="url(#cb-head)"/>
+<text x="528" y="52" class="lane">Lane 4</text>
+<text x="528" y="108" class="lane">Lane 3</text>
+<text x="528" y="164" class="lane">Lane 2</text>
+<text x="280" y="204" class="note" text-anchor="middle">← travel</text>
+        </svg>
+        <figcaption>Your car (Lane 3, red) is level with B's team on the inside and C's car on the outside. It can ram or lash B's horses, or ram C's car or lash C's driver.</figcaption>
+      </figure>
+      <ul>
+        <li>Beside a <b>team</b>: <i>Ram B's horses</i> to injure a horse, or <i>Lash B's horses</i> to tire them and speed them up.</li>
+        <li>Beside a <b>car</b>: <i>Ram C's car</i> to damage a wheel, or <i>Lash C's driver</i> to wound, slow or swerve him.</li>
+        <li>Your team's square doesn't count. If only your team is beside a rival, move on until your car is.</li>
+      </ul>
+      <p><b>In a corner</b> squares don't line up (see <a href="#corner-lanes">Inside and outside in corners</a>), so your car often overlaps two squares in the next lane. You can attack the one you are level with or a little ahead of, but not the one you are a little behind.</p>
+      <figure class="corner-figure combat-figure">
+        <svg viewBox="0 0 470 240" role="img" aria-labelledby="combat-corner-title">
+          <title id="combat-corner-title">In a corner, turning left: your car in Lane 3 overlaps B's car and team in Lane 2 and C's car and team in Lane 4. It sits a little ahead of each car, so it can attack them, and a little behind each team, so it can't.</title>
+          <defs><clipPath id="clip-combat-corner"><path d="M299.1,226.9L420.9,68.2A330 330 0 0 0 19.1,68.2L140.9,226.9A130 130 0 0 1 299.1,226.9Z"/></clipPath></defs>
+<g clip-path="url(#clip-combat-corner)">
+<path d="M330.6,228.7L361.6,200.3A192 192 0 0 0 277.7,146.9L265.1,186.9A150 150 0 0 1 330.6,228.7Z" class="sq b"/>
+<path d="M265.1,186.9L277.7,146.9A192 192 0 0 0 178.4,142.6L187.5,183.6A150 150 0 0 1 265.1,186.9Z" class="sq a"/>
+<path d="M187.5,183.6L178.4,142.6A192 192 0 0 0 90.3,188.4L118.7,219.4A150 150 0 0 1 187.5,183.6Z" class="sq b"/>
+<path d="M381.9,226.8L417.4,204.3A234 234 0 0 0 362.5,144.4L336.9,177.7A192 192 0 0 1 381.9,226.8Z" class="sq a"/>
+<path d="M336.9,177.7L362.5,144.4A234 234 0 0 0 290.4,106.8L277.7,146.9A192 192 0 0 1 336.9,177.7Z" class="sq b"/>
+<path d="M277.7,146.9L290.4,106.8A234 234 0 0 0 209.8,96.2L211.6,138.2A192 192 0 0 1 277.7,146.9Z" class="sq a"/>
+<path d="M211.6,138.2L209.8,96.2A234 234 0 0 0 130.5,113.8L146.5,152.6A192 192 0 0 1 211.6,138.2Z" class="sq b"/>
+<path d="M146.5,152.6L130.5,113.8A234 234 0 0 0 61.9,157.5L90.3,188.4A192 192 0 0 1 146.5,152.6Z" class="sq a"/>
+<path d="M392.5,171.9L423.5,143.5A276 276 0 0 0 368.3,97.2L345.7,132.6A234 234 0 0 1 392.5,171.9Z" class="sq a"/>
+<path d="M345.7,132.6L368.3,97.2A276 276 0 0 0 303.0,66.8L290.4,106.8A234 234 0 0 1 345.7,132.6Z" class="sq b"/>
+<path d="M290.4,106.8L303.0,66.8A276 276 0 0 0 232.0,54.3L230.2,96.2A234 234 0 0 1 290.4,106.8Z" class="sq a"/>
+<path d="M230.2,96.2L232.0,54.3A276 276 0 0 0 160.3,60.5L169.4,101.5A234 234 0 0 1 230.2,96.2Z" class="sq b"/>
+<path d="M169.4,101.5L160.3,60.5A276 276 0 0 0 92.6,85.2L112.0,122.4A234 234 0 0 1 169.4,101.5Z" class="sq a"/>
+<path d="M112.0,122.4L92.6,85.2A276 276 0 0 0 33.5,126.5L61.9,157.5A234 234 0 0 1 112.0,122.4Z" class="sq b"/>
+<path d="M402.9,123.3L430.7,91.8A318 318 0 0 0 376.6,53.2L355.9,89.8A276 276 0 0 1 402.9,123.3Z" class="sq a"/>
+<path d="M355.9,89.8L376.6,53.2A318 318 0 0 0 315.6,26.7L303.0,66.8A276 276 0 0 1 355.9,89.8Z" class="sq b"/>
+<path d="M303.0,66.8L315.6,26.7A318 318 0 0 0 250.5,13.5L246.5,55.3A276 276 0 0 1 303.0,66.8Z" class="sq a"/>
+<path d="M246.5,55.3L250.5,13.5A318 318 0 0 0 184.0,14.0L188.8,55.8A276 276 0 0 1 246.5,55.3Z" class="sq b"/>
+<path d="M188.8,55.8L184.0,14.0A318 318 0 0 0 119.1,28.4L132.4,68.3A276 276 0 0 1 188.8,55.8Z" class="sq a"/>
+<path d="M132.4,68.3L119.1,28.4A318 318 0 0 0 58.6,56.0L79.9,92.2A276 276 0 0 1 132.4,68.3Z" class="sq b"/>
+<path d="M79.9,92.2L58.6,56.0A318 318 0 0 0 5.2,95.5L33.5,126.5A276 276 0 0 1 79.9,92.2Z" class="sq a"/>
+<path d="M320.3,238.1A136 136 0 0 0 128.1,229.7L118.7,219.4A150 150 0 0 1 330.6,228.7Z" class="spina"/>
+<path d="M230.2,96.2L232.0,54.3A276 276 0 0 0 160.3,60.5L169.4,101.5A234 234 0 0 1 230.2,96.2Z" class="tint faction-red"/>
+<path d="M169.4,101.5L160.3,60.5A276 276 0 0 0 92.6,85.2L112.0,122.4A234 234 0 0 1 169.4,101.5Z" class="tint faction-red"/>
+<path d="M277.7,146.9L290.4,106.8A234 234 0 0 0 209.8,96.2L211.6,138.2A192 192 0 0 1 277.7,146.9Z" class="tint faction-blue target"/>
+<path d="M211.6,138.2L209.8,96.2A234 234 0 0 0 130.5,113.8L146.5,152.6A192 192 0 0 1 211.6,138.2Z" class="tint faction-blue"/>
+<path d="M246.5,55.3L250.5,13.5A318 318 0 0 0 184.0,14.0L188.8,55.8A276 276 0 0 1 246.5,55.3Z" class="tint faction-yellow target"/>
+<path d="M188.8,55.8L184.0,14.0A318 318 0 0 0 119.1,28.4L132.4,68.3A276 276 0 0 1 188.8,55.8Z" class="tint faction-yellow"/>
+</g>
+<g class="chariot faction-red" data-counter="car" transform="translate(197.3 70.0) rotate(175.0) scale(24)"></g><text x="199.2" y="94.9" class="ctag">your car</text>
+<g class="chariot faction-red" data-counter="team" transform="translate(130.7 84.7) rotate(160.0) scale(24)"></g><text x="138.3" y="108.4" class="ctag">your team</text>
+<g class="chariot faction-blue" data-counter="car" transform="translate(248.6 112.9) rotate(-172.5) scale(24)"></g><text x="245.7" y="137.7" class="ctag">B car</text>
+<text x="271.8" y="141.9" class="mark ok">✓</text>
+<g class="chariot faction-blue" data-counter="team" transform="translate(172.6 116.2) rotate(167.5) scale(24)"></g><text x="177.4" y="140.7" class="ctag">B team</text>
+<text x="203.0" y="135.7" class="mark no">✗</text>
+<g class="chariot faction-yellow" data-counter="car" transform="translate(217.4 27.0) rotate(179.5) scale(24)"></g><text x="217.5" y="52.0" class="ctag">C car</text>
+<text x="240.0" y="51.7" class="mark ok">✓</text>
+<g class="chariot faction-yellow" data-counter="team" transform="translate(154.4 34.2) rotate(167.5) scale(24)"></g><text x="159.2" y="58.7" class="ctag">C team</text>
+<text x="180.9" y="53.7" class="mark no">✗</text>
+<text x="328.8" y="202.1" class="lane" text-anchor="start">Lane 1</text>
+<text x="355.5" y="169.6" class="lane" text-anchor="start">Lane 2</text>
+<text x="382.2" y="137.2" class="lane" text-anchor="start">Lane 3</text>
+<text x="408.9" y="104.8" class="lane" text-anchor="start">Lane 4</text>
+<text x="220.0" y="209.0" class="note" text-anchor="middle">spina</text>
+        </svg>
+        <figcaption>Travel runs right to left. Your car overlaps both halves of B (Lane 2) and of C (Lane 4). It sits a little ahead of their cars, so it can ram or lash them (✓), but a little behind their horses, so it can't attack those (✗).</figcaption>
+      </figure>
+      <p><b>Attacking horses in a corner</b> works the same way: your car has to sit level with the rival's team or a little ahead of it. Drop back a square, or catch them a square further back, and the horses come into reach.</p>
+      <figure class="corner-figure combat-figure">
+        <svg viewBox="0 0 470 240" role="img" aria-labelledby="combat-corner-horses-title">
+          <title id="combat-corner-horses-title">In a corner, turning left: B and C are a square further back. Your car overlaps their teams while sitting a little ahead of them, so it can attack their horses.</title>
+          <defs><clipPath id="clip-combat-corner-horses"><path d="M299.1,226.9L420.9,68.2A330 330 0 0 0 19.1,68.2L140.9,226.9A130 130 0 0 1 299.1,226.9Z"/></clipPath></defs>
+<g clip-path="url(#clip-combat-corner-horses)">
+<path d="M330.6,228.7L361.6,200.3A192 192 0 0 0 277.7,146.9L265.1,186.9A150 150 0 0 1 330.6,228.7Z" class="sq b"/>
+<path d="M265.1,186.9L277.7,146.9A192 192 0 0 0 178.4,142.6L187.5,183.6A150 150 0 0 1 265.1,186.9Z" class="sq a"/>
+<path d="M187.5,183.6L178.4,142.6A192 192 0 0 0 90.3,188.4L118.7,219.4A150 150 0 0 1 187.5,183.6Z" class="sq b"/>
+<path d="M381.9,226.8L417.4,204.3A234 234 0 0 0 362.5,144.4L336.9,177.7A192 192 0 0 1 381.9,226.8Z" class="sq a"/>
+<path d="M336.9,177.7L362.5,144.4A234 234 0 0 0 290.4,106.8L277.7,146.9A192 192 0 0 1 336.9,177.7Z" class="sq b"/>
+<path d="M277.7,146.9L290.4,106.8A234 234 0 0 0 209.8,96.2L211.6,138.2A192 192 0 0 1 277.7,146.9Z" class="sq a"/>
+<path d="M211.6,138.2L209.8,96.2A234 234 0 0 0 130.5,113.8L146.5,152.6A192 192 0 0 1 211.6,138.2Z" class="sq b"/>
+<path d="M146.5,152.6L130.5,113.8A234 234 0 0 0 61.9,157.5L90.3,188.4A192 192 0 0 1 146.5,152.6Z" class="sq a"/>
+<path d="M392.5,171.9L423.5,143.5A276 276 0 0 0 368.3,97.2L345.7,132.6A234 234 0 0 1 392.5,171.9Z" class="sq a"/>
+<path d="M345.7,132.6L368.3,97.2A276 276 0 0 0 303.0,66.8L290.4,106.8A234 234 0 0 1 345.7,132.6Z" class="sq b"/>
+<path d="M290.4,106.8L303.0,66.8A276 276 0 0 0 232.0,54.3L230.2,96.2A234 234 0 0 1 290.4,106.8Z" class="sq a"/>
+<path d="M230.2,96.2L232.0,54.3A276 276 0 0 0 160.3,60.5L169.4,101.5A234 234 0 0 1 230.2,96.2Z" class="sq b"/>
+<path d="M169.4,101.5L160.3,60.5A276 276 0 0 0 92.6,85.2L112.0,122.4A234 234 0 0 1 169.4,101.5Z" class="sq a"/>
+<path d="M112.0,122.4L92.6,85.2A276 276 0 0 0 33.5,126.5L61.9,157.5A234 234 0 0 1 112.0,122.4Z" class="sq b"/>
+<path d="M402.9,123.3L430.7,91.8A318 318 0 0 0 376.6,53.2L355.9,89.8A276 276 0 0 1 402.9,123.3Z" class="sq a"/>
+<path d="M355.9,89.8L376.6,53.2A318 318 0 0 0 315.6,26.7L303.0,66.8A276 276 0 0 1 355.9,89.8Z" class="sq b"/>
+<path d="M303.0,66.8L315.6,26.7A318 318 0 0 0 250.5,13.5L246.5,55.3A276 276 0 0 1 303.0,66.8Z" class="sq a"/>
+<path d="M246.5,55.3L250.5,13.5A318 318 0 0 0 184.0,14.0L188.8,55.8A276 276 0 0 1 246.5,55.3Z" class="sq b"/>
+<path d="M188.8,55.8L184.0,14.0A318 318 0 0 0 119.1,28.4L132.4,68.3A276 276 0 0 1 188.8,55.8Z" class="sq a"/>
+<path d="M132.4,68.3L119.1,28.4A318 318 0 0 0 58.6,56.0L79.9,92.2A276 276 0 0 1 132.4,68.3Z" class="sq b"/>
+<path d="M79.9,92.2L58.6,56.0A318 318 0 0 0 5.2,95.5L33.5,126.5A276 276 0 0 1 79.9,92.2Z" class="sq a"/>
+<path d="M320.3,238.1A136 136 0 0 0 128.1,229.7L118.7,219.4A150 150 0 0 1 330.6,228.7Z" class="spina"/>
+<path d="M230.2,96.2L232.0,54.3A276 276 0 0 0 160.3,60.5L169.4,101.5A234 234 0 0 1 230.2,96.2Z" class="tint faction-red"/>
+<path d="M169.4,101.5L160.3,60.5A276 276 0 0 0 92.6,85.2L112.0,122.4A234 234 0 0 1 169.4,101.5Z" class="tint faction-red"/>
+<path d="M336.9,177.7L362.5,144.4A234 234 0 0 0 290.4,106.8L277.7,146.9A192 192 0 0 1 336.9,177.7Z" class="tint faction-blue"/>
+<path d="M277.7,146.9L290.4,106.8A234 234 0 0 0 209.8,96.2L211.6,138.2A192 192 0 0 1 277.7,146.9Z" class="tint faction-blue target"/>
+<path d="M303.0,66.8L315.6,26.7A318 318 0 0 0 250.5,13.5L246.5,55.3A276 276 0 0 1 303.0,66.8Z" class="tint faction-yellow"/>
+<path d="M246.5,55.3L250.5,13.5A318 318 0 0 0 184.0,14.0L188.8,55.8A276 276 0 0 1 246.5,55.3Z" class="tint faction-yellow target"/>
+</g>
+<g class="chariot faction-red" data-counter="car" transform="translate(197.3 70.0) rotate(175.0) scale(24)"></g><text x="199.2" y="94.9" class="ctag">your car</text>
+<g class="chariot faction-red" data-counter="team" transform="translate(130.7 84.7) rotate(160.0) scale(24)"></g><text x="138.3" y="108.4" class="ctag">your team</text>
+<g class="chariot faction-blue" data-counter="car" transform="translate(321.1 135.7) rotate(-152.5) scale(24)"></g><text x="311.0" y="158.3" class="ctag">B car</text>
+<g class="chariot faction-blue" data-counter="team" transform="translate(248.6 112.9) rotate(-172.5) scale(24)"></g><text x="245.7" y="137.7" class="ctag">B team</text>
+<text x="271.8" y="141.9" class="mark ok">✓</text>
+<g class="chariot faction-yellow" data-counter="car" transform="translate(280.4 33.1) rotate(-168.5) scale(24)"></g><text x="276.0" y="57.6" class="ctag">C car</text>
+<g class="chariot faction-yellow" data-counter="team" transform="translate(217.4 27.0) rotate(179.5) scale(24)"></g><text x="217.5" y="52.0" class="ctag">C team</text>
+<text x="240.0" y="51.7" class="mark ok">✓</text>
+<text x="328.8" y="202.1" class="lane" text-anchor="start">Lane 1</text>
+<text x="355.5" y="169.6" class="lane" text-anchor="start">Lane 2</text>
+<text x="382.2" y="137.2" class="lane" text-anchor="start">Lane 3</text>
+<text x="408.9" y="104.8" class="lane" text-anchor="start">Lane 4</text>
+<text x="220.0" y="209.0" class="note" text-anchor="middle">spina</text>
+        </svg>
+        <figcaption>B and C one square further back. Now your car overlaps their teams and sits a little ahead of them, so you can ram or lash B's and C's horses (✓). Their cars are out of reach: your car doesn't overlap them.</figcaption>
+      </figure>
+      <p><b>On the <a href="#figure8">Figure 8</a></b>, where the two legs cross you can also ram a car from directly behind it, or attack a team head-on from in front (28).</p>
 
       <h2 id="finish">Laps and the finish (10)</h2>
       <ul>
@@ -209,17 +415,652 @@
       <h2 id="optional">Optional rules (27)</h2>
       <p>The host can add any of these to an Advanced Game.</p>
       <ul>
-        <li><b>Detailed chariots</b>: buy every stat off a 32-point chart instead of rolling, including long whips and scythe blades.</li>
+        <li><b>Detailed chariots</b>: buy every stat off a 32-point chart instead of <a href="#setup">rolling</a>, including long whips and scythe blades. <a href="/rules/setup?detailed">Try the detailed setup screen</a>.</li>
         <li><b>Special weapons</b>: dust, a throwing knife and a spear. Everyone also carries a small knife, but without a knife you can't cut free.</li>
         <li><b>Horse carcasses</b>: a dead horse left on the track is an obstacle.</li>
         <li><b>Critical horse hits</b>: rams on a team can do extra damage or kill a horse outright.</li>
-        <li><b>First-turn acceleration</b>: a harder standing start.</li>
-        <li><b>Strain on the order</b>: decide to whip when you write your speed, not when you move.</li>
+        <li><b>First-turn acceleration</b>: a harder <a href="#turn">standing start</a>.</li>
+        <li><b>Strain on the order</b>: decide to whip (<a href="#turn">voluntary straining</a>) when you lock in your speed, not when you move.</li>
         <li><b>Weather</b>: rain slows teams and makes corners and lane changes slippery; long rain turns the track to mud.</li>
       </ul>
 
       <h2 id="figure8">Figure 8 track (28)</h2>
-      <p>A second track whose lanes cross in the middle. Chariots can be attacked from behind or in front in the crossing, and lashing horses from the front can make them rear. In the Advanced Game a runaway team entering the crossing may bolt: on a 1 it turns left, on a 6 right, onto the other leg, even against the traffic.</p>
+      <p>A second course, raced as two ovals joined in the middle. You take left turns round one spina and right turns round the other, crossing the middle twice a lap.</p>
+      <figure class="corner-figure combat-figure f8-figure">
+        <svg viewBox="0 0 603 216" role="img" aria-labelledby="f8-map-title">
+          <title id="f8-map-title">The Figure 8 course: round the left spina with left turns, across the middle, round the right spina with right turns, and back across the middle. The starting grid is behind the start line at the left end of the home straight, and the finish line is at the left end of the back straight</title>
+          <defs><marker id="f8-map-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="context-stroke"/></marker></defs>
+<path d="M99.0,162.0L225.0,162.0A54.0 54.0 0 0 0 263.2,146.2L339.6,69.8A54.0 54.0 0 0 1 377.7,54.0L503.7,54.0A54.0 54.0 0 0 1 557.7,108.0A54.0 54.0 0 0 1 503.7,162.0L377.7,162.0A54.0 54.0 0 0 1 339.6,146.2L263.2,69.8A54.0 54.0 0 0 0 225.0,54.0L99.0,54.0A54.0 54.0 0 0 0 45.0,108.0A54.0 54.0 0 0 0 99.0,162.0Z" class="band-edge"/>
+<path d="M99.0,162.0L225.0,162.0A54.0 54.0 0 0 0 263.2,146.2L339.6,69.8A54.0 54.0 0 0 1 377.7,54.0L503.7,54.0A54.0 54.0 0 0 1 557.7,108.0A54.0 54.0 0 0 1 503.7,162.0L377.7,162.0A54.0 54.0 0 0 1 339.6,146.2L263.2,69.8A54.0 54.0 0 0 0 225.0,54.0L99.0,54.0A54.0 54.0 0 0 0 45.0,108.0A54.0 54.0 0 0 0 99.0,162.0Z" class="band"/>
+<path d="M99.0,90.0L225.0,90.0L237.7,95.3L250.5,108.0L237.7,120.7L225.0,126.0L99.0,126.0A18 18 0 0 1 99.0,90.0Z" class="spina"/>
+<path d="M503.7,90.0L377.7,90.0L365.0,95.3L352.3,108.0L365.0,120.7L377.7,126.0L503.7,126.0A18 18 0 0 0 503.7,90.0Z" class="spina"/>
+<rect x="18" y="126" width="9" height="9" class="gridbox"/>
+<rect x="27" y="126" width="9" height="9" class="gridbox"/>
+<rect x="36" y="126" width="9" height="9" class="gridbox"/>
+<rect x="45" y="126" width="9" height="9" class="gridbox"/>
+<rect x="54" y="126" width="9" height="9" class="gridbox"/>
+<rect x="63" y="126" width="9" height="9" class="gridbox"/>
+<rect x="72" y="126" width="9" height="9" class="gridbox"/>
+<rect x="81" y="126" width="9" height="9" class="gridbox"/>
+<rect x="90" y="126" width="9" height="9" class="gridbox"/>
+<rect x="18" y="135" width="9" height="9" class="gridbox"/>
+<rect x="27" y="135" width="9" height="9" class="gridbox"/>
+<rect x="36" y="135" width="9" height="9" class="gridbox"/>
+<rect x="45" y="135" width="9" height="9" class="gridbox"/>
+<rect x="54" y="135" width="9" height="9" class="gridbox"/>
+<rect x="63" y="135" width="9" height="9" class="gridbox"/>
+<rect x="72" y="135" width="9" height="9" class="gridbox"/>
+<rect x="81" y="135" width="9" height="9" class="gridbox"/>
+<rect x="90" y="135" width="9" height="9" class="gridbox"/>
+<rect x="18" y="144" width="9" height="9" class="gridbox"/>
+<rect x="27" y="144" width="9" height="9" class="gridbox"/>
+<rect x="36" y="144" width="9" height="9" class="gridbox"/>
+<rect x="45" y="144" width="9" height="9" class="gridbox"/>
+<rect x="54" y="144" width="9" height="9" class="gridbox"/>
+<rect x="63" y="144" width="9" height="9" class="gridbox"/>
+<rect x="72" y="144" width="9" height="9" class="gridbox"/>
+<rect x="81" y="144" width="9" height="9" class="gridbox"/>
+<rect x="90" y="144" width="9" height="9" class="gridbox"/>
+<rect x="18" y="153" width="9" height="9" class="gridbox"/>
+<rect x="27" y="153" width="9" height="9" class="gridbox"/>
+<rect x="36" y="153" width="9" height="9" class="gridbox"/>
+<rect x="45" y="153" width="9" height="9" class="gridbox"/>
+<rect x="54" y="153" width="9" height="9" class="gridbox"/>
+<rect x="63" y="153" width="9" height="9" class="gridbox"/>
+<rect x="72" y="153" width="9" height="9" class="gridbox"/>
+<rect x="81" y="153" width="9" height="9" class="gridbox"/>
+<rect x="90" y="153" width="9" height="9" class="gridbox"/>
+<rect x="18" y="162" width="9" height="9" class="gridbox"/>
+<rect x="27" y="162" width="9" height="9" class="gridbox"/>
+<rect x="36" y="162" width="9" height="9" class="gridbox"/>
+<rect x="45" y="162" width="9" height="9" class="gridbox"/>
+<rect x="54" y="162" width="9" height="9" class="gridbox"/>
+<rect x="63" y="162" width="9" height="9" class="gridbox"/>
+<rect x="72" y="162" width="9" height="9" class="gridbox"/>
+<rect x="81" y="162" width="9" height="9" class="gridbox"/>
+<rect x="90" y="162" width="9" height="9" class="gridbox"/>
+<rect x="18" y="171" width="9" height="9" class="gridbox"/>
+<rect x="27" y="171" width="9" height="9" class="gridbox"/>
+<rect x="36" y="171" width="9" height="9" class="gridbox"/>
+<rect x="45" y="171" width="9" height="9" class="gridbox"/>
+<rect x="54" y="171" width="9" height="9" class="gridbox"/>
+<rect x="63" y="171" width="9" height="9" class="gridbox"/>
+<rect x="72" y="171" width="9" height="9" class="gridbox"/>
+<rect x="81" y="171" width="9" height="9" class="gridbox"/>
+<rect x="90" y="171" width="9" height="9" class="gridbox"/>
+<rect x="18" y="180" width="9" height="9" class="gridbox"/>
+<rect x="27" y="180" width="9" height="9" class="gridbox"/>
+<rect x="36" y="180" width="9" height="9" class="gridbox"/>
+<rect x="45" y="180" width="9" height="9" class="gridbox"/>
+<rect x="54" y="180" width="9" height="9" class="gridbox"/>
+<rect x="63" y="180" width="9" height="9" class="gridbox"/>
+<rect x="72" y="180" width="9" height="9" class="gridbox"/>
+<rect x="81" y="180" width="9" height="9" class="gridbox"/>
+<rect x="90" y="180" width="9" height="9" class="gridbox"/>
+<rect x="18" y="189" width="9" height="9" class="gridbox"/>
+<rect x="27" y="189" width="9" height="9" class="gridbox"/>
+<rect x="36" y="189" width="9" height="9" class="gridbox"/>
+<rect x="45" y="189" width="9" height="9" class="gridbox"/>
+<rect x="54" y="189" width="9" height="9" class="gridbox"/>
+<rect x="63" y="189" width="9" height="9" class="gridbox"/>
+<rect x="72" y="189" width="9" height="9" class="gridbox"/>
+<rect x="81" y="189" width="9" height="9" class="gridbox"/>
+<rect x="90" y="189" width="9" height="9" class="gridbox"/>
+<line x1="99" y1="126" x2="99" y2="198" class="start-line"/>
+<line x1="99" y1="18" x2="99" y2="90" class="finish"/>
+<text x="99" y="13" class="note" text-anchor="middle">finish</text>
+<text x="99" y="211" class="note" text-anchor="middle">start</text>
+<text x="58.5" y="211" class="note" text-anchor="middle">grid</text>
+<line x1="135.0" y1="162.0" x2="180.0" y2="162.0" class="arr" marker-end="url(#f8-map-head)"/>
+<line x1="458.7" y1="54.0" x2="494.7" y2="54.0" class="arr" marker-end="url(#f8-map-head)"/>
+<line x1="458.7" y1="162.0" x2="422.7" y2="162.0" class="arr" marker-end="url(#f8-map-head)"/>
+<line x1="180.0" y1="54.0" x2="144.0" y2="54.0" class="arr" marker-end="url(#f8-map-head)"/>
+<text x="301" y="14" class="note" text-anchor="middle">crossing</text>
+<text x="254" y="176" class="note" text-anchor="middle">bend</text>
+<text x="349" y="176" class="note" text-anchor="middle">bend</text>
+<text x="254" y="45" class="note" text-anchor="middle">bend</text>
+<text x="349" y="45" class="note" text-anchor="middle">bend</text>
+<text x="162" y="112" class="lane" text-anchor="middle">left turns</text>
+<text x="441" y="112" class="lane" text-anchor="middle">right turns</text>
+        </svg>
+        <figcaption>One lap: along the home straight, a bend, across the middle, a bend, right turns round the far spina, a bend, back across the middle the other way, a bend, and left turns home. Each lap crosses the middle twice, once on each leg. The grid (boxes, lower left) overlaps the end turn, as on the oval, and leads only onto the home straight. The finish is the dashed line at the end of the back straight.</figcaption>
+      </figure>
+      <h3 id="figure8-bends">Bends</h3>
+      <p>Four bends lead in and out of the crossing. Each is an eighth of a turn with its own <a href="#corners">safe speeds</a>.</p>
+      <figure class="corner-figure combat-figure f8-figure narrow">
+        <svg viewBox="0 0 316 242" role="img" aria-labelledby="f8-bend-title">
+          <title id="f8-bend-title">One of the four bends: an eighth of a turn, with 2 squares in lane 1 rising to 7 in lane 8, and safe speeds from 11 to 31</title>
+<path d="M82.0,200.0L108.0,200.0A78 78 0 0 0 102.1,170.2L78.0,180.1A52 52 0 0 1 82.0,200.0Z" class="sq b"/>
+<path d="M78.0,180.1L102.1,170.2A78 78 0 0 0 85.2,144.8L66.8,163.2A52 52 0 0 1 78.0,180.1Z" class="sq a"/>
+<text x="94.8" y="208.5" class="speed" text-anchor="middle">11</text>
+<text x="72.6" y="154.9" class="lane" text-anchor="middle">1</text>
+<path d="M108.0,200.0L134.0,200.0A104 104 0 0 0 130.5,173.1L105.3,179.8A78 78 0 0 1 108.0,200.0Z" class="sq a"/>
+<path d="M105.3,179.8L130.5,173.1A104 104 0 0 0 120.1,148.0L97.5,161.0A78 78 0 0 1 105.3,179.8Z" class="sq b"/>
+<path d="M97.5,161.0L120.1,148.0A104 104 0 0 0 103.5,126.5L85.2,144.8A78 78 0 0 1 97.5,161.0Z" class="sq a"/>
+<text x="120.8" y="210.3" class="speed" text-anchor="middle">12</text>
+<text x="89.7" y="135.3" class="lane" text-anchor="middle">2</text>
+<path d="M134.0,200.0L160.0,200.0A130 130 0 0 0 155.6,166.4L130.5,173.1A104 104 0 0 1 134.0,200.0Z" class="sq b"/>
+<path d="M130.5,173.1L155.6,166.4A130 130 0 0 0 142.6,135.0L120.1,148.0A104 104 0 0 1 130.5,173.1Z" class="sq a"/>
+<path d="M120.1,148.0L142.6,135.0A130 130 0 0 0 121.9,108.1L103.5,126.5A104 104 0 0 1 120.1,148.0Z" class="sq b"/>
+<text x="146.7" y="212.2" class="speed" text-anchor="middle">15</text>
+<text x="106.8" y="115.7" class="lane" text-anchor="middle">3</text>
+<path d="M160.0,200.0L186.0,200.0A156 156 0 0 0 183.0,169.6L157.5,174.6A130 130 0 0 1 160.0,200.0Z" class="sq a"/>
+<path d="M157.5,174.6L183.0,169.6A156 156 0 0 0 174.1,140.3L150.1,150.3A130 130 0 0 1 157.5,174.6Z" class="sq b"/>
+<path d="M150.1,150.3L174.1,140.3A156 156 0 0 0 159.7,113.3L138.1,127.8A130 130 0 0 1 150.1,150.3Z" class="sq a"/>
+<path d="M138.1,127.8L159.7,113.3A156 156 0 0 0 140.3,89.7L121.9,108.1A130 130 0 0 1 138.1,127.8Z" class="sq b"/>
+<text x="172.7" y="214.0" class="speed" text-anchor="middle">18</text>
+<text x="123.8" y="96.1" class="lane" text-anchor="middle">4</text>
+<path d="M186.0,200.0L212.0,200.0A182 182 0 0 0 209.8,171.5L184.1,175.6A156 156 0 0 1 186.0,200.0Z" class="sq b"/>
+<path d="M184.1,175.6L209.8,171.5A182 182 0 0 0 203.1,143.8L178.4,151.8A156 156 0 0 1 184.1,175.6Z" class="sq a"/>
+<path d="M178.4,151.8L203.1,143.8A182 182 0 0 0 192.2,117.4L169.0,129.2A156 156 0 0 1 178.4,151.8Z" class="sq b"/>
+<path d="M169.0,129.2L192.2,117.4A182 182 0 0 0 177.2,93.0L156.2,108.3A156 156 0 0 1 169.0,129.2Z" class="sq a"/>
+<path d="M156.2,108.3L177.2,93.0A182 182 0 0 0 158.7,71.3L140.3,89.7A156 156 0 0 1 156.2,108.3Z" class="sq b"/>
+<text x="198.6" y="215.8" class="speed" text-anchor="middle">20</text>
+<text x="140.9" y="76.5" class="lane" text-anchor="middle">5</text>
+<path d="M212.0,200.0L238.0,200.0A208 208 0 0 0 236.2,172.9L210.4,176.2A182 182 0 0 1 212.0,200.0Z" class="sq a"/>
+<path d="M210.4,176.2L236.2,172.9A208 208 0 0 0 230.9,146.2L205.8,152.9A182 182 0 0 1 210.4,176.2Z" class="sq b"/>
+<path d="M205.8,152.9L230.9,146.2A208 208 0 0 0 222.2,120.4L198.1,130.4A182 182 0 0 1 205.8,152.9Z" class="sq a"/>
+<path d="M198.1,130.4L222.2,120.4A208 208 0 0 0 210.1,96.0L187.6,109.0A182 182 0 0 1 198.1,130.4Z" class="sq b"/>
+<path d="M187.6,109.0L210.1,96.0A208 208 0 0 0 195.0,73.4L174.4,89.2A182 182 0 0 1 187.6,109.0Z" class="sq a"/>
+<path d="M174.4,89.2L195.0,73.4A208 208 0 0 0 177.1,52.9L158.7,71.3A182 182 0 0 1 174.4,89.2Z" class="sq b"/>
+<text x="224.5" y="217.6" class="speed" text-anchor="middle">23</text>
+<text x="157.9" y="56.8" class="lane" text-anchor="middle">6</text>
+<path d="M238.0,200.0L264.0,200.0A234 234 0 0 0 262.0,169.5L236.2,172.9A208 208 0 0 1 238.0,200.0Z" class="sq b"/>
+<path d="M236.2,172.9L262.0,169.5A234 234 0 0 0 256.0,139.4L230.9,146.2A208 208 0 0 1 236.2,172.9Z" class="sq a"/>
+<path d="M230.9,146.2L256.0,139.4A234 234 0 0 0 246.2,110.5L222.2,120.4A208 208 0 0 1 230.9,146.2Z" class="sq b"/>
+<path d="M222.2,120.4L246.2,110.5A234 234 0 0 0 232.6,83.0L210.1,96.0A208 208 0 0 1 222.2,120.4Z" class="sq a"/>
+<path d="M210.1,96.0L232.6,83.0A234 234 0 0 0 215.6,57.5L195.0,73.4A208 208 0 0 1 210.1,96.0Z" class="sq b"/>
+<path d="M195.0,73.4L215.6,57.5A234 234 0 0 0 195.5,34.5L177.1,52.9A208 208 0 0 1 195.0,73.4Z" class="sq a"/>
+<text x="250.5" y="219.4" class="speed" text-anchor="middle">27</text>
+<text x="175.0" y="37.2" class="lane" text-anchor="middle">7</text>
+<path d="M264.0,200.0L290.0,200.0A260 260 0 0 0 288.4,170.9L262.5,173.8A234 234 0 0 1 264.0,200.0Z" class="sq a"/>
+<path d="M262.5,173.8L288.4,170.9A260 260 0 0 0 283.5,142.1L258.1,147.9A234 234 0 0 1 262.5,173.8Z" class="sq b"/>
+<path d="M258.1,147.9L283.5,142.1A260 260 0 0 0 275.4,114.1L250.9,122.7A234 234 0 0 1 258.1,147.9Z" class="sq a"/>
+<path d="M250.9,122.7L275.4,114.1A260 260 0 0 0 264.3,87.2L240.8,98.5A234 234 0 0 1 250.9,122.7Z" class="sq b"/>
+<path d="M240.8,98.5L264.3,87.2A260 260 0 0 0 250.1,61.7L228.1,75.5A234 234 0 0 1 240.8,98.5Z" class="sq a"/>
+<path d="M228.1,75.5L250.1,61.7A260 260 0 0 0 233.3,37.9L212.9,54.1A234 234 0 0 1 228.1,75.5Z" class="sq b"/>
+<path d="M212.9,54.1L233.3,37.9A260 260 0 0 0 213.8,16.2L195.5,34.5A234 234 0 0 1 212.9,54.1Z" class="sq a"/>
+<text x="276.4" y="221.2" class="speed" text-anchor="middle">31</text>
+<text x="192.0" y="17.6" class="lane" text-anchor="middle">8</text>
+<path d="M30,200L82.0,200.0A52 52 0 0 0 66.8,163.2Z" class="spina"/>
+<text x="161" y="-96" class="note" text-anchor="middle">lane</text>
+<text x="186" y="234" class="note" text-anchor="middle">safe speed</text>
+        </svg>
+        <figcaption>A bend is an eighth of a turn, either side of the crossing. Each lane's safe speed is 3 more than in the end turns. Otherwise bends work just like the end turns.</figcaption>
+      </figure>
+      <h3 id="figure8-crossing">The crossing</h3>
+      <p>The two legs share the middle squares. A chariot there sits on both legs at once and blocks both. Lane 1 is always the lane next to the spina being raced round, so lane numbers flip halfway across: an inside lane becomes an outside one.</p>
+      <figure class="corner-figure combat-figure f8-figure">
+        <svg viewBox="0 0 412 366" role="img" aria-labelledby="f8-cross-title">
+          <title id="f8-cross-title">The crossing, turned so leg 1 runs right to left and leg 2 top to bottom. The shaded middle squares belong to both legs. Lane numbers flip at the dashed lines: lane 1 is always the lane next to the spina being raced round.</title>
+          <defs><marker id="f8-x-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="context-stroke"/></marker></defs>
+<rect x="92" y="30" width="26" height="26" class="sq a"/>
+<rect x="118" y="30" width="26" height="26" class="sq b"/>
+<rect x="144" y="30" width="26" height="26" class="sq a"/>
+<rect x="170" y="30" width="26" height="26" class="sq b"/>
+<rect x="196" y="30" width="26" height="26" class="sq a"/>
+<rect x="222" y="30" width="26" height="26" class="sq b"/>
+<rect x="248" y="30" width="26" height="26" class="sq a"/>
+<rect x="274" y="30" width="26" height="26" class="sq b"/>
+<rect x="92" y="56" width="26" height="26" class="sq b"/>
+<rect x="118" y="56" width="26" height="26" class="sq a"/>
+<rect x="144" y="56" width="26" height="26" class="sq b"/>
+<rect x="170" y="56" width="26" height="26" class="sq a"/>
+<rect x="196" y="56" width="26" height="26" class="sq b"/>
+<rect x="222" y="56" width="26" height="26" class="sq a"/>
+<rect x="248" y="56" width="26" height="26" class="sq b"/>
+<rect x="274" y="56" width="26" height="26" class="sq a"/>
+<rect x="40" y="82" width="26" height="26" class="sq a"/>
+<rect x="66" y="82" width="26" height="26" class="sq b"/>
+<rect x="92" y="82" width="26" height="26" class="sq shared"/>
+<rect x="118" y="82" width="26" height="26" class="sq shared"/>
+<rect x="144" y="82" width="26" height="26" class="sq shared"/>
+<rect x="170" y="82" width="26" height="26" class="sq shared"/>
+<rect x="196" y="82" width="26" height="26" class="sq shared"/>
+<rect x="222" y="82" width="26" height="26" class="sq shared"/>
+<rect x="248" y="82" width="26" height="26" class="sq shared"/>
+<rect x="274" y="82" width="26" height="26" class="sq shared"/>
+<rect x="300" y="82" width="26" height="26" class="sq a"/>
+<rect x="326" y="82" width="26" height="26" class="sq b"/>
+<rect x="40" y="108" width="26" height="26" class="sq b"/>
+<rect x="66" y="108" width="26" height="26" class="sq a"/>
+<rect x="92" y="108" width="26" height="26" class="sq shared"/>
+<rect x="118" y="108" width="26" height="26" class="sq shared"/>
+<rect x="144" y="108" width="26" height="26" class="sq shared"/>
+<rect x="170" y="108" width="26" height="26" class="sq shared"/>
+<rect x="196" y="108" width="26" height="26" class="sq shared"/>
+<rect x="222" y="108" width="26" height="26" class="sq shared"/>
+<rect x="248" y="108" width="26" height="26" class="sq shared"/>
+<rect x="274" y="108" width="26" height="26" class="sq shared"/>
+<rect x="300" y="108" width="26" height="26" class="sq b"/>
+<rect x="326" y="108" width="26" height="26" class="sq a"/>
+<rect x="40" y="134" width="26" height="26" class="sq a"/>
+<rect x="66" y="134" width="26" height="26" class="sq b"/>
+<rect x="92" y="134" width="26" height="26" class="sq shared"/>
+<rect x="118" y="134" width="26" height="26" class="sq shared"/>
+<rect x="144" y="134" width="26" height="26" class="sq shared"/>
+<rect x="170" y="134" width="26" height="26" class="sq shared"/>
+<rect x="196" y="134" width="26" height="26" class="sq shared"/>
+<rect x="222" y="134" width="26" height="26" class="sq shared"/>
+<rect x="248" y="134" width="26" height="26" class="sq shared"/>
+<rect x="274" y="134" width="26" height="26" class="sq shared"/>
+<rect x="300" y="134" width="26" height="26" class="sq a"/>
+<rect x="326" y="134" width="26" height="26" class="sq b"/>
+<rect x="40" y="160" width="26" height="26" class="sq b"/>
+<rect x="66" y="160" width="26" height="26" class="sq a"/>
+<rect x="92" y="160" width="26" height="26" class="sq shared"/>
+<rect x="118" y="160" width="26" height="26" class="sq shared"/>
+<rect x="144" y="160" width="26" height="26" class="sq shared"/>
+<rect x="170" y="160" width="26" height="26" class="sq shared"/>
+<rect x="196" y="160" width="26" height="26" class="sq shared"/>
+<rect x="222" y="160" width="26" height="26" class="sq shared"/>
+<rect x="248" y="160" width="26" height="26" class="sq shared"/>
+<rect x="274" y="160" width="26" height="26" class="sq shared"/>
+<rect x="300" y="160" width="26" height="26" class="sq b"/>
+<rect x="326" y="160" width="26" height="26" class="sq a"/>
+<rect x="40" y="186" width="26" height="26" class="sq a"/>
+<rect x="66" y="186" width="26" height="26" class="sq b"/>
+<rect x="92" y="186" width="26" height="26" class="sq shared"/>
+<rect x="118" y="186" width="26" height="26" class="sq shared"/>
+<rect x="144" y="186" width="26" height="26" class="sq shared"/>
+<rect x="170" y="186" width="26" height="26" class="sq shared"/>
+<rect x="196" y="186" width="26" height="26" class="sq shared"/>
+<rect x="222" y="186" width="26" height="26" class="sq shared"/>
+<rect x="248" y="186" width="26" height="26" class="sq shared"/>
+<rect x="274" y="186" width="26" height="26" class="sq shared"/>
+<rect x="300" y="186" width="26" height="26" class="sq a"/>
+<rect x="326" y="186" width="26" height="26" class="sq b"/>
+<rect x="40" y="212" width="26" height="26" class="sq b"/>
+<rect x="66" y="212" width="26" height="26" class="sq a"/>
+<rect x="92" y="212" width="26" height="26" class="sq shared"/>
+<rect x="118" y="212" width="26" height="26" class="sq shared"/>
+<rect x="144" y="212" width="26" height="26" class="sq shared"/>
+<rect x="170" y="212" width="26" height="26" class="sq shared"/>
+<rect x="196" y="212" width="26" height="26" class="sq shared"/>
+<rect x="222" y="212" width="26" height="26" class="sq shared"/>
+<rect x="248" y="212" width="26" height="26" class="sq shared"/>
+<rect x="274" y="212" width="26" height="26" class="sq shared"/>
+<rect x="300" y="212" width="26" height="26" class="sq b"/>
+<rect x="326" y="212" width="26" height="26" class="sq a"/>
+<rect x="40" y="238" width="26" height="26" class="sq a"/>
+<rect x="66" y="238" width="26" height="26" class="sq b"/>
+<rect x="92" y="238" width="26" height="26" class="sq shared"/>
+<rect x="118" y="238" width="26" height="26" class="sq shared"/>
+<rect x="144" y="238" width="26" height="26" class="sq shared"/>
+<rect x="170" y="238" width="26" height="26" class="sq shared"/>
+<rect x="196" y="238" width="26" height="26" class="sq shared"/>
+<rect x="222" y="238" width="26" height="26" class="sq shared"/>
+<rect x="248" y="238" width="26" height="26" class="sq shared"/>
+<rect x="274" y="238" width="26" height="26" class="sq shared"/>
+<rect x="300" y="238" width="26" height="26" class="sq a"/>
+<rect x="326" y="238" width="26" height="26" class="sq b"/>
+<rect x="40" y="264" width="26" height="26" class="sq b"/>
+<rect x="66" y="264" width="26" height="26" class="sq a"/>
+<rect x="92" y="264" width="26" height="26" class="sq shared"/>
+<rect x="118" y="264" width="26" height="26" class="sq shared"/>
+<rect x="144" y="264" width="26" height="26" class="sq shared"/>
+<rect x="170" y="264" width="26" height="26" class="sq shared"/>
+<rect x="196" y="264" width="26" height="26" class="sq shared"/>
+<rect x="222" y="264" width="26" height="26" class="sq shared"/>
+<rect x="248" y="264" width="26" height="26" class="sq shared"/>
+<rect x="274" y="264" width="26" height="26" class="sq shared"/>
+<rect x="300" y="264" width="26" height="26" class="sq b"/>
+<rect x="326" y="264" width="26" height="26" class="sq a"/>
+<rect x="92" y="290" width="26" height="26" class="sq a"/>
+<rect x="118" y="290" width="26" height="26" class="sq b"/>
+<rect x="144" y="290" width="26" height="26" class="sq a"/>
+<rect x="170" y="290" width="26" height="26" class="sq b"/>
+<rect x="196" y="290" width="26" height="26" class="sq a"/>
+<rect x="222" y="290" width="26" height="26" class="sq b"/>
+<rect x="248" y="290" width="26" height="26" class="sq a"/>
+<rect x="274" y="290" width="26" height="26" class="sq b"/>
+<rect x="92" y="316" width="26" height="26" class="sq b"/>
+<rect x="118" y="316" width="26" height="26" class="sq a"/>
+<rect x="144" y="316" width="26" height="26" class="sq b"/>
+<rect x="170" y="316" width="26" height="26" class="sq a"/>
+<rect x="196" y="316" width="26" height="26" class="sq b"/>
+<rect x="222" y="316" width="26" height="26" class="sq a"/>
+<rect x="248" y="316" width="26" height="26" class="sq b"/>
+<rect x="274" y="316" width="26" height="26" class="sq a"/>
+<line x1="196" y1="76" x2="196" y2="296" class="flip"/>
+<line x1="86" y1="186" x2="306" y2="186" class="flip"/>
+<text x="360" y="99" class="lnum">8</text>
+<text x="32" y="99" class="lnum" text-anchor="end">1</text>
+<text x="105" y="24" class="lnum" text-anchor="middle">1</text>
+<text x="105" y="356" class="lnum" text-anchor="middle">8</text>
+<text x="360" y="125" class="lnum">7</text>
+<text x="32" y="125" class="lnum" text-anchor="end">2</text>
+<text x="131" y="24" class="lnum" text-anchor="middle">2</text>
+<text x="131" y="356" class="lnum" text-anchor="middle">7</text>
+<text x="360" y="151" class="lnum">6</text>
+<text x="32" y="151" class="lnum" text-anchor="end">3</text>
+<text x="157" y="24" class="lnum" text-anchor="middle">3</text>
+<text x="157" y="356" class="lnum" text-anchor="middle">6</text>
+<text x="360" y="177" class="lnum">5</text>
+<text x="32" y="177" class="lnum" text-anchor="end">4</text>
+<text x="183" y="24" class="lnum" text-anchor="middle">4</text>
+<text x="183" y="356" class="lnum" text-anchor="middle">5</text>
+<text x="360" y="203" class="lnum">4</text>
+<text x="32" y="203" class="lnum" text-anchor="end">5</text>
+<text x="209" y="24" class="lnum" text-anchor="middle">5</text>
+<text x="209" y="356" class="lnum" text-anchor="middle">4</text>
+<text x="360" y="229" class="lnum">3</text>
+<text x="32" y="229" class="lnum" text-anchor="end">6</text>
+<text x="235" y="24" class="lnum" text-anchor="middle">6</text>
+<text x="235" y="356" class="lnum" text-anchor="middle">3</text>
+<text x="360" y="255" class="lnum">2</text>
+<text x="32" y="255" class="lnum" text-anchor="end">7</text>
+<text x="261" y="24" class="lnum" text-anchor="middle">7</text>
+<text x="261" y="356" class="lnum" text-anchor="middle">2</text>
+<text x="360" y="281" class="lnum">1</text>
+<text x="32" y="281" class="lnum" text-anchor="end">8</text>
+<text x="287" y="24" class="lnum" text-anchor="middle">8</text>
+<text x="287" y="356" class="lnum" text-anchor="middle">1</text>
+<line x1="348" y1="56" x2="308" y2="56" class="arr" marker-end="url(#f8-x-head)"/>
+<text x="326" y="50" class="note" text-anchor="middle">leg 1</text>
+<line x1="66" y1="34" x2="66" y2="74" class="arr" marker-end="url(#f8-x-head)"/>
+<text x="60" y="60" class="note" text-anchor="end">leg 2</text>
+<text x="382" y="190" class="note">lane</text>
+        </svg>
+        <figcaption>The crossing, turned so leg 1 runs right to left and leg 2 top to bottom. The dark middle squares belong to both legs, so a chariot there blocks traffic on both. Lane numbers flip at the dashed lines, because lane 1 is always the lane next to the spina being raced round: the one behind you on the way in, the one ahead on the way out.</figcaption>
+      </figure>
+      <h3 id="figure8-attacks">Attacks in the crossing</h3>
+      <p>Besides the usual <a href="#combat-examples">attacks to either side</a>, your car can reach a chariot crossing your path on the other leg:</p>
+      <ul>
+        <li><b>From behind:</b> ram a car that is directly ahead of you on its own leg. The defender picks where the damage lands (either wheel or the driver), evades at −2 and can't brake out of it.</li>
+        <li><b>Head-on:</b> ram or lash a team whose horses are coming straight at you. A lash in the face doesn't tire the horses, but if it lands they rear: the driver must roll 5 dice plus driver modifier over this turn's speed or the chariot flips.</li>
+      </ul>
+      <figure class="corner-figure combat-figure f8-figure">
+        <svg viewBox="0 0 568 568" role="img" aria-labelledby="f8-attack-title">
+          <title id="f8-attack-title">Attacks across the crossing: your car on leg 1 sits directly behind B's car and directly in front of C's team, both on leg 2</title>
+<rect x="108" y="20" width="44" height="44" class="sq a"/>
+<rect x="152" y="20" width="44" height="44" class="sq b"/>
+<rect x="196" y="20" width="44" height="44" class="sq a"/>
+<rect x="240" y="20" width="44" height="44" class="sq b"/>
+<rect x="284" y="20" width="44" height="44" class="sq a"/>
+<rect x="328" y="20" width="44" height="44" class="sq b"/>
+<rect x="372" y="20" width="44" height="44" class="sq a"/>
+<rect x="416" y="20" width="44" height="44" class="sq b"/>
+<rect x="108" y="64" width="44" height="44" class="sq b"/>
+<rect x="152" y="64" width="44" height="44" class="sq a"/>
+<rect x="196" y="64" width="44" height="44" class="sq b"/>
+<rect x="240" y="64" width="44" height="44" class="sq a"/>
+<rect x="284" y="64" width="44" height="44" class="sq b"/>
+<rect x="328" y="64" width="44" height="44" class="sq a"/>
+<rect x="372" y="64" width="44" height="44" class="sq b"/>
+<rect x="416" y="64" width="44" height="44" class="sq a"/>
+<rect x="20" y="108" width="44" height="44" class="sq a"/>
+<rect x="64" y="108" width="44" height="44" class="sq b"/>
+<rect x="108" y="108" width="44" height="44" class="sq shared"/>
+<rect x="152" y="108" width="44" height="44" class="sq shared"/>
+<rect x="196" y="108" width="44" height="44" class="sq shared"/>
+<rect x="240" y="108" width="44" height="44" class="sq shared"/>
+<rect x="284" y="108" width="44" height="44" class="sq shared"/>
+<rect x="328" y="108" width="44" height="44" class="sq shared"/>
+<rect x="372" y="108" width="44" height="44" class="sq shared"/>
+<rect x="416" y="108" width="44" height="44" class="sq shared"/>
+<rect x="460" y="108" width="44" height="44" class="sq a"/>
+<rect x="504" y="108" width="44" height="44" class="sq b"/>
+<rect x="20" y="152" width="44" height="44" class="sq b"/>
+<rect x="64" y="152" width="44" height="44" class="sq a"/>
+<rect x="108" y="152" width="44" height="44" class="sq shared"/>
+<rect x="152" y="152" width="44" height="44" class="sq shared"/>
+<rect x="196" y="152" width="44" height="44" class="sq shared"/>
+<rect x="240" y="152" width="44" height="44" class="sq shared"/>
+<rect x="284" y="152" width="44" height="44" class="sq shared"/>
+<rect x="328" y="152" width="44" height="44" class="sq shared"/>
+<rect x="372" y="152" width="44" height="44" class="sq shared"/>
+<rect x="416" y="152" width="44" height="44" class="sq shared"/>
+<rect x="460" y="152" width="44" height="44" class="sq b"/>
+<rect x="504" y="152" width="44" height="44" class="sq a"/>
+<rect x="20" y="196" width="44" height="44" class="sq a"/>
+<rect x="64" y="196" width="44" height="44" class="sq b"/>
+<rect x="108" y="196" width="44" height="44" class="sq shared"/>
+<rect x="152" y="196" width="44" height="44" class="sq shared"/>
+<rect x="196" y="196" width="44" height="44" class="sq shared"/>
+<rect x="240" y="196" width="44" height="44" class="sq shared"/>
+<rect x="284" y="196" width="44" height="44" class="sq shared"/>
+<rect x="328" y="196" width="44" height="44" class="sq shared"/>
+<rect x="372" y="196" width="44" height="44" class="sq shared"/>
+<rect x="416" y="196" width="44" height="44" class="sq shared"/>
+<rect x="460" y="196" width="44" height="44" class="sq a"/>
+<rect x="504" y="196" width="44" height="44" class="sq b"/>
+<rect x="20" y="240" width="44" height="44" class="sq b"/>
+<rect x="64" y="240" width="44" height="44" class="sq a"/>
+<rect x="108" y="240" width="44" height="44" class="sq shared"/>
+<rect x="152" y="240" width="44" height="44" class="sq shared"/>
+<rect x="196" y="240" width="44" height="44" class="sq shared"/>
+<rect x="240" y="240" width="44" height="44" class="sq shared"/>
+<rect x="284" y="240" width="44" height="44" class="sq shared"/>
+<rect x="328" y="240" width="44" height="44" class="sq shared"/>
+<rect x="372" y="240" width="44" height="44" class="sq shared"/>
+<rect x="416" y="240" width="44" height="44" class="sq shared"/>
+<rect x="460" y="240" width="44" height="44" class="sq b"/>
+<rect x="504" y="240" width="44" height="44" class="sq a"/>
+<rect x="20" y="284" width="44" height="44" class="sq a"/>
+<rect x="64" y="284" width="44" height="44" class="sq b"/>
+<rect x="108" y="284" width="44" height="44" class="sq shared"/>
+<rect x="152" y="284" width="44" height="44" class="sq shared"/>
+<rect x="196" y="284" width="44" height="44" class="sq shared"/>
+<rect x="240" y="284" width="44" height="44" class="sq shared"/>
+<rect x="284" y="284" width="44" height="44" class="sq shared"/>
+<rect x="328" y="284" width="44" height="44" class="sq shared"/>
+<rect x="372" y="284" width="44" height="44" class="sq shared"/>
+<rect x="416" y="284" width="44" height="44" class="sq shared"/>
+<rect x="460" y="284" width="44" height="44" class="sq a"/>
+<rect x="504" y="284" width="44" height="44" class="sq b"/>
+<rect x="20" y="328" width="44" height="44" class="sq b"/>
+<rect x="64" y="328" width="44" height="44" class="sq a"/>
+<rect x="108" y="328" width="44" height="44" class="sq shared"/>
+<rect x="152" y="328" width="44" height="44" class="sq shared"/>
+<rect x="196" y="328" width="44" height="44" class="sq shared"/>
+<rect x="240" y="328" width="44" height="44" class="sq shared"/>
+<rect x="284" y="328" width="44" height="44" class="sq shared"/>
+<rect x="328" y="328" width="44" height="44" class="sq shared"/>
+<rect x="372" y="328" width="44" height="44" class="sq shared"/>
+<rect x="416" y="328" width="44" height="44" class="sq shared"/>
+<rect x="460" y="328" width="44" height="44" class="sq b"/>
+<rect x="504" y="328" width="44" height="44" class="sq a"/>
+<rect x="20" y="372" width="44" height="44" class="sq a"/>
+<rect x="64" y="372" width="44" height="44" class="sq b"/>
+<rect x="108" y="372" width="44" height="44" class="sq shared"/>
+<rect x="152" y="372" width="44" height="44" class="sq shared"/>
+<rect x="196" y="372" width="44" height="44" class="sq shared"/>
+<rect x="240" y="372" width="44" height="44" class="sq shared"/>
+<rect x="284" y="372" width="44" height="44" class="sq shared"/>
+<rect x="328" y="372" width="44" height="44" class="sq shared"/>
+<rect x="372" y="372" width="44" height="44" class="sq shared"/>
+<rect x="416" y="372" width="44" height="44" class="sq shared"/>
+<rect x="460" y="372" width="44" height="44" class="sq a"/>
+<rect x="504" y="372" width="44" height="44" class="sq b"/>
+<rect x="20" y="416" width="44" height="44" class="sq b"/>
+<rect x="64" y="416" width="44" height="44" class="sq a"/>
+<rect x="108" y="416" width="44" height="44" class="sq shared"/>
+<rect x="152" y="416" width="44" height="44" class="sq shared"/>
+<rect x="196" y="416" width="44" height="44" class="sq shared"/>
+<rect x="240" y="416" width="44" height="44" class="sq shared"/>
+<rect x="284" y="416" width="44" height="44" class="sq shared"/>
+<rect x="328" y="416" width="44" height="44" class="sq shared"/>
+<rect x="372" y="416" width="44" height="44" class="sq shared"/>
+<rect x="416" y="416" width="44" height="44" class="sq shared"/>
+<rect x="460" y="416" width="44" height="44" class="sq b"/>
+<rect x="504" y="416" width="44" height="44" class="sq a"/>
+<rect x="108" y="460" width="44" height="44" class="sq a"/>
+<rect x="152" y="460" width="44" height="44" class="sq b"/>
+<rect x="196" y="460" width="44" height="44" class="sq a"/>
+<rect x="240" y="460" width="44" height="44" class="sq b"/>
+<rect x="284" y="460" width="44" height="44" class="sq a"/>
+<rect x="328" y="460" width="44" height="44" class="sq b"/>
+<rect x="372" y="460" width="44" height="44" class="sq a"/>
+<rect x="416" y="460" width="44" height="44" class="sq b"/>
+<rect x="108" y="504" width="44" height="44" class="sq b"/>
+<rect x="152" y="504" width="44" height="44" class="sq a"/>
+<rect x="196" y="504" width="44" height="44" class="sq b"/>
+<rect x="240" y="504" width="44" height="44" class="sq a"/>
+<rect x="284" y="504" width="44" height="44" class="sq b"/>
+<rect x="328" y="504" width="44" height="44" class="sq a"/>
+<rect x="372" y="504" width="44" height="44" class="sq b"/>
+<rect x="416" y="504" width="44" height="44" class="sq a"/>
+<rect x="328" y="240" width="44" height="44" class="tint faction-red "/><g class="chariot faction-red" data-counter="car" transform="translate(350 257) rotate(180) scale(30)"></g><text x="350" y="280" class="ctag">car</text>
+<rect x="284" y="240" width="44" height="44" class="tint faction-red "/><g class="chariot faction-red" data-counter="team" transform="translate(306 257) rotate(180) scale(30)"></g><text x="306" y="280" class="ctag">team</text>
+<rect x="328" y="284" width="44" height="44" class="tint faction-blue target"/><g class="chariot faction-blue" data-counter="car" transform="translate(350 301) rotate(90) scale(30)"></g><text x="350" y="324" class="ctag">B car</text>
+<rect x="328" y="328" width="44" height="44" class="tint faction-blue "/><g class="chariot faction-blue" data-counter="team" transform="translate(350 345) rotate(90) scale(30)"></g><text x="350" y="368" class="ctag">B team</text>
+<text x="365" y="297" class="mark ok">✓</text>
+<rect x="328" y="196" width="44" height="44" class="tint faction-yellow target"/><g class="chariot faction-yellow" data-counter="team" transform="translate(350 213) rotate(90) scale(30)"></g><text x="350" y="236" class="ctag">C team</text>
+<rect x="328" y="152" width="44" height="44" class="tint faction-yellow "/><g class="chariot faction-yellow" data-counter="car" transform="translate(350 169) rotate(90) scale(30)"></g><text x="350" y="192" class="ctag">C car</text>
+<text x="365" y="209" class="mark ok">✓</text>
+<text x="504" y="100" class="note" text-anchor="middle">← leg 1</text>
+<text x="64" y="64" class="note" text-anchor="middle">leg 2 ↓</text>
+        </svg>
+        <figcaption>Your car (red, leg 1) sits directly behind B's car and directly in front of C's horses, both on leg 2. You can ram B's car from behind (✓), or ram or lash C's horses head-on (✓), as well as the usual attacks to either side.</figcaption>
+      </figure>
+      <h3 id="figure8-bolting">Bolting</h3>
+      <p>In the <a href="#advanced">Advanced Game</a> a runaway team may bolt as it enters the crossing.</p>
+      <figure class="corner-figure combat-figure f8-figure">
+        <svg viewBox="0 0 568 568" role="img" aria-labelledby="f8-bolt-title">
+          <title id="f8-bolt-title">Bolting: a runaway team entering the crossing on leg 1 rolls one die. On a 1 it turns left onto leg 2 with the traffic, on a 6 right onto leg 2 against it, otherwise it runs straight on</title>
+          <defs><marker id="f8-b-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="context-stroke"/></marker></defs>
+<rect x="108" y="20" width="44" height="44" class="sq a"/>
+<rect x="152" y="20" width="44" height="44" class="sq b"/>
+<rect x="196" y="20" width="44" height="44" class="sq a"/>
+<rect x="240" y="20" width="44" height="44" class="sq b"/>
+<rect x="284" y="20" width="44" height="44" class="sq a"/>
+<rect x="328" y="20" width="44" height="44" class="sq b"/>
+<rect x="372" y="20" width="44" height="44" class="sq a"/>
+<rect x="416" y="20" width="44" height="44" class="sq b"/>
+<rect x="108" y="64" width="44" height="44" class="sq b"/>
+<rect x="152" y="64" width="44" height="44" class="sq a"/>
+<rect x="196" y="64" width="44" height="44" class="sq b"/>
+<rect x="240" y="64" width="44" height="44" class="sq a"/>
+<rect x="284" y="64" width="44" height="44" class="sq b"/>
+<rect x="328" y="64" width="44" height="44" class="sq a"/>
+<rect x="372" y="64" width="44" height="44" class="sq b"/>
+<rect x="416" y="64" width="44" height="44" class="sq a"/>
+<rect x="20" y="108" width="44" height="44" class="sq a"/>
+<rect x="64" y="108" width="44" height="44" class="sq b"/>
+<rect x="108" y="108" width="44" height="44" class="sq shared"/>
+<rect x="152" y="108" width="44" height="44" class="sq shared"/>
+<rect x="196" y="108" width="44" height="44" class="sq shared"/>
+<rect x="240" y="108" width="44" height="44" class="sq shared"/>
+<rect x="284" y="108" width="44" height="44" class="sq shared"/>
+<rect x="328" y="108" width="44" height="44" class="sq shared"/>
+<rect x="372" y="108" width="44" height="44" class="sq shared"/>
+<rect x="416" y="108" width="44" height="44" class="sq shared"/>
+<rect x="460" y="108" width="44" height="44" class="sq a"/>
+<rect x="504" y="108" width="44" height="44" class="sq b"/>
+<rect x="20" y="152" width="44" height="44" class="sq b"/>
+<rect x="64" y="152" width="44" height="44" class="sq a"/>
+<rect x="108" y="152" width="44" height="44" class="sq shared"/>
+<rect x="152" y="152" width="44" height="44" class="sq shared"/>
+<rect x="196" y="152" width="44" height="44" class="sq shared"/>
+<rect x="240" y="152" width="44" height="44" class="sq shared"/>
+<rect x="284" y="152" width="44" height="44" class="sq shared"/>
+<rect x="328" y="152" width="44" height="44" class="sq shared"/>
+<rect x="372" y="152" width="44" height="44" class="sq shared"/>
+<rect x="416" y="152" width="44" height="44" class="sq shared"/>
+<rect x="460" y="152" width="44" height="44" class="sq b"/>
+<rect x="504" y="152" width="44" height="44" class="sq a"/>
+<rect x="20" y="196" width="44" height="44" class="sq a"/>
+<rect x="64" y="196" width="44" height="44" class="sq b"/>
+<rect x="108" y="196" width="44" height="44" class="sq shared"/>
+<rect x="152" y="196" width="44" height="44" class="sq shared"/>
+<rect x="196" y="196" width="44" height="44" class="sq shared"/>
+<rect x="240" y="196" width="44" height="44" class="sq shared"/>
+<rect x="284" y="196" width="44" height="44" class="sq shared"/>
+<rect x="328" y="196" width="44" height="44" class="sq shared"/>
+<rect x="372" y="196" width="44" height="44" class="sq shared"/>
+<rect x="416" y="196" width="44" height="44" class="sq shared"/>
+<rect x="460" y="196" width="44" height="44" class="sq a"/>
+<rect x="504" y="196" width="44" height="44" class="sq b"/>
+<rect x="20" y="240" width="44" height="44" class="sq b"/>
+<rect x="64" y="240" width="44" height="44" class="sq a"/>
+<rect x="108" y="240" width="44" height="44" class="sq shared"/>
+<rect x="152" y="240" width="44" height="44" class="sq shared"/>
+<rect x="196" y="240" width="44" height="44" class="sq shared"/>
+<rect x="240" y="240" width="44" height="44" class="sq shared"/>
+<rect x="284" y="240" width="44" height="44" class="sq shared"/>
+<rect x="328" y="240" width="44" height="44" class="sq shared"/>
+<rect x="372" y="240" width="44" height="44" class="sq shared"/>
+<rect x="416" y="240" width="44" height="44" class="sq shared"/>
+<rect x="460" y="240" width="44" height="44" class="sq b"/>
+<rect x="504" y="240" width="44" height="44" class="sq a"/>
+<rect x="20" y="284" width="44" height="44" class="sq a"/>
+<rect x="64" y="284" width="44" height="44" class="sq b"/>
+<rect x="108" y="284" width="44" height="44" class="sq shared"/>
+<rect x="152" y="284" width="44" height="44" class="sq shared"/>
+<rect x="196" y="284" width="44" height="44" class="sq shared"/>
+<rect x="240" y="284" width="44" height="44" class="sq shared"/>
+<rect x="284" y="284" width="44" height="44" class="sq shared"/>
+<rect x="328" y="284" width="44" height="44" class="sq shared"/>
+<rect x="372" y="284" width="44" height="44" class="sq shared"/>
+<rect x="416" y="284" width="44" height="44" class="sq shared"/>
+<rect x="460" y="284" width="44" height="44" class="sq a"/>
+<rect x="504" y="284" width="44" height="44" class="sq b"/>
+<rect x="20" y="328" width="44" height="44" class="sq b"/>
+<rect x="64" y="328" width="44" height="44" class="sq a"/>
+<rect x="108" y="328" width="44" height="44" class="sq shared"/>
+<rect x="152" y="328" width="44" height="44" class="sq shared"/>
+<rect x="196" y="328" width="44" height="44" class="sq shared"/>
+<rect x="240" y="328" width="44" height="44" class="sq shared"/>
+<rect x="284" y="328" width="44" height="44" class="sq shared"/>
+<rect x="328" y="328" width="44" height="44" class="sq shared"/>
+<rect x="372" y="328" width="44" height="44" class="sq shared"/>
+<rect x="416" y="328" width="44" height="44" class="sq shared"/>
+<rect x="460" y="328" width="44" height="44" class="sq b"/>
+<rect x="504" y="328" width="44" height="44" class="sq a"/>
+<rect x="20" y="372" width="44" height="44" class="sq a"/>
+<rect x="64" y="372" width="44" height="44" class="sq b"/>
+<rect x="108" y="372" width="44" height="44" class="sq shared"/>
+<rect x="152" y="372" width="44" height="44" class="sq shared"/>
+<rect x="196" y="372" width="44" height="44" class="sq shared"/>
+<rect x="240" y="372" width="44" height="44" class="sq shared"/>
+<rect x="284" y="372" width="44" height="44" class="sq shared"/>
+<rect x="328" y="372" width="44" height="44" class="sq shared"/>
+<rect x="372" y="372" width="44" height="44" class="sq shared"/>
+<rect x="416" y="372" width="44" height="44" class="sq shared"/>
+<rect x="460" y="372" width="44" height="44" class="sq a"/>
+<rect x="504" y="372" width="44" height="44" class="sq b"/>
+<rect x="20" y="416" width="44" height="44" class="sq b"/>
+<rect x="64" y="416" width="44" height="44" class="sq a"/>
+<rect x="108" y="416" width="44" height="44" class="sq shared"/>
+<rect x="152" y="416" width="44" height="44" class="sq shared"/>
+<rect x="196" y="416" width="44" height="44" class="sq shared"/>
+<rect x="240" y="416" width="44" height="44" class="sq shared"/>
+<rect x="284" y="416" width="44" height="44" class="sq shared"/>
+<rect x="328" y="416" width="44" height="44" class="sq shared"/>
+<rect x="372" y="416" width="44" height="44" class="sq shared"/>
+<rect x="416" y="416" width="44" height="44" class="sq shared"/>
+<rect x="460" y="416" width="44" height="44" class="sq b"/>
+<rect x="504" y="416" width="44" height="44" class="sq a"/>
+<rect x="108" y="460" width="44" height="44" class="sq a"/>
+<rect x="152" y="460" width="44" height="44" class="sq b"/>
+<rect x="196" y="460" width="44" height="44" class="sq a"/>
+<rect x="240" y="460" width="44" height="44" class="sq b"/>
+<rect x="284" y="460" width="44" height="44" class="sq a"/>
+<rect x="328" y="460" width="44" height="44" class="sq b"/>
+<rect x="372" y="460" width="44" height="44" class="sq a"/>
+<rect x="416" y="460" width="44" height="44" class="sq b"/>
+<rect x="108" y="504" width="44" height="44" class="sq b"/>
+<rect x="152" y="504" width="44" height="44" class="sq a"/>
+<rect x="196" y="504" width="44" height="44" class="sq b"/>
+<rect x="240" y="504" width="44" height="44" class="sq a"/>
+<rect x="284" y="504" width="44" height="44" class="sq b"/>
+<rect x="328" y="504" width="44" height="44" class="sq a"/>
+<rect x="372" y="504" width="44" height="44" class="sq b"/>
+<rect x="416" y="504" width="44" height="44" class="sq a"/>
+<rect x="416" y="196" width="44" height="44" class="tint faction-green "/><g class="chariot faction-green" data-counter="team" transform="translate(438 213) rotate(180) scale(30)"></g><text x="438" y="236" class="ctag">runaway</text>
+<rect x="460" y="196" width="44" height="44" class="tint faction-green "/><g class="chariot faction-green" data-counter="car" transform="translate(482 213) rotate(180) scale(30)"></g><text x="482" y="236" class="ctag">car</text>
+<line x1="416.0" y1="218.0" x2="306.0" y2="218.0" class="arr" marker-end="url(#f8-b-head)"/>
+<text x="301.6" y="222.0" class="tag dark end">2–5: straight on</text>
+<path d="M416.0 228.0 Q405.0 228.0 405.0 314.8" class="arr in" fill="none" marker-end="url(#f8-b-head)"/>
+<text x="397.0" y="310.4" class="tag dark end">1: left, with the traffic</text>
+<path d="M416.0 208.0 Q405.0 208.0 405.0 121.19999999999999" class="arr out" fill="none" marker-end="url(#f8-b-head)"/>
+<text x="397.0" y="130.0" class="tag dark end">6: right, against the traffic</text>
+<text x="504" y="100" class="note" text-anchor="middle">← leg 1</text>
+<text x="64" y="64" class="note" text-anchor="middle">leg 2 ↓</text>
+        </svg>
+        <figcaption>A runaway team (Advanced Game) rolls one die as it enters the crossing, once each time it passes through. On a 1 it turns left and on a 6 right, onto the other leg. Heading the wrong way, it can meet chariots head-on.</figcaption>
+      </figure>
 
       <h2 id="credits">The original game</h2>
       <p>circvs has its own art and code. Its rules follow <i>Circus Maximus</i>, designed by Michael Matheny, first published by Battleline in 1979 and developed by Don Greenwood for Avalon Hill's 1980 edition. circvs is an independent fan project. It is not affiliated with or endorsed by the publishers or rights holders of <i>Circus Maximus</i> or its variants. Where the rules leave a gap, circvs makes its own call, and the results card always says which rule applied. <a href="/about">More about circvs and where it comes from</a>.</p>
@@ -231,6 +1072,13 @@
         <li><a href="https://rockymountainnavy.com/2018/02/11/race-for-your-life-retroplaying-circus-maximus-avalon-hill-1980/" rel="noopener">Retroplaying Circus Maximus</a>: a modern replay and review.</li>
       </ul>
     </article>
+  <script type="module">
+    import * as art from "/js/counters.js";
+    for (const g of document.querySelectorAll("[data-counter]")) {
+      const faction = [...g.classList].find((c) => c.startsWith("faction-")).slice(8);
+      g.innerHTML = g.dataset.counter === "car" ? art.car(faction) : art.team(["", "", "", ""]);
+    }
+  </script>
   </main>
 </body>
 </html>

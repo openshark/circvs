@@ -362,6 +362,6 @@ export function renderRoster(table, entrants) {
   });
   table.innerHTML = `<thead><tr><th class="num" title="Current lane">Ln</th><th class="num" title="Order drawn to move this turn">Draw</th><th>Player</th><th title="Current driver modifier (red if reduced, green if raised), then hit boxes">Driver</th>
     <th title="Car: light, normal, heavy">Car</th>
-    <th>Horses</th><th class="num" title="Team speed">Spd</th><th class="num" title="Turn Speed written, shown once the counter is drawn">TS</th><th class="num" title="Endurance left">End</th>
+    <th>Horses</th><th class="num" title="Team speed">Spd</th><th class="num" title="Turn Speed locked in, shown once the chariot has moved">TS</th><th class="num" title="Endurance left">End</th>
     <th class="num" title="Wheel damage left / right">Whl</th><th></th></tr></thead><tbody>${rows.join("")}</tbody>`;
 }
