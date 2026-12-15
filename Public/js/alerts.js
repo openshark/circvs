@@ -13,7 +13,9 @@ export function announce(need, key) {
   }
   last = key;
   if (!settings.turnAlerts || !document.hidden || !("Notification" in window) || Notification.permission !== "granted") return;
-  const note = new Notification("circvs", { body: `Your ${need}.`, tag: "circvs-turn" });
+  const race = location.pathname.match(/^\/r\/([A-Za-z0-9]+)/)?.[1]?.toUpperCase();
+  // One notification per race, so several races' tabs don't replace each other's.
+  const note = new Notification("circvs", { body: race ? `Your ${need} in race ${race}.` : `Your ${need}.`, tag: `circvs-turn${race ? `-${race}` : ""}` });
   note.onclick = () => { window.focus(); note.close(); };
 }
 

@@ -73,7 +73,8 @@ extension MeResponse {
     init(_ player: Player, on req: Request, directory: RaceDirectory?) async throws {
         let id = try player.requireID()
         let google = try await Identity.query(on: req.db).filter(\.$player.$id == id).filter(\.$kind == .google).first()
-        self.init(id: id.uuidString, name: player.name, race: try await directory?.current(id.uuidString),
+        let races = try await directory?.races(of: id.uuidString) ?? []
+        self.init(id: id.uuidString, name: player.name, race: races.first, races: races,
                   passkeys: try await Passkey.query(on: req.db).filter(\.$player.$id == id).count(),
                   google: google != nil, googleClientID: req.application.googleSignIn?.clientID,
                   googlePicture: google?.picture.flatMap(Logos.googleURL)?.string)

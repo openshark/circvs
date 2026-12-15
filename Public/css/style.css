@@ -817,6 +817,10 @@ body.home-page #panel { grid-column: 1 / -1; grid-row: 1; display: block; border
   #panel .hero-text { padding: 1.5rem 0.9rem 0.6rem; }
 }
 #panel .home-card .races { max-height: 15rem; overflow-y: auto; }
+#panel .races.yours .code { font-family: ui-monospace, monospace; color: var(--label); margin-right: 0.4rem; }
+#panel .races.yours .pill { font-size: 0.7rem; border-radius: 0.6rem; padding: 0.05rem 0.45rem; margin-left: 0.4rem; background: #c0392b; color: #fff; white-space: nowrap; }
+#panel .races.yours li > span:last-child { display: flex; gap: 0.4rem; }
+#panel .races.yours .button.go { background: var(--label); border-color: var(--label); color: var(--bg); font-weight: 600; }
 #panel .home-card #join input { width: 6.5rem; }
 body > header .button { text-decoration: none; color: var(--text); background: var(--lane-a);
   border: 1px solid var(--muted); border-radius: 4px; }
