@@ -939,5 +939,6 @@ try {
 } catch (err) {
   fail(err);
 }
+if (location.hash === "#charts") showCharts(true);
 
 document.addEventListener("counterstyle", () => { if (latest && !rewind) refresh(latest); });
