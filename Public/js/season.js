@@ -6,15 +6,38 @@ import { logo, renderLogoPicker } from "./logos.js";
 const STATUS = { forming: "Forming", running: "Under way", finished: "Over" };
 const RACE = { live: "on now", finished: "finished", void: "void" };
 
-const claimed = (me) => me.google || me.passkeys > 0;
-const signInPrompt = (what) => `<p class="sign-in-prompt">Sign in to ${what}, so a cleared browser doesn't lose your season.
+export const claimed = (me) => me.google || me.passkeys > 0;
+export const signInPrompt = (what) => `<p class="sign-in-prompt">Sign in to ${what}, so a cleared browser doesn't lose your season.
   <button type="button" data-open-account>Sign in</button></p>`;
-function wireSignIn(panel) {
+export function wireSignIn(panel) {
   panel.querySelector("[data-open-account]")?.addEventListener("click", (e) => {
     e.stopPropagation();
     const menu = document.querySelector("#user-menu");
     if (menu) { menu.open = true; menu.scrollIntoView({ block: "nearest" }); }
   });
+}
+
+const NEEDS = { build: "Build yours", bets: "Place bets", orders: "Your Turn Speed", move: "Your move" };
+const progress = (s) => s.status === "forming" ? `forming · ${s.entrants} ${s.entrants === 1 ? "stable" : "stables"}` : `race ${Math.min(s.racesRun + (s.live ? 1 : 0), s.racesPlanned)} of ${s.racesPlanned}`;
+
+/// The home page's Seasons card: seasons you're in, seasons open to join, and a way to start one.
+/// `races` is the lobby's list of your races, so a season race waiting on you gets the same badge as on Your races.
+export function renderSeasonsPanel(el, me, seasons, races) {
+  const need = new Map(races.filter((r) => r.need).map((r) => [r.code, r.need]));
+  const yours = seasons.filter((s) => s.joined && s.status !== "finished");
+  const open = seasons.filter((s) => !s.joined && s.status === "forming");
+  const signedIn = claimed(me);
+  el.innerHTML = `${yours.length ? `<h3>Your seasons</h3><ul class="races yours">${yours.map((s) => {
+      const waiting = s.live && need.get(s.live);
+      return `<li><span><strong>${esc(s.name)}</strong> · ${progress(s)}${s.hosting ? " · you host" : ""}${s.live ? " · race on" : ""}${waiting ? `<span class="pill need">${NEEDS[waiting]}</span>` : ""}</span>
+        <span>${s.live ? `<a class="button${waiting ? " go" : ""}" href="/r/${s.live}" target="circvs-${s.live}">Race</a> ` : ""}<a class="button" href="/s/${s.id}">Continue</a></span></li>`;
+    }).join("")}</ul>` : ""}
+    <h3>Open to join</h3><ul class="races">${open.map((s) => `<li>
+      <span><strong>${esc(s.name)}</strong> · ${esc(s.hostName)} · ${s.entrants} ${s.entrants === 1 ? "stable" : "stables"} · ${s.racesPlanned} ${s.racesPlanned === 1 ? "race" : "races"}</span>
+      <a class="button" href="/s/${s.id}">${signedIn ? "Join" : "View"}</a></li>`).join("") || `<li class="hint">None right now.</li>`}</ul>
+    ${signedIn ? `<p class="home-links"><a class="button" href="/seasons#start">Start a season</a> <a class="button" href="/seasons">All seasons</a></p>`
+      : `${signInPrompt("start or join a season")}<p class="home-links"><a class="button" href="/seasons">All seasons</a></p>`}`;
+  wireSignIn(el);
 }
 
 /// /seasons: open seasons, and a form to start one.
@@ -31,6 +54,7 @@ export async function renderSeasons(panel, me, { onError }) {
       <p class="home-links"><a class="button" href="/lobby">Lobby</a></p></section>
   </div></div>`;
   wireSignIn(panel);
+  if (location.hash === "#start") panel.querySelector("#new-season input[name=name]")?.focus();
   panel.querySelector("#new-season")?.addEventListener("submit", (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
