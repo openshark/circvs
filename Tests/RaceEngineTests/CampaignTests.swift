@@ -11,6 +11,25 @@ import Testing
         #expect(Experience.points(place: place, margin: margin) == points)
     }
 
+    @Test(arguments: [(3, 1), (4, 0), (5, -1)])
+    func carriedHitsSetTheStartingModifier(taken: Int, modifier: Int) {
+        var c = chariot()
+        c.driver.hitsTaken = taken
+        c.driver.currentModifier = -3
+        let next = c.carriedOver
+        #expect(next.driver.modifier == modifier && next.driver.currentModifier == modifier)
+    }
+
+    @Test func aCarriedThresholdIsNotChargedAgain() throws {
+        var c = chariot()
+        c.driver.hitsTaken = 4
+        let oval = Tracks.oval, team = oval.squares(lane: 2, segment: "back")[3].id
+        var race = Race(track: oval, chariots: [RaceChariot(faction: .red, owner: "p", stats: c.carriedOver, team: team, car: oval.square(team).previous!)], turn: 1)
+        let standing = race.wound(0)
+        #expect(standing)
+        #expect(race.chariots[0].stats.driver.modifier == -1)
+    }
+
     @Test func onePointRecoversPerRaceAndDeadHorsesStayDead() {
         var c = chariot()
         c.driver.hitsTaken = 2

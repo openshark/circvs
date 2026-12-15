@@ -105,6 +105,9 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 
 - By the book: a missed move goes straight ahead (11.3) and a missed Turn Speed repeats the last one written, capped by the maximum (11.7), even into a corner the chariot is barred from straining in.
 - Other races: a missed Turn Speed for a chariot barred from straining whose team or car is in a corner is capped at the lowest safe speed under it (ttt, 2026-12-12).
+- An exhausted team whose horses, less fatigue, plus the driver's own modifier come to 0 or less can never move again (8.4.3). It stands where it is; once every chariot still racing is like that, the race is over (ttt, 2026-12-14).
+- A missed move forfeits the rest of that movement phase (11.3, 11.6). Weapons count as attacks, so none are thrown. Braking is allowed only when no step is open. With voluntary straining (27.6), an S already written still counts; a missed Turn Speed writes none.
+- The maximum for 11.7 is the most the player could have written when the orders were due.
 
 ## Figure 8 track (28)
 
@@ -112,7 +115,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Lanes are numbered from the spina being raced round, so lane 1 becomes lane 8 halfway through the crossing. Every lane is the same length per lap, so the start is level.
 - Only the two end turns count for laps (10.1). Bends need strain checks but drop no markers.
 - The ribbon edges on the crossing legs are walls.
-- Rear attack (28.1, 28.2): the attacker's car is on the square directly behind the defender's car, across the crossing. Ram only; the defender cannot brake and evades at −2. The defender picks a wheel or the driver for the damage; the default is the less damaged wheel.
+- Rear attack (28.1, 28.2): the attacker's car is on the square directly behind the defender's car, across the crossing. Ram only; the defender cannot brake and evades at −2. The defender picks a wheel or the driver for the damage; the default is the less damaged wheel. When both cars are hurt, the defender's damage comes first, as in a side ram.
 - Front attack (28.3, 28.5): the attacker's car is on the square directly ahead of the defender's team. Evasion tries the outside first, then the inside.
 - Front lash: one die each plus CDM. A miss does nothing. A hit is not a strain; the defender then rolls 5d6 + CDM and flips unless it beats the MFs for this turn (the speed used if it has already moved, otherwise the written speed).
 - Bolting (28.4): a runaway rolls a die each time its team enters the crossing's shared squares. On a 1 or 6 it turns 90° left or right onto the other leg on the same square, at no MF cost, and runs on that way, against the race direction if that is where it points. A wrong-way team counts no corners and takes no lap markers, however it is moved.
@@ -126,7 +129,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Whip tangle (13.1 roll 12): a tie pulls nobody out. The attacker loses the whip either way.
 - Surprise (13.1 roll 6): the repeat keeps the original lash factor less one and rolls the chart again. It costs no MF and can crit again.
 - Eye wound (13.1 roll 5): the blind side is the side of the car the lash came from, fixed for the race.
-- A wreck lands (12.2) just before the next roll that needs it, which is the next mover's start or the next turn's draw. Nothing can happen in between.
+- A wreck lands (12.2) just before the next roll that needs it, which is the next mover's start or the next turn's draw. Nothing can happen in between. The last mover's wrecks land in the turn just ended (12.1): turn-long bans still hold, and modifiers recover (7.3.5.4) only after they land.
 - The wreck chart's squares forward are counted first, then the lane shift.
 - Lane shifts on the wreck chart are the driver's left and right. On a track that loops the other way round, left and right swap with inside and outside.
 - Running over a wreck (14.2): the endurance die is paid as far as the team can; the rest is added to the jump roll. 14.3 lists 11 as car damaged and 17 as a flip, so 12–16 are read as car damaged too.
@@ -149,10 +152,10 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Critical horse hits (27.4) follow rams on the team, including a falling wreck's. A roll of 12 kills the horse.
 - A horse carcass (27.3) is left in the team's square when the dead horse is cut free. The cutting chariot never jumps it, because the jump is only made on entering a square.
 - Strain on the order (27.6): the S is written with the Turn Speed, and the team strains as its move starts. The S is shown once that faction is drawn. If the whip, endurance or a dead horse rules out straining by then, the S lapses.
-- Weather (27.7) is rolled as turn 1's draw is made, and again at each later draw that's due: every even turn while it rains, and at the leader's new lap after an initial 2. A runaway leads no lap.
+- Weather (27.7) is rolled as turn 1's draw is made, and again at each later draw that's due: every even turn while it rains, and at the leader's new lap after an initial 2. Only a chariot still in the race leads a lap: not a runaway, nor one that has flipped or left.
 - Rain turns to mud at a turn's draw once any chariot has entered three corners since the rain began and is back on a straight.
 - Rain costs team speed 1 and mud 2, not both. In mud, the rain strain modifier gets +1 (light 4, normal 3, heavy 2).
-- Skids (27.8.4) apply to the mover's own lane changes, not to evading or forced moves. A skid stops the plotted path. A skidding lane change is strain-checked once, after the skid, at the slowest corner square reached.
+- Skids (27.8.4) apply to the mover's own lane changes, not to evading or forced moves. A skid stops the plotted path. A skidding lane change is strain-checked once, after the skid, at the slowest corner square reached. The endurance for the lane change's own square is given back, and the skid's check charges its own (6.5.1.1). A wheel damaged by a wreck jumped on the step that brings a strain check is checked with it (7.4.1).
 - In mud, a dragged driver takes a third of the die and a driver on foot moves one square per three hits, both rounded up.
 - Detailed chariots (27.1): up to 32 points, and unspent points are lost. Every car is a normal car, since the chart has no car type. Nothing is rolled.
 - Mixed blades with one regular and one long cost 4 + 6. Blades add to damage rolls from the attacker's wheel facing the target in side rams on the car or team. Rear rams get no blade bonus, and neither do team rams from the chariot ahead or from a falling wreck. A front ram at the figure 8 crossing (28.3) is side-on, so the blades count.
@@ -173,6 +176,7 @@ Read from rules 20–26. Sesterces are a ledger.
 - **20.1, 21.7 One record per chariot**: driver, team and car are never interchanged, so a stable entry keeps them together (ttt, 2026-12-13: no split; a split would need a cost and quality economy).
 - **22.2 Injuries carry over and heal**: driver hits and horse damage stay after a race, then one point comes back to the driver and to each living horse. Every chariot in a stable that raced heals, benched ones too; in a season, every entrant's stable heals after each counted race, sat out or not. Dead horses don't heal.
 - **Not in the book, ruled here**: 13.1 arm and eye wounds heal with the driver's last hit.
+- **Modifier between races**: the losses for passing a hit threshold, a severe wound (13.1) and exhaustion (8.4.4) last the race. The stable keeps the driver's own modifier, and a driver who starts with carried hits past a threshold starts with that threshold's −1 (ttt, 2026-12-14).
 - **22.3 Cars**: a car still running at the end (finished, still racing, or retired) is fully repaired; a car that flipped or was wrecked is lost and the entry can't race until a car is bought (21.6).
 - **21.5 Killed drivers**: the entry can't race until a driver is bought. A team that lost a horse waits for a replacement horse (21.4) the same way.
 - **22.4 Injured chariots**: a player may enter an injured chariot only if no fitter one can race, and then the least injured (driver hits plus horse damage).

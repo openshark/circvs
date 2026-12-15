@@ -51,6 +51,10 @@ class OptionalMixin:
         by_f = {e["faction"]: e for e in setup["entrants"]}
         preps = dict(zip(setup["preparations"][::2], setup["preparations"][1::2]))
         for f, e in by_f.items():
+            if f not in preps:
+                # 20.1: a stable chariot is built as in the Basic Game; 27.2.2: it still carries a small knife.
+                self.arms[f] = {w: False for w in WEAPON_COST} | {"smallKnife": True, "spearTurn": None}
+                continue
             d, ch = preps[f].get("detail"), e["chariot"]
             self.ok("27.1", d is not None, "%s has no detailed spec" % f)
             if d is None:
@@ -83,8 +87,8 @@ class OptionalMixin:
     # 27.7 Weather
 
     def leader_lap(self):
-        # Ruling: a runaway leads no lap.
-        return max(c.corners for c in self.c.values() if c.status != "runaway") // 2 + 1
+        # Ruling: only a chariot still in the race leads a lap.
+        return max([c.corners for c in self.c.values() if c.status in ("racing", "finished")] or [0]) // 2 + 1
 
     def weather_due(self, turn):
         w = self.wx
@@ -127,7 +131,7 @@ class OptionalMixin:
         if not w["raining"] or w["mud"] or w["from"] is None or w.get("flagged"):
             return
         done = [c.f for c in self.c.values() if self.on_track(c) and c.corners - w["from"].get(c.f, 0) >= 3
-                and self.t.sq[c.team]["segment"] in self.t.kind and self.t.kind[self.t.sq[c.team]["segment"]] != "corner"]
+                and self.t.sq[c.team].get("safeSpeed") is None]
         if done:
             w["mud"] = True
             w["mud_by"] = done
@@ -192,6 +196,8 @@ class OptionalMixin:
                 # Ruling: a skidding lane change is strain-checked once, after the skid, at the slowest square.
                 drop = {("cornerStrain", "7.2"), ("wheelCheck", "7.4.1"), ("flipped", "8.4.1")}
                 self.pending = [x for x in self.pending if not (x["f"] == c.f and (x["kind"], x["rule"]) in drop)]
+                # 6.5.1.1: the endurance paid for the lane change's square comes back; the skid's check charges its own.
+                c.endurance += p["strain_loss"] - before[1]
                 p["checked"], p["strain_loss"] = before
             if skidded:
                 self.expect_forced_sideways(c, 1, "27.8", swerve_side=side)

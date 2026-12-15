@@ -31,8 +31,8 @@ extension Race {
         return switch c.stats.car.type { case .light: 5...6; case .normal: 5...5; case .heavy: nil }
     }
 
-    /// A runaway leads no lap: it takes no lap markers.
-    private var leaderCorners: Int { chariots.filter { $0.status != .runaway }.map(\.cornersEntered).max() ?? 0 }
+    /// Rulings 27.7: the lap of the leader still in the race; a runaway or a chariot out of the race leads none.
+    private var leaderCorners: Int { chariots.filter { [.racing, .finished].contains($0.status) }.map(\.cornersEntered).max() ?? 0 }
 
     /// Rolled as each turn's draw is made.
     mutating func checkWeather(dice: inout some Dice) {
@@ -83,6 +83,14 @@ extension Race {
         let roll = roll(1, &dice)
         let skidded = faces.contains(roll)
         events.append(.skid(phase.faction, roll: roll, skidded: skidded))
+        if skidded, side == .inside, var moving = currentPhase, let check = moving.pendingCheck {
+            // Rulings 27.8.4: an inward skid is strain-checked once, after it, in place of the lane change's check.
+            moving.pendingCheck = nil
+            moving.cornerStrainLoss -= check.enduranceLost
+            moving.checkedSafeSpeed = check.checkedBefore
+            stage = .moving(moving)
+            chariots[i].stats.team.endurance += check.enduranceLost
+        }
         if skidded { _ = forcedSideways(i, lanes: 1, side: side, swerve: false, dice: &dice) }
         if currentPhase?.faction == phase.faction { finishIfDone() }
         return skidded

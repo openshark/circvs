@@ -314,22 +314,24 @@ extension Race {
         let total = roll(3, &dice) + attackModifier(ai, attack) - defenceModifier(di)
         let result = CarDamageTable.result(total: total)
         events.append(.carRam(chariots[ai].faction, total: total, result: result))
+        // The defender's damage first, as in a side ram: an attacker flipped by its own wheel runs on at once.
+        if result == .defender || result == .both {
+            let car = chariots[di].stats.car
+            switch pick ?? (car.leftWheelDamage <= car.rightWheelDamage ? .leftWheel : .rightWheel) {
+            case .leftWheel: damageWheel(di, left: true, opponent: ai, dice: &dice)
+            case .rightWheel: damageWheel(di, left: false, opponent: ai, dice: &dice)
+            case .driver:
+                let roll = roll(2, &dice) + chariots[ai].stats.car.type.opponentDamageModifier
+                let points = WheelDamageChart.points(roll: roll)
+                events.append(.driverHit(chariots[di].faction, roll: roll, points: points))
+                for _ in 0..<points where chariots[di].status == .racing { _ = wound(di) }
+            }
+        }
         if result == .attacker || result == .both {
             // The attacker's side facing the defender's car, across the attacker's own lanes.
             let ahead = track.square(chariots[di].car).coincident.map(track.square)
             let side: Track.Side = (ahead?.lane ?? 0) < track.square(chariots[ai].car).lane ? .inside : .outside
             damageWheel(ai, left: track.isLeft(side, at: chariots[ai].car), opponent: di, dice: &dice)
-        }
-        guard result == .defender || result == .both else { return }
-        let car = chariots[di].stats.car
-        switch pick ?? (car.leftWheelDamage <= car.rightWheelDamage ? .leftWheel : .rightWheel) {
-        case .leftWheel: damageWheel(di, left: true, opponent: ai, dice: &dice)
-        case .rightWheel: damageWheel(di, left: false, opponent: ai, dice: &dice)
-        case .driver:
-            let roll = roll(2, &dice) + chariots[ai].stats.car.type.opponentDamageModifier
-            let points = WheelDamageChart.points(roll: roll)
-            events.append(.driverHit(chariots[di].faction, roll: roll, points: points))
-            for _ in 0..<points where chariots[di].status == .racing { _ = wound(di) }
         }
     }
 
@@ -437,12 +439,10 @@ extension Race {
     /// 9.4.3 W. Returns false if the driver collapsed.
     mutating func wound(_ i: Int) -> Bool {
         var driver = chariots[i].stats.driver
-        let before = driver.hits - driver.hitsTaken
+        let before = Driver.woundPenalty(hits: driver.hits, taken: driver.hitsTaken)
         driver.hitsTaken += 1
         let left = driver.hits - driver.hitsTaken
-        var penalty = 0
-        if 2 * driver.hitsTaken >= driver.hits, 2 * (driver.hits - before) < driver.hits { penalty += 1 }
-        if 3 * left <= driver.hits, 3 * before > driver.hits { penalty += 1 }
+        let penalty = Driver.woundPenalty(hits: driver.hits, taken: driver.hitsTaken) - before
         driver.modifier -= penalty
         driver.currentModifier -= penalty
         chariots[i].stats.driver = driver

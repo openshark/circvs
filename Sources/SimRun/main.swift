@@ -3,6 +3,7 @@ import RaceEngine
 
 // All-bot races for QA, outside `swift test` so they run as a release build and stream progress.
 //   SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random] [--ruleset standard|advanced] [--optionals all|<rule>,...] [--track oval|figure8]
+//                [--timeouts <percent>] [--walkaways <percent>] [--book] [--stable <percent>]
 //   SimRun probe [--races 200] [--field basic|advanced|detailed|optionals|all] [--every 10]
 
 /// The auditor ties setup rolls to the 3.6 tables through this log.
@@ -31,7 +32,36 @@ struct SimRecord: Encodable {
     var completed: Bool
     var error: String?
     var race: Race
+    var book: Bool
+    /// Each seat's own timeout pick outside By the book; absent means By the book (11.3, 11.7).
+    var timeoutPicks: [String: String]
+    var forfeits: [Forfeit]
+    /// Stable sheets of the factions that entered a stable chariot, before carrying over.
+    var stable: [String: Chariot]?
 }
+
+/// A decision taken from its seat: a timeout, or a walk-away from then on. `event` is the event count when it was taken.
+struct Forfeit: Encodable {
+    var turn: Int
+    var faction: String
+    var decision: String
+    var event: Int
+    var by: String
+    /// A walk-away before the turn's orders are in, so the stand-in writes them.
+    var beforeOrders: Bool?
+}
+
+struct Chaos {
+    var timeouts = 0
+    var walkaways = 0
+    var book = false
+    /// Percent of seats that enter a stable chariot instead of a preparation.
+    var stable = 0
+    var any: Bool { timeouts > 0 || walkaways > 0 }
+}
+
+/// Mirrors the room's walk-away choices (issue 45); `retire` withdraws the chariot.
+let walkAwayStands: [(String, BotKind?)] = [("bot", .steady), ("hold", .holding), ("coast", .coasting), ("retire", nil)]
 
 func say(_ line: String) {
     FileHandle.standardError.write(Data("\(line)\n".utf8))
@@ -60,14 +90,25 @@ func field(seed: UInt64, random: Bool) -> [BotKind] {
     return (0..<8).map { _ in BotKind.presets[pick.next(below: BotKind.presets.count)] }
 }
 
-func simulate(seed: UInt64, random: Bool, ruleset: Ruleset, optionals: Set<OptionalRule>, track: Track = Tracks.oval) -> SimRecord {
+func simulate(seed: UInt64, random: Bool, ruleset: Ruleset, optionals: Set<OptionalRule>, track: Track = Tracks.oval,
+              chaos: Chaos = Chaos()) -> SimRecord {
     let kinds = field(seed: seed, random: random)
     var dice = RecordingDice(base: SeededDice(seed: seed))
     let players = kinds.indices.map { "p\($0)" }
     let kind: @Sendable (String) -> BotKind = { kinds[Int($0.dropFirst())!] }
     var setup = try! RaceSetup(track: track, players: players, share: .byTheBook, detailed: optionals.contains(.detailedSpec),
                                weapons: optionals.contains(.specialWeapons), dice: &dice)
-    for e in setup.entrants { try! setup.submit(kind(e.owner).driver.prepare(setup, for: e.faction), for: e.faction, by: e.owner) }
+    var sheets: [String: Chariot] = [:]
+    var stableRoll = SeededDice(seed: seed &+ 0x57AB_1E00)
+    for e in setup.entrants {
+        if stableRoll.next(below: 100) < chaos.stable {
+            let sheet = stableChariot(e.faction, roll: &stableRoll)
+            sheets[e.faction.rawValue] = sheet
+            try! setup.enter(sheet.carriedOver, for: e.faction, by: e.owner)
+        } else {
+            try! setup.submit(kind(e.owner).driver.prepare(setup, for: e.faction), for: e.faction, by: e.owner)
+        }
+    }
     let before = dice.log.count
     setup.revealIfComplete(dice: &dice)
     let reveal = Array(before..<dice.log.count)
@@ -76,21 +117,118 @@ func simulate(seed: UInt64, random: Bool, ruleset: Ruleset, optionals: Set<Optio
     race.optionals = optionals
     let bots = Dictionary(uniqueKeysWithValues: race.chariots.map { ($0.faction, kind($0.owner).driver) })
     var failure: String?
-    do { try race.play(bots: bots, dice: &dice, limit: 20_000) } catch { failure = String(describing: error) }
+    var picks: [Faction: BotKind?] = [:]
+    var forfeits: [Forfeit] = []
+    do {
+        if chaos.any {
+            (picks, forfeits) = try playWithChaos(&race, bots: bots, chaos: chaos, seed: seed, dice: &dice)
+        } else {
+            try race.play(bots: bots, dice: &dice, limit: 20_000)
+        }
+    } catch { failure = String(describing: error) }
     return SimRecord(seed: seed, ruleset: ruleset.rawValue, track: track.id, optionals: optionals.map(\.rawValue).sorted(), share: "byTheBook",
                      bots: Dictionary(uniqueKeysWithValues: race.chariots.map { ($0.faction.rawValue, kind($0.owner).rawValue) }),
-                     setup: setup, revealDice: reveal, dice: dice.log, completed: race.stage == .over, error: failure, race: race)
+                     setup: setup, revealDice: reveal, dice: dice.log, completed: race.stage == .over, error: failure, race: race,
+                     book: chaos.book, timeoutPicks: chaos.book ? [:] : Dictionary(uniqueKeysWithValues: picks.map { ($0.key.rawValue, $0.value?.rawValue ?? "book") }),
+                     forfeits: forfeits, stable: sheets.isEmpty ? nil : sheets)
+}
+
+/// A stable chariot between races (20.1, 22.2, 23.4–23.6), with what its last race left behind.
+func stableChariot(_ faction: Faction, roll: inout SeededDice) -> Chariot {
+    var c = Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1).roll(for: faction, dice: &roll)
+    for _ in 0..<roll.next(below: 3) { c.trainDriver() }
+    for _ in 0..<roll.next(below: 4) { try? c.trainHorse(roll.next(below: c.team.horses.count)) }
+    if roll.next(below: 3) == 0 { c.trainEndurance(dice: &roll) }
+    if roll.next(below: 2) == 0 {
+        c.driver.hitsTaken = 1 + roll.next(below: c.driver.hits - 1)
+        c.driver.armWound = roll.next(below: 4) == 0
+        if roll.next(below: 4) == 0 { c.driver.blindLeft = roll.next(below: 2) == 0 }
+    }
+    for i in c.team.horses.indices where roll.next(below: 3) == 0 {
+        c.team.horses[i].damage = roll.next(below: c.team.horses[i].speed)
+    }
+    c.team.endurance = roll.next(below: c.team.startingEndurance + 3) - 2
+    c.team.fatigue = roll.next(below: 3)
+    c.driver.hasWhip = roll.next(below: 4) != 0
+    return c
+}
+
+/// Plays one decision at a time, as the room does, timing some out and walking some seats away.
+/// Chaos draws from its own stream, so the race dice stay the race's.
+func playWithChaos(_ race: inout Race, bots: [Faction: any BotDriver], chaos: Chaos, seed: UInt64, dice: inout RecordingDice) throws
+    -> ([Faction: BotKind?], [Forfeit]) {
+    var roll = SeededDice(seed: seed &+ 0xC4A0_5C4A)
+    let factions = race.chariots.map(\.faction)
+    let options: [BotKind?] = [nil] + BotKind.presets.map { $0 }
+    let picks = Dictionary(uniqueKeysWithValues: factions.map { ($0, options[roll.next(below: options.count)]) })
+    let timeoutDriver = { (f: Faction) in BotKind.onTimeout(picks[f]!, byTheBook: chaos.book) }
+    var leaveAt: [Faction: (Int, Int)] = [:]
+    for f in factions where roll.next(below: 100) < chaos.walkaways {
+        leaveAt[f] = (1 + roll.next(below: 600), chaos.book ? -1 : roll.next(below: walkAwayStands.count))
+    }
+    var stand: [Faction: (String, any BotDriver)] = [:]
+    var forfeits: [Forfeit] = []
+    var forfeitedPhase: (Faction, Int)?
+    func log(_ f: Faction, _ d: String, _ by: String) {
+        forfeits.append(Forfeit(turn: race.turn, faction: f.rawValue, decision: d, event: race.events.count, by: by,
+                                beforeOrders: d == "walkAway" ? race.awaitingOrders.contains(f) : nil))
+    }
+    func timesOut() -> Bool { roll.next(below: 100) < chaos.timeouts }
+    for n in 1...20_000 {
+        guard race.stage != .over else { break }
+        for (f, (at, w)) in leaveAt where at == n && stand[f] == nil {
+            if w >= 0, walkAwayStands[w].1 == nil {
+                log(f, "walkAway", "retire")
+                race.withdraw(f)
+                stand[f] = ("retire", BotKind.holding.driver)
+            } else {
+                let kind = w >= 0 ? walkAwayStands[w].1! : BotKind.book
+                log(f, "walkAway", w >= 0 ? walkAwayStands[w].0 : "book")
+                stand[f] = (kind.rawValue, kind.driver)
+            }
+        }
+        if race.stage == .orders, race.pendingWreckRam == nil {
+            var turnBots: [Faction: any BotDriver] = [:]
+            for f in race.awaitingOrders {
+                if let s = stand[f] {
+                    turnBots[f] = s.1
+                    if s.0 == "book" { log(f, "orders", "walkAway") }
+                }
+                else if timesOut() { log(f, "orders", "timeout"); turnBots[f] = timeoutDriver(f) }
+                else { turnBots[f] = bots[f] }
+            }
+            try race.play(bots: turnBots, dice: &dice, limit: 1)
+            continue
+        }
+        guard let (f, d) = race.nextDecision else { break }
+        let name = "\(d)"
+        var driver = bots[f]!
+        if let s = stand[f] {
+            driver = s.1
+        } else if d != .defend, let (g, turn) = forfeitedPhase, g == f, turn == race.turn {
+            // 11.3: a missed start or move forfeits the whole movement phase.
+            driver = timeoutDriver(f)
+            log(f, name, "forfeit")
+        } else if !(chaos.book && d == .defend), timesOut() {
+            // 11.5: By the book, defences have no countdown.
+            driver = timeoutDriver(f)
+            log(f, name, "timeout")
+            if d != .defend { forfeitedPhase = (f, race.turn) }
+        }
+        try race.play(bots: [f: driver], dice: &dice, limit: 1)
+    }
+    return (picks, forfeits)
 }
 
 func audit(races: Int, first: UInt64, out: URL, every: Int, random: Bool, ruleset: Ruleset, optionals: Set<OptionalRule>,
-           track: Track) throws {
+           track: Track, chaos: Chaos) throws {
     try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
     try JSONEncoder.sorted.encode(track).write(to: out.appendingPathComponent("track-\(track.id).json"))
     let tally = Tally(races, every: every, label: "audit race")
     let failed = Failures()
     DispatchQueue.concurrentPerform(iterations: races) { i in
         let seed = first + UInt64(i)
-        let record = simulate(seed: seed, random: random, ruleset: ruleset, optionals: optionals, track: track)
+        let record = simulate(seed: seed, random: random, ruleset: ruleset, optionals: optionals, track: track, chaos: chaos)
         do {
             try JSONEncoder.sorted.encode(record).write(to: out.appendingPathComponent("race-\(seed).json"))
         } catch { failed.add("seed \(seed): \(error)") }
@@ -186,7 +324,10 @@ let fields: [(key: String, name: String, ruleset: Ruleset, optionals: Set<Option
 var args = Array(CommandLine.arguments.dropFirst())
 let command = args.isEmpty ? "" : args.removeFirst()
 var opts: [String: String] = [:]
-while args.count >= 2, args[0].hasPrefix("--") { opts[String(args.removeFirst().dropFirst(2))] = args.removeFirst() }
+while let a = args.first, a.hasPrefix("--") {
+    args.removeFirst()
+    opts[String(a.dropFirst(2))] = args.first.map { $0.hasPrefix("--") ? "" : args.removeFirst() } ?? ""
+}
 guard args.isEmpty else { say("unexpected argument \(args[0])"); exit(2) }
 
 switch command {
@@ -203,7 +344,9 @@ case "audit":
     try audit(races: Int(opts["races"] ?? "") ?? 20, first: UInt64(opts["seed"] ?? "") ?? 1,
               out: URL(fileURLWithPath: opts["out"] ?? "qa/runs"), every: Int(opts["every"] ?? "") ?? 5,
               random: opts["bots"] == "random", ruleset: Ruleset(rawValue: opts["ruleset"] ?? "standard") ?? .standard,
-              optionals: optionals, track: track)
+              optionals: optionals, track: track,
+              chaos: Chaos(timeouts: Int(opts["timeouts"] ?? "") ?? 0, walkaways: Int(opts["walkaways"] ?? "") ?? 0, book: opts["book"] != nil,
+                           stable: Int(opts["stable"] ?? "") ?? 0))
 case "probe":
     let key = opts["field"] ?? "basic"
     let chosen = key == "all" ? fields : fields.filter { $0.key == key }
@@ -212,7 +355,7 @@ case "probe":
         probe(f.name, ruleset: f.ruleset, optionals: f.optionals, races: Int(opts["races"] ?? "") ?? 200, every: Int(opts["every"] ?? "") ?? 10)
     }
 default:
-    say("usage: SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random] [--ruleset standard|advanced] [--optionals all|<rule>,...] [--track oval|figure8]")
+    say("usage: SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random] [--ruleset standard|advanced] [--optionals all|<rule>,...] [--track oval|figure8] [--timeouts <percent>] [--walkaways <percent>] [--book]")
     say("       SimRun probe [--races 200] [--field basic|advanced|detailed|optionals|all] [--every 10]")
     exit(2)
 }

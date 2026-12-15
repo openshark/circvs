@@ -216,6 +216,16 @@ import VaporTesting
         }
     }
 
+    @Test func modifierLossesLastTheRaceOnly() {
+        var dice = SeededDice(seed: 3)
+        let stable = Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1).roll(for: .red, dice: &dice)
+        var raced = stable
+        raced.driver.modifier = -2
+        raced.driver.currentModifier = -4
+        let home = Stables.afterRace(raced, from: stable, fate: .finished).chariot
+        #expect(home.driver.modifier == 1 && home.driver.currentModifier == 1)
+    }
+
     @Test func carryingOverRestoresSpentEnduranceButKeepsDamage() {
         var dice = SeededDice(seed: 3)
         var c = Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1).roll(for: .red, dice: &dice)

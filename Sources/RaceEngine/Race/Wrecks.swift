@@ -90,6 +90,7 @@ extension Race {
                 return
             }
         }
+        advanceTurnIfDue()
     }
 
     /// 12.3: a lane shift past the wall stops in the edge lane; the forward travel still happens.

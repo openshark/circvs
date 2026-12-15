@@ -21,6 +21,10 @@ public struct RaceChariot: Codable, Sendable, Hashable {
     public var noInsideThroughTurn: Int?
     /// 8.4: endurance has run out.
     public var exhausted = false
+    /// Ruling 8.4.3: an exhausted team with no speed left over its driver can never move again.
+    var spent: Bool {
+        exhausted && stats.team.horses.reduce(0) { $0 + $1.currentSpeed } - stats.team.fatigue + stats.driver.modifier <= 0
+    }
     /// MFs used in the chariot's last movement phase: the speed for forced inside moves (9.4.3 S).
     public var lastSpeed = 0
     public var next = NextPhase()
@@ -105,6 +109,8 @@ public struct StrainCheck: Codable, Sendable, Hashable {
     public var square: SquareID
     public var points: Int
     public var enduranceLost: Int
+    /// The phase's lowest checked safe speed before this check, restored if a skid replaces it.
+    public var checkedBefore: Int? = nil
 }
 
 /// The rulebook's game layers; optional rules join a layer as they are built.
@@ -362,6 +368,9 @@ public struct Race: Codable, Sendable {
     public internal(set) var pendingWreckRam: Attack?
     /// 17.6: drivers on foot move once this turn's chariots have all moved.
     var footMovesDue: Int?
+    /// 12.1: the last mover's falling wrecks land in the turn just ended, so the turn number and
+    /// 7.3.5.4, 8.4.3 recovery wait for them.
+    var turnDue: Bool?
     public private(set) var turn = 1
     public internal(set) var stage = Stage.orders
     public private(set) var order: [Faction] = []
@@ -496,7 +505,9 @@ public struct Race: Codable, Sendable {
     /// Racing chariots and runaway teams (15): both are drawn for and take up squares.
     public var onTrack: [RaceChariot] { chariots.filter { $0.status == .racing || $0.status == .runaway } }
     /// Ruling: the race goes on while a driver can still finish, even one being dragged (16.4).
-    var contenders: [RaceChariot] { chariots.filter { $0.status == .racing || ($0.status == .runaway && $0.dragging == true) } }
+    var contenders: [RaceChariot] {
+        chariots.filter { ($0.status == .racing && !$0.spent) || ($0.status == .runaway && $0.dragging == true) }
+    }
 
     // MARK: Orders
 
@@ -516,7 +527,8 @@ public struct Race: Codable, Sendable {
         let c = chariot(faction)
         guard c.owner == player else { throw Failure.notYourFaction(faction) }
         guard orders[faction] == nil else { throw Failure.alreadyOrdered(faction) }
-        let max = c.stats.maximumTurnSpeed
+        advanceTurnIfDue()
+        let max = chariot(faction).stats.maximumTurnSpeed
         guard (0...max).contains(speed) else { throw Failure.speedOutOfRange(max: max) }
         orders[faction] = speed
         if strain, has(.voluntaryStraining) { strainOrders.insert(faction) }
@@ -886,8 +898,9 @@ public struct Race: Codable, Sendable {
             let points = phase.strainSpeed - trigger.safe
             strainLoss = max(points - phase.cornerStrainLoss, 0)
             phase.cornerStrainLoss += strainLoss
+            phase.pendingCheck = StrainCheck(square: trigger.square.id, points: points, enduranceLost: strainLoss,
+                                             checkedBefore: phase.checkedSafeSpeed)
             phase.checkedSafeSpeed = trigger.safe
-            phase.pendingCheck = StrainCheck(square: trigger.square.id, points: points, enduranceLost: strainLoss)
         }
         stage = .moving(phase)
         if trigger != nil {
@@ -1230,11 +1243,18 @@ public struct Race: Codable, Sendable {
             return
         }
         if !footDrivers.isEmpty { footMovesDue = turn }
-        turn += 1
         orders = [:]
         strainOrders = []
         order = []
         stage = .orders
+        turnDue = true
+        advanceTurnIfDue()
+    }
+
+    mutating func advanceTurnIfDue() {
+        guard turnDue == true, fallingWrecks.isEmpty, pendingWreckRam == nil else { return }
+        turnDue = nil
+        turn += 1
         for i in chariots.indices where chariots[i].status == .racing {
             let driver = chariots[i].stats.driver
             if driver.currentModifier < driver.modifier { chariots[i].stats.driver.currentModifier += 1 }
