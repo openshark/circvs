@@ -197,7 +197,7 @@ Read from rules 20–26. Sesterces are a ledger.
 ## Seasons (20)
 
 - **20.2 Length**: ten races; the host may plan fewer. A race that is stopped, cancelled or ended by a server update is void: it isn't counted, writes nothing back to stables, and the season runs until the planned number have finished.
-- **20.2.1 Sitting out**: an entrant already in another race, or with no chariot fit to race, sits the race out.
+- **20.2.1 Sitting out** (ttt, 2026-12-15): an entrant with no chariot fit to race sits the race out. One who is busy in another race is still seated, and plays the season race in another tab. This replaces the old sit-out for busy entrants, which relied on the one-race limit.
 - **Host who can't race** (ruling): a season's host who is bankrupt or has no chariot fit to race still opens each race; the first entrant who can race, in joining order, starts it.
 - **Purchases** (ruling): a season stable can't be changed while one of the season's races is open, even by an entrant sitting it out, whose money may be staked (21.3).
 - **20.2.2 Two chariots**: each entrant may race up to two stable chariots; second chariots take lanes only after every entrant has one, and bots fill the lanes left. Entrants are seated with their fittest chariot (22.4) and may change it or add a second before the start.

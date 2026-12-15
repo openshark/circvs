@@ -268,7 +268,7 @@ enum Seasons {
         return try await RaceRecord.query(on: db).filter(\.$id ~~ codes).filter(\.$status ~~ on).first()?.id
     }
 
-    /// The host opens the next race: every entrant free to race is seated with their fittest chariot (22.4),
+    /// The host opens the next race: every entrant with a chariot fit to race is seated with their fittest chariot (22.4),
     /// and may switch it or add a second (20.2.2) before the start. Bots fill the empty lanes.
     static func next(_ season: Season, by host: Player, registry: RoomRegistry, on db: any Database) async throws -> Room {
         let hostID = try host.requireID(), seasonID = try season.requireID()
@@ -308,7 +308,7 @@ enum Seasons {
             let id = try player.requireID()
             let purse = try await Ledger.balance(of: id, season: seasonID, on: db)
             var seated = false
-            // No chariot fit to race, or busy in another race: this one is sat out (20.2.1), betting only.
+            // No chariot fit to race: this one is sat out (20.2.1), betting only.
             if let picks = picks[id] {
                 if await !room.isMember(id.uuidString) { try? await registry.join(room, player.member) }
                 seated = await room.isMember(id.uuidString)
