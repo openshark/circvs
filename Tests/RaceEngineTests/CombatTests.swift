@@ -277,6 +277,25 @@ private func attacked(_ race: Race, _ kind: AttackKind, _ target: AttackTarget =
         #expect(race.check(.brake(1)) == .notEnoughEndurance)
     }
 
+    @Test(arguments: [2, 3, 4]) func eachDeadHorseIsCutFreeAndItsPlaceKept(lost: Int) throws {
+        var blue = chariot(.blue, lane: 5, at: 9, speeds: [5, 4, 3, 2])
+        for h in (4 - lost)..<4 { blue.stats.team.horses[h].damage = blue.stats.team.horses[h].speed }
+        blue.stats.team.horsesLost = lost
+        var race = Race(track: oval, chariots: [blue], turn: 2)
+        var dice = ScriptedDice(Array(repeating: 1, count: 200))
+        for n in 1...lost {
+            try race.submitTurnSpeed(min(5, blue.stats.maximumTurnSpeed), for: .blue, by: "p")
+            race.startTurnIfReady(dice: &dice)
+            try race.beginMove(strain: false, dice: &dice)
+            #expect(race.chariot(.blue).stats.team.cutLoose == (0..<n).map { 4 - lost + $0 })
+            #expect(race.chariot(.blue).stats.team.places.count == 4 - n)
+            if n == lost { break }
+            #expect(race.currentPhase == nil)
+        }
+        #expect(race.chariot(.blue).stats.team.places == Array(0..<(4 - lost)))
+        #expect(race.chariot(.blue).status == (lost == 4 ? .flipped : .racing))
+    }
+
     @Test func blockedOnTheCutFreeTurnLosesItsMFsButNoEndurance() throws {
         var blue = chariot(.blue, lane: 5, at: 9, speeds: [1, 4, 4, 5])
         blue.stats.team.horses[0].damage = 1

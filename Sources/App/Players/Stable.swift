@@ -58,7 +58,7 @@ final class StableEntry: Model, @unchecked Sendable {
     }
 
     /// Needs a purchase before it can race again.
-    var outOfAction: Bool { driverKilled || carLost || chariot.team.hasDeadHorse }
+    var outOfAction: Bool { driverKilled || carLost || chariot.team.needsHorse }
 
     /// Races under the stable's name for it unless the build named it.
     var racing: Chariot {
@@ -282,7 +282,7 @@ enum Stables {
             guard let row = stable.entries.first(where: { $0.id == id }) else { throw Abort(.notFound, reason: "No such chariot in your stable") }
             guard !row.driverKilled else { throw Abort(.conflict, reason: "\(row.name)'s driver was killed") }
             guard !row.carLost else { throw Abort(.conflict, reason: "\(row.name)'s car was wrecked") }
-            guard !row.chariot.team.hasDeadHorse else { throw Abort(.conflict, reason: "\(row.name)'s team lost a horse") }
+            guard !row.chariot.team.needsHorse else { throw Abort(.conflict, reason: "\(row.name)'s team lost a horse") }
             // 22.4: an injured chariot races only when no fitter one is left out.
             if let fitter = left.map(\.injury).min(), row.injury > fitter {
                 throw Abort(.conflict, reason: "\(row.name) is still injured; race a healthier chariot (22.4)")
@@ -311,6 +311,7 @@ enum Stables {
             chariot.team.horses[h].drugged = nil
         }
         chariot.team.bribed = nil
+        chariot.team.cutLoose = nil
         // 22.3: a car still running is fully repaired; a wrecked one is lost.
         let lost = [.flipped, .wrecked, .driverKilled].contains(fate)
         if !lost {
@@ -417,7 +418,7 @@ enum Stables {
             let spend = request.spend ?? 0
             guard Purchase.horseSpends.contains(spend) else { throw Abort(.badRequest, reason: "Spend 500 to 4,000 in steps of 500 (21.4.1)") }
             do { try chariot.replaceHorse(request.horse ?? -1, spend: spend, dice: &dice) } catch {
-                throw Abort(.conflict, reason: "Horses are bought only to replace a dead one (21.4)")
+                throw Abort(.conflict, reason: "Horses are bought only to replace a lost one (21.4)")
             }
             cost = spend
         case .team:
@@ -543,14 +544,20 @@ struct CarryOver: Content, Equatable {
         driverHitBoxes = home.driver.hits
         armWound = home.driver.armWound
         eyeWound = home.driver.blindLeft != nil
-        horses = zip(start.team.horses, zip(after.chariot.team.horses, home.team.horses)).map { s, pair in
-            .init(speed: pair.1.speed, hurt: max(pair.0.damage - s.damage, 0), damage: pair.1.damage, dead: pair.1.isDead)
+        let places = outcome.state.chariot.team.places
+        horses = start.team.horses.enumerated().map { i, s in
+            // Cut free in the race.
+            guard let at = places.firstIndex(of: i) else {
+                return .init(speed: s.speed, hurt: s.speed - s.damage, damage: s.speed, dead: true)
+            }
+            let raced = after.chariot.team.horses[at], now = home.team.horses[at]
+            return .init(speed: now.speed, hurt: max(raced.damage - s.damage, 0), damage: now.damage, dead: now.isDead)
         }
         driverKilled = after.driverKilled
         carLost = after.carLost
         healed = injury(after.chariot) - injury(home)
         racesToRecover = home.racesToRecover
-        bench = [driverKilled ? .driverKilled : nil, carLost ? .carLost : nil, home.team.hasDeadHorse ? .horseKilled : nil,
+        bench = [driverKilled ? .driverKilled : nil, carLost ? .carLost : nil, home.team.needsHorse ? .horseKilled : nil,
                  home.racesToRecover > 0 ? .injured : nil].compactMap { $0 }
         experience = Experience.points(place: outcome.place, margin: outcome.margin)
         gapBonus = experience - Experience.points(place: outcome.place, margin: 0)

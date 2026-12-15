@@ -118,6 +118,8 @@ public struct Team: Codable, Sendable, Hashable {
     public var fatigue = 0
     /// 9.5.2: deaths so far, cut free or not; sets the endurance lost on the next.
     public var horsesLost = 0
+    /// Starting places of the horses cut free this race, in the order cut.
+    public var cutLoose: [Int]?
     /// 27.8, 27.9: speed lost to rain or mud.
     public var weather: Int?
     /// 24.3.2.2: speed a bribed driver gives up.
@@ -131,6 +133,13 @@ public struct Team: Codable, Sendable, Hashable {
 
     public var speed: Int { max(horses.reduce(0) { $0 + $1.currentSpeed } - fatigue - (weather ?? 0) - (bribed ?? 0), 0) }
     public var hasDeadHorse: Bool { horses.contains(where: \.isDead) }
+    /// Starting places of the horses still in the team.
+    public var places: [Int] {
+        let cut = cutLoose ?? []
+        return (0..<(horses.count + cut.count)).filter { !cut.contains($0) }
+    }
+    /// 21.4, 21.7: a stable team is four horses; one dead or cut free waits for a replacement.
+    public var needsHorse: Bool { hasDeadHorse || horses.count < 4 }
 }
 
 public struct Chariot: Codable, Sendable, Hashable {
