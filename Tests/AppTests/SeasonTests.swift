@@ -291,6 +291,21 @@ import VaporTesting
         }
     }
 
+    @Test func entrantsBusyInAnotherRaceAreStillSeated() async throws {
+        try await withApp { app in
+            let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp()
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 2), as: SeasonView.self))
+            try await bo.call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self)
+            let other = try #require(try await bo.call(.POST, "api/rooms", CreateRoomRequest(seats: 2)))
+            try await ann.call(.POST, "api/rooms/\(other.code)/join", Empty())
+            try await bo.call(.POST, "api/rooms/\(other.code)/start", Empty())
+
+            let lobby = try #require(try await ann.call(.POST, "api/seasons/\(season.id)/next", Empty()))
+            #expect(Set(lobby.members.map(\.id)) == Set(other.members.map(\.id) + [season.host.uuidString]))
+            #expect(try await bo.call(.GET, "api/me", as: MeResponse.self)?.races == [other.code, lobby.code])
+        }
+    }
+
     @Test func anEntrantSittingOutCantSpendStakedMoney() async throws {
         try await withApp { app in
             let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp()
