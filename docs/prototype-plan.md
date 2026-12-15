@@ -96,6 +96,30 @@ Decision (2026-12-15, ttt): the **Realistic** arena is the default board, replac
 - Realistic (`Public/js/realtrack.js`): an aerial view with worn sand, wheel ruts, stone stands, pools on the oval's spina, and shadows. It is painted in the browser into one image under the squares, so the grid, numbers and highlights stay crisp on top.
 - Each player can switch to Sunlit sand or Evening arena in Settings (openshark/circvs#13). New track layouts are a separate item (Release plan, Later).
 
+## Team logos
+
+Every player has a round logo beside their name: an uploaded picture, their Google picture, a Gravatar, or a generated emblem (the default). A stable can have its own, used in its races and standings. The server copies pictures, so other players' browsers never contact Google or Gravatar, and a Gravatar email is not stored.
+
+**Bot icon standard.** Every bot icon, including any added later:
+
+1. **Frame says bot.** An iron cog rim with 12 teeth around a dark slate disc, the same on every bot. Player emblems have a smooth bronze ring and pictures are cropped round, so nothing a player can pick has teeth.
+2. **Symbol says strategy.** One symbol per bot kind for what it does on the track, never reused for another kind or as a player's emblem charge.
+3. **Colour says role.** Each preset has its own symbol colour. Stand-ins with no strategy of their own are grey. Colour is never the only difference.
+4. **Reads at 20 px.** One bold shape inside a circle of radius 17 in the 64-unit box, strokes of 3.5 or more, no letters.
+5. **Same everywhere.** A preset keeps one icon in every race, with its name and strategy as the tooltip. When a bot takes over a player's chariots, the player's logo stays and the bot's icon sits on its corner.
+
+| Bot | Symbol | Strategy |
+|---|---|---|
+| Steady | Shield | Stays at safe speeds, never attacks |
+| Brawler | Crossed swords | Attacks anyone it draws level with |
+| Veteran | Three stripes | Pushes corners, picks its attacks |
+| Daredevil | Bolt | Flat out, biggest corner risks |
+| Holding speed | Two level bars | Repeats its last speed |
+| Coasting | Shrinking bars | Slows each turn |
+| By the book | Open book | Misses every countdown |
+
+Drawn in `Sources/App/Players/Emblem.swift` (`BotIcon`); a new `BotKind` doesn't compile without one. Sheet: `docs/arena/bot-icons.png`.
+
 ## Players and accounts
 
 Decision (2026-12-09, ttt): guest-first accounts that can be claimed later. Getting into a race fast matters now; persistent player data matters later (campaigns, stats, leagues, rewards).

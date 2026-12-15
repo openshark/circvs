@@ -45,6 +45,7 @@ struct MeResponse: Content {
     var google: Bool
     /// nil: Google sign-in is not configured on this server.
     var googleClientID: String?
+    var googlePicture: String?
 }
 
 struct RenameRequest: Content {

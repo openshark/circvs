@@ -1,3 +1,4 @@
+import { raceLogo } from "./logos.js";
 import { TEAMS, OPTIONALS, TIMERS, PAUSES } from "./hostsetup.js";
 import { esc } from "./lobby.js";
 import { BOTS, WALK_AWAY } from "./bots.js";
@@ -48,7 +49,7 @@ function players(room, me) {
     const what = m.away ? "away" : m.left ? `${m.abandoned ? "abandoned" : "left"} · ${(BOTS[m.bot]?.[0] ?? "").toLowerCase()}` : m.bot ? "bot" : m.id === room.host ? "host" : "";
     const hand = live && isHost && !m.bot && m.id !== room.host
       ? ` <button type="button" data-hand-over="${esc(m.id)}" title="${esc((WALK_AWAY[room.rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[1])}">Hand over</button>` : "";
-    return `<li>${esc(m.name)}${what ? ` <span class="hint">${esc(what)}</span>` : ""}${m.id === me?.id ? " · you" : ""}${hand}</li>`;
+    return `<li>${raceLogo(m.id)}${esc(m.name)}${what ? ` <span class="hint">${esc(what)}</span>` : ""}${m.id === me?.id ? " · you" : ""}${hand}</li>`;
   };
   return `<h3>Players</h3><ul class="players">${room.members.map(line).join("")}</ul>
     ${live && inRace && !isHost ? `<p><button type="button" data-leave-race>Leave the race</button>

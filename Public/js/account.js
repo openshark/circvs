@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { esc } from "./lobby.js";
+import { logo, renderLogoPicker } from "./logos.js";
 
 const bytes = (b64url) => Uint8Array.from(atob(b64url.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -80,13 +81,15 @@ export function renderAccount(el, me, { onError }) {
 /// The header's player menu: name, record and logins, on every online page.
 export function renderUserMenu(header, me, { onError }) {
   const menu = Object.assign(document.createElement("details"), { id: "user-menu" });
-  menu.innerHTML = `<summary title="Your player">${esc(me.name)}</summary><div class="menu">
-    <section class="who"><span class="avatar">${esc([...me.name][0] ?? "?")}</span>
+  menu.innerHTML = `<summary title="Your player">${logo(me.id)}${esc(me.name)}</summary><div class="menu">
+    <section class="who">${logo(me.id, { size: "lg" })}
       <div class="id"><strong>${esc(me.name)}</strong><span class="status hint"></span></div>
       <button type="button" class="link" data-act="rename">Rename</button></section>
     <form class="rename" hidden><input name="name" maxlength="24" value="${esc(me.name)}" autocomplete="off" aria-label="Your name">
       <button type="submit">Save</button></form>
     <section class="record"><h3>Record</h3></section>
+    <section><details class="logo-menu"><summary><h3>Team logo</h3></summary>
+      <p class="hint">Other players see it beside your name.</p><div class="logo-picker"></div></details></section>
     <section class="logins"></section>
     <footer class="foot"></footer></div>`;
   header.append(menu);
@@ -96,6 +99,9 @@ export function renderUserMenu(header, me, { onError }) {
     drawn = true;
     renderAccount(menu.querySelector(".menu"), me, { onError });
   });
+  const picker = menu.querySelector(".logo-picker");
+  const pickLogo = () => renderLogoPicker(picker, me, { onError, onChange: () => location.reload() }).catch(onError);
+  menu.querySelector(".logo-menu").addEventListener("toggle", (e) => { if (e.target.open && !picker.children.length) pickLogo(); });
   const form = menu.querySelector(".rename");
   menu.querySelector('[data-act="rename"]').addEventListener("click", () => {
     form.hidden = !form.hidden;
