@@ -772,7 +772,7 @@ main.rules .corner-figure figcaption { color: var(--muted); font-size: 0.8rem; m
 .corner-figure .sq.a { fill: var(--arena-lane-a); }
 .corner-figure .sq.b { fill: var(--arena-lane-b); }
 .corner-figure .spina { fill: var(--arena-spina); stroke: var(--arena-spina-edge); }
-.corner-figure .team, .corner-figure .car { fill: var(--arena-path); fill-opacity: 0.75; }
+.corner-figure .team, .corner-figure .car { fill: #c8423b; fill-opacity: 0.8; }
 .corner-figure .car { fill-opacity: 0.45; }
 .corner-figure .fwd { fill: none; stroke: var(--arena-speed); stroke-width: 2.5; stroke-dasharray: 5 3; }
 .corner-figure .land { fill: var(--arena-option); fill-opacity: 0.8; }
@@ -1002,10 +1002,11 @@ main.rules .tldr kbd { font-size: 1rem; }
 main.rules .tldr-note { margin: 0.5rem 0 0; color: var(--muted); }
 main.rules.single { grid-template-columns: minmax(0, 46rem); }
 main.rules .more { font-weight: 600; }
-.corner-figure .land.no { fill: #8f3b3b; }
-.combat-figure .rival { fill: #8f3b3b; fill-opacity: 0.6; }
-.combat-figure .rival.team { fill-opacity: 0.85; }
+.corner-figure .land.no { fill: #5d5750; }
 body.setup-preview { display: block; height: auto; overflow: auto; }
 body.setup-preview #panel { max-width: 72rem; margin: 0 auto; padding: 0 1rem 2rem; border-left: 0; }
 body.setup-preview .preview-note { max-width: 72rem; margin: 0.75rem auto 0; padding: 0 1rem; }
 body.setup-preview .preview-note a { color: var(--label); }
+.combat-figure .tint { fill: var(--faction); fill-opacity: 0.3; stroke: var(--faction); stroke-width: 1; }
+.combat-figure .tint.target { fill-opacity: 0.6; stroke-width: 3; }
+.combat-figure .ctag { font: 600 9px system-ui, sans-serif; fill: #2a1d12; text-anchor: middle; }
