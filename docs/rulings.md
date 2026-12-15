@@ -246,4 +246,5 @@ Season races only. Rulings where online play needs one:
 - **Bribes** wait for their briber, who can reveal one at any moment in the race with a button; the race doesn't stop for it. An attack the bribed driver has announced on the briber and not yet resolved is cancelled (24.3.2.1). Not revealed by the finish, it is spent for nothing (24.3.2).
 - **"The faction which bribed him"** is all of the briber's chariots in the race; any of them attacking the bribed driver, by lash, ram or weapon, calls the bribe off.
 - **Drug injury** is part of the horse's damage in the race (a horse can collapse) and is taken off again when the stable is written back (24.4.3). A speed bribe ends with the race.
+- **24.5.3 Sabotage damage** (ttt, 2026-12-14): it lasts the race; a car still running at the end is fully repaired, sabotage included (22.3).
 - **Money**: everything planned is spent whatever happens (24.3.1, 25.4), posted to the ledger when the race finishes, like bets; a void race moves nothing.
