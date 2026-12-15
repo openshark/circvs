@@ -1,6 +1,7 @@
 import { api } from "./api.js";
 import { esc } from "./lobby.js";
 import { renderStableBuilder } from "./stablebuilder.js";
+import { logo, renderLogoPicker } from "./logos.js";
 
 const STATUS = { forming: "Forming", running: "Under way", finished: "Over" };
 const RACE = { live: "on now", finished: "finished", void: "void" };
@@ -47,7 +48,7 @@ export async function renderSeason(panel, id, me, { onError }) {
   const s = await api.season(id);
   const isHost = s.host === me.id;
   const rows = s.standings.map((r, i) => `<tr${r.player === me.id ? ` class="you"` : ""}>
-    <td>${i + 1}</td><td>${esc(r.name)}<div class="hint">${r.bankrupt ? "Disqualified (defaulted on a loan)" : r.bettor ? "Bettor" : `${esc(r.stable)} · ${r.ready} of 5 can race`}</div></td>
+    <td>${i + 1}</td><td class="with-logo">${logo(r.player, { season: id, size: "md" })}${esc(r.name)}<div class="hint">${r.bankrupt ? "Disqualified (defaulted on a loan)" : r.bettor ? "Bettor" : `${esc(r.stable)} · ${r.ready} of 5 can race`}</div></td>
     <td class="num">${r.coins.toLocaleString()}</td><td class="num">${r.points}</td><td class="num">${r.wins}</td><td class="num">${r.placed}</td><td class="num">${r.starts}</td></tr>`).join("");
   const races = Array.from({ length: Math.max(s.racesPlanned, s.schedule.length) }, (_, i) => s.schedule[i]);
   panel.innerHTML = `<div class="home"><div class="home-grid season">
@@ -76,7 +77,7 @@ export async function renderSeason(panel, id, me, { onError }) {
     const bettor = s.standings.find((r) => r.player === me.id)?.bettor;
     card.className = "home-card stable-card";
     panel.querySelector(".home-grid").append(card);
-    await renderStable(card, id, { bettor, onError, onChange: () => renderSeason(panel, id, me, { onError }) });
+    await renderStable(card, id, me, { bettor, onError, onChange: () => renderSeason(panel, id, me, { onError }) });
     const loans = document.createElement("section");
     loans.className = "home-card loans-card";
     panel.querySelector(".home-grid").append(loans);
@@ -147,7 +148,7 @@ let ledgerOpen = false;
 let buildNext = false;
 
 /// The season stable: injuries, recovery, experience to spend (23.4–23.6) and replacements to buy (21.4–21.6).
-async function renderStable(el, season, { bettor, onError, onChange }) {
+async function renderStable(el, season, me, { bettor, onError, onChange }) {
   const [stable, ledger] = await Promise.all([bettor ? null : api.stable(season).catch(() => null), api.seasonLedger(season).catch(() => null)]);
   const book = ledger ? ledgerHTML(ledger, ledgerOpen || bettor) : "";
   if (!stable) {
@@ -191,11 +192,16 @@ async function renderStable(el, season, { bettor, onError, onChange }) {
   const build = () => renderStableBuilder(el, season, stable, { onError, onDone: onChange, onCancel: onChange });
   if (unraced && buildNext) { buildNext = false; return build(); }
   el.innerHTML = `<h2>Your stable${unraced ? ` <button type="button" class="primary" data-build>Build your stable</button>` : ""}</h2><p class="hint">${esc(stable.name)} · ${stable.coins.toLocaleString()} sesterces. A point of injury heals after each race (22.2).</p>
+    <details class="logo-menu"><summary>${logo(me.id, { season, size: "md" })}Stable logo</summary><div class="logo-picker"></div></details>
     <div class="table-scroll"><table class="season-table stable-table"><thead><tr><th>Chariot</th><th title="Driver Modifier, then hits left of hits">Driver</th><th>Car</th>
       <th title="Speed; injured horses show what's left">Horses</th><th class="num" title="Starting endurance">End.</th><th class="num" title="Driver / team experience (23)">XP</th><th class="num">Races</th><th></th></tr></thead>
     <tbody>${stable.entries.map(row).join("")}</tbody></table></div>${book}`;
   el.querySelector(".ledger")?.addEventListener("toggle", (e) => { ledgerOpen = e.target.open; });
   el.querySelector("[data-build]")?.addEventListener("click", build);
+  const picker = el.querySelector(".logo-picker");
+  el.querySelector(".logo-menu").addEventListener("toggle", (e) => {
+    if (e.target.open && !picker.children.length) renderLogoPicker(picker, me, { season, onError, onChange }).catch(onError);
+  });
   el.querySelectorAll("tr[data-entry]").forEach((li) => {
     const entry = li.dataset.entry, again = onChange;
     li.querySelectorAll("[data-train]").forEach((b) => b.addEventListener("click", () =>

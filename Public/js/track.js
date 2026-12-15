@@ -1,3 +1,6 @@
+import { paintTrack } from "./realtrack.js";
+import { settings } from "./settings.js";
+
 const SVG = "http://www.w3.org/2000/svg";
 
 function el(name, attrs = {}, text) {
@@ -59,49 +62,120 @@ function bounds(shapes) {
   return { minX, minY, maxX, maxY };
 }
 
-function seatingPattern() {
-  const defs = el("defs");
-  const p = el("pattern", { id: "seating", width: 1, height: 0.8, patternUnits: "userSpaceOnUse" });
-  p.append(el("rect", { width: 1, height: 0.8, class: "tier" }), el("rect", { y: 0.68, width: 1, height: 0.12, class: "tier-edge" }));
-  defs.append(p);
-  return defs;
+function rake(shape, f) {
+  if (shape.rect) {
+    const { origin: o, width: w, height: h } = shape.rect;
+    return `M${o.x} ${o.y + h * f}h${w}`;
+  }
+  if (shape.polygon) {
+    const [a, b, c, d] = shape.polygon.points;
+    const at = (p, q) => `${p.x + (q.x - p.x) * f} ${p.y + (q.y - p.y) * f}`;
+    return `M${at(a, d)}L${at(b, c)}`;
+  }
+  const { center: c, innerRadius: ri, outerRadius: ro, startAngle: a0, endAngle: a1 } = shape.sector;
+  const r = ri + (ro - ri) * f;
+  return `M${polar(c, r, a0).join(" ")}A${r} ${r} 0 0 ${a1 > a0 ? 1 : 0} ${polar(c, r, a1).join(" ")}`;
+}
+
+const TIERS = 16, TIER_DEPTH = 0.8, WALL = 0.28;
+
+function stands(track) {
+  const path = (squares) => squares.map((s) => shapePath(s.shape)).join("");
+  const course = path(track.squares.filter((s) => s.lane === track.laneCount && !s.isStart));
+  const boxes = path(track.squares.filter((s) => s.isStart));
+  const g = el("g", { class: "stands" });
+  const ring = (d, reach, cls) => g.append(el("path", { d, class: cls, "stroke-width": 2 * reach }));
+  for (let k = TIERS; k > 0; k--) {
+    ring(course, WALL + k * TIER_DEPTH, "tier-edge");
+    ring(course, WALL + k * TIER_DEPTH - 0.1, "tier");
+  }
+  ring(course + boxes, WALL + 0.08, "wall-edge");
+  ring(course + boxes, WALL, "wall");
+  // Separate paths: the start boxes overlap a turn, and opposite windings in one path would cut holes.
+  for (const isStart of [false, true]) {
+    const area = track.squares.filter((s) => s.isStart === isStart && !(s.coincident > s.id));
+    g.append(el("path", { d: path(area), class: "ground" }));
+  }
+  return g;
 }
 
 /// Turning posts in the rounded ends, an obelisk mid-wall and statues on columns between the lap markers.
 function monuments(r) {
-  const cy = r.origin.y + r.height / 2, top = r.origin.y + 0.35, bottom = r.origin.y + r.height - 0.35;
+  const cy = r.origin.y + r.height / 2, top = r.origin.y + 0.45, bottom = r.origin.y + r.height - 0.6;
   const parts = [];
-  for (const x of [r.origin.x - 0.9, r.origin.x + r.width + 0.9]) {
-    for (const [dx, dy] of [[-0.35, 0.5], [0.35, 0.5], [0, -0.1]]) {
-      parts.push(el("path", { d: `M${x + dx - 0.2} ${cy + dy + 0.6} L${x + dx} ${cy + dy - 0.9} L${x + dx + 0.2} ${cy + dy + 0.6}Z`, class: "monument" }));
-    }
+  const spire = (x, half, y0, y1, shoulder) => parts.push(
+    el("path", { d: `M${x - half} ${y1}L${x - half * shoulder} ${y0 + half * 2}L${x} ${y0}L${x + half * shoulder} ${y0 + half * 2}L${x + half} ${y1}Z`, class: "monument" }),
+    el("path", { d: `M${x} ${y1}L${x} ${y0}L${x + half * shoulder} ${y0 + half * 2}L${x + half} ${y1}Z`, class: "monument-shade" }));
+  const base = (x, y, w) => parts.push(el("rect", { x: x - w / 2, y, width: w, height: 0.22, rx: 0.04, class: "monument-base" }));
+  for (const x of [r.origin.x - 0.7, r.origin.x + r.width + 0.7]) {
+    for (const [dx, dy] of [[0, -0.15], [-0.38, 0.1], [0.38, 0.1]]) spire(x + dx, 0.19, cy + dy - 0.85, cy + 0.75, 0.35);
+    base(x, cy + 0.72, 1.4);
   }
   const mid = r.origin.x + r.width / 2;
-  parts.push(el("path", { d: `M${mid - 0.25} ${bottom} L${mid - 0.25} ${top + 0.5} L${mid} ${top} L${mid + 0.25} ${top + 0.5} L${mid + 0.25} ${bottom}Z`, class: "monument" }),
-    el("rect", { x: mid - 0.5, y: bottom - 0.3, width: 1, height: 0.3, class: "monument-base" }));
-  for (const f of [0.27, 0.38, 0.62, 0.73]) {
+  spire(mid, 0.26, top, bottom, 0.75);
+  base(mid, bottom - 0.04, 1);
+  // A short spina has no room for the outer pair beside the lap markers.
+  for (const f of r.width < 20 ? [0.38, 0.62] : [0.27, 0.38, 0.62, 0.73]) {
     const x = r.origin.x + r.width * f;
-    parts.push(el("rect", { x: x - 0.1, y: cy - 0.6, width: 0.2, height: 1.6, class: "monument-base" }),
-      el("circle", { cx: x, cy: cy - 0.8, r: 0.3, class: "monument" }));
+    parts.push(el("rect", { x: x - 0.1, y: cy - 0.4, width: 0.2, height: 1.15, class: "monument" }),
+      el("rect", { x, y: cy - 0.4, width: 0.1, height: 1.15, class: "monument-shade" }),
+      el("circle", { cx: x, cy: cy - 0.65, r: 0.27, class: "monument" }),
+      el("path", { d: `M${x} ${cy - 0.92}a0.27 0.27 0 0 1 0 0.54Z`, class: "monument-shade" }));
+    base(x, cy + 0.72, 0.6);
   }
   return parts;
 }
+
+function drawSpina(shapes) {
+  const g = el("g", { class: "spinas" });
+  for (const cls of ["spina-edge", "spina"]) g.append(...shapes.map((s) => el("path", { d: shapePath(s), class: cls })));
+  for (const { rect: r } of shapes.filter((s) => s.rect)) {
+    const inset = 0.35, half = r.height / 2 - inset;
+    g.append(el("rect", {
+      x: r.origin.x - half, y: r.origin.y + inset, width: r.width + 2 * half, height: 2 * half, rx: half, class: "spina-bed",
+    }), ...monuments(r));
+  }
+  return g;
+}
+
+function crossLine(squares, x, cls) {
+  const ys = squares.flatMap((s) => [s.shape.rect.origin.y, s.shape.rect.origin.y + s.shape.rect.height]);
+  const y1 = Math.min(...ys), y2 = Math.max(...ys);
+  const g = el("g", { class: cls });
+  g.append(el("line", { x1: x, x2: x, y1, y2, class: "line-edge" }), el("line", { x1: x, x2: x, y1, y2, class: "line" }));
+  for (const y of [y1, y2]) g.append(el("circle", { cx: x, cy: y, r: 0.2, class: "post" }));
+  return g;
+}
+
+let drawn;
+
+/// Painting takes a moment and a lot of memory, so the flat arenas skip it.
+function layRealistic() {
+  if (!drawn || settings.arenaLook !== "real" || drawn.svg.querySelector(".painting")) return;
+  const { svg, track, box } = drawn;
+  const [x, y, width, height] = box;
+  const canvas = paintTrack(track, box);
+  const href = canvas.toDataURL("image/jpeg", 0.9);
+  canvas.width = canvas.height = 0;
+  const image = (attrs) => el("image", { href, x, y, width, height, preserveAspectRatio: "none", class: "painting", ...attrs });
+  // The start boxes lie over a turn: repeating the sand there covers its squares and numbers.
+  const yard = el("clipPath", { id: "start-yard" });
+  yard.append(...track.squares.filter((s) => s.isStart).map((s) => el("path", { d: shapePath(s.shape) })));
+  svg.prepend(yard, image());
+  svg.querySelector(".start-boxes").prepend(image({ "clip-path": "url(#start-yard)" }));
+}
+
+document.addEventListener("arenatheme", layRealistic);
 
 export function drawTrack(svg, track) {
   svg.replaceChildren();
   const b = bounds(track.squares.map((s) => s.shape));
   // Extra room on the left for the "Lane N" start labels.
-  const pad = 0.3, labelRoom = 2.3;
+  const pad = 0.6, labelRoom = 2.3;
   svg.setAttribute("viewBox", `${b.minX - pad - labelRoom} ${b.minY - pad} ${b.maxX - b.minX + 2 * pad + labelRoom} ${b.maxY - b.minY + 2 * pad}`);
 
-  const [vx, vy, vw, vh] = svg.getAttribute("viewBox").split(" ").map(Number);
-  svg.append(seatingPattern(), el("rect", { x: vx, y: vy, width: vw, height: vh, class: "stands" }));
-
-  const spina = el("g");
-  for (const shape of track.spina) spina.append(el("path", { d: shapePath(shape), class: "spina" }));
-  const wall = track.spina.find((s) => s.rect)?.rect;
-  if (wall) spina.append(...monuments(wall));
-  svg.append(spina);
+  drawn = { svg, track, box: svg.getAttribute("viewBox").split(" ").map(Number) };
+  svg.append(stands(track), drawSpina(track.spina));
 
   const squares = el("g", { class: "track-squares" });
   const startBoxes = el("g", { class: "start-boxes" });
@@ -124,25 +198,21 @@ export function drawTrack(svg, track) {
   for (const start of track.startPositions) {
     // Left of the rearmost box, which the car covers.
     const [x, y] = shapeCenter(track.squares[start.car].shape);
-    startLabels.append(el("text", { x: x - 0.6, y, class: "lane-label" }, `Lane ${start.lane}`));
+    startLabels.append(el("text", { x: x - 0.95, y, class: "lane-label" }, `Lane ${start.lane}`));
   }
-  svg.append(squares, labels, startBoxes, startLabels);
+  // The crossing has no raked grain: two courses share its squares.
+  const grain = track.squares.filter((s) => !s.isStart && s.coincident == null);
+  const raked = el("path", { d: grain.flatMap((s) => [0.35, 0.65].map((f) => rake(s.shape, f))).join(""), class: "rake" });
+  svg.append(squares, raked, labels, startBoxes, startLabels);
+  layRealistic();
 
   const homeStart = track.squares.filter((s) => s.segment === "home" && s.index === 0 && s.shape.rect);
-  if (homeStart.length) {
-    const ys = homeStart.flatMap((s) => [s.shape.rect.origin.y, s.shape.rect.origin.y + s.shape.rect.height]);
-    const x = homeStart[0].shape.rect.origin.x;
-    svg.append(el("line", { x1: x, x2: x, y1: Math.min(...ys), y2: Math.max(...ys), class: "start-line" }));
-  }
+  if (homeStart.length) svg.append(crossLine(homeStart, homeStart[0].shape.rect.origin.x, "start-line"));
 
   const finish = track.squares.filter((s) => s.segment === track.finishSegment);
   const last = Math.max(...finish.map((s) => s.index));
   const ends = finish.filter((s) => s.index === last && s.shape.rect);
-  if (ends.length) {
-    const x = Math.min(...ends.map((s) => s.shape.rect.origin.x));
-    const ys = ends.flatMap((s) => [s.shape.rect.origin.y, s.shape.rect.origin.y + s.shape.rect.height]);
-    svg.append(el("line", { x1: x, x2: x, y1: Math.min(...ys), y2: Math.max(...ys), class: "finish" }));
-  }
+  if (ends.length) svg.append(crossLine(ends, Math.min(...ends.map((s) => s.shape.rect.origin.x)), "finish"));
 }
 
 // Start boxes only matter while a chariot is still in one (3.8).

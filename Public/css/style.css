@@ -41,21 +41,44 @@ main { padding: 0 0.75rem 0.75rem; }
 /* Arena themes: colours only, so every theme shares one board and one set of overlays. */
 body, body.arena-sand {
   --arena-lane-a: #dcc79c; --arena-lane-b: #d2bb8c; --arena-line: #b89d68; --arena-start: #c4ab7a;
-  --arena-spina: #efe8da; --arena-spina-edge: #b9ad94; --arena-finish: #fff; --arena-tier: #8f7f63; --arena-tier-edge: #786a52;
+  --arena-spina: #efe8da; --arena-spina-edge: #b9ad94; --arena-finish: #fff; --arena-tier: #9c8b6e; --arena-tier-edge: #85755a;
+  --arena-wall: #d9ccb0; --arena-wall-edge: #6b5c44; --arena-ground: #b79f70; --arena-bed: #e2d7c0; --arena-stone: #f8f3e8; --arena-shade: #cfc2a6; --arena-rake: #a98d57;
   --arena-speed: #6e5838; --arena-path: #5b5440; --arena-option: #2f6f4f; --arena-option-hover: #3f9a6a;
 }
 body.arena-evening {
   --arena-lane-a: #3e3b35; --arena-lane-b: #383530; --arena-line: #57503f; --arena-start: #4c483f;
-  --arena-spina: #d8d2c4; --arena-spina-edge: #8f8778; --arena-finish: #e8e4da; --arena-tier: #2b2d33; --arena-tier-edge: #32343b;
+  --arena-spina: #d8d2c4; --arena-spina-edge: #8f8778; --arena-finish: #e8e4da; --arena-tier: #2b2d33; --arena-tier-edge: #22242a;
+  --arena-wall: #5c5748; --arena-wall-edge: #17181c; --arena-ground: #2f2c27; --arena-bed: #c6bfaf; --arena-stone: #ece7db; --arena-shade: #a9a191; --arena-rake: #6a624e;
   --arena-speed: #f2c14e; --arena-path: #6e6448; --arena-option: #2f7a55; --arena-option-hover: #44a874;
 }
+/* Lanes are tints over the painted sand. */
+body.arena-real {
+  --arena-lane-a: rgb(255 244 218 / 0.14); --arena-lane-b: rgb(110 72 30 / 0.13); --arena-line: rgb(104 72 36 / 0.6); --arena-start: rgb(92 58 22 / 0.12);
+  --arena-tier: #9d8d72; --arena-wall-edge: #4a3720; --arena-speed: #4a3014;
+}
+#board .painting { display: none; pointer-events: none; }
+body.arena-real #board .painting { display: inline; }
+body.arena-real #board:not(.start-phase) .start-boxes .painting { display: none; }
+body.arena-real #board :is(.stands, .spinas, .rake) { display: none; }
+body.arena-real #board .speed { stroke: rgb(255 240 208 / 0.75); stroke-width: 0.09; paint-order: stroke; }
+body.arena-real #board :is(.chariot, .egg, .dolphin) { filter: drop-shadow(0.07px 0.05px 0.03px rgb(40 24 8 / 0.55)); }
+body.arena-real #board .chariot.active { filter: drop-shadow(0 0 0.15px var(--label)) drop-shadow(0 0 0.35px var(--label)); }
 /* Black cars vanish on dark lanes without a light edge. */
 body.arena-evening #board .chariot .body, body.arena-evening #board .chariot .yoke, body.arena-evening #board .chariot .chit, body.arena-evening #board .badge { stroke: #9a958a; }
-#board .stands { fill: url(#seating); }
-#board .tier { fill: var(--arena-tier); }
-#board .tier-edge { fill: var(--arena-tier-edge); }
-#board .spina { stroke: var(--arena-spina-edge); stroke-width: 0.06; }
-#board .monument { fill: var(--arena-spina); stroke: var(--arena-spina-edge); stroke-width: 0.05; }
+#board { background: var(--arena-tier); }
+#board .stands { pointer-events: none; }
+#board .stands path { fill: none; stroke-linejoin: round; }
+#board .stands .tier { stroke: var(--arena-tier); }
+#board .stands .tier-edge { stroke: var(--arena-tier-edge); }
+#board .stands .wall { stroke: var(--arena-wall); }
+#board .stands .wall-edge { stroke: var(--arena-wall-edge); }
+#board .stands .ground { fill: var(--arena-ground); }
+#board .spina { stroke: none; }
+#board .spina-edge { fill: none; stroke: var(--arena-spina-edge); stroke-width: 0.16; stroke-linejoin: round; }
+#board .spina-bed { fill: var(--arena-bed); stroke: var(--arena-spina-edge); stroke-width: 0.04; }
+#board .monument { fill: var(--arena-stone); stroke: var(--arena-spina-edge); stroke-width: 0.05; stroke-linejoin: round; }
+#board .monument-shade { fill: var(--arena-shade); }
+#board .rake { fill: none; stroke: var(--arena-rake); stroke-width: 0.025; opacity: 0.22; pointer-events: none; }
 #board .monument-base { fill: var(--arena-spina-edge); }
 #board .speed { fill: var(--arena-speed); }
 #board .lane-label { fill: #fff; stroke: #3d2614; stroke-width: 0.08; paint-order: stroke; }
@@ -84,11 +107,14 @@ body.arena-evening #board .chariot .body, body.arena-evening #board .chariot .yo
   dominant-baseline: central;
 }
 
-.finish { stroke: var(--finish); stroke-width: 0.12; stroke-dasharray: 0.2 0.2; }
+#board .finish { --mark: var(--finish); }
+#board .start-line { --mark: var(--label); }
+#board :is(.finish, .start-line) { pointer-events: none; }
+#board :is(.finish, .start-line) .line { stroke: var(--mark); stroke-width: 0.14; }
+#board :is(.finish, .start-line) .line-edge { stroke: var(--arena-wall-edge); stroke-width: 0.22; }
+#board :is(.finish, .start-line) .post { fill: var(--mark); stroke: var(--arena-wall-edge); stroke-width: 0.06; }
 
-.start-line { stroke: var(--label); stroke-width: 0.08; }
-
-.start-boxes .square.start { fill: none; stroke: var(--muted); stroke-width: 0.03; stroke-dasharray: 0.1 0.1; opacity: 0.35; }
+.start-boxes .square.start { fill: none; stroke: none; }
 .start-labels { display: none; }
 .start-boxes { pointer-events: none; }
 
@@ -216,6 +242,34 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
   background: var(--faction); border: 1px solid #0e0f12; border-radius: 50%; vertical-align: -0.2em;
 }
 .swatch::after { content: ""; position: absolute; inset: 0; background: var(--on); mask: var(--emblem) center / 100% no-repeat; }
+
+.logo { width: 1.6em; height: 1.6em; margin-right: 0.4em; border-radius: 50%; object-fit: cover; vertical-align: -0.45em; flex: none; box-shadow: 0 0 0 1px #0e0f12; }
+.logo.md { width: 2rem; height: 2rem; margin: 0; vertical-align: middle; }
+.logo.lg { width: 2.75rem; height: 2.75rem; margin: 0; }
+/* The cog teeth are the bot's silhouette: no round crop or shadow. */
+.logo.bot { border-radius: 0; box-shadow: none; }
+.stand-in { position: relative; display: inline-block; flex: none; }
+.stand-in .bot { position: absolute; right: -0.1em; bottom: -0.35em; width: 1.05em; height: 1.05em; margin: 0; }
+.logos { margin-right: 0.4em; white-space: nowrap; }
+.logos .logo { margin: 0 -0.35em 0 0; }
+.logos .logo:last-child { margin: 0; }
+#roster .logo { width: 1.5em; height: 1.5em; margin-right: 0.35em; }
+.standings .logo { margin: 0; }
+#panel .season-table td.with-logo { position: relative; padding-left: 2.9rem; }
+.with-logo > .logo { position: absolute; left: 0.4rem; top: 0.4rem; }
+.logo-menu > summary { cursor: pointer; }
+.logo-menu > summary .logo { margin-right: 0.5rem; }
+.logo-picker { display: grid; gap: 0.4rem; margin-top: 0.6rem; max-width: 26rem; }
+.logo-option { display: flex; align-items: center; gap: 0.6rem; min-height: 3rem; padding: 0.4rem 0.6rem; border: 1px solid var(--line); border-radius: 6px; }
+.logo-option.on { border-color: var(--label); background: rgba(242, 193, 78, 0.08); }
+.logo-option > div { flex: 1; min-width: 0; }
+.logo-option b, .logo-option small { display: block; }
+.logo-option b { font-weight: 600; font-size: 0.85rem; }
+.logo-option small { color: var(--muted); font-size: 0.75rem; }
+.logo-option button, .logo-email button { width: auto; margin: 0; }
+.logo-email { display: flex; gap: 0.4rem; }
+.logo-email[hidden] { display: none; }
+.logo-email input { flex: 1; min-width: 0; width: auto; }
 
 #board .square.strain-risk { fill: #8a3b2a; }
 #roster tr.out { opacity: 0.4; text-decoration: line-through; }
@@ -673,7 +727,6 @@ body.motion-low #panel .host-setup .switch::after { transition: none; }
 #panel form#orders .name { overflow: hidden; text-overflow: ellipsis; }
 #user-menu { position: relative; font-size: 0.85rem; }
 #user-menu > summary { cursor: pointer; list-style: none; color: var(--muted); max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#user-menu > summary::before { content: "👤 "; }
 #user-menu[open] > summary { color: var(--label); }
 #user-menu .menu { position: absolute; right: 0; top: 1.6rem; z-index: 5; width: min(18rem, 90vw); display: grid;
   background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 0 1rem; box-shadow: 0 8px 24px #0008; }
@@ -684,8 +737,7 @@ body.motion-low #panel .host-setup .switch::after { transition: none; }
 #user-menu .menu p { margin: 0; line-height: 1.4; }
 #user-menu .menu .hint { color: var(--muted); }
 #user-menu .who { display: flex; gap: 0.7rem; align-items: center; }
-#user-menu .avatar { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%;
-  background: var(--label); color: var(--bg); font-weight: 700; text-transform: uppercase; }
+#user-menu .logo-menu > summary h3 { display: inline; }
 #user-menu .id { flex: 1; min-width: 0; display: grid; gap: 0.1rem; }
 #user-menu .id strong { font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #user-menu .id .hint { font-size: 0.75rem; }
