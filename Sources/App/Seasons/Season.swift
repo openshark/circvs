@@ -262,6 +262,12 @@ enum Seasons {
                           standings: standings, schedule: schedule, joined: entrants.contains { $0.player == me }, live: live)
     }
 
+    static func live(_ season: UUID, on db: any Database) async throws -> String? {
+        let codes = try await SeasonRace.query(on: db).filter(\.$season == season).all().map(\.race)
+        let on = [Room.Status.open, .setup, .racing].map(\.rawValue)
+        return try await RaceRecord.query(on: db).filter(\.$id ~~ codes).filter(\.$status ~~ on).first()?.id
+    }
+
     /// The host opens the next race: every entrant free to race is seated with their fittest chariot (22.4),
     /// and may switch it or add a second (20.2.2) before the start. Bots fill the empty lanes.
     static func next(_ season: Season, by host: Player, registry: RoomRegistry, on db: any Database) async throws -> Room {
@@ -272,27 +278,40 @@ enum Seasons {
         if let live = view.live { throw Abort(.conflict, reason: "Race \(live) is still on") }
         guard view.joined else { throw Abort(.forbidden, reason: "The host is not in this season") }
 
-        let rules = RaceRules(teams: .oneEach, ruleset: .advanced, walkAway: .bot, fillLanes: true, turnTimer: RaceRules.defaultSeconds,
-                              stableEntries: true, chariotsEach: 2, season: seasonID)
-        let room = try await registry.create(track: Tracks.oval, host: host.member, seats: 8, rules: rules)
         try await Loans.collect(season: seasonID, upTo: view.schedule.count, on: db)
         let entrants = try await SeasonEntrant.query(on: db).filter(\.$season == seasonID).filter(\.$bankrupt == false).sort(\.$joinedAt).all()
-        guard entrants.contains(where: { $0.player == hostID }) else { throw Abort(.conflict, reason: "The host is bankrupt (21.2)") }
-        let players = try await Player.query(on: db).filter(\.$id ~~ entrants.map(\.player)).all()
-        let bettorsOnly = Set(entrants.filter(\.bettor).map(\.player))
+        let found = try await Player.query(on: db).filter(\.$id ~~ entrants.map(\.player)).all()
+        let players = entrants.compactMap { e in found.first { $0.id == e.player } }
+        var picks: [UUID: [Room.StablePick]] = [:]
+        for entrant in entrants where !entrant.bettor {
+            let fit = try await Stables.fittest(1, of: entrant.player, season: seasonID, on: db)
+            if !fit.isEmpty { picks[entrant.player] = fit }
+        }
+
+        let rules = RaceRules(teams: .oneEach, ruleset: .advanced, walkAway: .bot, fillLanes: true, turnTimer: RaceRules.defaultSeconds,
+                              stableEntries: true, chariotsEach: 2, season: seasonID)
+        // A room's host must race in it, so when the season's host can't, the first entrant who can runs the race.
+        let open = { (p: Player) in try await registry.create(track: Tracks.oval, host: p.member, seats: 8, rules: rules) }
+        var room: Room?
+        if picks[hostID] != nil {
+            room = try await open(host)
+        } else {
+            for player in players where try picks[player.requireID()] != nil {
+                room = try? await open(player)
+                if room != nil { break }
+            }
+        }
+        guard let room else { throw Abort(.conflict, reason: "No one has a chariot fit to race") }
+
         var bettors: [Book.Bettor] = []
         for player in players {
             let id = try player.requireID()
             let purse = try await Ledger.balance(of: id, season: seasonID, on: db)
             var seated = false
-            if !bettorsOnly.contains(id) {
-                let picks = try await Stables.fittest(1, of: id, season: seasonID, on: db)
-                // No chariot fit to race, or busy in another race: this one is sat out (20.2.1), betting only.
-                if id == hostID {
-                    seated = true
-                } else if !picks.isEmpty, (try? await registry.join(room, player.member)) != nil {
-                    seated = true
-                }
+            // No chariot fit to race, or busy in another race: this one is sat out (20.2.1), betting only.
+            if let picks = picks[id] {
+                if await !room.isMember(id.uuidString) { try? await registry.join(room, player.member) }
+                seated = await room.isMember(id.uuidString)
                 if seated { try await room.enter(picks, by: id.uuidString) }
             }
             bettors.append(.init(id: id.uuidString, name: player.name, purse: purse, bettorOnly: !seated))

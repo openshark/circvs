@@ -196,18 +196,19 @@ struct Book: Codable, Sendable {
 }
 
 enum Bookmaker {
-    /// 26.4: what each bet pays. Payoffs come from the money bet; when short, the smallest payoffs are cut first
+    /// 26.4: what each bet pays. Payoffs come from the money bet; when short, the player owed least is cut first
     /// (26.4.1); anything left goes to the money-changers (26.4.2).
     static func settle(_ bets: [PlacedBet], standings: [Faction]) -> [UUID: Int] {
         var pool = bets.reduce(0) { $0 + $1.stake }
-        var owed = bets.compactMap { bet -> (UUID, Int)? in
+        var owed = bets.compactMap { bet -> (UUID, Int, String)? in
             let n = Markets.all[bet.market]?.owed(bet, standings: standings) ?? 0
-            return n > 0 ? (bet.id, n) : nil
+            return n > 0 ? (bet.id, n, bet.bettor) : nil
         }
+        let total = owed.reduce(into: [String: Int]()) { $0[$1.2, default: 0] += $1.1 }
         // Biggest first, so whatever runs short falls on the smallest.
-        owed.sort { $0.1 > $1.1 }
+        owed.sort { (total[$0.2]!, $0.2, $0.1) > (total[$1.2]!, $1.2, $1.1) }
         var paid: [UUID: Int] = [:]
-        for (id, n) in owed {
+        for (id, n, _) in owed {
             let pay = min(n, pool)
             paid[id] = pay
             pool -= pay

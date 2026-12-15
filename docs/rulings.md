@@ -198,6 +198,8 @@ Read from rules 20–26. Sesterces are a ledger.
 
 - **20.2 Length**: ten races; the host may plan fewer. A race that is stopped, cancelled or ended by a server update is void: it isn't counted, writes nothing back to stables, and the season runs until the planned number have finished.
 - **20.2.1 Sitting out**: an entrant already in another race, or with no chariot fit to race, sits the race out.
+- **Host who can't race** (ruling): a season's host who is bankrupt or has no chariot fit to race still opens each race; the first entrant who can race, in joining order, starts it.
+- **Purchases** (ruling): a season stable can't be changed while one of the season's races is open, even by an entrant sitting it out, whose money may be staked (21.3).
 - **20.2.2 Two chariots**: each entrant may race up to two stable chariots; second chariots take lanes only after every entrant has one, and bots fill the lanes left. Entrants are seated with their fittest chariot (22.4) and may change it or add a second before the start.
 - **20.3 Advanced Game**: every season race uses the Advanced Game without optional rules, the host default turn timer (20 s), and a bot for anyone who leaves. An absent player's decisions time out to their chosen stand-in, then a bot (an abandon timer would plug in at the same walk-away point).
 - **Joining**: entrants join while the season is forming; the first race starts it.
@@ -214,7 +216,7 @@ Season races only.
 - **26.2 Secret, then revealed**: no one moves until every racer has bet; then all bets show and the odds are fixed. The timer allows three times the turn timer, at least a minute: a racer who lets it run out stakes 100 on each of their chariots if they can afford it, nothing otherwise (ruling).
 - **Bots bet** a flat 1,000 on each chariot they drive, from no purse; their winnings go nowhere (ruling). They count in the pool and the odds.
 - **26.3 During the race**: a window opens at the end of the game turn in which the leader completes lap one, and again for lap two, and stays open through the next game turn; the race doesn't wait (ruling). One round per window; on each chariot at most the bettor's pre-race bet on it, at the pre-race odds.
-- **26.4.1 Shortfall**: payoffs come from all money bet; the largest are paid first, so the smallest are cut.
+- **26.4.1 Shortfall**: payoffs come from all money bet; the player owed least, over all their winning bets, is cut first.
 - **Money moves at the finish**: stakes and payoffs post to each player's season purse when the race finishes; a void race moves nothing (ruling). Purses are read when the race opens and checked against each bet (21.3).
 - **26.5 Winning**: the richest player wins the season, bettors included.
 
@@ -244,4 +246,5 @@ Season races only. Rulings where online play needs one:
 - **Bribes** wait for their briber, who can reveal one at any moment in the race with a button; the race doesn't stop for it. An attack the bribed driver has announced on the briber and not yet resolved is cancelled (24.3.2.1). Not revealed by the finish, it is spent for nothing (24.3.2).
 - **"The faction which bribed him"** is all of the briber's chariots in the race; any of them attacking the bribed driver, by lash, ram or weapon, calls the bribe off.
 - **Drug injury** is part of the horse's damage in the race (a horse can collapse) and is taken off again when the stable is written back (24.4.3). A speed bribe ends with the race.
+- **24.5.3 Sabotage damage** (ttt, 2026-12-14): it lasts the race; a car still running at the end is fully repaired, sabotage included (22.3).
 - **Money**: everything planned is spent whatever happens (24.3.1, 25.4), posted to the ledger when the race finishes, like bets; a void race moves nothing.
