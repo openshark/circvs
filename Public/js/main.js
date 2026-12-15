@@ -316,7 +316,7 @@ function renderOrders(view) {
     <form id="orders">${due.map((c) => {
       const { max, title } = speedBreakdown(c.stats);
       const tags = nextTags(c.next).map((t) => `<span class="next-tag ${t.cls}" title="${t.title}">${t.text}</span>`).join(" ");
-      const s = writeS ? `<label class="strain-s" title="Write an S: strain at the start of this move. Without it, no voluntary strain this turn (27.6)">
+      const s = writeS ? `<label class="strain-s" title="Tick for an S: strain at the start of this move. Without it, no voluntary strain this turn (27.6)">
         <input type="checkbox" data-strain="${c.faction}"> Strain (S)</label>` : "";
       return `<label class="speed faction-${c.faction}"><span class="swatch"></span><span class="name" title="${who(c.faction)}">${who(c.faction)}</span>
         <input type="number" name="${c.faction}" min="0" max="${max}" value="${max}"><span class="max calc" title="${title}">/ ${max}</span>${s}<span class="tags">${tags}</span></label>`;
@@ -351,9 +351,9 @@ function renderAwaitingStart(view) {
   panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${who(f)} to move</h2>
     <p class="hint">Turn ${view.turn} · drawn ${ordinal(view.order.length)} of ${view.chariots.filter((x) => ["racing", "runaway"].includes(x.status)).length}</p>
     ${notes.map((x) => `<p class="hint">${x}</p>`).join("")}
-    <p class="written">Turn Speed written: <strong>${view.written[f] ?? "?"}${writtenS ? "S" : ""}</strong>${n.forcedBoost ? ` + ${n.forcedBoost} forced` : ""}${n.speedLoss ? `, −${n.speedLoss} from combat` : ""}</p>
+    <p class="written">Turn Speed locked in: <strong>${view.written[f] ?? "?"}${writtenS ? "S" : ""}</strong>${n.forcedBoost ? ` + ${n.forcedBoost} forced` : ""}${n.speedLoss ? `, −${n.speedLoss} from combat` : ""}</p>
     ${n.optionalBoost ? `<label class="hint"><input type="checkbox" id="boost"> Optional: take +${n.optionalBoost} MF (held-off lash, 9.4.1)</label>` : ""}
-    ${writeS ? `<p class="hint">${writtenS ? "The S was written: the team strains as the move starts (27.6)." : "No S was written: no voluntary strain this turn (27.6)."}</p>
+    ${writeS ? `<p class="hint">${writtenS ? "The S was locked in: the team strains as the move starts (27.6)." : "No S was locked in: no voluntary strain this turn (27.6)."}</p>
     <button id="go" type="button">Move</button></div>`
     : `<button id="go" type="button">Move</button>
     <button id="whip" type="button" ${view.canStrain && !dead ? "" : "disabled"}>Whip and move</button></div>`}`;
@@ -939,5 +939,6 @@ try {
 } catch (err) {
   fail(err);
 }
+if (location.hash === "#charts") showCharts(true);
 
 document.addEventListener("counterstyle", () => { if (latest && !rewind) refresh(latest); });
