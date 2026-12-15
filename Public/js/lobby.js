@@ -9,6 +9,7 @@ import { withDie } from "./randomnames.js";
 import * as figures from "./counters.js";
 import * as chits from "./chits.js";
 import { renderStablePicker } from "./season.js";
+import { logo, raceLogo } from "./logos.js";
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -17,6 +18,8 @@ const ago = (iso) => {
   const min = Math.round((Date.now() - Date.parse(iso)) / 60000);
   return min < 1 ? "just now" : min < 60 ? `${min} min ago` : `${Math.round(min / 60)} h ago`;
 };
+
+const logos = (r) => `<span class="logos">${r.entrants.map((e) => logo(e, { season: r.rules?.stableEntries ? r.rules.season ?? "stable" : null })).join("")}</span>`;
 
 export function renderHome(panel, me, { onError }) {
   document.body.classList.add("home-page");
@@ -84,12 +87,12 @@ export function renderHome(panel, me, { onError }) {
     panel.querySelector("#host").hidden = Boolean(yours);
     panel.querySelector("#host-busy").hidden = !yours;
     panel.querySelector("#open").innerHTML = lobby.open.map((r) => `<li>
-      <span><strong>${esc(r.host)}</strong> · ${r.rules?.quick ? `quick race · ${r.players.length} in` : `${r.players.length} of ${r.seats} players`} · ${esc(r.track)}${r.rules?.teams && r.rules.teams !== "byTheBook" && !r.rules.quick ? ` · ${TEAMS[r.rules.teams][0].toLowerCase()}` : ""}${r.rules?.ruleset === "advanced" ? " · advanced" : ""}${r.rules?.byTheBook ? " · by the book" : r.rules?.undo === false ? " · no undo" : ""} · ${ago(r.created)}</span>
+      <span>${logos(r)}<strong>${esc(r.host)}</strong> · ${r.rules?.quick ? `quick race · ${r.players.length} in` : `${r.players.length} of ${r.seats} players`} · ${esc(r.track)}${r.rules?.teams && r.rules.teams !== "byTheBook" && !r.rules.quick ? ` · ${TEAMS[r.rules.teams][0].toLowerCase()}` : ""}${r.rules?.ruleset === "advanced" ? " · advanced" : ""}${r.rules?.byTheBook ? " · by the book" : r.rules?.undo === false ? " · no undo" : ""} · ${ago(r.created)}</span>
       ${r.code === yours ? `<a href="/r/${r.code}">Return</a>`
         : yours || r.players.length >= r.seats ? "" : `<a class="button" href="/r/${r.code}">Join</a>`}</li>`).join("")
       || `<li class="hint">None yet.</li>`;
     panel.querySelector("#running").innerHTML = lobby.running.map((r) => `<li>
-      <span>${r.players.map(esc).join(", ")} · ${r.turn ? `turn ${r.turn}` : "preparing chariots"}${r.paused ? " · <strong>paused</strong>" : ""}</span>
+      <span>${logos(r)}${r.players.map(esc).join(", ")} · ${r.turn ? `turn ${r.turn}` : "preparing chariots"}${r.paused ? " · <strong>paused</strong>" : ""}</span>
       <a${r.code === yours ? "" : ` class="button"`} href="/r/${r.code}">${r.code === yours ? "Return" : "Watch"}</a></li>`).join("")
       || `<li class="hint">None right now.</li>`;
     panel.querySelector("#recent").innerHTML = lobby.recent.map((r) => `<li>
@@ -135,7 +138,7 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
   panel.innerHTML = `<div class="controls wide"><h2>Race ${room.code}</h2>
     <p class="hint">Share this link: <a href="${link}">${link}</a> <button type="button" id="copy">Copy</button></p>
     <ol class="members">${room.members.map((m) =>
-      `<li>${esc(m.name)}${m.id === room.host ? " (host)" : ""}${m.id === me.id ? " · you" : ""}${m.bot
+      `<li>${raceLogo(m.id)}${esc(m.name)}${m.id === room.host ? " (host)" : ""}${m.id === me.id ? " · you" : ""}${m.bot
         ? ` <span class="bot-tag" title="${esc(BOTS[m.bot]?.[1] ?? "")}">bot</span>${isHost ? ` <button type="button" class="remove-bot" data-id="${esc(m.id)}" aria-label="Remove ${esc(m.name)}">×</button>` : ""}`
         : ""}</li>`).join("")}</ol>
     ${isHost && room.members.length < room.seats ? `<form id="add-bot" class="add-bot"><label>Fill a seat with <select name="kind">${PRESET_BOTS.map((k) =>
@@ -206,7 +209,7 @@ let selected = null;
 
 function renderWatchingSetup(panel, setup, names) {
   const rows = [...setup.entrants].sort((a, b) => a.lane - b.lane).map((e) => `<li class="faction-${e.faction}${e.submitted ? " done" : ""}"><span class="swatch"></span>
-    ${esc(names[e.owner] ?? e.owner)} · lane ${e.lane}<span class="state">${e.submitted ? "ready" : "choosing"}</span></li>`).join("");
+    ${raceLogo(e.owner)}${esc(names[e.owner] ?? e.owner)} · lane ${e.lane}<span class="state">${e.submitted ? "ready" : "choosing"}</span></li>`).join("");
   panel.innerHTML = `<div class="controls setup"><h2>Watching: chariots being prepared</h2>
     <p class="hint">Builds are secret until every chariot is ready; the race starts then.</p>
     <ul class="entrants">${rows}</ul></div>`;
@@ -258,7 +261,7 @@ export function renderSetup(panel, room, me, names, { onError, onChange }) {
         <button type="submit" class="ready">Ready</button>
       </div></form>`).join("");
   const status = setup.entrants.map((e) => `<li class="faction-${e.faction}${e.submitted ? " done" : ""}"><span class="swatch"></span>
-    ${esc(names[e.owner] ?? e.owner)} · lane ${e.lane}<span class="state">${e.submitted ? "ready" : "choosing"}</span></li>`).join("");
+    ${raceLogo(e.owner)}${esc(names[e.owner] ?? e.owner)} · lane ${e.lane}<span class="state">${e.submitted ? "ready" : "choosing"}</span></li>`).join("");
   const tabs = mine.map((e) => {
     const p = setup.yours?.[e.faction];
     return `<button type="button" role="tab" class="prep-tab faction-${e.faction}${e.submitted ? " done" : ""}" data-faction="${e.faction}"

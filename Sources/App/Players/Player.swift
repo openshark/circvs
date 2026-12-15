@@ -30,14 +30,17 @@ final class Identity: Model, @unchecked Sendable {
     @Enum(key: "kind") var kind: Kind
     /// SHA-256 of the guest token (only the cookie holds the token), or of "google:<subject>".
     @Field(key: "secret_hash") var secretHash: String
+    /// Google's address for the account picture, as of the last sign-in.
+    @OptionalField(key: "picture") var picture: String?
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
 
     init() {}
 
-    init(playerID: UUID, kind: Kind, secretHash: String) {
+    init(playerID: UUID, kind: Kind, secretHash: String, picture: String? = nil) {
         $player.id = playerID
         self.kind = kind
         self.secretHash = secretHash
+        self.picture = picture
     }
 }
 
