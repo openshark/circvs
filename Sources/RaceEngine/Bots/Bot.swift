@@ -311,7 +311,7 @@ extension Race {
     /// Corner strain points the step would cost; an illegal step, or one that flips the chariot, counts as the worst.
     func strainPoints(_ action: MoveAction) -> Int {
         guard let mover = currentPhase?.faction else { return .max }
-        var trial = self
+        var trial = scratch()
         guard (try? trial.perform(action)) != nil, trial.chariot(mover).status == .racing else { return .max }
         return trial.currentPhase?.pendingCheck?.points ?? 0
     }

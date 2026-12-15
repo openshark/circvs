@@ -102,11 +102,51 @@ public struct Track: Codable, Sendable {
     public var name: String
     public var laneCount: Int
     public var segments: [Segment]
-    public var squares: [Square]
+    public var squares: [Square] { didSet { index() } }
     public var startPositions: [StartPosition]
     /// The race ends when the last stretch of this segment is completed (3.8, 10.2).
     public var finishSegment: String
     public var spina: [Shape]
+    /// Lane runs by segment, so `beside` doesn't scan the whole track on every move.
+    private var runs: [String: [Int: [Square]]] = [:]
+    private var besides: [[[SquareID]]] = []
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, laneCount, segments, squares, startPositions, finishSegment, spina
+    }
+
+    init(id: String, name: String, laneCount: Int, segments: [Segment], squares: [Square], startPositions: [StartPosition],
+         finishSegment: String, spina: [Shape]) {
+        self.id = id
+        self.name = name
+        self.laneCount = laneCount
+        self.segments = segments
+        self.squares = squares
+        self.startPositions = startPositions
+        self.finishSegment = finishSegment
+        self.spina = spina
+        index()
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(id: try c.decode(String.self, forKey: .id), name: try c.decode(String.self, forKey: .name),
+                  laneCount: try c.decode(Int.self, forKey: .laneCount), segments: try c.decode([Segment].self, forKey: .segments),
+                  squares: try c.decode([Square].self, forKey: .squares),
+                  startPositions: try c.decode([StartPosition].self, forKey: .startPositions),
+                  finishSegment: try c.decode(String.self, forKey: .finishSegment), spina: try c.decode([Shape].self, forKey: .spina))
+    }
+
+    private mutating func index() {
+        runs = Dictionary(grouping: squares, by: \.segment).mapValues {
+            Dictionary(grouping: $0, by: \.lane).mapValues { $0.sorted { $0.index < $1.index } }
+        }
+        besides = squares.map { s in
+            [Side.inside, .outside].map { side in
+                (runs[s.segment]?[s.lane + side.laneDelta] ?? []).filter { $0.span.overlaps(s.span) }.map(\.id)
+            }
+        }
+    }
 
     public func square(_ id: SquareID) -> Square { squares[id] }
 
@@ -125,7 +165,7 @@ public struct Track: Codable, Sendable {
     }
 
     public func squares(lane: Int, segment: String) -> [Square] {
-        squares.filter { $0.lane == lane && $0.segment == segment }.sorted { $0.index < $1.index }
+        runs[segment]?[lane] ?? []
     }
 
     public enum Side: String, Codable, Sendable, Hashable {
@@ -137,8 +177,11 @@ public struct Track: Codable, Sendable {
 
     /// Squares in the neighbouring lane whose span overlaps this square's.
     public func beside(_ id: SquareID, side: Side) -> [Square] {
-        let s = square(id)
-        return squares(lane: s.lane + side.laneDelta, segment: s.segment).filter { $0.span.overlaps(s.span) }
+        besideIDs(id, side: side).map(square)
+    }
+
+    func besideIDs(_ id: SquareID, side: Side) -> [SquareID] {
+        besides[id][side == .inside ? 0 : 1]
     }
 
     /// Where a lane change starting from `id` lands: one square forward, then sideways

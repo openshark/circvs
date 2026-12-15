@@ -10,6 +10,7 @@ and docs/rulings.md, never from the engine's code. Writes qa/report.md.
 import collections
 import glob
 import json
+import multiprocessing
 import os
 import sys
 
@@ -1330,13 +1331,9 @@ CONSEQUENCES = {
 }
 
 
-def main():
-    runs = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "runs")
-    out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "report.md")
-    tracks = {}
-    audit = Audit()
-    files = sorted(glob.glob(os.path.join(runs, "race-*.json")), key=lambda p: int(p.rsplit("-", 1)[1].split(".")[0]))
-    seeds, mix = [], collections.Counter()
+def audit_files(job):
+    runs, files = job
+    tracks, audit, seeds, mix = {}, Audit(), [], collections.Counter()
     for fn in files:
         rec = json.load(open(fn))
         seeds.append(rec["seed"])
@@ -1345,6 +1342,33 @@ def main():
         if tid not in tracks:
             tracks[tid] = Track(json.load(open(os.path.join(runs, "track-%s.json" % tid))))
         audit.race(rec, tracks[tid])
+    # The audit itself holds closures, which don't pickle.
+    return {"checked": audit.checked, "strain_readings": audit.strain_readings, "notes": audit.notes,
+            "violations": dict(audit.violations), "adv": getattr(audit, "adv", False), "opts": getattr(audit, "opts", set())}, seeds, mix
+
+
+def main():
+    runs = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "runs")
+    out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "report.md")
+    files = sorted(glob.glob(os.path.join(runs, "race-*.json")), key=lambda p: int(p.rsplit("-", 1)[1].split(".")[0]))
+    chunks = [files[i::os.cpu_count() or 1] for i in range(os.cpu_count() or 1)]
+    with multiprocessing.Pool(len(chunks)) as pool:
+        parts = pool.map(audit_files, [(runs, c) for c in chunks if c])
+    audit, seeds, mix = Audit(), [], collections.Counter()
+    for part, s, m in parts:
+        seeds += s
+        mix.update(m)
+        audit.checked.update(part["checked"])
+        audit.strain_readings.update(part["strain_readings"])
+        audit.notes += part["notes"]
+        for rule, v in part["violations"].items():
+            audit.violations[rule] += v
+        audit.adv = getattr(audit, "adv", False) or part["adv"]
+        audit.opts = getattr(audit, "opts", set()) | part["opts"]
+    seeds.sort()
+    audit.notes.sort(key=lambda n: n[:2])
+    for v in audit.violations.values():
+        v.sort(key=lambda x: x[:2])
     write_report(audit, seeds, mix, out)
     total = sum(len(v) for v in audit.violations.values())
     print("audited %d races: %d checks, %d violations in %d rules" % (len(seeds), sum(audit.checked.values()), total, len(audit.violations)))
