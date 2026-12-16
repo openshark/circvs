@@ -174,7 +174,7 @@ Modeled on guts2's working setup (`openshark/guts2`: `fly.toml`, `Dockerfile`, `
 Decision (ttt, 2026-12-16): the permanent address is `circvs.openshark.com`, so the host can change without players noticing. Not set up yet; until then the site is at `circvs.fly.dev`.
 
 1. `fly certs add circvs.openshark.com -a circvs`, then add the DNS records it prints at openshark.com's DNS host.
-2. Add `https://circvs.openshark.com` to the Google client's authorized JavaScript origins.
+2. Add `https://circvs.openshark.com` to the Google client's authorized JavaScript origins. No redirect URI: the Google button returns its token to the page.
 
 Passkeys and guest cookies belong to the address they were made on, so neither carries over from `circvs.fly.dev`. Google and Apple logins do.
 
@@ -183,9 +183,9 @@ Passkeys and guest cookies belong to the address they were made on, so neither c
 Decision (ttt, 2026-12-16): permanent IDs from the start, no temporary ones. In the Apple Developer account (paid membership needed), under the team that will own the game long term, because Apple's user IDs are per team:
 
 1. App ID `com.openshark.circvs`, with Sign in with Apple on. A future iOS app uses the same one.
-2. Services ID `com.openshark.circvs.web`, linked to that App ID. A separate test site would get its own, `com.openshark.circvs.dev`.
+2. Services ID `com.openshark.circvs.web`, linked to that App ID. A separate test site would get its own, `com.openshark.circvs.web.dev`.
 3. On the Services ID's web settings, domain `circvs.openshark.com` and return URL `https://circvs.openshark.com/api/apple/callback`. During the switch, also list `circvs.fly.dev` and `https://circvs.fly.dev/api/apple/callback`.
-4. A Sign in with Apple key for the App ID. The `.p8` file downloads only once.
+4. A Sign in with Apple key for the App ID. Both Services IDs can share it. The `.p8` file downloads only once.
 
 Apple accepts neither `http` nor `localhost`, so the real flow can't run on a local server.
 
