@@ -462,6 +462,10 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
             if blocker and self.phase is None:
                 c.next["speedLoss"] += 1
                 return
+            if blocker and self.behind_dead_horse(blocker, ncar, swerve_side):
+                self.ok("9.5.2", True)
+                c.next["speedLoss"] += 1
+                return
             if blocker:
                 penalty = -6 if lanes == 2 and n == 0 else -3
                 self.expect("attacked", c.f, "7.3.4" if not swerve else "9.4.3",
@@ -493,6 +497,15 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
             if stepwise:
                 return
             team, car = tgt, ncar
+
+    def behind_dead_horse(self, f, car, pushed):
+        """Ruling 9.5.2: no forced ram on a team from the side of its dead horse."""
+        b = self.c[f]
+        if self.t.cell(car) != self.t.cell(b.team):
+            return False
+        near = "inside" if pushed == "outside" else "outside"
+        speed, damage = b.horses[0 if self.t.is_left(near, b.team) else -1]
+        return damage >= speed
 
     def check_involuntary(self, c, blocker, a, penalty):
         """9.6.1/9.6.2: whose car hits what decides attacker and target."""
@@ -866,6 +879,8 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
             if b["success"]:
                 dead = next(i for i, (s, d) in enumerate(c.horses) if d >= s)
                 del c.horses[dead]
+                if not c.horses:
+                    self.expect("flipped", c.f, "9.5.3", lambda e: e["_1"] == "noHorses")
                 p["base"] = 0 if c.dead_horse() else left
                 if not c.dead_horse():
                     p["cutting"] = False

@@ -324,6 +324,9 @@ class OptionalMixin:
         c = self.c[b["_0"]]
         arms = self.arms.get(c.f)
         self.ok("27.2", arms is not None and not arms["knife"] and not arms["smallKnife"], "%s has a knife: %s" % (c.f, arms))
+        if self.phase and self.phase["f"] == c.f:
+            # Ruling 9.5.2: the dead horse holds it, so none of its written MFs are used.
+            self.phase["base"] = 0
 
     def out_for_good(self, c):
         """Rulings 8.4.3, 27.2.2: an exhausted team with no speed left, or a dead horse and no knife."""

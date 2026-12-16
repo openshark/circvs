@@ -74,6 +74,11 @@ class AdvancedMixin:
 
     def adv_flipped(self, c, cause):
         """12.1, 15.1, 16.1: the car wrecks, the team runs on dragging the driver."""
+        if cause == "noHorses":
+            # Ruling 9.5.3: no team to run on, and the car stays as a wreck where it stands.
+            c.status = "flipped"
+            self.wrecks[c.car] = max(self.wrecks.get(c.car, 0), 0)
+            return
         # Ruling 27.2: a driver thrown out or slain leaves the car with the team, so no wreck falls.
         if cause not in ("thrownOut", "slain"):
             self.falling[c.f] = c.car
