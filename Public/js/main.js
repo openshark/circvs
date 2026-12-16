@@ -212,7 +212,7 @@ function drawFrame(before, view, { events, dice, prior, id }, fr) {
   if (fr.round) {
     const ended = { id: `${id}-${fr.to}`, events: events.slice(turnAt + 1, fr.to), dice: dice.slice(turnAt + 1, fr.to) };
     panel.innerHTML = `<div class="live-info">${turnCards(turnAt < 0 ? [...prior, ended] : [ended])}</div><div class="controls"><h2>End of turn ${fr.turn}</h2>
-    <p class="hint">Turn ${fr.turn + 1} starts in ${fr.hold / 1000} seconds.</p><p><button type="button" data-next-turn>Next turn</button></p></div>`;
+    <p class="hint" role="timer">Turn ${fr.turn + 1} starts in <b data-round-left>${roundLeft(fr.hold)}</b>.</p><p><button type="button" data-next-turn>Next turn</button></p></div>`;
     return;
   }
   const shown = resultCard(events.slice(fr.cardFrom, fr.to), fr.card, dice.slice(fr.cardFrom, fr.to), { acked: true });
@@ -224,12 +224,20 @@ function drawFrame(before, view, { events, dice, prior, id }, fr) {
 /// Your own decision with under this long on the clock cuts playback short.
 const URGENT_MS = 10000;
 
+/// The end-of-turn pause counts down where it says when the next turn starts.
+const roundLeft = (ms) => { const s = Math.max(1, Math.ceil(ms / 1000)); return `${s} second${s === 1 ? "" : "s"}`; };
+function drawRoundLeft() {
+  const el = panel.querySelector("[data-round-left]");
+  if (el && playback?.endsAt) el.textContent = roundLeft(playback.endsAt - Date.now());
+}
+
 async function play(frames, draw) {
-  const run = playback = { skip: false, wake: null };
+  const run = playback = { skip: false, wake: null, endsAt: null };
   rewindBar.classList.add("playing");
   for (const fr of frames) {
     if (run.skip || rewind) break;
     if (timerEnds != null && timerEnds - Date.now() < URGENT_MS && waitingOnMe(latest)[0]) break;
+    run.endsAt = Date.now() + fr.hold;
     draw(fr);
     await new Promise((resolve) => { run.wake = resolve; setTimeout(resolve, fr.hold); });
   }
@@ -884,7 +892,18 @@ function drawPause() {
   pauseButton.title = `Freeze the timers for everyone. You have ${pauses} left.`;
 }
 setInterval(() => drawTimer(), 250);
+/// Loads still drawing (and replaying): the server holds a decision's timer until this browser has shown it.
+let rendering = 0;
+let readyFor = null;
+function sayReady() {
+  const key = room?.timerKey;
+  if (!key || !me || rendering || playback || readyFor === key || !room.timerHeld?.includes(me.id)) return;
+  readyFor = key;
+  api.ready(key).catch(() => { readyFor = null; });
+}
 function drawTimer() {
+  drawRoundLeft();
+  sayReady();
   drawCountdown();
   const over = room?.race?.stage?.kind === "over";
   const mine = over ? null : room?.members.find((m) => m.id === me?.id);
@@ -939,8 +958,20 @@ const syncOnTimeout = () => {
 document.addEventListener("ontimeout", syncOnTimeout);
 
 async function loadRoom() {
+  rendering += 1;
+  try {
+    await drawRoom();
+  } finally {
+    rendering -= 1;
+  }
+  sayReady();
+}
+
+async function drawRoom() {
   const fresh = await api.room(seen ?? undefined);
   room = fresh;
+  // A pause restarts the hold for the same decision, so this browser must report again.
+  if (!fresh.timerHeld?.includes(me?.id)) readyFor = null;
   timerEnds = fresh.timerLeft == null || fresh.pause ? null : Date.now() + fresh.timerLeft * 1000;
   drawPause();
   drawTimer();

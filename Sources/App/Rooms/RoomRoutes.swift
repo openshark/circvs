@@ -19,6 +19,11 @@ struct CreateRoomRequest: Content {
     var firstRace: Bool?
 }
 
+/// A browser done replaying, for the decision whose timer is held.
+struct ReadyRequest: Content {
+    var key: String
+}
+
 struct BotRequest: Content {
     var kind: BotKind?
     var id: PlayerID?
@@ -207,6 +212,12 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
             return await room.view(for: me, since: nil)
         }
     }
+    room.post("ready") { req in
+        try await handle(req) { room, me in
+            await room.ready(me, key: try req.content.decode(ReadyRequest.self).key)
+            return HTTPStatus.noContent
+        }
+    }
     room.post("back") { req in
         try await handle(req) { room, me in
             try await room.back(me)
@@ -285,7 +296,8 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
             return
         }
         let id = UUID()
-        await room.listen(id) { version in ws.send("\(version)") }
+        // Whose browser this is: a timed decision waits for its replay to finish.
+        await room.listen(id, player: try? req.player.member.id) { version in ws.send("\(version)") }
         ws.onClose.whenComplete { _ in Task { await room.stopListening(id) } }
     }
 

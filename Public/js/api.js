@@ -40,6 +40,7 @@ export const api = {
   handOver: (player) => call("POST", `${base}/handover`, { player }),
   onTimeout: (kind) => call("POST", `${base}/timeout`, { kind }),
   back: () => call("POST", `${base}/back`, {}),
+  ready: (key) => call("POST", `${base}/ready`, { key }),
   pause: () => call("POST", `${base}/pause`, {}),
   resume: () => call("POST", `${base}/resume`, {}),
   stopRace: (code) => call("POST", `/api/rooms/${code}/stop`, {}),
