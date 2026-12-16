@@ -158,8 +158,10 @@ export function renderHostSetup(host, { onError }) {
     form.querySelector(".chips").hidden = quick;
     const opt = form.walkAway.querySelector('[value="book"]');
     opt.hidden = !book;
-    form.querySelector(".house summary").textContent = `House options · ${book ? `by the book · ${TIMERS[now.turnTimer]} timer` : [TEAMS[now.teams][0].toLowerCase(),
-      now.turnTimer ? `${TIMERS[now.turnTimer] ?? `${now.turnTimer} s`} timer` : "no timer", now.undo ? "undo" : "no undo"].join(" · ")}`;
+    const bots = now.fillLanes ? "bots fill empty lanes" : "no bot fill-ins";
+    const timer = now.turnTimer ? `${TIMERS[now.turnTimer] ?? `${now.turnTimer} s`} timer` : "no timer";
+    form.querySelector(".house summary").textContent = ["House options", ...(book ? ["by the book", bots, timer]
+      : [TEAMS[now.teams][0].toLowerCase(), bots, timer, now.undo ? "undo" : "no undo"])].map((part) => part.replaceAll(" ", "\u00a0")).join(" · ");
     form.querySelector(".teams-hint").textContent = quick ? "Teams: quick race, one team each with bots in the other lanes."
       : `Teams: ${TEAMS[now.teams][1]}.`;
     form.querySelector(".fill-lanes").hidden = !quick && now.teams === "byTheBook";
