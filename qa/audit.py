@@ -190,7 +190,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
         first = {r["faction"]: r for r in race["snapshots"][0]["rows"]}
         self.c = {f: Chariot(f, first[f]["stats"], line[f]["team"], line[f]["car"]) for f in line}
         self.declared = {d["at"]: d for d in race["declared"]}
-        self.written_all = {(d["turn"], d["faction"]): d["speed"] for d in race["declared"]}
+        self.written_all = {(d["turn"], d["faction"]): d["speed"] for d in rec.get("written", race["declared"])}
         self.snaps = {s["at"]: s["rows"] for s in race["snapshots"][1:]}
         self.markers = {"eggs": 3, "dolphins": 3}
         self.ok("3.7", (setup["markers"]["eggs"], setup["markers"]["dolphins"]) == (3, 3), "start markers %s" % setup["markers"])
