@@ -352,8 +352,8 @@ export class MovePlotter {
       ${this.strict ? `<p class="hint">By the book: each step is final (11.2) and there is no plotting ahead (11.4). Out of time, the team runs straight ahead at its Turn Speed (11.3).</p>` : ""}
       ${final ? `<p class="hint">All movement factors plotted. ${coarse.matches ? "Tap End move" : "Press End move or Enter"} to make the move, or undo a step.</p>` : ""}
       ${boxedIn ? `<p class="warn">Boxed in: no free square ahead or beside you. Every MF must be spent (6.2.2), so brake the rest at 1 endurance each${attacks.length ? ", or attack" : ""}.</p>`
-        : this.strict ? `<p class="hint">${coarse.matches ? "Tap a highlighted square." : "Click a highlighted square, or ↑ forward, ← inside, → outside."} <a href="/rules#controls" target="_blank" rel="noopener">Controls</a></p>`
-        : coarse.matches ? `<p class="hint">Tap a highlighted square. Tap your team to undo. <a href="/rules#controls" target="_blank" rel="noopener">Controls</a></p>`
+        : this.strict ? `<p class="hint how">${coarse.matches ? "Tap a highlighted square." : "Click a highlighted square, or ↑ forward, ← inside, → outside."} <a href="/rules#controls" target="_blank" rel="noopener">Controls</a></p>`
+        : coarse.matches ? `<p class="hint how">Tap a highlighted square. Tap your team to undo. <a href="/rules#controls" target="_blank" rel="noopener">Controls</a></p>`
           : `<p class="hint">${this.showReach
             ? "Click any shaded square for the cheapest route there (outlined: spends every MF; red: strain check on the way), or step with ↑ forward, ← inside, → outside. Click your team or Backspace to undo. Enter moves. R hides the map."
             : `Click a highlighted square or one further ahead, or ↑ forward, ← inside, → outside. Click your team or Backspace to undo. Enter moves.${this.reachable ? " R shows the reachability map." : ""}`} <a href="/rules#controls" target="_blank" rel="noopener">Controls</a></p>`}

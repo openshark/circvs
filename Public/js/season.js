@@ -207,9 +207,9 @@ async function renderStable(el, season, me, { bettor, onError, onChange }) {
         <button type="button" data-buy="team">Buy <span class="hint" data-team-total>8,000</span></button></details>`,
     ].join("");
     return `<tr data-entry="${e.id}"><td><strong>${esc(e.name)}</strong><div class="hint">${status(e)}</div></td>
-      <td>+${d.modifier} <span class="hint">${d.hits - d.hitsTaken}/${d.hits}</span></td><td>${e.chariot.car.type}</td>
-      <td class="horses">${horses(e)}</td><td class="num">${e.chariot.team.startingEndurance}</td>
-      <td class="num">${e.driverExperience}<span class="hint">/</span>${e.teamExperience}</td><td class="num">${e.races}</td>
+      <td data-label="Driver">+${d.modifier} <span class="hint">${d.hits - d.hitsTaken}/${d.hits}</span></td><td data-label="Car">${e.chariot.car.type}</td>
+      <td class="horses" data-label="Horses">${horses(e)}</td><td class="num" data-label="Endurance">${e.chariot.team.startingEndurance}</td>
+      <td class="num" data-label="XP">${e.driverExperience}<span class="hint">/</span>${e.teamExperience}</td><td class="num" data-label="Races">${e.races}</td>
       <td>${actions ? `<div class="stable-actions">${actions}</div>` : ""}</td></tr>`;
   };
   const unraced = stable.entries.every((e) => e.races === 0);

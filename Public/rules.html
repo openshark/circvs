@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Rules · circvs</title>
   <link rel="stylesheet" href="/css/style.css">
 </head>
@@ -66,7 +66,7 @@
         <li><svg viewBox="-0.58 -0.58 1.16 1.16" aria-hidden="true"><g class="chariot wreck faction-green" data-counter="car" transform="rotate(35)"></g></svg><span><b>Wreck</b> A flipped car left on the track (Advanced Game).</span></li>
         <li><svg viewBox="-0.58 -0.58 1.16 1.16" aria-hidden="true"><g class="chariot carcass" data-counter="carcass" transform="rotate(20)"></g></svg><span><b>Dead horse</b> Cut free and left on the track (optional rule).</span></li>
       </ul>
-      <p>Dots in the team's colour beside a chariot count the laps it has finished. The numbers on counters hide when the board is too small to read them; zoom in to bring them back. Hover over a chariot to see its full race log. This key is for the Figures counters; the Chits style in Settings shows less.</p>
+      <p>Dots in the team's colour beside a chariot count the laps it has finished. The numbers on counters hide when the board is too small to read them; zoom in to bring them back. Hover over a chariot to see its full race log; on a phone, every chariot's log is under the <b>Chariots</b> tab. This key is for the Figures counters; the Chits style in Settings shows less.</p>
       <p>The round logos beside names belong to players. A cog rim always means a bot, and its symbol shows how that bot drives.</p>
 
       <h2 id="turn">A turn (4–5)</h2>
@@ -104,7 +104,7 @@
         <li><b>Shaded red:</b> the cheapest route there takes a corner too fast for its lane, so it needs a corner strain check (7.3).</li>
       </ul>
       <p>Hover a shaded square to see the route a click would plot, with its cost, the MF left and the chance that a strain check has any effect. Click it to plot that route. Each square is reached by its cheapest route in MF and, between routes of equal cost, by the one with the fewest strain checks. Every step stays in the Move panel to check or take back.</p>
-      <p>Press <kbd>R</kbd>, or use <b>Reachability map</b> in Settings, to hide or show it. The map goes with undo: a race without undo, and any race by the book, has no map. On a touch screen there is no hover, so a tap plots the route straight away.</p>
+      <p>Press <kbd>R</kbd>, or use <b>Reachability map</b> in Settings, to hide or show it. The map goes with undo: a race without undo, and any race by the book, has no map. On a touch screen there is no hover, so a tap plots the route straight away, and you take it back with <b>Undo</b>.</p>
       <p>Moves can be entered with the mouse, with the arrow keys, or both in the same move: a click and a key press add to the same plan. The arrows are read from the driver's seat, not the screen. <kbd>↑</kbd> is always one square forward, <kbd>←</kbd> one lane inside (towards Lane 1 and the spina) and <kbd>→</kbd> one lane outside, whichever way the chariot is facing on the board.</p>
       <table class="keys">
         <thead><tr><th>To</th><th>Mouse</th><th>Keyboard</th><th>Touch</th></tr></thead>
@@ -117,12 +117,21 @@
           <tr><td>Take back a step</td><td>Click your team, or Undo</td><td><kbd>Backspace</kbd></td><td>Tap your team, or Undo</td></tr>
           <tr><td>Send the move</td><td>Move so far, or End move</td><td><kbd>Enter</kbd></td><td>Tap Move so far or End move, then tap it again to confirm</td></tr>
           <tr><td>Brake, sideslip, attack</td><td colspan="3">Buttons in the Move panel, shown only when they are possible</td></tr>
-          <tr><td>Zoom</td><td>Ctrl or ⌘ with the wheel, or pinch on a trackpad</td><td><kbd>+</kbd> <kbd>−</kbd>, <kbd>0</kbd> for the whole track</td><td>Pinch</td></tr>
-          <tr><td>Pan</td><td colspan="3">Drag the board while zoomed in</td></tr>
-          <tr><td>Find the mover</td><td>Mover button</td><td><kbd>F</kbd></td><td>Mover button (on a phone the board zooms to the mover by itself)</td></tr>
+          <tr><td>Zoom</td><td>Ctrl or ⌘ with the wheel, or pinch on a trackpad</td><td><kbd>+</kbd> <kbd>−</kbd></td><td>Pinch the board, double-tap to close in, or the + and − buttons</td></tr>
+          <tr><td>See the whole track</td><td>Fit button</td><td><kbd>0</kbd></td><td>Fit button, or double-tap while zoomed in</td></tr>
+          <tr><td>Pan</td><td colspan="2">Drag the board while zoomed in</td><td>Drag with one finger while zoomed in</td></tr>
+          <tr><td>Find the mover</td><td>Mover button</td><td><kbd>F</kbd></td><td>Mover button</td></tr>
           <tr><td>Close Charts or Race info</td><td>Close</td><td><kbd>Esc</kbd></td><td>Close</td></tr>
         </tbody>
       </table>
+      <h3 id="phone">On a phone</h3>
+      <ul>
+        <li>Hold it either way up. Upright, the board is on top with the tabs under it; on its side, the board fills the height with the tabs beside it.</li>
+        <li>The tabs are <b>Move</b>, <b>Results</b>, <b>Log</b> (the moving chariot's race log) and <b>Chariots</b> (everyone's state). A dot marks a tab with something new.</li>
+        <li><b>Menu</b> holds Race info, Charts, Tote, Pause, Settings and your player.</li>
+        <li>When it's your move, the board closes in on your chariot and the squares ahead of it, and when you're attacked, on you and the attacker. Once you zoom or drag the board yourself, it keeps your zoom, and only slides across if your chariot would be out of sight. Tap <b>Fit</b> to see the whole track and hand the view back.</li>
+        <li>While you plot a move, quick taps on the squares ahead plot steps, so they don't zoom.</li>
+      </ul>
       <p>The route filled in by a click ahead uses only forward steps and lane changes. Check the steps listed in the Move panel before you send it: the cheapest route may take a corner in a lane with a lower safe speed than you meant. The arrow keys put each lane change exactly where you want it.</p>
       <p class="more"><a href="/rules/moving">Worked examples: moving with the mouse and the arrow keys ›</a></p>
       <p>To try the controls on a real board, start a <a href="/demo">hot-seat demo race</a>: every chariot is yours to move.</p>

@@ -344,6 +344,9 @@ export const CAR_LETTER = { light: "L", normal: "N", heavy: "H" };
 
 // Ln, Draw, Spd, TS, End, Whl.
 const NUMERIC = new Set([0, 1, 6, 7, 8, 9]);
+/// On a phone each row is a card, which names its own values.
+const CARD = [{ label: "Lane" }, { cls: "drawn" }, { cls: "player" }, { cls: "driver", label: "Driver" }, { label: "Car" }, { label: "Horses" }, { label: "Team speed" },
+  { label: "Turn Speed" }, { label: "Endurance" }, { label: "Wheels" }, {}];
 
 export function renderRoster(table, entrants) {
   const rows = [...entrants].sort((a, b) => (a.rank ?? a.lane) - (b.rank ?? b.lane)).map((e) => {
@@ -364,7 +367,7 @@ export function renderRoster(table, entrants) {
         : nextTags(e.next).map((t) => `<span class="next-tag ${t.cls}" title="${t.title}">${t.text}</span>`).join(" "),
     ];
     return `<tr class="faction-${e.faction} ${e.status === "finished" ? "home" : out ? "out" : ""}${e.active ? " active" : ""}">${cells.map((v, i) =>
-      `<td${NUMERIC.has(i) ? ' class="num"' : ""}>${v}</td>`).join("")}</tr>`;
+      `<td class="${NUMERIC.has(i) ? "num" : ""} ${CARD[i].cls ?? ""}"${CARD[i].label ? ` data-label="${CARD[i].label}"` : ""}>${v}</td>`).join("")}</tr>`;
   });
   table.innerHTML = `<thead><tr><th class="num" title="Current lane">Ln</th><th class="num" title="Order drawn to move this turn">Draw</th><th>Player</th><th title="Current driver modifier (red if reduced, green if raised), then hit boxes">Driver</th>
     <th title="Car: light, normal, heavy">Car</th>

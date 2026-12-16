@@ -14,7 +14,7 @@ import { initSettings, settings } from "./settings.js";
 import { zoomable, phone } from "./zoom.js";
 import { playEvents, playSound } from "./sound.js";
 import { initTabs } from "./tabs.js";
-import { initCoach } from "./coach.js";
+import { initCoach, ahead } from "./coach.js";
 import { announce } from "./alerts.js";
 import { raceInfo } from "./raceinfo.js";
 import { report, reportContext } from "./report.js";
@@ -28,6 +28,18 @@ const settingsMenu = document.getElementById("settings");
 initSettings(settingsMenu);
 document.addEventListener("click", (e) => { if (settingsMenu.open && !settingsMenu.contains(e.target)) settingsMenu.open = false; });
 initDicePreview(settingsMenu);
+
+const header = document.querySelector("body > header");
+const menuButton = document.getElementById("menu-button");
+const openMenu = (open) => {
+  header.classList.toggle("open", open);
+  menuButton.setAttribute("aria-expanded", String(open));
+};
+menuButton.addEventListener("click", () => openMenu(!header.classList.contains("open")));
+document.addEventListener("click", (e) => {
+  if (menuButton.contains(e.target)) return;
+  if (!e.target.closest("#tools") || e.target.closest("#tools > :is(button, a)")) openMenu(false);
+});
 
 const status = document.getElementById("status");
 const board = document.getElementById("board");
@@ -503,6 +515,18 @@ async function useTrack(id) {
   zoom.reset();
 }
 
+/// Squares are a few pixels wide on a phone's whole-track view: too small to tap, or to see who is attacking.
+function closeIn(view) {
+  const chariot = (faction) => view.chariots.find((c) => c.faction === faction);
+  const attacked = view.wreckRam ?? view.phase?.pendingAttack;
+  if (attacked) {
+    if (mine(view, attacked.defender)) zoom.frame([attacked.defender, view.stage.faction].map(chariot).filter(Boolean).flatMap((c) => [c.team, c.car]));
+  } else if (view.stage.kind === "moving" && mine(view, view.stage.faction)) {
+    const mover = chariot(view.stage.faction);
+    zoom.frame([...ahead(track, mover.team, view.phase.remaining), mover.car]);
+  }
+}
+
 async function refresh(view, instant = false) {
   view ??= await api.race();
   setChariotNames(view.chariots, names);
@@ -556,7 +580,9 @@ async function refresh(view, instant = false) {
   if (!info.el.hidden) info.show(true);
   show(view);
   const sky = view.weather?.mud ? " · mud" + (view.weather.raining ? " and rain" : "") : view.weather?.raining ? " · rain" : "";
-  status.textContent = `${replayMode ? "Replay · " : watching() ? "Watching · " : ""}${room ? `Race ${room.code} · ` : ""}${track.name} · turn ${view.turn} · ${raceState(view)}${sky}`;
+  // Phones drop the race and track: there is no room, and Race info has them.
+  const where = Object.assign(document.createElement("span"), { className: "roomy", textContent: `${room ? `Race ${room.code} · ` : ""}${track.name} · ` });
+  status.replaceChildren(replayMode ? "Replay · " : watching() ? "Watching · " : "", where, `turn ${view.turn} · ${raceState(view)}${sky}`);
   if (view.stage.kind === "over") renderOver(view);
   else if (view.wreckRam) renderDefence(view, view.wreckRam);
   else if (view.stage.kind === "orders") renderOrders(view);
@@ -566,9 +592,8 @@ async function refresh(view, instant = false) {
   else {
     plotter = new MovePlotter({ board, panel, track, view, show, top, onCommitted: refresh, onError: fail, strict: !!room?.rules?.byTheBook,
       reachable: !room?.rules?.byTheBook && room?.rules?.undo !== false });
-    // Squares are a few pixels wide on a phone's whole-track view: too small to tap.
-    if (phone.matches) zoom.follow(3);
   }
+  if (phone.matches) closeIn(view);
   if (room?.book && !replayMode) {
     const field = () => {
       tote.show(false);
@@ -960,7 +985,7 @@ try {
     newRace.textContent = elsewhere ? "Lobby" : "Hot-seat demo";
     newRace.addEventListener("click", () => { location.href = elsewhere ? "/lobby" : "/demo"; });
     me = await api.me();
-    renderUserMenu(document.querySelector("body > header"), me, handlers);
+    renderUserMenu(header, me, handlers);
     // Coming back to the site returns a player to their race when they have just one; /lobby shows the lobby regardless.
     if (path === "/" && me.races?.length === 1) {
       location.replace(`/r/${me.races[0]}`);

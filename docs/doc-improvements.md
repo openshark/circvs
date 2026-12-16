@@ -41,4 +41,4 @@ Done: chariot setup (`/rules/setup`, and `?detailed` for 27.1), hot-seat demo fr
 - Figure 8 crossing: attacks from behind and head-on, and a bolting team.
 - Defence choices against a ram and a lash.
 - Lap counting with the eggs and dolphins.
-- `/rules/moving`: a keyboard example at a 60° line, and touch-only examples for phones.
+- `/rules/moving`: a keyboard example at a 60° line, and touch-only examples for phones (the touch controls themselves are in the rules, under Controls).

@@ -1,4 +1,5 @@
 * { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 :root {
   color-scheme: dark; accent-color: var(--label);
   --bg: #1d1f24;
@@ -22,6 +23,8 @@ body {
   font-family: system-ui, -apple-system, sans-serif;
   background: var(--bg);
   color: var(--text);
+  /* Keeps clear of the notch and the home bar; 0 everywhere else. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
 header {
@@ -31,6 +34,10 @@ header {
   padding: 0.75rem 1.25rem;
 }
 
+#tools { display: contents; }
+#menu-button, .race-log .whose { display: none; }
+body.app > header > :is(h1, #status, #turn-timer) { order: -2; }
+#pause-race { order: -1; }
 body > header :is(button, .button) { font-size: 0.875rem; padding: 0.25rem 0.6rem; }
 
 h1 { margin: 0; font-size: 1.25rem; letter-spacing: 0.08em; }
@@ -513,7 +520,6 @@ details.result-card[open] { opacity: 1; }
 #replay .timeline .marks i.wreck { background: var(--label); }
 #replay .timeline .marks i.lead { top: calc(50% - 7px); width: 2px; height: 14px; margin-left: -1px; border: 0; border-radius: 0; background: var(--muted); }
 #replay .timeline .thumb { top: calc(50% - 7px); width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--text); }
-@media (max-width: 700px) { #replay { flex-wrap: wrap; margin-left: 0; } #replay .timeline { width: 100%; order: 9; } }
 #rewind.behind [data-step="live"]::after { content: " •"; color: #ff6b5b; }
 #settings { position: relative; margin-left: auto; font-size: 0.85rem; }
 #settings summary { cursor: pointer; color: var(--muted); list-style: none; }
@@ -692,40 +698,6 @@ body.motion-low #panel .host-setup .switch::after { transition: none; }
   #panel button#commit.confirm { background: var(--label); color: #1b1206; border-color: var(--label); font-weight: 600; }
 }
 
-/* Phone portrait: board on top, one panel at a time below it. */
-@media (max-width: 700px) {
-  body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
-  body > header { position: relative; z-index: 6; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.4rem; padding: 0.4rem 0.5rem; }
-  body > header h1 { display: none; }
-  #settings > summary { display: flex; align-items: center; }
-  body > header #status { order: 9; flex-basis: 100%; font-size: 0.78rem; }
-  body > header :is(button, .button), body > header #settings summary { font-size: 0.78rem; }
-  #info-button:not([hidden]), #charts-button { margin-left: 0; }
-  #settings { position: static; }
-  #settings .menu { left: 0.5rem; right: 0.5rem; top: 100%; max-height: calc(100dvh - 9rem); overflow-y: auto; white-space: normal; }
-  main { display: flex; flex-direction: column; align-items: stretch; flex: 1; min-height: 0; padding: 0 0.4rem 0.4rem; gap: 0.3rem; }
-  body > header :is(button, .button) { min-height: 2.25rem; padding: 0.2rem 0.5rem; }
-  body > header .button { display: inline-flex; align-items: center; }
-  #board-wrap .zoom { position: static; justify-content: flex-end; margin-top: 0.3rem; }
-  #board-wrap .zoom button { min-height: 2.25rem; padding: 0.1rem 0.6rem; }
-  #board-wrap { flex: none; }
-  #board { max-height: 48dvh; touch-action: none; }
-  main:has(#panel .live-info) #tabs { display: flex; flex: none; gap: 0.25rem; border-bottom: 1px solid var(--line); }
-  #tabs button { flex: 1; position: relative; padding: 0.45rem 0.25rem; background: none; color: var(--muted); border: 0; border-bottom: 2px solid transparent; font: inherit; font-size: 0.85rem; }
-  #tabs button[aria-selected="true"] { color: var(--label); border-bottom-color: var(--label); }
-  #tabs button.fresh::after { content: ""; position: absolute; top: 0.35rem; right: 18%; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--label); }
-  #panel { display: block; flex: 1; min-height: 0; overflow-y: auto; padding: 0 0.2rem; border-left: 0; }
-  #roster { display: block; overflow: auto; min-height: 0; }
-  #roster:empty { display: none; }
-  main:has(#panel .live-info) #roster { display: none; }
-  main[data-tab="chariots"]:has(#panel .live-info) #roster { display: block; flex: 1; }
-  main[data-tab="chariots"]:has(#panel .live-info) #panel { display: none; }
-  main:has(#panel .live-info):not([data-tab="move"]) #panel .controls,
-  main:has(#panel .live-info):not([data-tab="results"]) #panel .live-info,
-  main:has(#panel .live-info):not([data-tab="log"]) #panel .race-log { display: none; }
-  #panel .setup-forms, #panel form { grid-template-columns: 1fr; }
-  #panel form#orders { grid-template-columns: 1fr; }
-}
 #panel form#orders label.strain-s { display: inline-flex; justify-self: start; grid-column: 2 / -1; gap: 0.35rem; align-items: center; margin: 0.15rem 0 0.3rem; padding: 0.15rem 0.5rem;
   border: 1px solid var(--label); border-radius: 4px; color: var(--label); font-weight: 600; cursor: pointer; white-space: nowrap; }
 #panel form#orders label.strain-s input { width: 1.1rem; margin: 0; height: 1.1rem; accent-color: var(--label); }
@@ -780,11 +752,6 @@ body.motion-low #panel .host-setup .switch::after { transition: none; }
 #user-menu .foot { font-size: 0.8rem; }
 #user-menu button.link { width: auto; margin: 0; padding: 0; border: 0; background: none; color: var(--label); cursor: pointer; font: inherit; }
 #user-menu button.link:hover { text-decoration: underline; }
-@media (max-width: 700px) {
-  #user-menu { position: static; }
-  #user-menu > summary { font-size: 0.78rem; }
-  #user-menu .menu { left: 0.5rem; right: 0.5rem; top: 100%; width: auto; max-height: calc(100dvh - 9rem); overflow-y: auto; }
-}
 @media (pointer: coarse) { #user-menu > summary { min-height: 2.75rem; display: flex; align-items: center; } }
 
 /* Home page: no board, a hero and three cards. */
@@ -816,7 +783,6 @@ body.home-page #panel { grid-column: 1 / -1; grid-row: 1; display: block; border
 #panel .home-links button { width: auto; margin: 0; }
 @media (max-width: 1000px) { #panel .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "play host" "past host"; } }
 @media (max-width: 700px) {
-  body.home-page { overflow: auto; height: auto; }
   #panel .home-grid { grid-template-columns: 1fr; grid-template-areas: "play" "host" "past"; }
   #panel .hero { aspect-ratio: auto; height: 11rem; }
   #panel .hero-text p { display: none; }
@@ -841,8 +807,7 @@ main.rules h2:first-child { margin-top: 0; }
 main.rules li { margin-bottom: 0.3rem; }
 main.rules article a { color: var(--label); }
 @media (max-width: 700px) {
-  body.rules-page { display: block; height: auto; overflow: auto; }
-  main.rules { grid-template-columns: 1fr; display: grid; }
+  main.rules { grid-template-columns: minmax(0, 1fr); display: grid; }
   main.rules .toc { position: static; grid-template-columns: 1fr 1fr; }
 }
 .bot-tag { font-size: 0.7rem; padding: 0 0.35rem; border: 1px solid var(--muted); border-radius: 3px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
@@ -1047,7 +1012,6 @@ body.motion-low #panel .countdown .bar i { transition: none; }
 #panel .ledger td { white-space: nowrap; }
 /* Docked over the board so the action panel stays usable while it's open. */
 #tote.drawer { right: auto; left: 0; border-left: 0; border-right: 1px solid var(--muted); box-shadow: 6px 0 18px rgb(0 0 0 / 0.35); }
-@media (max-width: 700px) { #tote.drawer { bottom: auto; max-height: 50vh; border-right: 0; border-bottom: 1px solid var(--muted); } }
 #panel .bet-steps { display: flex; flex-wrap: wrap; gap: 0.25rem; list-style: none; padding: 0; margin: 0 0 0.5rem; counter-reset: step; }
 #panel .bet-steps li { counter-increment: step; padding: 0.15rem 0.5rem; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 0.75rem; }
 #panel .bet-steps li::before { content: counter(step) " "; }
@@ -1184,3 +1148,177 @@ body.coached #board { max-height: 56vh; }
 #reach-tip[hidden] { display: none; }
 #reach-tip strong, #reach-tip span { display: block; }
 #reach-tip .danger { color: #ff9b85; }
+
+/* Phones, either way up. Keep the query in step with `phone` in zoom.js. */
+@media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
+  html { font-size: 106.25%; overscroll-behavior: none; }
+  /* Under 16px, iOS zooms the page in when a field is tapped and leaves it there. */
+  input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea { font-size: 1rem !important; min-height: 2.5rem; }
+  button, .button, summary { touch-action: manipulation; }
+
+  body > header { position: relative; z-index: 6; align-items: center; gap: 0.4rem; padding: 0.3rem 0.5rem; }
+  body > header #status { flex: 1; min-width: 0; font-size: 0.78rem; line-height: 1.25; }
+  body > header :is(button, .button) { min-height: 2.5rem; padding: 0.2rem 0.6rem; font-size: 0.85rem; }
+  body > header .button { display: inline-flex; align-items: center; }
+  body.app > header > h1, #status .roomy { display: none; }
+
+  #menu-button { display: block; order: 9; }
+  body.app > header > #tools { display: none; }
+  body.app > header.open > #tools { position: fixed; z-index: 25; top: calc(env(safe-area-inset-top) + 3.1rem); right: calc(env(safe-area-inset-right) + 0.5rem);
+    width: min(24rem, calc(100vw - 1rem)); max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 3.6rem); overflow-y: auto; overscroll-behavior: contain;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; padding: 0.75rem;
+    background: var(--bg); border: 1px solid var(--muted); border-radius: 8px; box-shadow: 0 8px 24px #000a; }
+  #tools > :is(button, .button) { margin: 0; justify-content: center; min-height: 2.75rem; }
+  #tools > [hidden] { display: none; }
+  #tools #pause-race { order: 0; }
+  #tools > details { grid-column: 1 / -1; margin: 0; position: static; font-size: 0.9rem; border-top: 1px solid var(--line); }
+  #tools > details > summary { display: flex; align-items: center; min-height: 2.75rem; max-width: none; font-size: 0.9rem; color: var(--text); }
+  #tools > details > .menu { position: static; width: auto; max-height: none; overflow: visible; border: 0; box-shadow: none; padding: 0 0 0.5rem; white-space: normal; }
+  #settings label, #settings .submenu > summary { min-height: 2.75rem; }
+  #settings .submenu > summary { display: flex; align-items: center; }
+  #settings label:has(select) { justify-content: space-between; }
+  #settings select { max-width: 55%; }
+  #user-menu .menu :is(.hint, h3, dt, button.link) { font-size: 0.78rem; }
+  #user-menu button.link, #user-menu .logo-menu > summary { min-height: 2.5rem; align-content: center; }
+
+  body.app:not(.home-page) { height: 100dvh; overflow: hidden; }
+  body.app:not(.home-page) #panel { display: block; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 0.25rem 0.5rem; border-left: 0; font-size: 0.9rem; }
+  main:has(#panel .live-info) #tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--line); }
+  #tabs button { flex: 1; position: relative; min-height: 2.6rem; padding: 0.3rem 0.1rem; background: none; color: var(--muted); border: 0; border-bottom: 2px solid transparent; font: inherit; font-size: 0.85rem; }
+  #tabs button[aria-selected="true"] { color: var(--label); border-bottom-color: var(--label); }
+  #tabs button.fresh::after { content: ""; position: absolute; top: 0.35rem; right: 12%; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--label); }
+  #roster:empty, main:has(#panel .live-info) #roster { display: none; }
+  main[data-tab="chariots"]:has(#panel .live-info) #roster { display: block; overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+  main[data-tab="chariots"]:has(#panel .live-info) #panel,
+  main:has(#panel .live-info):not([data-tab="move"]) #panel .controls,
+  main:has(#panel .live-info):not([data-tab="results"]) #panel .live-info,
+  main:has(#panel .live-info):not([data-tab="log"]) #panel .race-log { display: none; }
+  main[data-tab="results"] #panel .live-info:empty::before { content: "Nothing has been rolled yet this turn."; display: block; padding: 1rem 0; color: var(--muted); }
+  main[data-tab="log"] #panel:has(.live-info):not(:has(.race-log))::before { content: "The moving chariot's race log shows here. Every chariot is under Chariots."; display: block; padding: 1rem 0; color: var(--muted); }
+
+  /* The board keeps its size when Safari's bars come and go (svh, not dvh). */
+  #board, body.coached #board { width: 100%; max-height: none; border-radius: 0; background: #14151a; touch-action: none; }
+  #board-wrap { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #board-wrap .zoom { right: 0.35rem; bottom: 0.35rem; gap: 0.3rem; opacity: 0.85; }
+  #board-wrap .zoom button { min-width: 2.6rem; min-height: 2.6rem; padding: 0.1rem 0.5rem; font-size: 0.9rem; touch-action: manipulation; }
+  /* Before the race there is nothing on the track to see, and the page scrolls as one. */
+  body.app:not(.home-page) main:not(:has(#panel .live-info)) { overflow-y: auto; overscroll-behavior: contain; }
+  body.app:not(.home-page) main:not(:has(#panel .live-info)) > :is(#panel, #roster) { flex: none; overflow: visible; }
+  main:not(:has(#panel .live-info)) #board-wrap { display: none; }
+
+  #panel button { margin-left: 0; min-height: 2.75rem; }
+  #panel h2 { margin: 0.4rem 0 0.2rem; }
+  #panel .controls > p { margin: 0.4rem 0; }
+  #panel .mf strong { font-size: 1.4rem; }
+  #panel form#name { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+  #panel form#name button { grid-column: auto; }
+  #panel form#name input { width: auto; flex: 1; min-width: 0; }
+  #panel :is(.chip, .pill, .means, .hint, small, .what, .tab-build, .tab-state, .bot-tag, .bet-steps li, .book-what, legend, .quick button, .spec-field, .note),
+  #panel :is(.prep-charts, .result-card) :is(table, details.chart), #panel .lead-turns, #panel .horse-bars span, #panel .races .pill, #panel .season-table .hint, #panel .prep-tab :is(.tab-build, .tab-state), #panel .result-card :is(summary, th, td), #panel .prep-charts :is(th, td), #roster .pips, #tools .submenu > summary, #tools .dice-preview-row,
+  #tools small, .side-roll small, .scene .build dl, .tote-rows :is(th, .owner), #race-info .what, main.rules :is(figcaption, kbd), .draw-badge, .next-tag { font-size: 0.78rem; }
+  #panel .stable-picks label { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; }
+  #panel :is(input[type="checkbox"], input[type="radio"]):not(.bubbles input) { width: 1.25rem; height: 1.25rem; flex: none; }
+  #panel details > summary, .drawer details > summary { min-height: 2.5rem; align-content: center; }
+  .standings li { white-space: normal; }
+  .standings .note { white-space: nowrap; padding-left: 0.3rem; }
+  #rewind { margin: 0; }
+  .race-log .whose { display: block; }
+  #panel .controls > button { margin: 0.25rem 0.5rem 0.25rem 0; }
+  #panel .hint, #panel .risk, .result-card { font-size: 0.82rem; }
+  #panel form#orders { grid-template-columns: minmax(0, 1fr); }
+  #panel form#orders label.speed { grid-template-columns: 1.1em minmax(0, 1fr) 4.5rem 2.4em; gap: 0.5rem; font-size: 1rem; }
+  #panel form#orders label.speed .tags { grid-column: 2 / -1; white-space: normal; }
+  #panel form#orders label.speed .tags:empty { display: none; }
+  #panel form#orders input[type="number"] { width: 100%; text-align: center; }
+  #panel .controls > .actions:last-child { position: sticky; bottom: -0.5rem; background: var(--bg); padding: 0.4rem 0 0.5rem; }
+  #panel .steps { display: flex; flex-wrap: wrap; gap: 0.15rem 0.9rem; list-style: none; margin: 0.3rem 0; padding: 0; }
+  #panel .steps .cost { float: none; }
+
+  #panel .race-log { gap: 0.5rem 1rem; font-size: 0.95rem; padding: 0.6rem 0.75rem; }
+  .race-log .horse { min-width: 2em; }
+
+  #roster { font-size: 0.85rem; white-space: normal; }
+  #roster thead { display: none; }
+  #roster tbody { display: grid; gap: 0.4rem; padding: 0.4rem 0.25rem; }
+  #roster tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.9rem; padding: 0.5rem 0.6rem; border-left: 3px solid var(--faction); border-radius: 4px; background: #24262c; }
+  #roster tr.active { outline: 1px solid var(--label); }
+  #roster tr.out { text-decoration: none; }
+  #roster tr td, #roster tr.active td { padding: 0; border: 0; text-align: left; background: none; box-shadow: none; }
+  #roster td:empty { display: none; }
+  #roster td[data-label]::before { content: attr(data-label) " "; color: var(--muted); }
+  #roster td.player { order: -1; flex: 1 1 60%; min-width: 0; font-size: 0.95rem; }
+  #roster td.drawn { order: -1; }
+  #roster td.driver { flex-basis: 100%; }
+  #roster .whip-slot:empty { display: none; }
+  #roster :is(.draw-badge, .next-tag) { font-size: 0.8rem; }
+
+  .drawer { width: min(36rem, 100vw); overscroll-behavior: contain; font-size: 0.85rem;
+    padding: env(safe-area-inset-top) calc(1rem + env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) 1rem; }
+  .drawer .body { overflow-x: auto; }
+  #tote.drawer { padding-left: calc(1rem + env(safe-area-inset-left)); }
+  .scene { padding: calc(0.5rem + env(safe-area-inset-top)) calc(0.5rem + env(safe-area-inset-right)) calc(0.5rem + env(safe-area-inset-bottom)) calc(0.5rem + env(safe-area-inset-left)); overscroll-behavior: contain; }
+  #away-banner { bottom: calc(1.25rem + env(safe-area-inset-bottom)); }
+  #pause-banner { top: auto; bottom: calc(1rem + env(safe-area-inset-bottom)); }
+  a.button { min-height: 2.5rem; }
+  #panel .races.yours .pill, #panel .host-setup :is(.chip, .chip.on, summary), #panel .host-setup .chips span, #panel .host-setup .game span, #panel fieldset.spec .spec-field, #panel .spec-field span, #panel .host-setup .game .custom { font-size: 0.78rem; }
+  #panel form.prep label:has(> input[type="checkbox"]) { min-height: 2.5rem; align-content: center; }
+  .scene.field-bets details.plot summary { min-height: 2.5rem; align-content: center; }
+
+  body.app > header:has(#replay:not([hidden])) { flex-wrap: wrap; }
+  #replay { order: 10; flex: 1 0 100%; flex-wrap: wrap; margin: 0; gap: 0.1rem 0.4rem; }
+  #replay button { flex: 1; padding: 0.1rem 0.5rem; }
+  #replay .play { min-width: 3.6rem; }
+  #replay .share { display: none; }
+  #replay .timeline { order: 9; flex: 1; min-width: 60%; width: auto; height: 2.4rem; margin: 0 0.5rem; }
+  #replay .where { order: 10; min-width: 0; }
+}
+
+@media (max-width: 700px) {
+  body.app:not(.home-page) { display: flex; flex-direction: column; }
+  body.app:not(.home-page) main { display: flex; flex-direction: column; align-items: stretch; flex: 1; min-height: 0; padding: 0; gap: 0; }
+  body.app:not(.home-page) :is(#board-wrap, #tabs, #coach) { flex: none; }
+  body.app:not(.home-page) :is(#panel, #roster) { flex: 1; padding-inline: 0.75rem; }
+  #board { height: 42svh; }
+  #panel .setup-forms, #panel form { grid-template-columns: minmax(0, 1fr); }
+  body.coached #board { height: 34svh; }
+  #panel .stable-table thead { display: none; }
+  #panel .stable-table tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.9rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+  #panel .stable-table td { display: block; padding: 0; border: 0; text-align: left; }
+  #panel .stable-table td:is(:first-child, :last-child) { flex-basis: 100%; }
+  #panel .stable-table td[data-label]::before { content: attr(data-label) " "; color: var(--muted); }
+  #panel .stable-table :is(.stable-actions, .new-team[open]) { justify-content: flex-start; }
+  #panel .stable-table .new-team[open] summary { text-align: left; }
+  #panel #new-season input[name="name"] { width: 12rem; }
+  #panel #new-season input[name="races"] { width: 4.5rem; }
+  .scene .builds { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+  .scene .laurel h2 { font-size: 1.15rem; letter-spacing: 0.04em; }
+  #tote.drawer { right: 0; bottom: auto; width: auto; max-height: 50dvh; border-right: 0; border-bottom: 1px solid var(--muted); }
+}
+
+@media (max-height: 500px) and (min-width: 701px) and (pointer: coarse) {
+  body.app:not(.home-page):has(#panel .live-info) { display: grid; grid-template-columns: minmax(0, 1fr) clamp(17rem, 36vw, 21rem); grid-template-rows: auto auto auto minmax(0, 1fr); }
+  body.app:not(.home-page):has(#panel .live-info) main { display: contents; }
+  body.app:not(.home-page):not(:has(#panel .live-info)) { display: flex; flex-direction: column; }
+  body.app:not(.home-page):not(:has(#panel .live-info)) main { display: flex; flex-direction: column; align-items: stretch; flex: 1; min-height: 0; padding: 0 0.75rem; }
+  body.app #board-wrap { grid-column: 1; grid-row: 1 / -1; }
+  body.app #board, body.app.coached #board { height: 100%; }
+  body.app > header { grid-column: 2; grid-row: 1; }
+  body.app:has(#panel .live-info) > header { flex-wrap: wrap; justify-content: space-between; padding: 0.2rem 0.5rem 0; gap: 0 0.4rem; }
+  body.app:has(#panel .live-info) > header #status { order: 11; flex: 1 0 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.app:has(#panel .live-info) > header:has(#replay:not([hidden])) #status { order: -2; flex: 1; }
+  body.coached #panel .controls > .hint { display: none; }
+  body.app:has(#panel .live-info) #coach { grid-column: 2; grid-row: 2; max-height: 8rem; overflow-y: auto; margin: 0 0.5rem; padding: 0.4rem 0.6rem; grid-template-columns: minmax(0, 1fr) auto; }
+  body.app:has(#panel .live-info) #coach .pips { display: none; }
+  body.app:has(#panel .live-info) #coach .words { grid-column: 1 / -1; grid-row: 2; }
+  body.app:has(#panel .live-info) #coach p { font-size: 0.82rem; line-height: 1.35; }
+  body.app #tabs { grid-column: 2; grid-row: 3; margin: 0 0.5rem; }
+  body.app:has(#panel .live-info) :is(#panel, #roster) { grid-column: 2; grid-row: 4; align-self: stretch; justify-self: stretch; margin: 0 0.25rem 0 0.5rem; }
+  #panel .how { display: none; }
+  #panel .controls > .actions { gap: 0.3rem; }
+  #panel .controls > .actions button { padding: 0.3rem 0.55rem; }
+  #panel .budget { padding: 0.3rem 0.75rem; gap: 0 1rem; }
+  #panel .budget .spent { font-size: 1.6rem; }
+  #panel .budget .verdict { font-size: 0.95rem; }
+  #panel form.prep .ready { font-size: 1rem; }
+  #tote.drawer { width: min(30rem, 60vw); }
+}
