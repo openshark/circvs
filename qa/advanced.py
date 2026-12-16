@@ -159,7 +159,9 @@ class AdvancedMixin:
         jumped |= {s for s, (f, t) in self.carcass_of.items() if f == c.f and t == self.turn}
         hit = next((s for s in reversed(path) if s in self.wrecks and s not in jumped), None)
         if hit is None:
-            hit = next((s for s in (c.team, c.car) if s in self.wrecks), None)
+            # 12.4: a carcass just cut loose there is not what fell on it.
+            own = {self.t.cell(s) for s, (f, t) in self.carcass_of.items() if f == c.f and t == self.turn}
+            hit = next((s for s in (c.team, c.car) if s in self.wrecks and not (self.t.cell(s) in own and self.wrecks[s] < 0)), None)
         jumped.add(hit)
         return hit
 

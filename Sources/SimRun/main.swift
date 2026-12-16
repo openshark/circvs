@@ -2,7 +2,7 @@ import Foundation
 import RaceEngine
 
 // All-bot races for QA, outside `swift test` so they run as a release build and stream progress.
-//   SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random|<bot>|chaos:<seats>,...] [--ruleset standard|advanced] [--optionals all|<rule>,...] [--track oval|figure8] [--dice fair|loaded]
+//   SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random|<bot>|chaos:<seats>,...] [--ruleset standard|advanced] [--optionals all|<rule>,...] [--track oval|figure8] [--dice fair|loaded] [--start grid|scrambled]
 //                [--timeouts <percent>] [--walkaways <percent>] [--book] [--stable <percent>]
 //   SimRun probe [--races 200] [--field basic|advanced|detailed|optionals|all] [--every 10]
 
@@ -35,6 +35,8 @@ struct SimRecord: Encodable {
     var completed: Bool
     var error: String?
     var race: Race
+    /// Set when the race began mid-way instead of from the grid.
+    var start: StartState?
     var book: Bool
     /// Each seat's own timeout pick outside By the book; absent means By the book (11.3, 11.7).
     var timeoutPicks: [String: String]
@@ -163,7 +165,7 @@ func seats(seed: UInt64, bots: Field) -> [Seat] {
 }
 
 func simulate(seed: UInt64, bots field: Field, ruleset: Ruleset, optionals: Set<OptionalRule>, track: Track = Tracks.oval,
-              chaos: Chaos = Chaos(), loaded: Bool = false) -> SimRecord {
+              chaos: Chaos = Chaos(), loaded: Bool = false, scrambled: Bool = false) -> SimRecord {
     let kinds = seats(seed: seed, bots: field)
     var dice = RecordingDice(base: SeededDice(seed: seed), loaded: loaded)
     let players = kinds.indices.map { "p\($0)" }
@@ -190,14 +192,19 @@ func simulate(seed: UInt64, bots field: Field, ruleset: Ruleset, optionals: Set<
     var race = Race(setup: setup, track: track)
     race.ruleset = ruleset
     race.optionals = optionals
+    var failure: String?
+    var start: StartState?
+    if scrambled {
+        var scrambler = Scrambler(seed: seed, track: track)
+        do { start = try scrambler.scramble(&race) } catch { failure = "start refused: \(error)" }
+    }
     let orders = OrderLog()
     let bots = Dictionary(uniqueKeysWithValues: race.chariots.map {
         ($0.faction, LoggedDriver(base: (seat($0.owner).kind ?? ChaosSeat.calm).driver, log: orders))
     })
-    var failure: String?
     var picks: [Faction: BotKind?] = [:]
     var forfeits: [Forfeit] = []
-    do {
+    if failure == nil { do {
         if chaos.any {
             (picks, forfeits) = try playWithChaos(&race, bots: bots, chaos: chaos, orders: orders, seed: seed, dice: &dice)
         } else if !wild.isEmpty {
@@ -205,10 +212,10 @@ func simulate(seed: UInt64, bots field: Field, ruleset: Ruleset, optionals: Set<
         } else {
             try race.play(bots: bots, dice: &dice, limit: 20_000)
         }
-    } catch { failure = String(describing: error) }
+    } catch { failure = String(describing: error) } }
     return SimRecord(seed: seed, ruleset: ruleset.rawValue, track: track.id, optionals: optionals.map(\.rawValue).sorted(), share: "byTheBook", loadedDice: loaded,
                      bots: Dictionary(uniqueKeysWithValues: race.chariots.map { ($0.faction.rawValue, seat($0.owner).name) }),
-                     setup: setup, revealDice: reveal, dice: dice.log, completed: race.stage == .over, error: failure, race: race,
+                     setup: setup, revealDice: reveal, dice: dice.log, completed: race.stage == .over, error: failure, race: race, start: start,
                      book: chaos.book, timeoutPicks: chaos.book ? [:] : Dictionary(uniqueKeysWithValues: picks.map { ($0.key.rawValue, $0.value?.rawValue ?? "book") }),
                      forfeits: forfeits, written: orders.all,
                      rejections: wild.values.flatMap(\.rejections).sorted { $0.event < $1.event }, stable: sheets.isEmpty ? nil : sheets)
@@ -302,14 +309,14 @@ func playWithChaos(_ race: inout Race, bots: [Faction: LoggedDriver], chaos: Cha
 }
 
 func audit(races: Int, first: UInt64, out: URL, every: Int, bots: Field, ruleset: Ruleset, optionals: Set<OptionalRule>,
-           track: Track, chaos: Chaos, loaded: Bool) throws {
+           track: Track, chaos: Chaos, loaded: Bool, scrambled: Bool) throws {
     try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
     try JSONEncoder.sorted.encode(track).write(to: out.appendingPathComponent("track-\(track.id).json"))
     let tally = Tally(races, every: every, label: "audit race")
     let failed = Failures()
     DispatchQueue.concurrentPerform(iterations: races) { i in
         let seed = first + UInt64(i)
-        let record = simulate(seed: seed, bots: bots, ruleset: ruleset, optionals: optionals, track: track, chaos: chaos, loaded: loaded)
+        let record = simulate(seed: seed, bots: bots, ruleset: ruleset, optionals: optionals, track: track, chaos: chaos, loaded: loaded, scrambled: scrambled)
         do {
             try JSONEncoder.sorted.encode(record).write(to: out.appendingPathComponent("race-\(seed).json"))
         } catch { failed.add("seed \(seed): \(error)") }
@@ -431,12 +438,14 @@ case "audit":
         say("chaos seats don't take --timeouts or --walkaways"); exit(2)
     }
     guard ["fair", "loaded"].contains(opts["dice"] ?? "fair") else { say("bad --dice \(opts["dice"]!): fair or loaded"); exit(2) }
+    guard ["grid", "scrambled"].contains(opts["start"] ?? "grid") else { say("bad --start \(opts["start"]!): grid or scrambled"); exit(2) }
     try audit(races: Int(opts["races"] ?? "") ?? 20, first: UInt64(opts["seed"] ?? "") ?? 1,
               out: URL(fileURLWithPath: opts["out"] ?? "qa/runs"), every: Int(opts["every"] ?? "") ?? 5,
               bots: bots, ruleset: Ruleset(rawValue: opts["ruleset"] ?? "standard") ?? .standard,
               optionals: optionals, track: track,
               chaos: Chaos(timeouts: Int(opts["timeouts"] ?? "") ?? 0, walkaways: Int(opts["walkaways"] ?? "") ?? 0, book: opts["book"] != nil,
-                           stable: Int(opts["stable"] ?? "") ?? 0), loaded: opts["dice"] == "loaded")
+                           stable: Int(opts["stable"] ?? "") ?? 0), loaded: opts["dice"] == "loaded",
+              scrambled: opts["start"] == "scrambled")
 case "probe":
     let key = opts["field"] ?? "basic"
     let chosen = key == "all" ? fields : fields.filter { $0.key == key }
@@ -445,7 +454,7 @@ case "probe":
         probe(f.name, ruleset: f.ruleset, optionals: f.optionals, races: Int(opts["races"] ?? "") ?? 200, every: Int(opts["every"] ?? "") ?? 10)
     }
 default:
-    say("usage: SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random|<bot>|chaos:<seats>,...] [--ruleset standard|advanced] [--optionals all|<rule>,...] [--track oval|figure8] [--dice fair|loaded] [--timeouts <percent>] [--walkaways <percent>] [--book]")
+    say("usage: SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random|<bot>|chaos:<seats>,...] [--ruleset standard|advanced] [--optionals all|<rule>,...] [--track oval|figure8] [--dice fair|loaded] [--start grid|scrambled] [--timeouts <percent>] [--walkaways <percent>] [--book]")
     say("       SimRun probe [--races 200] [--field basic|advanced|detailed|optionals|all] [--every 10]")
     exit(2)
 }
