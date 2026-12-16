@@ -2,17 +2,19 @@ import Foundation
 import RaceEngine
 
 // All-bot races for QA, outside `swift test` so they run as a release build and stream progress.
-//   SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random|<bot>|chaos:<seats>,...] [--ruleset standard|advanced] [--optionals all|<rule>,...] [--track oval|figure8]
+//   SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random|<bot>|chaos:<seats>,...] [--ruleset standard|advanced] [--optionals all|<rule>,...] [--track oval|figure8] [--dice fair|loaded]
 //                [--timeouts <percent>] [--walkaways <percent>] [--book] [--stable <percent>]
 //   SimRun probe [--races 200] [--field basic|advanced|detailed|optionals|all] [--every 10]
 
 /// The auditor ties setup rolls to the 3.6 tables through this log.
 struct RecordingDice: Dice {
     var base: SeededDice
+    /// 1 and 6 come up 30% of the time each, 2 to 5 10% each.
+    var loaded = false
     var log: [[Int]] = []
 
     mutating func next(below bound: Int) -> Int {
-        let v = base.next(below: bound)
+        let v = loaded && bound == 6 ? [0, 0, 0, 5, 5, 5, 1, 2, 3, 4][base.next(below: 10)] : base.next(below: bound)
         log.append([bound, v])
         return v
     }
@@ -24,6 +26,7 @@ struct SimRecord: Encodable {
     var track: String
     var optionals: [String]
     var share: String
+    var loadedDice: Bool
     var bots: [String: String]
     var setup: RaceSetup
     /// Three per chariot, in faction order: hits, team speed, endurance.
@@ -160,9 +163,9 @@ func seats(seed: UInt64, bots: Field) -> [Seat] {
 }
 
 func simulate(seed: UInt64, bots field: Field, ruleset: Ruleset, optionals: Set<OptionalRule>, track: Track = Tracks.oval,
-              chaos: Chaos = Chaos()) -> SimRecord {
+              chaos: Chaos = Chaos(), loaded: Bool = false) -> SimRecord {
     let kinds = seats(seed: seed, bots: field)
-    var dice = RecordingDice(base: SeededDice(seed: seed))
+    var dice = RecordingDice(base: SeededDice(seed: seed), loaded: loaded)
     let players = kinds.indices.map { "p\($0)" }
     let seat = { (owner: String) in kinds[Int(owner.dropFirst())!] }
     var wild: [Faction: ChaosSeat] = [:]
@@ -203,7 +206,7 @@ func simulate(seed: UInt64, bots field: Field, ruleset: Ruleset, optionals: Set<
             try race.play(bots: bots, dice: &dice, limit: 20_000)
         }
     } catch { failure = String(describing: error) }
-    return SimRecord(seed: seed, ruleset: ruleset.rawValue, track: track.id, optionals: optionals.map(\.rawValue).sorted(), share: "byTheBook",
+    return SimRecord(seed: seed, ruleset: ruleset.rawValue, track: track.id, optionals: optionals.map(\.rawValue).sorted(), share: "byTheBook", loadedDice: loaded,
                      bots: Dictionary(uniqueKeysWithValues: race.chariots.map { ($0.faction.rawValue, seat($0.owner).name) }),
                      setup: setup, revealDice: reveal, dice: dice.log, completed: race.stage == .over, error: failure, race: race,
                      book: chaos.book, timeoutPicks: chaos.book ? [:] : Dictionary(uniqueKeysWithValues: picks.map { ($0.key.rawValue, $0.value?.rawValue ?? "book") }),
@@ -299,14 +302,14 @@ func playWithChaos(_ race: inout Race, bots: [Faction: LoggedDriver], chaos: Cha
 }
 
 func audit(races: Int, first: UInt64, out: URL, every: Int, bots: Field, ruleset: Ruleset, optionals: Set<OptionalRule>,
-           track: Track, chaos: Chaos) throws {
+           track: Track, chaos: Chaos, loaded: Bool) throws {
     try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
     try JSONEncoder.sorted.encode(track).write(to: out.appendingPathComponent("track-\(track.id).json"))
     let tally = Tally(races, every: every, label: "audit race")
     let failed = Failures()
     DispatchQueue.concurrentPerform(iterations: races) { i in
         let seed = first + UInt64(i)
-        let record = simulate(seed: seed, bots: bots, ruleset: ruleset, optionals: optionals, track: track, chaos: chaos)
+        let record = simulate(seed: seed, bots: bots, ruleset: ruleset, optionals: optionals, track: track, chaos: chaos, loaded: loaded)
         do {
             try JSONEncoder.sorted.encode(record).write(to: out.appendingPathComponent("race-\(seed).json"))
         } catch { failed.add("seed \(seed): \(error)") }
@@ -427,12 +430,13 @@ case "audit":
     guard !bots.hasChaos || (opts["timeouts"] ?? opts["walkaways"]) == nil else {
         say("chaos seats don't take --timeouts or --walkaways"); exit(2)
     }
+    guard ["fair", "loaded"].contains(opts["dice"] ?? "fair") else { say("bad --dice \(opts["dice"]!): fair or loaded"); exit(2) }
     try audit(races: Int(opts["races"] ?? "") ?? 20, first: UInt64(opts["seed"] ?? "") ?? 1,
               out: URL(fileURLWithPath: opts["out"] ?? "qa/runs"), every: Int(opts["every"] ?? "") ?? 5,
               bots: bots, ruleset: Ruleset(rawValue: opts["ruleset"] ?? "standard") ?? .standard,
               optionals: optionals, track: track,
               chaos: Chaos(timeouts: Int(opts["timeouts"] ?? "") ?? 0, walkaways: Int(opts["walkaways"] ?? "") ?? 0, book: opts["book"] != nil,
-                           stable: Int(opts["stable"] ?? "") ?? 0))
+                           stable: Int(opts["stable"] ?? "") ?? 0), loaded: opts["dice"] == "loaded")
 case "probe":
     let key = opts["field"] ?? "basic"
     let chosen = key == "all" ? fields : fields.filter { $0.key == key }
@@ -441,7 +445,7 @@ case "probe":
         probe(f.name, ruleset: f.ruleset, optionals: f.optionals, races: Int(opts["races"] ?? "") ?? 200, every: Int(opts["every"] ?? "") ?? 10)
     }
 default:
-    say("usage: SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random|<bot>|chaos:<seats>,...] [--ruleset standard|advanced] [--optionals all|<rule>,...] [--track oval|figure8] [--timeouts <percent>] [--walkaways <percent>] [--book]")
+    say("usage: SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random|<bot>|chaos:<seats>,...] [--ruleset standard|advanced] [--optionals all|<rule>,...] [--track oval|figure8] [--dice fair|loaded] [--timeouts <percent>] [--walkaways <percent>] [--book]")
     say("       SimRun probe [--races 200] [--field basic|advanced|detailed|optionals|all] [--every 10]")
     exit(2)
 }
