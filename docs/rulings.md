@@ -161,11 +161,12 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Mixed blades with one regular and one long cost 4 + 6. Blades add to damage rolls from the attacker's wheel facing the target in side rams on the car or team. Rear rams get no blade bonus, and neither do team rams from the chariot ahead or from a falling wreck. A front ram at the figure 8 crossing (28.3) is side-on, so the blades count.
 - A long whip adds 2 to the Lash Factor on lashes at the driver only. A grabbed long whip stays long.
 - Special weapons (27.2) are bought out of Detailed chariots' 32 points. Without Detailed chariots, only the small knife is in play.
-- Dust and the spear reach a driver or team the thrower's car is beside, as for attacks. A knife reaches up to 3 squares plus the thrower's modifier, counted forward, back or sideways.
+- Dust and the spear reach a driver or team the thrower's car is beside, as for attacks. A knife reaches up to 3 squares plus the thrower's modifier, counted forward, back or sideways. On the figure 8, a crossing square counts as one patch of ground for that range.
 - Table rolls are clamped to 2–12. Knife and spear results apply as listed whether the driver or the team was the target. The wounded horse is the one nearest the thrower.
 - A driver thrown out by dust, or killed by a knife or spear, leaves the car with the team, so no wreck falls. A killed driver is cut loose at once.
 - A dust sideslip (9–10) into an inner corner lane is strain-checked as a swerve is. A team held by a dead horse isn't moved.
 - If that strain check throws the chariot back out into a ram, the ram is resolved first, with the chariot staying put (9.6.3). Then the rest of the push carries on from where it stands, with any strain check that brings, unless the ram wrecked it (ttt, 2026-12-15).
+- The push ends at once if that strain check flips the chariot or kills one of its horses.
 - Blinded (dust 11): the Turn Speed is half the team speed at the time, with no voluntary strain. The die to recover is rolled at the start of each later move.
 - The spear check runs before a corner strain roll and after each ram the carrier is in.
 

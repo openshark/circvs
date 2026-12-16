@@ -1103,7 +1103,11 @@ public struct Race: Codable, Sendable {
             }
             events.append(swerve ? .swerved(faction, team: target.id, car: car) : .forcedSideslip(faction, team: target.id, car: car))
             if passedMarker(i) { return true }
-            if side == .inside { forcedInsideStrain(i, dice: &dice) }
+            if side == .inside {
+                forcedInsideStrain(i, dice: &dice)
+                if chariots[i].status != .racing { return false }
+                if chariots[i].stats.team.hasDeadHorse { return true }
+            }
             if lane < lanes, var phase = currentPhase, phase.pendingAttack != nil {
                 // Ruling 27.2: a ram the strain check caused is resolved before the rest of the push.
                 phase.pendingPush = PendingPush(faction: faction, lanes: lanes - lane, side: side)

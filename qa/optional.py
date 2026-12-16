@@ -261,7 +261,7 @@ class OptionalMixin:
 
     def knife_range(self, a, b, limit):
         """Ruling: squares counted forward, back or sideways, the target's but not the thrower's."""
-        seen, frontier = {a}, [a]
+        goal, seen, frontier = self.t.cell(b), {self.t.cell(a)}, [a]
         for step in range(1, limit + 1):
             nxt = []
             for x in frontier:
@@ -269,11 +269,11 @@ class OptionalMixin:
                 around = [y for y in (sq["next"], sq.get("previous")) if y is not None and y >= 0]
                 around += [o["id"] for side in ("inside", "outside") for o in self.t.beside(x, side)]
                 for y in around:
-                    if y in seen:
+                    if self.t.cell(y) in seen:
                         continue
-                    if y == b:
+                    if self.t.cell(y) == goal:
                         return step
-                    seen.add(y)
+                    seen.add(self.t.cell(y))
                     nxt.append(y)
             frontier = nxt
         return None
