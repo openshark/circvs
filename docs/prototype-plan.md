@@ -169,26 +169,37 @@ Modeled on guts2's working setup (`openshark/guts2`: `fly.toml`, `Dockerfile`, `
 - App `circvs` in region `sjc`. First deploy happens at milestone 7 (online play).
 - **Database**: Fly Postgres (ttt, 2026-12-09), attached as the `DATABASE_URL` secret. Without it the app uses SQLite at `SQLITE_PATH`, or `circvs.sqlite` in the working directory locally. Tests use in-memory SQLite.
 
+### Web address
+
+Decision (ttt, 2026-12-16): the permanent address is `circvs.openshark.com`, so the host can change without players noticing. Not set up yet; until then the site is at `circvs.fly.dev`.
+
+1. `fly certs add circvs.openshark.com -a circvs`, then add the DNS records it prints at openshark.com's DNS host.
+2. Add `https://circvs.openshark.com` to the Google client's authorized JavaScript origins.
+
+Passkeys and guest cookies belong to the address they were made on, so neither carries over from `circvs.fly.dev`. Google and Apple logins do.
+
 ### Sign in with Apple settings
 
-In the Apple Developer account (paid membership needed): an App ID with Sign in with Apple on, a Services ID grouped under it, and a Sign in with Apple key. On the Services ID's web settings:
+Decision (ttt, 2026-12-16): permanent IDs from the start, no temporary ones. In the Apple Developer account (paid membership needed), under the team that will own the game long term, because Apple's user IDs are per team:
 
-- Domain: `circvs.fly.dev`
-- Return URL: `https://circvs.fly.dev/api/apple/callback`
+1. App ID `com.openshark.circvs`, with Sign in with Apple on. A future iOS app uses the same one.
+2. Services ID `com.openshark.circvs.web`, linked to that App ID. A separate test site would get its own, `com.openshark.circvs.dev`.
+3. On the Services ID's web settings, domain `circvs.openshark.com` and return URL `https://circvs.openshark.com/api/apple/callback`. During the switch, also list `circvs.fly.dev` and `https://circvs.fly.dev/api/apple/callback`.
+4. A Sign in with Apple key for the App ID. The `.p8` file downloads only once.
 
 Apple accepts neither `http` nor `localhost`, so the real flow can't run on a local server.
 
 | Fly secret | What it is |
 |---|---|
 | `APPLE_TEAM_ID` | The account's 10-character team ID |
-| `APPLE_SERVICES_ID` | The Services ID's identifier, which is the OAuth client ID |
+| `APPLE_SERVICES_ID` | `com.openshark.circvs.web` |
 | `APPLE_KEY_ID` | The key's 10-character ID |
 | `APPLE_PRIVATE_KEY` | Everything in the downloaded `.p8` file |
 
 Setting secrets restarts the app:
 
 ```bash
-fly secrets set -a circvs APPLE_TEAM_ID=… APPLE_SERVICES_ID=… APPLE_KEY_ID=… APPLE_PRIVATE_KEY="$(cat AuthKey_….p8)"
+fly secrets set -a circvs APPLE_TEAM_ID=… APPLE_SERVICES_ID=com.openshark.circvs.web APPLE_KEY_ID=… APPLE_PRIVATE_KEY="$(cat AuthKey_….p8)"
 ```
 
 With any of them missing, or a key that can't be read (logged at startup), the button stays hidden and the rest of the site runs as usual.
