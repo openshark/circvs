@@ -259,12 +259,19 @@ extension Race {
     // MARK: Resolving
 
     mutating func resolve(_ attack: Attack, horse: Int?, rearDamage: RearDamage? = nil, dice: inout some Dice) {
+        resolvingAttack = true
+        strike(attack, horse: horse, rearDamage: rearDamage, dice: &dice)
+        resolvingAttack = false
+        if let mover = currentPhase?.faction, [.flipped, .runaway].contains(chariot(mover).status) { endFlippedPhase() }
+    }
+
+    private mutating func strike(_ attack: Attack, horse: Int?, rearDamage: RearDamage?, dice: inout some Dice) {
         let ai = index(of: attack.attacker), di = index(of: attack.defender)
         if chariots[di].status == .runaway, attack.target == .car {
             ramDraggedDriver(ai, di, dice: &dice)
             return
         }
-        // Defers run last first: a runaway felled by this ram stops before a spear slip can end the attacker's phase.
+        // Defers run last first: a runaway felled by this ram stops before the spear slips.
         defer {
             if attack.kind == .ram {
                 _ = spearSlip(ai, dice: &dice)
@@ -315,7 +322,7 @@ extension Race {
         let total = roll(3, &dice) + attackModifier(ai, attack) - defenceModifier(di)
         let result = CarDamageTable.result(total: total)
         events.append(.carRam(chariots[ai].faction, total: total, result: result))
-        // The defender's damage first, as in a side ram: an attacker flipped by its own wheel runs on at once.
+        // The defender's damage first, as in a side ram.
         if result == .defender || result == .both {
             let car = chariots[di].stats.car
             switch pick ?? (car.leftWheelDamage <= car.rightWheelDamage ? .leftWheel : .rightWheel) {

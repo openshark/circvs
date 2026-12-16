@@ -462,6 +462,35 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
 }
 
 @Suite struct FallingWreckTests {
+    @Test func aChariotFlippedByTheJumpAtItsStartChecksNoWheel() throws {
+        var red = chariot(.red, lane: 4, at: 10)
+        red.stats.car.rightWheelDamage = 8
+        var race = Race(track: oval, chariots: [red], turn: 2)
+        race.ruleset = .advanced
+        race.wrecks = [Wreck(faction: .blue, square: red.team)]
+        race.landedOn = [.red]
+        try race.submitTurnSpeed(16, for: .red, by: "p")
+        var order = ScriptedDice(Array(repeating: 1, count: 20))
+        race.startTurnIfReady(dice: &order)
+        // Endurance 1, jump 12: car damaged. Left 0, right 3.
+        var dice = ScriptedDice([1, 5, 4, 3, 1, 6, 1, 1, 1, 1])
+        try race.beginMove(strain: false, dice: &dice)
+        #expect(race.events.contains(.flipped(.red, .wheel)))
+        #expect(!race.events.contains { if case .wheelCheck = $0 { true } else { false } })
+    }
+
+    @Test func theLastHorseTakesAllTheEndurance() {
+        func endurance(lost: Int) -> Int {
+            var red = chariot(.red, lane: 4, at: 10)
+            red.stats.team.horses = Array(red.stats.team.horses.prefix(4 - lost))
+            red.stats.team.horsesLost = lost
+            var race = Race(track: oval, chariots: [red], turn: 2)
+            race.hurtHorse(0, horse: 0, points: 9, roll: 0)
+            return race.chariot(.red).stats.team.endurance
+        }
+        #expect((0...3).map(endurance) == [30, 27, 20, 0])
+    }
+
     /// Red flips on a wreck; a roll of 7 (one lane right, 3 forward of red's car) lands on blue's team.
     private func falling() throws -> Race {
         var race = try flippedRed(others: [chariot(.blue, lane: 5, at: 13)])
@@ -924,6 +953,33 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         let r = try dustedInACorner(strain: [6, 6, 3, 6, 6], horseDamage: 4)
         #expect(r.chariot(.blue).stats.team.hasDeadHorse)
         #expect(oval.square(r.chariot(.blue).team).lane == 3)
+    }
+
+    @Test func aRamIsFinishedBeforeTheFlippedMoverRunsOn() throws {
+        var r = try race(arms: nil)
+        r.chariots[0].stats.car.leftWheelDamage = 6
+        r.chariots[0].stats.car.rightWheelDamage = 6
+        var dice = ScriptedDice([3, 3, 3, 6, 6, 1, 1])
+        let ram = Attack(attacker: .blue, defender: .red, kind: .ram, target: .car, side: .outside, involuntary: true, fromAhead: false)
+        r.resolve(ram, horse: nil, dice: &dice)
+        let flipped = try #require(r.events.firstIndex(of: .flipped(.red, .wheel)))
+        let blueHurt = try #require(r.events.firstIndex { if case .wheelDamaged(.blue, _, _, _) = $0 { true } else { false } })
+        let ranOn = try #require(r.events[flipped...].firstIndex { if case .moved(.red, _, _, _) = $0 { true } else { false } })
+        #expect(blueHurt < ranOn)
+        #expect(r.events[ranOn...].contains(.phaseEnded(.red)))
+    }
+
+    @Test func aDriverKilledByHisSpearInARamMovesNoMore() throws {
+        var r = try race(arms: Arms(spear: true))
+        r.chariots[1].stats.driver.arms = Arms(spear: true)
+        // No car damage, then both spears slip and kill.
+        var dice = ScriptedDice([4, 4, 4] + Array(repeating: 6, count: 8))
+        let ram = Attack(attacker: .red, defender: .blue, kind: .ram, target: .car, side: .inside, involuntary: false, fromAhead: false)
+        r.resolve(ram, horse: nil, dice: &dice)
+        let blueDead = try #require(r.events.firstIndex(of: .flipped(.blue, .slain)))
+        let redDone = try #require(r.events.firstIndex(of: .phaseEnded(.red)))
+        #expect(r.events.contains(.flipped(.red, .slain)))
+        #expect(blueDead < redDone)
     }
 
     @Test func aKnifeThatKills() throws {
