@@ -33,21 +33,44 @@ function loadGoogle() {
   });
 }
 
+/// Apple's sign-in leaves the page, so a problem comes back in the address.
+const APPLE_PROBLEMS = {
+  expired: "That Apple sign-in ran out or was started in another browser. Try again.",
+  "in-race": "Finish or leave your race on this device before signing in with Apple.",
+  "other-account": "This player already has a different Apple account.",
+  failed: "Apple sign-in didn't work. Try again.",
+};
+
+function takeProblem() {
+  const url = new URL(location.href), code = url.searchParams.get("signin");
+  if (!code) return null;
+  url.searchParams.delete("signin");
+  history.replaceState(null, "", url);
+  return APPLE_PROBLEMS[code] ?? APPLE_PROBLEMS.failed;
+}
+
+const APPLE_LOGO = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>`;
+
+const listed = (names) => names.length < 3 ? names.join(" and ") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+
 export function renderAccount(el, me, { onError }) {
-  const logins = [me.google ? "Google" : null, me.passkeys === 1 ? "a passkey" : me.passkeys > 1 ? `${me.passkeys} passkeys` : null].filter(Boolean);
+  const logins = [me.google ? "Google" : null, me.apple ? "Apple" : null, me.passkeys === 1 ? "a passkey" : me.passkeys > 1 ? `${me.passkeys} passkeys` : null].filter(Boolean);
   const claimed = logins.length > 0;
   const passkeys = Boolean(window.PublicKeyCredential);
   const offerGoogle = me.googleClientID && !me.google;
-  el.querySelector(".status").textContent = claimed ? `Signed in with ${logins.join(" and ")}` : "Guest in this browser";
+  const offerApple = me.appleSignIn && !me.apple;
+  const external = [me.google ? "Google" : null, me.apple ? "Apple" : null].filter(Boolean);
+  el.querySelector(".status").textContent = claimed ? `Signed in with ${listed(logins)}` : "Guest in this browser";
   el.querySelector(".logins").innerHTML = `<h3>${claimed ? "Logins" : "Keep this player"}</h3>
     <p class="hint">${claimed
-      ? `Use ${logins.length > 1 ? "either" : "it"} to play as ${esc(me.name)} on another device.`
+      ? `Use ${logins.length > 2 ? "any of them" : logins.length > 1 ? "either" : "it"} to play as ${esc(me.name)} on another device.`
       : "Add a login so a cleared browser or another device still plays as you."}</p>
     <div class="stack">${offerGoogle ? `<span id="google-button"></span>` : ""}
+      ${offerApple ? `<a class="apple-button" href="/api/apple/start?from=${encodeURIComponent(location.pathname + location.search)}">${APPLE_LOGO}Sign in with Apple</a>` : ""}
       ${passkeys ? `<button type="button" data-act="add">${me.passkeys ? "Add another passkey" : "Add a passkey"}</button>` : ""}</div>
 `;
   el.querySelector(".foot").innerHTML = claimed ? `<button type="button" class="link" data-act="signout">Sign out</button>
-    ${me.google ? `<span class="hint">to switch Google accounts</span>` : ""}`
+    ${external.length ? `<span class="hint">to switch ${external.join(" or ")} accounts</span>` : ""}`
     : passkeys ? `<span class="hint">Played here before?</span> <button type="button" class="link" data-act="signin">Sign in with a passkey</button>` : "";
   const slot = el.querySelector("#google-button");
   if (slot) {
@@ -78,10 +101,21 @@ export function renderAccount(el, me, { onError }) {
   }));
 }
 
+/// On narrow screens the player menu sits inside the header's collapsed Menu.
+export function openAccount() {
+  const menu = document.querySelector("#user-menu"), outer = document.querySelector("#menu-button");
+  if (!menu) return;
+  if (outer?.offsetParent && outer.getAttribute("aria-expanded") !== "true") outer.click();
+  menu.open = true;
+  menu.scrollIntoView({ block: "nearest" });
+}
+
 /// The header's player menu: name, record and logins, on every online page.
 export function renderUserMenu(header, me, { onError }) {
   const menu = Object.assign(document.createElement("details"), { id: "user-menu" });
+  const problem = takeProblem();
   menu.innerHTML = `<summary title="Your player">${logo(me.id)}${esc(me.name)}</summary><div class="menu">
+    ${problem ? `<p class="problem" role="alert">${problem}</p>` : ""}
     <section class="who">${logo(me.id, { size: "lg" })}
       <div class="id"><strong>${esc(me.name)}</strong><span class="status hint"></span></div>
       <button type="button" class="link" data-act="rename">Rename</button></section>
@@ -99,6 +133,7 @@ export function renderUserMenu(header, me, { onError }) {
     drawn = true;
     renderAccount(menu.querySelector(".menu"), me, { onError });
   });
+  if (problem) openAccount();
   const picker = menu.querySelector(".logo-picker");
   const pickLogo = () => renderLogoPicker(picker, me, { onError, onChange: () => location.reload() }).catch(onError);
   menu.querySelector(".logo-menu").addEventListener("toggle", (e) => { if (e.target.open && !picker.children.length) pickLogo(); });

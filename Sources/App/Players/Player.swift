@@ -22,16 +22,19 @@ final class Identity: Model, @unchecked Sendable {
     static let schema = "identities"
 
     enum Kind: String, Codable {
-        case guest, google
+        case guest, google, apple
     }
 
     @ID(key: .id) var id: UUID?
     @Parent(key: "player_id") var player: Player
     @Enum(key: "kind") var kind: Kind
-    /// SHA-256 of the guest token (only the cookie holds the token), or of "google:<subject>".
+    /// SHA-256 of the guest token (only the cookie holds the token), or of "<kind>:<subject>".
     @Field(key: "secret_hash") var secretHash: String
     /// Google's address for the account picture, as of the last sign-in.
     @OptionalField(key: "picture") var picture: String?
+    @OptionalField(key: "email") var email: String?
+    /// Apple sends it only with the first approval.
+    @OptionalField(key: "name") var name: String?
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
 
     init() {}
@@ -76,5 +79,20 @@ struct AddGoogleIdentities: AsyncMigration {
 
     func revert(on db: Database) async throws {
         _ = try await db.enum("identity_kind").deleteCase("google").update()
+    }
+}
+
+struct AddAppleIdentities: AsyncMigration {
+    func prepare(on db: Database) async throws {
+        _ = try await db.enum("identity_kind").case("apple").update()
+        // SQLite adds one column per statement.
+        try await db.schema(Identity.schema).field("email", .string).update()
+        try await db.schema(Identity.schema).field("name", .string).update()
+    }
+
+    func revert(on db: Database) async throws {
+        try await db.schema(Identity.schema).deleteField("name").update()
+        try await db.schema(Identity.schema).deleteField("email").update()
+        _ = try await db.enum("identity_kind").deleteCase("apple").update()
     }
 }

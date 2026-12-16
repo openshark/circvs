@@ -1,4 +1,5 @@
 import { api } from "./api.js";
+import { openAccount } from "./account.js";
 import { esc } from "./lobby.js";
 import { renderStableBuilder } from "./stablebuilder.js";
 import { logo, renderLogoPicker } from "./logos.js";
@@ -6,14 +7,13 @@ import { logo, renderLogoPicker } from "./logos.js";
 const STATUS = { forming: "Forming", running: "Under way", finished: "Over" };
 const RACE = { live: "on now", finished: "finished", void: "void" };
 
-export const claimed = (me) => me.google || me.passkeys > 0;
+export const claimed = (me) => me.google || me.apple || me.passkeys > 0;
 export const signInPrompt = (what) => `<p class="sign-in-prompt">Sign in to ${what}, so a cleared browser doesn't lose your season.
   <button type="button" data-open-account>Sign in</button></p>`;
 export function wireSignIn(panel) {
   panel.querySelector("[data-open-account]")?.addEventListener("click", (e) => {
     e.stopPropagation();
-    const menu = document.querySelector("#user-menu");
-    if (menu) { menu.open = true; menu.scrollIntoView({ block: "nearest" }); }
+    openAccount();
   });
 }
 

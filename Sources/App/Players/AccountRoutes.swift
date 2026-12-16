@@ -72,16 +72,18 @@ extension Application {
 extension MeResponse {
     init(_ player: Player, on req: Request, directory: RaceDirectory?) async throws {
         let id = try player.requireID()
-        let google = try await Identity.query(on: req.db).filter(\.$player.$id == id).filter(\.$kind == .google).first()
+        let logins = try await Identity.query(on: req.db).filter(\.$player.$id == id).filter(\.$kind != .guest).all()
+        let google = logins.first { $0.kind == .google }
         let races = try await directory?.races(of: id.uuidString) ?? []
         self.init(id: id.uuidString, name: player.name, race: races.first, races: races,
                   passkeys: try await Passkey.query(on: req.db).filter(\.$player.$id == id).count(),
                   google: google != nil, googleClientID: req.application.googleSignIn?.clientID,
-                  googlePicture: google?.picture.flatMap(Logos.googleURL)?.string)
+                  googlePicture: google?.picture.flatMap(Logos.googleURL)?.string,
+                  apple: logins.contains { $0.kind == .apple }, appleSignIn: req.application.appleSignIn != nil)
     }
 }
 
-/// A player with a passkey or Google login can be signed back into; a bare guest can't.
+/// A player with a passkey, Google or Apple login can be signed back into; a bare guest can't.
 func isClaimed(_ player: UUID, on db: any Database) async throws -> Bool {
     if try await Passkey.query(on: db).filter(\.$player.$id == player).count() > 0 { return true }
     return try await Identity.query(on: db).filter(\.$player.$id == player).filter(\.$kind != .guest).count() > 0
@@ -98,7 +100,55 @@ extension Request {
     }
 }
 
-private func googleHash(_ subject: String) -> String { GuestMiddleware.hash("google:\(subject)") }
+enum SignInConflict: AbortError {
+    case inRace(String)
+    case otherLogin(Identity.Kind)
+
+    var status: HTTPResponseStatus { .conflict }
+    var reason: String {
+        switch self {
+        case .inRace(let race): "Finish or leave race \(race) on this device before signing in."
+        case .otherLogin(let kind): "This player already has a different \(kind.rawValue.capitalized) account."
+        }
+    }
+    var code: String {
+        switch self {
+        case .inRace: "in-race"
+        case .otherLogin: "other-account"
+        }
+    }
+}
+
+/// An account at Google or Apple, already verified.
+struct ExternalLogin {
+    var kind: Identity.Kind
+    var subject: String
+    var picture: String?
+    var email: String?
+    var name: String?
+}
+
+/// A known login signs in to its player; a new one is added to this player.
+func signIn(with login: ExternalLogin, on req: Request, directory: RaceDirectory?) async throws -> Player {
+    let hash = GuestMiddleware.hash("\(login.kind.rawValue):\(login.subject)")
+    if let known = try await Identity.query(on: req.db).filter(\.$kind == login.kind).filter(\.$secretHash == hash).with(\.$player).first() {
+        known.picture = login.picture
+        known.email = login.email ?? known.email
+        known.name = login.name ?? known.name
+        try await known.update(on: req.db)
+        try await signIn(to: known.player, on: req, directory: directory)
+        return known.player
+    }
+    let player = try req.player
+    guard try await Identity.query(on: req.db).filter(\.$player.$id == player.requireID()).filter(\.$kind == login.kind).count() == 0 else {
+        throw SignInConflict.otherLogin(login.kind)
+    }
+    let identity = Identity(playerID: try player.requireID(), kind: login.kind, secretHash: hash, picture: login.picture)
+    identity.email = login.email
+    identity.name = login.name
+    try await identity.create(on: req.db)
+    return player
+}
 
 /// Points this device at `account`.
 private func signIn(to account: Player, on req: Request, directory: RaceDirectory?) async throws {
@@ -109,13 +159,17 @@ private func signIn(to account: Player, on req: Request, directory: RaceDirector
     try await GuestMiddleware.issueToken(for: account, on: req)
 }
 
-/// The page's origin is the relying party: localhost in development, the Fly host in production.
+/// localhost in development, the Fly host in production.
+func pageOrigin(_ req: Request) -> String {
+    "\(req.headers.first(name: "X-Forwarded-Proto") ?? "http")://\(req.headers.first(name: .host) ?? "localhost:8080")"
+}
+
+/// The page's origin is the relying party.
 private func webAuthn(_ req: Request) -> WebAuthnManager {
     let host = req.headers.first(name: .host) ?? "localhost:8080"
-    let scheme = req.headers.first(name: "X-Forwarded-Proto") ?? "http"
     return WebAuthnManager(configuration: .init(
         relyingPartyID: String(host.split(separator: ":").first ?? "localhost"),
-        relyingPartyName: "circvs", relyingPartyOrigin: "\(scheme)://\(host)"))
+        relyingPartyName: "circvs", relyingPartyOrigin: pageOrigin(req)))
 }
 
 func accountRoutes(_ app: Application, directory: RaceDirectory?) {
@@ -175,7 +229,6 @@ func accountRoutes(_ app: Application, directory: RaceDirectory?) {
         return try await MeResponse(key.player, on: req, directory: directory)
     }
 
-    /// A known Google account signs in to its player; a new one is added to this player.
     api.post("google") { req -> MeResponse in
         guard let google = req.application.googleSignIn else { throw Abort(.notFound, reason: "Google sign-in isn't set up here.") }
         let profile: GoogleProfile
@@ -184,26 +237,14 @@ func accountRoutes(_ app: Application, directory: RaceDirectory?) {
         } catch let error as JWTError {
             throw Abort(.unauthorized, reason: "Google sign-in didn't check out (\(error.reason ?? "invalid token")).")
         }
-        if let known = try await Identity.query(on: req.db).filter(\.$kind == .google).filter(\.$secretHash == googleHash(profile.subject))
-            .with(\.$player).first() {
-            known.picture = profile.picture
-            try await known.update(on: req.db)
-            try await signIn(to: known.player, on: req, directory: directory)
-            return try await MeResponse(known.player, on: req, directory: directory)
-        }
-        let player = try req.player
-        guard try await Identity.query(on: req.db).filter(\.$player.$id == player.requireID()).filter(\.$kind == .google).count() == 0 else {
-            throw Abort(.conflict, reason: "This player already has a different Google account.")
-        }
-        try await Identity(playerID: player.requireID(), kind: .google, secretHash: googleHash(profile.subject), picture: profile.picture)
-            .create(on: req.db)
+        let player = try await signIn(with: .init(kind: .google, subject: profile.subject, picture: profile.picture), on: req, directory: directory)
         return try await MeResponse(player, on: req, directory: directory)
     }
 
     api.post("signout") { req -> HTTPStatus in
         let id = try req.player.requireID()
         guard try await isClaimed(id, on: req.db) else {
-            throw Abort(.conflict, reason: "Add a passkey or Google login first, or this player is lost when you sign out.")
+            throw Abort(.conflict, reason: "Add a login first, or this player is lost when you sign out.")
         }
         try await GuestMiddleware.signOut(req)
         return .noContent
@@ -217,7 +258,7 @@ private func absorb(_ guest: Player, into account: Player, on req: Request, dire
     guard try await !isClaimed(from, on: req.db) else { return }
     // Live race state names players by ID; moving it between players isn't supported.
     if let race = try await directory?.current(from.uuidString) {
-        throw Abort(.conflict, reason: "Finish or leave race \(race) on this device before signing in.")
+        throw SignInConflict.inRace(race)
     }
     try await req.db.transaction { db in
         let raceIDs = try await RaceMembership.query(on: db).filter(\.$player == from).all().map(\.race)
