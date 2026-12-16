@@ -87,9 +87,9 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Defensive brake (6.6.2) needs two endurance. Defensive evasion is a normal lane change (9.3.1). It is refused when the move to the inside is banned (7.3.3 S), or when it would take the chariot over a corner's safe speed while straining is barred or endurance is gone.
 - Speed for a forced or defensive move to the inside (9.3.1.2, 9.4.3 S) is the MFs the chariot used in its last movement phase; during its own phase it is the current phase speed.
 - Combat effects on the next movement phase (evasion cost, M and W losses, 9.6.3) lower the speed available, capped by the written Turn Speed. Lash gains are added on top. A forced gain is always taken. A gain the defender earned by holding off a lash is offered when it begins to move.
-- Involuntary rams (9.6): when the forced chariot's car would enter an occupied square, its car rams whatever is there (9.6.2, with the CDM penalty). Otherwise its team ran into the other chariot, which counts as the other car ramming its horses (9.6.1, also used when team meets team). The forced chariot loses one speed next phase (9.6.3). A ram from the chariot ahead of a stuck chariot (6.7.4) carries no penalty, and the defender picks the horse.
+- Involuntary rams (9.6): when the forced chariot's car would enter an occupied square, its car rams whatever is there (9.6.2, with the CDM penalty). Otherwise its team ran into the other chariot, which counts as the other car ramming its horses (9.6.1, also used when team meets team). The forced chariot loses one speed next phase (9.6.3). A dead horse shields its side of the team from a forced ram too (9.5.2): the forced chariot stays put and no ram is made (ttt, 2026-12-15). A ram from the chariot ahead of a stuck chariot (6.7.4) carries no penalty, and the defender picks the horse.
 - Wounds (9.4.3 W): the modifier drops once when half or more of the hit boxes are gone, and once more at one third or fewer left. The current modifier drops with it.
-- Dead horses (9.5.2, 9.5.3): a death stops the chariot for the rest of its phase. Cutting free is rolled automatically at the start of the next movement phase. One dead horse is removed per success, and the next horse becomes the outside one. A forced brake (lash B) on a chariot held by a dead horse costs its two endurance without moving. A chariot that cuts its last horse free is out of the race; in the Advanced Game its car stays as a wreck. The rules stop at a third lost horse.
+- Dead horses (9.5.2, 9.5.3): a death stops the chariot for the rest of its phase. Cutting free is rolled automatically at the start of the next movement phase. One dead horse is removed per success, and the next horse becomes the outside one. A forced brake (lash B) on a chariot held by a dead horse costs its two endurance without moving. A chariot that cuts its last horse free is out of the race; in the Advanced Game its car stays as a wreck. The rules stop at a third lost horse; when the last one dies, the team loses all the endurance it has left (ttt, 2026-12-15).
 - Cut-free turn (9.5.2, 6.7.4): the chariot can't brake that turn, so MFs it can't spend are lost, with no endurance loss and no ram (ttt, 2026-12-14).
 - Lash MFs after a horse injury (9.4.1, 9.5.1): an injury that cuts the Turn Speed discards any lash MFs owed in that phase (ttt, 2026-12-14).
 
@@ -105,7 +105,13 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 
 - By the book: a missed move goes straight ahead (11.3) and a missed Turn Speed repeats the last one written, capped by the maximum (11.7), even into a corner the chariot is barred from straining in.
 - Other races: a missed Turn Speed for a chariot barred from straining whose team or car is in a corner is capped at the lowest safe speed under it (ttt, 2026-12-12).
-- An exhausted team whose horses, less fatigue, plus the driver's own modifier come to 0 or less can never move again (8.4.3). It stands where it is; once every chariot still racing is like that, the race is over (ttt, 2026-12-14).
+- A race is over once nobody left can ever finish (ttt, 2026-12-15). A chariot still racing is out of it only when it can never move again:
+  - its team is exhausted, and its horses, less fatigue, plus the driver's own modifier come to 0 or less (8.4.3; ttt, 2026-12-14);
+  - it has a dead horse and its driver has no knife left (27.2.2; ttt, 2026-12-15);
+  - it has a dead horse and no roll can cut it free, even a 1 for every live horse (9.5.3);
+  - its highest possible Turn Speed is 0, it is owed no lash MFs, and it can't strain.
+  A jostle wears off and rain can stop, so neither counts; mud does. A driver dragged behind a runaway team is out of it once the team has no speed left, or is shut in behind others that can never move.
+  A chariot that can still move keeps the race going, even if it isn't getting anywhere.
 - A missed move forfeits the rest of that movement phase (11.3, 11.6). Weapons count as attacks, so none are thrown. Braking is allowed only when no step is open. With voluntary straining (27.6), an S already written still counts; a missed Turn Speed writes none.
 - The maximum for 11.7 is the most the player could have written when the orders were due.
 
@@ -115,7 +121,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Lanes are numbered from the spina being raced round, so lane 1 becomes lane 8 halfway through the crossing. Every lane is the same length per lap. The start grid is the oval's: 16 boxes in Lane 1 down to 9 in Lane 8, as on the board (ttt, 2026-12-14).
 - Only the two end turns count for laps (10.1). Bends need strain checks but drop no markers.
 - The ribbon edges on the crossing legs are walls.
-- Rear attack (28.1, 28.2): the attacker's car is on the square directly behind the defender's car, across the crossing. Ram only; the defender cannot brake and evades at −2. The defender picks a wheel or the driver for the damage; the default is the less damaged wheel. When both cars are hurt, the defender's damage comes first, as in a side ram.
+- Rear attack (28.1, 28.2): the attacker's car is on the square directly behind the defender's car, across the crossing. Ram only; the defender cannot brake and evades at −2. The defender picks a wheel or the driver for the damage; the default is the less damaged wheel. Hits on the driver roll no movement loss, unlike a lash wound (ttt, 2026-12-15). When both cars are hurt, the defender's damage comes first, as in a side ram.
 - Front attack (28.3, 28.5): the attacker's car is on the square directly ahead of the defender's team. Evasion tries the outside first, then the inside.
 - Front lash: one die each plus CDM. A miss does nothing. A hit is not a strain; the defender then rolls 5d6 + CDM and flips unless it beats the MFs for this turn (the speed used if it has already moved, otherwise the written speed).
 - Bolting (28.4): a runaway rolls a die each time its team enters the crossing's shared squares. On a 1 or 6 it turns 90° left or right onto the other leg on the same square, at no MF cost, and runs on that way, against the race direction if that is where it points. A wrong-way team counts no corners and takes no lap markers, however it is moved.
@@ -129,16 +135,17 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Whip tangle (13.1 roll 12): a tie pulls nobody out. The attacker loses the whip either way.
 - Surprise (13.1 roll 6): the repeat keeps the original lash factor less one and rolls the chart again. It costs no MF and can crit again.
 - Eye wound (13.1 roll 5): the blind side is the side of the car the lash came from, fixed for the race.
+- When the moving chariot flips in a ram, the rest of the ram is resolved first: the other car's damage and both spear slips. Then its team runs on and its phase ends (ttt, 2026-12-15).
 - A wreck lands (12.2) just before the next roll that needs it, which is the next mover's start or the next turn's draw. Nothing can happen in between. The last mover's wrecks land in the turn just ended (12.1): turn-long bans still hold, and modifiers recover (7.3.5.4) only after they land.
 - The wreck chart's squares forward are counted first, then the lane shift.
 - Lane shifts on the wreck chart are the driver's left and right. On a track that loops the other way round, left and right swap with inside and outside.
 - Running over a wreck (14.2): the endurance die is paid as far as the team can; the rest is added to the jump roll. 14.3 lists 11 as car damaged and 17 as a flip, so 12–16 are read as car damaged too.
-- A wreck landing on a chariot rams its team or car (12.4) before anything else happens. The wreck rolls 2 dice with no modifier against a brake or evade. A chariot still on the wreck at the start of its move jumps it. On the team, the defender picks the horse, as the wreck falls from above.
-- A team that ends its move on a wreck square flips (14.2). A car passing over a wreck behind its team is not checked.
+- A wreck landing on a chariot rams its team or car (12.4) before anything else happens. The wreck rolls 2 dice with no modifier against a brake or evade. A chariot still on the wreck at the start of its move jumps it. If it dodged onto another wreck or carcass, it jumps that one, at its own modifier. If that flips it, no wheel check follows (7.4.1). On the team, the defender picks the horse, as the wreck falls from above.
+- A team that ends its move on a wreck square flips (14.2). One that skids or is forced sideways off the wreck jumps it at once instead. A car passing over a wreck behind its team is not checked.
 - Runaway teams (15) move by themselves when drawn; the owner only starts them. They run at team speed with no driver modifier. They go straight on and swerve to the outside first, then the inside, only round a chariot or wreck directly ahead.
 - A runaway that can't swerve runs over a wreck (there is no car to flip), but stops behind a chariot.
 - A team held by a dead horse doesn't run away; it leaves the race where it flipped.
-- A runaway with no driver behind it takes no lap marker, can't start the final turn and leaves the track at the finish. The race ends when no chariot is racing and no dragged driver is left.
+- A runaway with no driver behind it takes no lap marker, can't start the final turn and leaves the track at the finish. A dragged driver killed on the step that takes his team over the finish, or into a corner, is gone first: he doesn't finish and takes no marker (ttt, 2026-12-15). The race ends when no chariot is racing and no dragged driver is left.
 - Cutting loose (16.2) subtracts the driver's current modifier.
 - A driver gets one try at cutting loose (16.2), after the phase his chariot flipped in. If he comes free, or the team didn't move after the flip, he takes no drag damage that phase. He comes free as many squares along the car's track from where it flipped as his adjusted roll, at most to where it is now; an evasion since the flip counts as a square of that track.
 - A runaway team (15.2.5) defends at modifier 0 and may hold or evade, never brake, even in the turn its driver cut a horse free. Its owner chooses, as for any chariot.
@@ -158,13 +165,15 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Skids (27.8.4) apply to the mover's own lane changes, not to evading or forced moves. A skid stops the plotted path. A skidding lane change is strain-checked once, after the skid, at the slowest corner square reached. The endurance for the lane change's own square is given back, and the skid's check charges its own (6.5.1.1). A wheel damaged by a wreck jumped on the step that brings a strain check is checked with it (7.4.1).
 - In mud, a dragged driver takes a third of the die and a driver on foot moves one square per three hits, both rounded up.
 - Detailed chariots (27.1): up to 32 points, and unspent points are lost. Every car is a normal car, since the chart has no car type. Nothing is rolled.
-- Mixed blades with one regular and one long cost 4 + 6. Blades add to damage rolls from the attacker's wheel facing the target in side rams on the car or team. Rear rams get no blade bonus, and neither do team rams from the chariot ahead or from a falling wreck. A front ram at the figure 8 crossing (28.3) is side-on, so the blades count.
+- Mixed blades with one regular and one long cost 4 + 6. Blades add to damage rolls from the attacker's wheel facing the target in side rams on the car or team. Rear rams get no blade bonus, and neither do team rams from the chariot ahead or any ram from a falling wreck. A front ram at the figure 8 crossing (28.3) is side-on, so the blades count.
 - A long whip adds 2 to the Lash Factor on lashes at the driver only. A grabbed long whip stays long.
 - Special weapons (27.2) are bought out of Detailed chariots' 32 points. Without Detailed chariots, only the small knife is in play.
-- Dust and the spear reach a driver or team the thrower's car is beside, as for attacks. A knife reaches up to 3 squares plus the thrower's modifier, counted forward, back or sideways.
+- Dust and the spear reach a driver or team the thrower's car is beside, as for attacks. A knife reaches up to 3 squares plus the thrower's modifier, counted forward, back or sideways. On the figure 8, a crossing square counts as one patch of ground for that range.
 - Table rolls are clamped to 2–12. Knife and spear results apply as listed whether the driver or the team was the target. The wounded horse is the one nearest the thrower.
 - A driver thrown out by dust, or killed by a knife or spear, leaves the car with the team, so no wreck falls. A killed driver is cut loose at once.
 - A dust sideslip (9–10) into an inner corner lane is strain-checked as a swerve is. A team held by a dead horse isn't moved.
+- If that strain check throws the chariot back out into a ram, the ram is resolved first, with the chariot staying put (9.6.3). Then the rest of the push carries on from where it stands, with any strain check that brings, unless the ram wrecked it (ttt, 2026-12-15).
+- The push ends at once if that strain check flips the chariot or kills one of its horses.
 - Blinded (dust 11): the Turn Speed is half the team speed at the time, with no voluntary strain. The die to recover is rolled at the start of each later move.
 - The spear check runs before a corner strain roll and after each ram the carrier is in.
 

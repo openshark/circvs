@@ -158,6 +158,21 @@ private let oval = Tracks.oval
         #expect(race.chariot(.red).next.speedLoss == 1)
     }
 
+    @Test func aDeadHorseShieldsItsSideFromAForcedRam() throws {
+        let blue = chariot(.blue, on: oval, lane: 2)
+        var race = try moving([chariot(.red, on: oval, lane: 1), blue], speed: 18)
+        try race.perform(.forward)
+        var shielded = race
+        shielded.chariots[shielded.index(of: .blue)].stats.team.horses[0].damage = 9
+        var dice = ScriptedDice([1, 1, 3]), same = dice
+        #expect(race.resolveStrainCheck(dice: &dice) == .sideslip)
+        #expect(race.currentPhase?.pendingAttack?.target == .team)
+        #expect(shielded.resolveStrainCheck(dice: &same) == .sideslip)
+        #expect(shielded.currentPhase?.pendingAttack == nil)
+        #expect(shielded.chariot(.red).team == race.chariot(.red).team)
+        #expect(shielded.chariot(.red).next.speedLoss == 1)
+    }
+
     @Test func doubleSideslipBlockedAtOnceDoublesThePenalty() throws {
         let blue = chariot(.blue, on: oval, lane: 2, segment: "turn1", at: 0)
         let (race, _) = try strained(roll: [1, 1, 4], others: [blue])

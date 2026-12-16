@@ -15,5 +15,5 @@ export const WALK_AWAY = {
   hold: ["Hold speed", "their chariots repeat their last Turn Speed in lane"],
   coast: ["Coast", "their chariots slow each turn and keep their lane"],
   retire: ["Retire", "their chariots leave the race where they stand"],
-  book: ["By the book", "their chariots miss every countdown: last Turn Speed, straight ahead, no attacks (11.3, 11.7)"],
+  book: ["By the book", "their chariots miss every countdown: last Turn Speed, straight ahead, no attacks", "11.3, 11.7"],
 };

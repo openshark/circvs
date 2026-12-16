@@ -132,6 +132,68 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
     }
 }
 
+@Suite struct BlockedBotTests {
+    private let track = Tracks.figureEight
+
+    private func stats(_ f: Faction, speeds: [Int], endurance: Int, fatigue: Int = 0, whip: Bool = true) -> Chariot {
+        var s = Chariot(faction: f, driver: Driver(modifier: 0, hits: 4), car: Car(type: .normal), team: Team(speeds: speeds, endurance: endurance))
+        s.team.fatigue = fatigue
+        s.driver.hasWhip = whip
+        return s
+    }
+
+    /// Green can write 3, one sideslip: lanes 1 and 2 are shut by chariots that never move again, lane 3 by a wreck.
+    private func boxedIn(endurance: Int = 5, whip: Bool = true) -> Race {
+        var purple = RaceChariot(faction: .purple, owner: "purple", stats: stats(.purple, speeds: [7, 3], endurance: 0, fatigue: 40), team: 1056, car: 1055)
+        purple.exhausted = true
+        var white = RaceChariot(faction: .white, owner: "white", stats: stats(.white, speeds: [2], endurance: 0), team: 728, car: 727)
+        white.exhausted = true
+        white.status = .runaway
+        white.dragging = true
+        white.boltRolled = true
+        let green = RaceChariot(faction: .green, owner: "green", stats: stats(.green, speeds: [2, 1], endurance: endurance, whip: whip), team: 1054, car: 1053)
+        var race = Race(track: track, chariots: [green, purple, white], turn: 27)
+        race.ruleset = .advanced
+        race.wrecks = [Wreck(faction: .purple, square: 867)]
+        return race
+    }
+
+    private func play(_ race: inout Race, _ kind: BotKind, seed: UInt64) throws {
+        var dice = SeededDice(seed: seed)
+        try race.play(bots: [.green: kind.driver, .purple: BotKind.steady.driver, .white: BotKind.steady.driver], dice: &dice, limit: 3000)
+    }
+
+    @Test(arguments: BotKind.allCases)
+    func aBoxedInBotDoesNotSlideForever(kind: BotKind) throws {
+        for seed in UInt64(1)...10 {
+            var race = boxedIn()
+            try play(&race, kind, seed: seed)
+            #expect(race.stage == .over, "\(kind) seed \(seed) turn \(race.turn)")
+        }
+    }
+
+    @Test func aWhipCarriesItOverTheWreck() throws {
+        let out = try (UInt64(1)...20).filter { seed in
+            var race = boxedIn(endurance: 20)
+            try play(&race, .daredevil, seed: seed)
+            return race.events.contains { if case .moved(.green, .forward, _, _) = $0 { true } else { false } }
+        }
+        #expect(out.count >= 15)
+    }
+
+    @Test func slidingBackAndForthForTwoTurnsIsNotARut() throws {
+        var race = boxedIn()
+        let slides: [RaceEvent] = [.moved(.green, .sideslip(.outside), team: 918, car: 917), .moved(.green, .sideslip(.inside), team: 1054, car: 1053)]
+        race.events = [.moved(.green, .forward, team: 1054, car: 1053)]
+        for turn in 28...31 { race.events += [.turnStarted(turn: turn, order: []), slides[turn % 2]] }
+        #expect(race.circled(by: .green) == nil)
+        for turn in 32...33 { race.events += [.turnStarted(turn: turn, order: []), slides[turn % 2]] }
+        #expect(race.circled(by: .green) == [918, 1054])
+        race.events.append(.moved(.green, .forward, team: 1054, car: 1053))
+        #expect(race.circled(by: .green) == nil)
+    }
+}
+
 @Suite struct LastHorseTests {
     @Test(arguments: [Ruleset.standard, .advanced])
     func cuttingTheLastHorseFreeEndsTheRace(ruleset: Ruleset) throws {

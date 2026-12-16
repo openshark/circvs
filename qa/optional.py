@@ -261,7 +261,7 @@ class OptionalMixin:
 
     def knife_range(self, a, b, limit):
         """Ruling: squares counted forward, back or sideways, the target's but not the thrower's."""
-        seen, frontier = {a}, [a]
+        goal, seen, frontier = self.t.cell(b), {self.t.cell(a)}, [a]
         for step in range(1, limit + 1):
             nxt = []
             for x in frontier:
@@ -269,11 +269,11 @@ class OptionalMixin:
                 around = [y for y in (sq["next"], sq.get("previous")) if y is not None and y >= 0]
                 around += [o["id"] for side in ("inside", "outside") for o in self.t.beside(x, side)]
                 for y in around:
-                    if y in seen:
+                    if self.t.cell(y) in seen:
                         continue
-                    if y == b:
+                    if self.t.cell(y) == goal:
                         return step
-                    seen.add(y)
+                    seen.add(self.t.cell(y))
                     nxt.append(y)
             frontier = nxt
         return None
@@ -292,13 +292,17 @@ class OptionalMixin:
         fa = [x for d in self.faces() for x in d]
         if w in ("dust", "spear"):
             rel = self.t.relation(att.car, dfn.car)
+            if w == "spear" and rel not in ("parallel", "partiallyAhead"):
+                rel = self.t.relation(att.car, dfn.team)
             self.ok("27.2", rel in ("parallel", "partiallyAhead"), "%s %s at %s, not beside (%s)" % (att.f, w, dfn.f, rel))
             if w == "dust":
                 self.ok("27.8", not self.wx["raining"], "%s threw dust in the rain" % att.f)
             total = sum(fa) + att.cdm
             ok = len(fa) == 2 and total >= 10
         else:
-            rng = self.knife_range(att.car, dfn.car, 3 + max(att.cdm, 0))
+            # The event doesn't say whether the driver or the team was the target, so either range will do.
+            ranges = [self.knife_range(att.car, at, 3 + max(att.cdm, 0)) for at in (dfn.car, dfn.team)]
+            rng = len(fa) if len(fa) in ranges else ranges[0]
             total = sum(fa) - att.cdm + (rng or 0 if w == "smallKnife" else 0)
             self.ok("27.2", rng is not None and len(fa) == rng, "%s knife at %s: %d dice for range %s" % (att.f, dfn.f, len(fa), rng))
             ok = total <= 3
@@ -315,6 +319,43 @@ class OptionalMixin:
         if b["hit"]:
             away = "outside" if self.t.sq[att.car]["lane"] < self.t.sq[dfn.car]["lane"] else "inside"
             self.expect("weaponHit", dfn.f, "27.2", lambda e, att=att, dfn=dfn, w=w, away=away: self.weapon_hit(att, dfn, w, e, away))
+
+    def on_noKnife(self, kind, b):
+        c = self.c[b["_0"]]
+        arms = self.arms.get(c.f)
+        self.ok("27.2", arms is not None and not arms["knife"] and not arms["smallKnife"], "%s has a knife: %s" % (c.f, arms))
+        if self.phase and self.phase["f"] == c.f:
+            # Ruling 9.5.2: the dead horse holds it, so none of its written MFs are used.
+            self.phase["base"] = 0
+
+    def out_for_good(self, c):
+        """Rulings 10.2: a chariot that can never move again. Its modifier recovers, and rain may stop; mud stays."""
+        arms = self.arms.get(c.f)
+        if c.spent():
+            return True
+        live = [s - d for s, d in c.horses if s > d]
+        mud = 2 if self.wx["mud"] else 0
+        top = max(max(sum(live) - c.fatigue - mud, 0) + c.dm, 0)
+        if c.dead_horse():
+            armed = arms is None or arms["knife"] or arms["smallKnife"]
+            # 9.5.3: one pip per live horse, less the modifier, is the least cutting free can cost.
+            return not armed or top - (len(live) - c.dm) < 0
+        strains = c.whip and c.endurance > 0 and c.dm >= 0
+        return top == 0 and not strains and not c.next["forcedBoost"] and not c.next["optionalBoost"]
+
+    def can_finish(self):
+        """Ruling 10.2: those who may still finish, a driver dragged behind a team that can run on included."""
+        on = [c for c in self.c.values() if self.on_track(c)]
+        mud = 2 if self.wx["mud"] else 0
+        legs = lambda c: sum(max(s - d, 0) for s, d in c.horses) - c.fatigue - mud
+        stopped = {c.f for c in on if (self.out_for_good(c) if c.status == "racing" else legs(c) <= 0)}
+        grown = True
+        while grown:
+            squares = {self.t.cell(x) for c in on if c.f in stopped for x in self.counters(c)}
+            shut = {c.f for c in on if c.status == "runaway" and c.f not in stopped and self.shut_in(c, legs(c), squares)}
+            stopped |= shut
+            grown = bool(shut)
+        return [c.f for c in on if c.f not in stopped and (c.status == "racing" or c.dragged)]
 
     def weapon_hit(self, att, dfn, w, e, away):
         fa = self.faces(0)

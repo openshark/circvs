@@ -8,7 +8,7 @@ import * as spec from "./spec.js";
 import { withDie } from "./randomnames.js";
 import * as figures from "./counters.js";
 import * as chits from "./chits.js";
-import { renderStablePicker } from "./season.js";
+import { renderSeasonsPanel, renderStablePicker } from "./season.js";
 import { logo, raceLogo } from "./logos.js";
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -41,9 +41,9 @@ export function renderHome(panel, me, { onError }) {
           <form id="join"><label>Join with a code <input name="code" maxlength="6" autocomplete="off" placeholder="ABC123"></label>
             <button type="submit">Go</button></form>
           <h3>Open races</h3><ul id="open" class="races"></ul></section>
-        <section class="home-card"><h2>Seasons</h2>
+        <section class="home-card seasons-card"><h2>Seasons</h2>
           <p>Ten races, one stable of five chariots, and injuries that carry from race to race.</p>
-          <p class="home-links"><a class="button" href="/seasons">Seasons</a></p></section>
+          <div id="seasons-panel"><p class="hint">…</p></div></section>
       </div>
       <div class="home-col col-host">
         <section class="home-card"><h2>Start a race</h2>
@@ -99,13 +99,14 @@ export function renderHome(panel, me, { onError }) {
     if (code) location.href = `/r/${code}`;
   });
   const draw = async () => {
-    const lobby = await api.lobby();
+    const [lobby, seasons] = await Promise.all([api.lobby(), api.seasons().catch(() => [])]);
+    renderSeasonsPanel(panel.querySelector("#seasons-panel"), me, seasons, lobby.yours);
     const yours = lobby.yours;
     const mine = new Set(yours.map((r) => r.code));
     busy = yours.length > 0;
     offerFirstRace();
     panel.querySelector("#yours").innerHTML = yours.length ? `<h3>Your races</h3><ul class="races yours">${yours.map((r) => `<li>
-      <span><span class="code">${r.code}</span>${esc(r.track)} · ${r.status === "open" ? "waiting to start" : r.turn ? `turn ${r.turn}` : "building chariots"}${r.paused ? " · <strong>paused</strong>" : ""}${r.need ? `<span class="pill need">${NEEDS[r.need]}</span>` : ""}</span>
+      <span><span class="code">${r.code}</span> ${r.need ? `<span class="pill need">${NEEDS[r.need]}</span>` : ""}<span class="where">${esc(r.track)} · ${r.status === "open" ? "waiting to start" : r.turn ? `turn ${r.turn}` : "building chariots"}${r.paused ? " · <strong>paused</strong>" : ""}</span></span>
       <span><a class="button${r.need ? " go" : ""}" href="/r/${r.code}" target="${tabName(r.code)}">Open</a>
         <button type="button" class="danger" data-stop="${r.code}" title="End this race for everyone in it">End</button></span></li>`).join("")}</ul>
       ${yours.length > 1 ? `<p class="hint">Each race opens in its own tab. Turn on Your-turn notifications in Settings to hear when a background race waits on you.</p>` : ""}` : "";
@@ -119,7 +120,7 @@ export function renderHome(panel, me, { onError }) {
     }
     panel.querySelector("#open").innerHTML = lobby.open.map((r) => `<li>
       <span>${logos(r)}<strong>${esc(r.host)}</strong> · ${r.rules?.quick ? `quick race · ${r.players.length} in` : `${r.players.length} of ${r.seats} players`} · ${esc(r.track)}${r.rules?.teams && r.rules.teams !== "byTheBook" && !r.rules.quick ? ` · ${TEAMS[r.rules.teams][0].toLowerCase()}` : ""}${r.rules?.ruleset === "advanced" ? " · advanced" : ""}${r.rules?.byTheBook ? " · by the book" : r.rules?.undo === false ? " · no undo" : ""} · ${ago(r.created)}</span>
-      ${mine.has(r.code) ? `<a href="/r/${r.code}" target="${tabName(r.code)}">Open</a>`
+      ${mine.has(r.code) ? `<a class="button" href="/r/${r.code}" target="${tabName(r.code)}">Open</a>`
         : r.players.length >= r.seats ? "" : `<a class="button" href="/r/${r.code}">Join</a>`}</li>`).join("")
       || `<li class="hint">None yet.</li>`;
     panel.querySelector("#running").innerHTML = lobby.running.map((r) => `<li>

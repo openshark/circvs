@@ -22,9 +22,7 @@ class FigureEightMixin:
     def evade_free(self, dfn, away):
         tgt = self.t.lane_change_target(dfn.team, away)
         ncar = self.t.car_behind(tgt, dfn.car) if tgt is not None else None
-        lane = self.t.sq[dfn.team]["lane"]
-        wall = (away == "inside" and lane == 1) or (away == "outside" and lane == self.t.lanes)
-        return (not wall and tgt is not None and ncar is not None and not self.blocked(dfn)
+        return (not self.lane_change_wall(dfn.team, away) and tgt is not None and ncar is not None and not self.blocked(dfn)
                 and not self.occupied(tgt, dfn.f) and not self.occupied(ncar, dfn.f))
 
     def approach_away(self, dfn):
@@ -84,8 +82,11 @@ class FigureEightMixin:
         total = sum(fa) + CAR_MOD[att.car_type]
         self.ok("28.2", len(fa) == 2 and b["roll"] == total and b["points"] == wheel_damage(total),
                 "%s rear driver hit %s dice %s" % (dfn.f, b, fa))
-        for _ in range(b["points"]):
-            self.expect_wound(dfn)
+        for _ in range(min(b["points"], dfn.hits - dfn.hits_taken)):
+            # Ruling: only a lash wound rolls for lost movement.
+            self.expect("wounded", dfn.f, "28.2", lambda e: self.take_hit(dfn, e, "28.2"))
+        if b["points"] >= dfn.hits - dfn.hits_taken:
+            self.expect("flipped", dfn.f, "28.2", lambda e: e["_1"] == "driverDown")
         return True
 
     # 28.4 Bolting
@@ -93,6 +94,26 @@ class FigureEightMixin:
     def runaway_ahead(self, c, at=None):
         sq = self.t.sq[c.team if at is None else at]
         return sq["next"] if getattr(c, "heading", 1) > 0 else sq.get("previous")
+
+    def shut_in(self, c, legs, squares):
+        """15.2.1: no square to run on to, swerving included, with those squares taken for good."""
+        back = getattr(c, "heading", 1) < 0
+        if self.t.sq[c.team].get("coincident") is not None and getattr(c, "own_end", None) != c.team:
+            # 28.4: it may yet bolt down the other leg.
+            return False
+        if self.t.cell(self.runaway_ahead(c)) not in squares:
+            return False
+        if legs < 3:
+            return True
+        for side in ("inside", "outside"):
+            to = next((o["id"] for o in self.t.beside(c.team, side)), None) if back else self.t.sideslip_target(c.team, side)
+            # 6.7.3 cost 3, into a free square with room behind for the driver.
+            if to is None or self.t.cell(to) in squares or to in self.wrecks:
+                continue
+            behind = self.t.sq[to]["next"] if back else self.t.sq[to].get("previous")
+            if not (c.dragged and behind is not None and self.t.cell(behind) in squares):
+                return False
+        return True
 
     def centre(self, i):
         shape = self.t.sq[i]["shape"]

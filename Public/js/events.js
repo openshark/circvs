@@ -104,7 +104,7 @@ export function describe(event) {
     case "cornerStrain":
       return p.roll == null ? null
         : `${who(f)}: corner strain, ${p.points} points, −${p.enduranceLost} endurance. Rolled ${p.roll}: ${RESULT[p.result]}`;
-    case "forcedSideslip": return `${who(f)}: slid one lane out`;
+    case "forcedSideslip": return `${who(f)}: pushed one lane sideways`;
     case "jostled": return `${who(f)}: driver modifier now ${p.modifier}`;
     case "horseInjured":
       return `${who(f)}: horse ${p.horse} rolled ${p.roll}, ${p.points} injury` + (p.dead ? `, dead (−${p.enduranceLost} endurance)` : "");

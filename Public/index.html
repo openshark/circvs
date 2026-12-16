@@ -2,18 +2,20 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>circvs</title>
   <link rel="stylesheet" href="/css/style.css">
 </head>
-<body>
+<body class="app">
   <header>
     <h1>circvs</h1>
     <p id="status">Loading track…</p>
     <span id="turn-timer" hidden><span class="left"></span></span>
-    <button id="pause-race" type="button" hidden title="Freeze the timers for everyone">Pause</button>
     <span id="rewind" hidden><button type="button" data-step="start" title="First move of the race">⏮</button><button type="button" data-step="-1" title="Previous move">◀</button><span class="where"></span><button type="button" data-step="1" title="Next move">▶</button><button type="button" data-step="live" title="Jump to now (Esc)">Live</button></span>
     <span id="replay" hidden><button type="button" data-step="start" title="First move">⏮</button><button type="button" data-step="-1" title="Previous move (←)">◀</button><button type="button" class="play" title="Play or pause (space)">Pause</button><button type="button" data-step="1" title="Next move (→)">▶</button><select class="speed" aria-label="Replay speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select><span class="timeline" role="slider" tabindex="0" aria-label="Replay position"><span class="track"></span><span class="done"></span><span class="marks"></span><span class="thumb"></span></span><span class="where"></span><button type="button" class="share" title="Copy the replay link">Share</button></span>
+    <button id="menu-button" type="button" aria-expanded="false" aria-controls="tools">Menu</button>
+    <div id="tools">
+    <button id="pause-race" type="button" hidden title="Freeze the timers for everyone">Pause</button>
     <button id="new-race" type="button">New demo race</button>
     <button id="info-button" type="button" aria-expanded="false" aria-controls="race-info" hidden>Race info</button>
     <button id="tote-button" type="button" aria-expanded="false" aria-controls="tote" hidden>Tote</button>
@@ -46,6 +48,7 @@
           <label>Roll <select data-setting="diceMotion"><option value="cube">Cube 3D</option><option value="tumble">Tumble 2D</option><option value="off">Off</option></select></label>
           <span class="dice-preview-row"><span class="dice-preview result-card"></span><button type="button" data-preview-roll>Roll</button></span></div></details></div>
     </details>
+    </div>
   </header>
   <div id="pause-banner" role="status" hidden><p></p><button type="button" class="resume" hidden>Resume</button></div>
   <div id="away-banner" role="alert" hidden><p><b>You're marked away.</b> Your decisions are made for you as soon as each one comes up.</p><button type="button" class="back">I'm back</button></div>
@@ -56,7 +59,7 @@
         <button type="button" data-zoom="in" title="Zoom in (+, or pinch)">+</button>
         <button type="button" data-zoom="out" title="Zoom out (−)">−</button>
         <button type="button" data-zoom="follow" title="Zoom to the chariot moving now (F)">Mover</button>
-        <button type="button" data-zoom="reset" title="Whole track (0)">Fit</button>
+        <button type="button" data-zoom="reset" title="Whole track (0, or double-tap)">Fit</button>
       </div>
     </div>
     <section id="coach" role="status" aria-label="Walkthrough" hidden></section>

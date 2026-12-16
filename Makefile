@@ -2,7 +2,7 @@
 CACHE := /Volumes/mini ext/dev/.swiftpm-cache
 SWIFT_FLAGS := --cache-path "$(CACHE)"
 
-.PHONY: build test run simrun simqa probe qa-speedrun series seasons
+.PHONY: build test run simrun simqa simcov probe qa-speedrun series seasons
 
 build:
 	swift build $(SWIFT_FLAGS)
@@ -21,6 +21,19 @@ simrun:
 simqa: simrun
 	$(SIMRUN) audit --races $${RACES:-20} --ruleset $${RULESET:-standard} $${OPTIONALS:+--optionals $$OPTIONALS} $${TRACK:+--track $$TRACK}
 	python3 -I qa/audit.py
+
+# Engine coverage of a set of races: make simcov SIM="--seed 7000 --races 100 --bots chaos:4,..." OUT=qa/runs COV=qa/coverage
+# Every run adds to COV; `python3 -I qa/coverage.py` compares two of them.
+COV_BUILD := .build/simcov
+COV ?= qa/coverage
+OUT ?= qa/runs
+REPORT ?= qa/report.md
+simcov:
+	swift build -c release $(SWIFT_FLAGS) --scratch-path $(COV_BUILD) --product SimRun -Xswiftc -profile-generate -Xswiftc -profile-coverage-mapping
+	mkdir -p "$(COV)"
+	LLVM_PROFILE_FILE="$(COV)/%p.profraw" $(COV_BUILD)/release/SimRun audit $(SIM) --out "$(OUT)"
+	python3 -I qa/audit.py "$(OUT)" "$(REPORT)"
+	python3 -I qa/coverage.py $(COV_BUILD)/release/SimRun "$(COV)"
 
 probe: simrun
 	$(SIMRUN) probe --races $${PROBE:-200} --field $${FIELD:-basic}

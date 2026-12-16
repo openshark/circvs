@@ -4,7 +4,7 @@ const KEY = "circvs.coach";
 
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
 
-function ahead(track, id, n) {
+export function ahead(track, id, n) {
   const out = [id];
   while (out.length <= n) out.push(track.squares[out.at(-1)].next);
   return out;
@@ -61,7 +61,7 @@ const LESSONS = [
     during: (s) => myMove(s) && moveKey(s),
     text: ({ coarse, plotter }) => `${plotter?.showReach
       ? `The shaded squares are every place this move can reach. ${coarse ? "Tap one" : "Hover one to see the route and its cost, click it"} to plot the cheapest route there, or step one green square at a time. Red shading means a corner strain check on the way.`
-      : `${coarse ? "Tap" : "Click"} a green square, or any square further ahead.`} Straight on costs 1, a lane outward 1, a lane inward 2. Inside lanes are shorter but their corners are slower. Use up every movement factor, then press <b>End move</b>. Undo is free until you do.`,
+      : `${coarse ? "Tap" : "Click"} a green square, or any square further ahead.`} Straight on costs 1, a lane outward 1, a lane inward 2. Inside lanes are shorter but their corners are slower. Use up every movement factor, then press <b>End move</b>. Undo is free until you do.${coarse ? " Pinch to zoom the board, drag to move it, and tap <b>Fit</b> for the whole track." : ""}`,
     ring: [".controls .mf", "#undo"],
     zoom: ({ view, mine, track }) => [mine.car, ...ahead(track, mine.team, view.phase?.remaining ?? 0)],
   },
@@ -108,8 +108,8 @@ const LESSONS = [
   {
     id: "charts", title: "Read the dice", ok: true,
     during: ({ view, panel, seen }) => view && seen.includes("plot") && Boolean(panel.querySelector(`${NEWEST_CARD} details.chart`)),
-    text: () => "Every roll shows up under <b>Results</b>, with the <b>chart</b> it was read on and your result marked. All of them are under <b>Charts</b> at the top, any time.",
-    ring: [NEWEST_CARD, "#charts-button", '#tabs [data-tab="results"]'],
+    text: () => "Every roll shows up under <b>Results</b>, with the <b>chart</b> it was read on and your result marked. All of them are under <b>Charts</b>, at the top or in <b>Menu</b>, any time.",
+    ring: [NEWEST_CARD, "#charts-button", "#menu-button", '#tabs [data-tab="results"]'],
   },
 ];
 
@@ -183,8 +183,7 @@ export function initCoach({ panel, zoom, state }) {
     if (!current || current.ok) {
       const next = live ? LESSONS.find((l) => !saved.seen.includes(l.id) && l.during(s)) ?? null : null;
       if (next?.zoom) {
-        zoom.frame(next.zoom(s));
-        closeUp = true;
+        closeUp = zoom.frame(next.zoom(s)) || closeUp;
       } else wholeTrack();
       current = next;
       moment = next?.during(s);

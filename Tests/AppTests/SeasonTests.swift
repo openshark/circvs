@@ -69,6 +69,23 @@ import VaporTesting
         }
     }
 
+    /// The home page's Seasons panel sorts seasons into yours, open to join and the rest from these flags.
+    @Test func seasonListTellsEachPlayerWhereTheyStand() async throws {
+        try await withApp { app in
+            let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp()
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(name: "Ludi", races: 2), as: SeasonView.self))
+            let host = try #require(try await ann.call(.GET, "api/seasons", as: [SeasonSummary].self)?.first { $0.id == season.id })
+            #expect(host.joined && host.hosting && host.racesRun == 0 && host.live == nil && host.status == .forming)
+            let other = try #require(try await bo.call(.GET, "api/seasons", as: [SeasonSummary].self)?.first { $0.id == season.id })
+            #expect(!other.joined && !other.hosting)
+
+            try await bo.call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self)
+            let lobby = try #require(try await ann.call(.POST, "api/seasons/\(season.id)/next", Empty()))
+            let racing = try #require(try await bo.call(.GET, "api/seasons", as: [SeasonSummary].self)?.first { $0.id == season.id })
+            #expect(racing.joined && !racing.hosting && racing.live == lobby.code)
+        }
+    }
+
     @Test func eachSeasonStartsAFreshStableAndPurse() async throws {
         try await withApp { app in
             let ann = try await Client(app).signedUp()

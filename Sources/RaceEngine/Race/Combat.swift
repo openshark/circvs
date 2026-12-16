@@ -217,6 +217,7 @@ extension Race {
             }
         }
         if !avoided { resolve(attack, horse: horse, rearDamage: rearDamage, dice: &dice) }
+        if let push = phase.pendingPush, currentPhase?.pendingAttack == nil { finishPush(push, dice: &dice) }
         if currentPhase?.faction == phase.faction { finishIfDone() }
     }
 
@@ -258,12 +259,19 @@ extension Race {
     // MARK: Resolving
 
     mutating func resolve(_ attack: Attack, horse: Int?, rearDamage: RearDamage? = nil, dice: inout some Dice) {
+        resolvingAttack = true
+        strike(attack, horse: horse, rearDamage: rearDamage, dice: &dice)
+        resolvingAttack = false
+        if let mover = currentPhase?.faction, [.flipped, .runaway].contains(chariot(mover).status) { endFlippedPhase() }
+    }
+
+    private mutating func strike(_ attack: Attack, horse: Int?, rearDamage: RearDamage?, dice: inout some Dice) {
         let ai = index(of: attack.attacker), di = index(of: attack.defender)
         if chariots[di].status == .runaway, attack.target == .car {
             ramDraggedDriver(ai, di, dice: &dice)
             return
         }
-        // Defers run last first: a runaway felled by this ram stops before a spear slip can end the attacker's phase.
+        // Defers run last first: a runaway felled by this ram stops before the spear slips.
         defer {
             if attack.kind == .ram {
                 _ = spearSlip(ai, dice: &dice)
@@ -314,7 +322,7 @@ extension Race {
         let total = roll(3, &dice) + attackModifier(ai, attack) - defenceModifier(di)
         let result = CarDamageTable.result(total: total)
         events.append(.carRam(chariots[ai].faction, total: total, result: result))
-        // The defender's damage first, as in a side ram: an attacker flipped by its own wheel runs on at once.
+        // The defender's damage first, as in a side ram.
         if result == .defender || result == .both {
             let car = chariots[di].stats.car
             switch pick ?? (car.leftWheelDamage <= car.rightWheelDamage ? .leftWheel : .rightWheel) {
@@ -328,11 +336,17 @@ extension Race {
             }
         }
         if result == .attacker || result == .both {
-            // The attacker's side facing the defender's car, across the attacker's own lanes.
-            let ahead = track.square(chariots[di].car).coincident.map(track.square)
-            let side: Track.Side = (ahead?.lane ?? 0) < track.square(chariots[ai].car).lane ? .inside : .outside
-            damageWheel(ai, left: track.isLeft(side, at: chariots[ai].car), opponent: di, dice: &dice)
+            damageWheel(ai, left: track.isLeft(rearRamSide(ai, di), at: chariots[ai].car), opponent: di, dice: &dice)
         }
+    }
+
+    /// The attacker's side facing the defender's car, across the attacker's own lanes.
+    func rearRamSide(_ ai: Int, _ di: Int) -> Track.Side {
+        let here = track.square(chariots[ai].car), ahead = track.square(chariots[di].car)
+        if let shared = ahead.coincident { return track.square(shared).lane < here.lane ? .inside : .outside }
+        // The defender's car is just out of the crossing: it lies opposite the shared square behind the attacker's.
+        let back = here.coincident.flatMap { track.square($0).previous }.flatMap { track.square($0).coincident }
+        return back.map { track.square($0).lane < here.lane ? .outside : .inside } ?? .inside
     }
 
     /// 9.4.1, 8.5.
@@ -462,7 +476,8 @@ extension Race {
         let defenderLeft = track.isLeft(attack.side, at: chariots[di].car)
         let attackerLeft = track.isLeft(attack.side.opposite, at: chariots[ai].car)
         if result == .defender || result == .both {
-            damageWheel(di, left: defenderLeft, opponent: ai, blades: chariots[ai].stats.car.bladeBonus(left: attackerLeft), dice: &dice)
+            let blades = attack.fromWreck == true ? 0 : chariots[ai].stats.car.bladeBonus(left: attackerLeft)
+            damageWheel(di, left: defenderLeft, opponent: ai, blades: blades, dice: &dice)
         }
         if result == .attacker || result == .both {
             damageWheel(ai, left: attackerLeft, opponent: di, blades: chariots[di].stats.car.bladeBonus(left: defenderLeft), dice: &dice)
@@ -491,6 +506,12 @@ extension Race {
         let corner = [c.team, c.car].map(track.square).filter { $0.safeSpeed != nil }
         let speed = movingSpeed(c)
         guard let square = corner.min(by: { $0.safeSpeed! < $1.safeSpeed! }), let safe = safeSpeed(square), speed > safe else { return }
+        if var phase = currentPhase, phase.faction == c.faction {
+            // 7.2.2: only a safe speed below any checked this phase is checked again.
+            guard safe < (phase.checkedSafeSpeed ?? .max) else { return }
+            phase.checkedSafeSpeed = safe
+            stage = .moving(phase)
+        }
         if c.stats.team.endurance <= 0 {
             flip(i, .exhaustedInCorner)
             return

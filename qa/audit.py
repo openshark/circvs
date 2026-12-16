@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from advanced import AdvancedMixin
 from figure8 import FigureEightMixin  # noqa: E402
 from optional import OptionalMixin  # noqa: E402
+from scrambled import ScrambledMixin  # noqa: E402
 from timeouts import TimeoutMixin  # noqa: E402
 from rules import (CAR_COST, CAR_MOD, DEAD_HORSE_SHARE, DRIVER_HITS, ENDURANCE, RULES, TEAM_SPEED,  # noqa: E402
                    car_damage, corner_strain, horse_injury, lash_result, wheel_damage)
@@ -160,7 +161,7 @@ class Chariot:
         return any(d >= s for s, d in self.horses)
 
 
-class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
+class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, ScrambledMixin):
     def __init__(self):
         self.checked = collections.Counter()
         self.violations = collections.defaultdict(list)
@@ -189,8 +190,9 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
         line = dict(zip(race["lineUp"][::2], race["lineUp"][1::2]))
         first = {r["faction"]: r for r in race["snapshots"][0]["rows"]}
         self.c = {f: Chariot(f, first[f]["stats"], line[f]["team"], line[f]["car"]) for f in line}
+        self.base_modifier = {e["faction"]: e["chariot"]["driver"]["modifier"] for e in setup["entrants"]}
         self.declared = {d["at"]: d for d in race["declared"]}
-        self.written_all = {(d["turn"], d["faction"]): d["speed"] for d in race["declared"]}
+        self.written_all = {(d["turn"], d["faction"]): d["speed"] for d in rec.get("written", race["declared"])}
         self.snaps = {s["at"]: s["rows"] for s in race["snapshots"][1:]}
         self.markers = {"eggs": 3, "dolphins": 3}
         self.ok("3.7", (setup["markers"]["eggs"], setup["markers"]["dolphins"]) == (3, 3), "start markers %s" % setup["markers"])
@@ -200,10 +202,15 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
         self.moved_this_turn = []
         self.phase = None
         self.pending = []
+        self.push = None
         self.attack = None
         self.final_turn = None
         self.finishers = []
         self.orders_max = {}
+        self.first_turn = 1
+        self.could_finish = True
+        if rec.get("start"):
+            self.load_start(rec["start"])
         for self.i, e in enumerate(self.ev):
             self.take_forfeits()
             if self.i in self.declared:
@@ -315,6 +322,10 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
         t = self.t.sideslip_target(c.team, side)
         return self.strain_trigger(c, [x for x in (t, self.t.car_behind(t, c.car)) if x is not None], speed, p["checked"]) is not None
 
+    def lane_change_wall(self, team, side):
+        """6.4.1 goes forward first, and the lanes renumber halfway through the figure 8 crossing (rulings 28)."""
+        return self.t.sq[self.t.sq[team]["next"]]["lane"] == (1 if side == "inside" else self.t.lanes)
+
     def blocked(self, c):
         return self.occupied(self.t.sq[c.team]["next"], c.f) is not None
 
@@ -335,7 +346,19 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
     def expect(self, kind, f, rule, check=None, required=True):
         self.pending.append({"kind": kind, "f": f, "rule": rule, "check": check, "required": required})
 
+    def resume_push(self):
+        """Ruling 27.2: the rest of a dust push, from where the strain check and any ram left the chariot."""
+        if self.push is None or self.attack is not None or any(p["required"] for p in self.pending):
+            return False
+        (c, rule, side), self.push = self.push, None
+        if c.status == "racing" and not c.dead_horse():
+            self.expect_forced_sideways(c, 1, rule, swerve_side=side)
+        return True
+
     def settle(self, why):
+        # A ram that flips the mover ends its phase before the push goes on.
+        if not (self.phase and why.startswith("phase end") and self.c[self.phase["f"]].status != "racing"):
+            self.resume_push()
         for p in self.pending:
             if p["required"]:
                 self.ok(p["rule"], False, "expected %s for %s before %s" % (p["kind"], p["f"], why))
@@ -442,6 +465,13 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
             if tgt is None or ncar is None:
                 return
             blocker = self.occupied(ncar, c.f) or self.occupied(tgt, c.f)
+            if blocker and self.phase is None:
+                c.next["speedLoss"] += 1
+                return
+            if blocker and self.behind_dead_horse(blocker, ncar, swerve_side):
+                self.ok("9.5.2", True)
+                c.next["speedLoss"] += 1
+                return
             if blocker:
                 penalty = -6 if lanes == 2 and n == 0 else -3
                 self.expect("attacked", c.f, "7.3.4" if not swerve else "9.4.3",
@@ -449,12 +479,16 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
                 c.next["speedLoss"] += 1
                 return
             kind = "swerved" if swerve else "forcedSideslip"
+            # Inward, a strain check can come between the lanes, so the next one waits for where it leaves the chariot.
+            stepwise = swerve_side == "inside" and n + 1 < lanes
 
             def mv(b, c=c, tgt=tgt, ncar=ncar):
                 self.ok("7.3.3" if not swerve else "9.4.3", (b["team"], b["car"]) == (tgt, ncar),
                         "%s forced to %s/%s, want %s/%s" % (c.f, b["team"], b["car"], tgt, ncar))
                 if self.place(c, b["team"], b["car"], forced=True):
                     return
+                if stepwise:
+                    self.push = (c, rule, swerve_side)
                 # Any forced move inward in a corner is checked, as 9.4.3 does for a swerve.
                 if swerve_side == "inside" and c.status == "racing":
                     in_phase = self.phase and self.phase["f"] == c.f
@@ -466,7 +500,18 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
                             self.phase["checked"] = trig[0]
                         self.expect_strain(c, trig[1], trig[0], speed, 0, "9.4.3")
             self.expect(kind, c.f, rule, mv)
+            if stepwise:
+                return
             team, car = tgt, ncar
+
+    def behind_dead_horse(self, f, car, pushed):
+        """Ruling 9.5.2: no forced ram on a team from the side of its dead horse."""
+        b = self.c[f]
+        if self.t.cell(car) != self.t.cell(b.team):
+            return False
+        near = "inside" if pushed == "outside" else "outside"
+        speed, damage = b.horses[0 if self.t.is_left(near, b.team) else -1]
+        return damage >= speed
 
     def check_involuntary(self, c, blocker, a, penalty):
         """9.6.1/9.6.2: whose car hits what decides attacker and target."""
@@ -502,6 +547,9 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
 
     def lap_progress(self, c, old_team, team, marker=True):
         """10.1: corners entered from the straight before them, in race order."""
+        # Ruling 28.4: a wrong-way team counts no corners, however it is moved.
+        if getattr(c, "heading", 1) < 0:
+            return
         want = "turn1" if c.corners % 2 == 0 else "turn2"
         os_, ns = self.t.sq[old_team]["segment"], self.t.sq[team]["segment"]
         if ns == want and os_ != want and self.t.kind[os_] != "corner":
@@ -577,6 +625,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
 
     def start_turn(self, b):
         self.settle("turn %d" % b["turn"])
+        self.ok("10.2", self.turn < self.first_turn or self.could_finish, "turn %d started with nobody able to finish" % b["turn"])
         prev = self.turn
         for f in self.order:
             c = self.c[f]
@@ -587,7 +636,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
         self.weather_at_draw(b["turn"])
         self.turn = b["turn"]
         self.ok("10.2", self.final_turn is None, "turn %d started after the final turn" % self.turn)
-        if self.turn > 1:
+        if self.turn > self.first_turn:
             for c in self.c.values():
                 if c.status != "racing":
                     continue
@@ -660,6 +709,9 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
         if self.adv and got != want and total >= 14:
             # 12.4: a wreck jumped as the move starts can damage a wheel before the checks.
             want = [w for w in ("left", "right") if p["start_wheels"][w] > 0 or c.wheels[w] > 0]
+        if p.get("flipped_on_start") and not got:
+            # 12.4: the jump at the move's start flipped it, so there was no move to check for.
+            want = []
         if c.status != "racing" and got:
             want = want[:want.index(got[-1]) + 1] if got[-1] in want else want
         self.ok("7.4.1", got == want, "%s phase of %d MFs with wheels %s checked %s" % (c.f, total, p["start_wheels"], got))
@@ -706,6 +758,8 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
             return
         who = (b["_0"]["attacker"], b["_0"]["defender"]) if involuntary else (f,)
         match = next((p for p in self.pending if p["kind"] == kind and p["f"] in who), None)
+        if match is None and kind in ("forcedSideslip", "attacked", "flipped") and self.resume_push():
+            match = next((p for p in self.pending if p["kind"] == kind and p["f"] in who), None)
         if match is None and kind == "flipped" and self.adv and b["_1"] == "wreck" and self.c[f].team in self.wrecks:
             # Ruling 14.2: a team that ends its move on a wreck flips.
             self.ok("14.2", True)
@@ -761,6 +815,11 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
 
     def flip(self, c, cause):
         if self.adv:
+            p, i = self.phase, self.i - 1
+            while "wheelDamaged" in self.ev[i]:
+                i -= 1
+            if p and p["f"] == c.f and p["prelude"] and self.ev[i].get("wreckJump", {}).get("_0") == c.f:
+                p["flipped_on_start"] = True
             self.adv_flipped(c, cause)
         else:
             c.status = "flipped"
@@ -774,6 +833,10 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
         """7.4.3."""
         c = self.c[b["_0"]]
         w = "left" if b["left"] else "right"
+        before = self.ev[self.i - 1].get("wheelCheck", {})
+        if before.get("_0") == c.f:
+            self.ok("7.4.4", before["left"] != b["left"] and len(self.faces(0)) == 2,
+                    "%s checked its %s wheel after the %s one with dice %s" % (c.f, w, "left" if before["left"] else "right", self.faces(0)))
         # 27.1.2c: a lopsided car's wheel rolls are one lower.
         roll = sum(self.faces(0)) - (1 if self.lopsided(c) else 0)
         self.ok("7.4.3", b["roll"] == roll and b["damage"] == c.wheels[w], "%s wheel check %s, damage %d" % (c.f, b, c.wheels[w]))
@@ -823,6 +886,8 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
             if b["success"]:
                 dead = next(i for i, (s, d) in enumerate(c.horses) if d >= s)
                 del c.horses[dead]
+                if not c.horses:
+                    self.expect("flipped", c.f, "9.5.3", lambda e: e["_1"] == "noHorses")
                 p["base"] = 0 if c.dead_horse() else left
                 if not c.dead_horse():
                     p["cutting"] = False
@@ -862,8 +927,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
         elif t == "laneChange":
             side = a["side"]
             self.ok("6.7.1", not self.blocked(c), "%s changed lanes while blocked" % c.f)
-            lane = self.t.sq[old_team]["lane"]
-            self.ok("6.4.4", not ((side == "inside" and lane == 1) or (side == "outside" and lane == self.t.lanes)))
+            self.ok("6.4.4", not self.lane_change_wall(old_team, side), "%s changed lanes %s into a wall" % (c.f, side))
             if side == "inside":
                 self.ok("7.3.3", c.no_inside_through < self.turn, "%s moved inside after a sideslip result" % c.f)
             tgt = self.t.lane_change_target(old_team, side)
@@ -909,6 +973,8 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
         self.ok("6.2.3", msg is None, msg or "")
         self.lap_progress(c, old_team, c.team)
         if self.finishing(c, old_team, c.team):
+            # 10.3: off the track, so a lane change over the line can't skid.
+            self.pending = [x for x in self.pending if not (x["kind"] == "skid" and x["f"] == c.f)]
             self.finish(c, (p["cap"] if p["cap"] is not None else self.avail()) - p["used"])
             return
         speed = p["cap"] if p["cap"] is not None else self.avail()
@@ -1026,9 +1092,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
             ncar = self.t.car_behind(tgt, dfn.car) if tgt is not None else None
             if dfn.status == "runaway" and not dfn.dragged:
                 ncar = tgt
-            lane = self.t.sq[dfn.team]["lane"]
-            wall = (away == "inside" and lane == 1) or (away == "outside" and lane == self.t.lanes)
-            free = (not wall and tgt is not None and ncar is not None and not self.blocked(dfn)
+            free = (not self.lane_change_wall(dfn.team, away) and tgt is not None and ncar is not None and not self.blocked(dfn)
                     and not self.occupied(tgt, dfn.f) and not self.occupied(ncar, dfn.f))
             if b["succeeded"]:
                 self.ok("9.3.1.3", a.get("fromWreck") or (free and not cutting), "%s evaded %s but cannot change lanes" % (dfn.f, away))
@@ -1250,11 +1314,13 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
         c, p = self.c[b["_0"]], self.phase
         rest = (p["cap"] if p["cap"] is not None else self.avail()) - p["used"]
         # Ruling (6.7): sideslip only while blocked; a barred chariot can't slip into a new strain check either.
-        can_slip = self.blocked(c) and any(
-            self.t.sideslip_target(c.team, s) is not None and rest >= 3
-            and not self.occupied(self.t.sideslip_target(c.team, s), c.f)
-            and not self.occupied(self.t.car_behind(self.t.sideslip_target(c.team, s), c.car) or -1, c.f)
-            and not self.slip_barred(c, s, rest) for s in ("inside", "outside"))
+        def slip_open(side):
+            team = self.t.sideslip_target(c.team, side)
+            car = self.t.car_behind(team, c.car) if team is not None else None
+            return (car is not None and not self.occupied(team, c.f) and not self.occupied(car, c.f)
+                    and not self.slip_barred(c, side, rest))
+
+        can_slip = self.blocked(c) and rest >= 3 and any(slip_open(s) for s in ("inside", "outside"))
         # 9.5.2: no braking on the turn it cuts a horse free; ruling (ttt, 2026-12-14): those MFs are just lost.
         cutting = c.cut_free_turn == self.turn
         self.ok("6.7.4", self.no_moves(c, rest) and not can_slip and (cutting or c.endurance < rest),
@@ -1274,6 +1340,8 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
 
     def on_phaseEnded(self, kind, b):
         self.end_phase(b)
+        if not any(self.on_track(self.c[f]) for f in self.order if f not in self.moved_this_turn):
+            self.could_finish = bool(self.can_finish())
 
     def on_raceOver(self, kind, b):
         self.settle("race over")
@@ -1282,8 +1350,8 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
         self.ok("10.4", b["standings"] == want, "standings %s want %s" % (b["standings"], want))
         ties = [x for x in fin if sum(1 for y in fin if y[1] == x[1]) > 1]
         self.ok("10.5", b["standings"] == want or not ties)
-        racing = [c for c in self.c.values() if c.status == "racing" and not c.spent()]
-        self.ok("10.2", self.final_turn == self.turn or not racing, "race ended in turn %d, final %s" % (self.turn, self.final_turn))
+        left = self.can_finish()
+        self.ok("10.2", self.final_turn == self.turn or not left, "race ended in turn %d, final %s, with %s still able to finish" % (self.turn, self.final_turn, left))
 
     def on_other(self, kind, b):
         self.ok("6.2.1", False, "event %s is not part of the Basic Game" % kind)

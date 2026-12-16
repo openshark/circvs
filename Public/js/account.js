@@ -101,6 +101,15 @@ export function renderAccount(el, me, { onError }) {
   }));
 }
 
+/// On narrow screens the player menu sits inside the header's collapsed Menu.
+export function openAccount() {
+  const menu = document.querySelector("#user-menu"), outer = document.querySelector("#menu-button");
+  if (!menu) return;
+  if (outer?.offsetParent && outer.getAttribute("aria-expanded") !== "true") outer.click();
+  menu.open = true;
+  menu.scrollIntoView({ block: "nearest" });
+}
+
 /// The header's player menu: name, record and logins, on every online page.
 export function renderUserMenu(header, me, { onError }) {
   const menu = Object.assign(document.createElement("details"), { id: "user-menu" });
@@ -117,14 +126,14 @@ export function renderUserMenu(header, me, { onError }) {
       <p class="hint">Other players see it beside your name.</p><div class="logo-picker"></div></details></section>
     <section class="logins"></section>
     <footer class="foot"></footer></div>`;
-  header.append(menu);
+  (header.querySelector("#tools") ?? header).append(menu);
   let drawn = false;
   menu.addEventListener("toggle", () => {
     if (!menu.open || drawn) return;
     drawn = true;
     renderAccount(menu.querySelector(".menu"), me, { onError });
   });
-  if (problem) menu.open = true;
+  if (problem) openAccount();
   const picker = menu.querySelector(".logo-picker");
   const pickLogo = () => renderLogoPicker(picker, me, { onError, onChange: () => location.reload() }).catch(onError);
   menu.querySelector(".logo-menu").addEventListener("toggle", (e) => { if (e.target.open && !picker.children.length) pickLogo(); });

@@ -94,12 +94,24 @@ Decision (2026-12-09, ttt): top-down figures in faction colour (style A). Art in
 - Red means hurt or lost, so a fresh chariot stays plain: a dot per hit on a horse or behind the car for the driver, a cross on a dead horse, the lost part of a wheel, a crossed-out whip, reduced team speed, and the driver modifier once it drops. An endurance gauge appears at half.
 - The rules page has the key ("Reading the counters"), drawn with the same art; keep it in step with `counters.js`.
 - Numbers hide when a square is under 15 screen pixels (a phone showing the whole board) and return on zooming in.
-- Hovering a chariot shows its full race log.
+- Hovering a chariot shows its full race log; phones have the Chariots tab instead.
 - Eggs and dolphins on stands along the spina.
 - Each counter fills one square and turns to face from car to team, so it follows the corners.
 - Wrecks keep their car's type and dead horses their team art; both are in the rules key.
 - `Public/js/figures.js` draws the rules figures from the board's counters, over `Public/img/arena-sand.webp`.
 - Each player can switch to Chits in Settings: faction discs with an upright emblem and a notch for heading (openshark/circvs#6).
+
+## Phones
+
+iPhone Safari and Chrome, both ways up. Audit and what's left: [mobile-audit.md](mobile-audit.md).
+
+- The view belongs to the player once they pinch, drag or use + and −. Only Fit, `0` or a double-tap hands it back. Until then the board may slide to keep the mover in sight but never changes the zoom, the walkthrough included.
+- The view survives a reload for the same race and tab, because iOS drops background tabs and loads them again.
+- Not held: the board closes in on the player's own move, or on the chariots when the player has to defend. The walkthrough still shows the whole track first, then closes in for an example.
+- The zoomed view takes the shape of the board area, not of the track, so an upright phone uses its height.
+- Upright: board, tabs, then one panel. On its side: board at full height, a column beside it. Before the race there is no board and the page scrolls as one.
+- Text is at least 13px, fields at least 16px (smaller ones make iOS zoom the page), buttons at least 40px.
+- A phone is the same query in `style.css` and `zoom.js`.
 
 ## Track art and emblems
 
@@ -220,6 +232,7 @@ Issue 52: a race in progress keeps loading after a deploy, or ends cleanly if it
 - **Authority**: the engine decides rules; `Room` only checks that the caller owns the faction being moved, defended or prepared.
 - **Hidden information**: preparations stay secret until all are in (3.6) and Turn Speeds until the turn starts. The WebSocket at `/api/rooms/<code>/live` sends only a version number; each client refetches its own view, so nothing hidden goes over the socket.
 - **Reconnect**: the guest cookie identifies the player, so reopening the link resumes the race.
+- **Home page Seasons card**: lists the unfinished seasons you're in (Continue, plus a Race button and the same need badge as Your races when a season race is on), seasons others are forming that you haven't joined, and Start a season (`/seasons#start`). Guests see the open seasons and a sign-in prompt, since seasons need an account. `GET /api/seasons` carries `joined`, `hosting`, `racesRun` and `live` for the asking player, and always includes their unfinished seasons beyond the newest 20.
 
 ## Disk
 

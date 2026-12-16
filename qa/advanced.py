@@ -74,6 +74,11 @@ class AdvancedMixin:
 
     def adv_flipped(self, c, cause):
         """12.1, 15.1, 16.1: the car wrecks, the team runs on dragging the driver."""
+        if cause == "noHorses":
+            # Ruling 9.5.3: no team to run on, and the car stays as a wreck where it stands.
+            c.status = "flipped"
+            self.wrecks[c.car] = max(self.wrecks.get(c.car, 0), 0)
+            return
         # Ruling 27.2: a driver thrown out or slain leaves the car with the team, so no wreck falls.
         if cause not in ("thrownOut", "slain"):
             self.falling[c.f] = c.car
@@ -153,7 +158,10 @@ class AdvancedMixin:
         # Ruling 27.3: the cutting chariot doesn't jump its carcass as it drives off; a later lap does.
         jumped |= {s for s, (f, t) in self.carcass_of.items() if f == c.f and t == self.turn}
         hit = next((s for s in reversed(path) if s in self.wrecks and s not in jumped), None)
-        hit = hit or next((s for s in (c.team, c.car) if s in self.wrecks), None)
+        if hit is None:
+            # 12.4: a carcass just cut loose there is not what fell on it.
+            own = {self.t.cell(s) for s, (f, t) in self.carcass_of.items() if f == c.f and t == self.turn}
+            hit = next((s for s in (c.team, c.car) if s in self.wrecks and not (self.t.cell(s) in own and self.wrecks[s] < 0)), None)
         jumped.add(hit)
         return hit
 
@@ -416,13 +424,16 @@ class AdvancedMixin:
         if t == "forward":
             self.ok("15.2.1", c.team == self.runaway_ahead(c, old), "runaway %s ran to %s from %s" % (c.f, c.team, old))
         self.bolt_check(c, old)
+        # Ruling 16.4: killed on the step itself, he is gone before the team's marker or finish counts.
+        killed = c.dragged and c.car in self.wrecks
+        if killed:
+            self.expect("driverKilled", c.f, "16.6", lambda e: e["overWreck"])
+        driven = c.dragged and not killed
         if getattr(c, "heading", 1) < 0:
             return
         # Ruling: a runaway with no driver behind it takes no lap marker.
-        self.lap_progress(c, old, c.team, marker=c.dragged)
-        if c.dragged:
-            if c.car in self.wrecks:
-                self.expect("driverKilled", c.f, "16.6", lambda e: e["overWreck"], required=False)
+        self.lap_progress(c, old, c.team, marker=driven)
+        if driven:
             if self.finishing(c, old, c.team):
                 self.ok("16.4", True)
                 self.finish(c, self.avail() - p["used"])

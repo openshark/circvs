@@ -12,15 +12,15 @@ export const PAUSES = { 0: "Off", 5: "5 s", 10: "10 s", 20: "20 s", 30: "30 s" }
 const DEFAULT_ROUND_PAUSE = 10;
 
 export const TEAMS = {
-  byTheBook: ["By the book", "every lane filled; a roll-off decides who gets extra teams (3.3, 3.4)"],
+  byTheBook: ["By the book", "every lane filled; a roll-off decides who gets extra teams", "3.3, 3.4"],
   oneEach: ["One team each", "one chariot per player; other lanes stay empty"],
   equal: ["Equal teams", "the same number per player; spare lanes stay empty"],
 };
 
 export const GAMES = {
-  basic: ["Basic", "Rules 1–10. A chariot that flips is out; no wrecks or runaways."],
-  advanced: ["Advanced", "Adds 12–17: wrecks, runaways, dragged drivers, critical injuries."],
-  all: ["Advanced + optionals", "Advanced with every optional rule (27): detailed chariots, weapons, weather and more."],
+  basic: ["Basic", "The core game. A chariot that flips is out; no wrecks or runaways."],
+  advanced: ["Advanced", "Adds wrecks, runaways, dragged drivers and critical injuries."],
+  all: ["Advanced + optionals", "Advanced with every optional rule: detailed chariots, weapons, weather and more."],
 };
 
 /// Rule 11 and the house options as the rulebook has them.
@@ -32,15 +32,14 @@ const FIELDS = [["Duel", 2], ["Club", 4], ["Full field", 8]];
 const saved = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? []; } catch { return []; } };
 const store = (list) => localStorage.setItem(KEY, JSON.stringify(list));
 
-/// 27: the optional rules built so far.
 export const OPTIONALS = {
-  horseCarcasses: ["Horse carcasses", "A dead horse cut free stays on the track, jumped like a wreck at −1 (27.3)"],
-  criticalHorseHits: ["Critical horse hits", "A ram on the horses may add up to 3 more hits, or kill the horse on 12 (27.4)"],
-  firstTurnAcceleration: ["First-turn acceleration", "Turn 1 loses 2 dice less the driver modifier instead of 1 die (27.5)"],
-  detailedSpec: ["Detailed chariots", "Buy each chariot off the 32-point Specification Chart, with whips and scythe blades, instead of the 4-point roll (27.1)"],
-  specialWeapons: ["Special weapons", "Dust, a throwing knife and a spear, bought with Detailed chariots; everyone can throw the small knife but then can't cut free (27.2)"],
-  weather: ["Weather", "Rolled before the start: rain slows teams, roughens corners and makes lane changes slide; long rain turns to mud (27.7–27.9)"],
-  voluntaryStraining: ["Strain on the order", "Tick Strain (S) as you lock in the Turn Speed to strain that turn; no S, no voluntary strain (27.6)"],
+  horseCarcasses: ["Horse carcasses", "A dead horse cut free stays on the track, jumped like a wreck at −1", "27.3"],
+  criticalHorseHits: ["Critical horse hits", "A ram on the horses may add up to 3 more hits, or kill the horse on 12", "27.4"],
+  firstTurnAcceleration: ["First-turn acceleration", "Turn 1 loses 2 dice less the driver modifier instead of 1 die", "27.5"],
+  detailedSpec: ["Detailed chariots", "Buy each chariot off the 32-point Specification Chart, with whips and scythe blades, instead of the 4-point roll", "27.1"],
+  specialWeapons: ["Special weapons", "Dust, a throwing knife and a spear, bought with Detailed chariots; everyone can throw the small knife but then can't cut free", "27.2"],
+  weather: ["Weather", "Rolled before the start: rain slows teams, roughens corners and makes lane changes slide; long rain turns to mud", "27.7–27.9"],
+  voluntaryStraining: ["Strain on the order", "Tick Strain (S) as you lock in the Turn Speed to strain that turn; no S, no voluntary strain", "27.6"],
 };
 
 export const gameOf = (r) => r.ruleset !== "advanced" ? "basic"
@@ -62,10 +61,10 @@ export function renderHostSetup(host, { onError }) {
     <details class="optionals" open><summary></summary><div class="row">
       ${Object.entries(OPTIONALS).map(([k, [name, what]]) => `<label title="${what}"><input type="checkbox" name="optional" value="${k}"> ${name}</label>`).join("")}
     </div></details>
-    <details class="house"><summary></summary><div class="row">
+    <details class="house"><summary>House options<span class="set hint"></span></summary><div class="row">
       <label class="lockable">Teams <select name="teams">${Object.entries(TEAMS).map(([k, [name, what]]) =>
         `<option value="${k}" title="${what}">${name}</option>`).join("")}</select></label>
-      <label class="timer" title="Rule 11: time to lock in a Turn Speed, start a move, take each step or defend; then the player's chosen behaviour decides">Turn timer <select name="turnTimer">
+      <label class="timer" title="Time to lock in a Turn Speed, start a move, take each step or defend; then the player's chosen behaviour decides">Turn timer <select name="turnTimer">
         ${Object.entries(TIMERS).map(([k, name]) => `<option value="${k}"${Number(k) === DEFAULT_TIMER ? " selected" : ""}>${name}</option>`).join("")}</select></label>
       <label title="Replays hold on the finished turn this long, to read the results before the next turn's Turn Speeds">End-of-turn pause <select name="roundPause">
         ${Object.entries(PAUSES).map(([k, name]) => `<option value="${k}"${Number(k) === DEFAULT_ROUND_PAUSE ? " selected" : ""}>${name}</option>`).join("")}</select></label>
@@ -144,12 +143,12 @@ export function renderHostSetup(host, { onError }) {
     }
     const optionals = form.querySelector(".optionals");
     optionals.hidden = now.ruleset !== "advanced";
-    optionals.querySelector("summary").textContent = `Optional rules (27) · ${now.optionals.length === 0 ? "none"
+    optionals.querySelector("summary").textContent = `Optional rules · ${now.optionals.length === 0 ? "none"
       : now.optionals.length === Object.keys(OPTIONALS).length ? `all ${now.optionals.length}` : `${now.optionals.length} of ${Object.keys(OPTIONALS).length}`}`;
     const book = now.byTheBook;
     form.querySelector(".by-book").classList.toggle("on", book);
     form.querySelector(".book-what").textContent = book
-      ? `${TIMERS[now.turnTimer]} to lock in a Turn Speed, start a move or take each step (the book says 5 s; pick the pace below); time out and the book decides (11.3–11.7). Steps are final (11.2). No plotting ahead (11.4). Other house options follow the book.`
+      ? `${TIMERS[now.turnTimer]} to lock in a Turn Speed, start a move or take each step (the book says 5 s; pick the pace below); time out and the book decides. Steps are final. No plotting ahead. Other house options follow the book.`
       : "Exact rule timing and penalties. No undo, no reachability map, no plotting ahead.";
     form.turnTimer.querySelector('[value="0"]').hidden = book;
     for (const name of house) form[name].disabled = book || (quick && (name === "teams" || name === "fillLanes"));
@@ -159,8 +158,10 @@ export function renderHostSetup(host, { onError }) {
     form.querySelector(".chips").hidden = quick;
     const opt = form.walkAway.querySelector('[value="book"]');
     opt.hidden = !book;
-    form.querySelector(".house summary").textContent = `House options · ${book ? `by the book · ${TIMERS[now.turnTimer]} timer` : [TEAMS[now.teams][0].toLowerCase(),
-      now.turnTimer ? `${TIMERS[now.turnTimer] ?? `${now.turnTimer} s`} timer` : "no timer", now.undo ? "undo" : "no undo"].join(" · ")}`;
+    const bots = now.fillLanes ? "bots fill empty lanes" : "no bot fill-ins";
+    const timer = now.turnTimer ? `${TIMERS[now.turnTimer] ?? `${now.turnTimer} s`} timer` : "no timer";
+    form.querySelector(".house .set").textContent = (book ? ["by the book", bots, timer]
+      : [TEAMS[now.teams][0].toLowerCase(), bots, timer, now.undo ? "undo" : "no undo"]).map((part) => part.replaceAll(" ", "\u00a0")).join(" · ");
     form.querySelector(".teams-hint").textContent = quick ? "Teams: quick race, one team each with bots in the other lanes."
       : `Teams: ${TEAMS[now.teams][1]}.`;
     form.querySelector(".fill-lanes").hidden = !quick && now.teams === "byTheBook";

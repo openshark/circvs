@@ -163,6 +163,12 @@ struct SeasonSummary: Content, Equatable {
     var status: Season.Status
     var entrants: Int
     var racesPlanned: Int
+    var racesRun: Int
+    /// The asking player is an entrant (with a stable or as a bettor).
+    var joined: Bool
+    var hosting: Bool
+    /// Code of the season race that is on now, if any.
+    var live: String?
 }
 
 struct CreateSeasonRequest: Content {
@@ -335,14 +341,35 @@ enum Seasons {
         }
     }
 
-    static func list(on db: any Database) async throws -> [SeasonSummary] {
-        let seasons = try await Season.query(on: db).sort(\.$createdAt, .descending).limit(20).all()
+    /// The 20 newest seasons, plus any older one the player is in that isn't over, so the home page can always offer it.
+    static func list(for me: UUID, on db: any Database) async throws -> [SeasonSummary] {
+        var seasons = try await Season.query(on: db).sort(\.$createdAt, .descending).limit(20).all()
+        let mine = Set(try await SeasonEntrant.query(on: db).filter(\.$player == me).all().map(\.season))
+        let shown = Set(seasons.compactMap(\.id))
+        let missing = mine.subtracting(shown)
+        if !missing.isEmpty {
+            seasons += try await Season.query(on: db).filter(\.$id ~~ Array(missing)).filter(\.$status != .finished)
+                .sort(\.$createdAt, .descending).all()
+        }
         let hosts = try await Player.query(on: db).filter(\.$id ~~ seasons.map(\.host)).all()
+        let ids = seasons.compactMap(\.id)
+        let entrants = try await SeasonEntrant.query(on: db).filter(\.$season ~~ ids).all()
+        let races = try await SeasonRace.query(on: db).filter(\.$season ~~ ids).sort(\.$number).all()
+        let records = try await RaceRecord.query(on: db).filter(\.$id ~~ races.map(\.race)).all()
+        var status: [String: String] = [:]
+        for r in records { if let id = r.id { status[id] = r.status } }
+        let on = Set([Room.Status.open, .setup, .racing].map(\.rawValue))
         var out: [SeasonSummary] = []
         for s in seasons {
-            let count = try await SeasonEntrant.query(on: db).filter(\.$season == s.requireID()).count()
-            out.append(.init(id: try s.requireID(), name: s.name, hostName: hosts.first { $0.id == s.host }?.name ?? "?",
-                             status: s.status, entrants: count, racesPlanned: s.racesPlanned))
+            let id = try s.requireID()
+            let own = races.filter { $0.season == id }
+            let run = own.filter { status[$0.race] == Room.Status.finished.rawValue }.count
+            let live = own.last { status[$0.race].map(on.contains) ?? false }?.race
+            // The season is marked over the next time someone opens it; show it as over already.
+            let over = s.status == .finished || (run >= s.racesPlanned && live == nil)
+            out.append(.init(id: id, name: s.name, hostName: hosts.first { $0.id == s.host }?.name ?? "?",
+                             status: over ? .finished : s.status, entrants: entrants.filter { $0.season == id }.count, racesPlanned: s.racesPlanned,
+                             racesRun: run, joined: mine.contains(id), hosting: s.host == me, live: live))
         }
         return out
     }
@@ -350,7 +377,7 @@ enum Seasons {
 
 func seasonRoutes(_ app: Application, registry: RoomRegistry) {
     let api = app.grouped("api", "seasons").grouped(GuestMiddleware())
-    api.get { req in try await Seasons.list(on: req.db) }
+    api.get { req in try await Seasons.list(for: try req.player.requireID(), on: req.db) }
     api.post { req -> SeasonView in
         let me = try await req.account
         let season = try await Seasons.create(by: me, try req.content.decode(CreateSeasonRequest.self), on: req.db)

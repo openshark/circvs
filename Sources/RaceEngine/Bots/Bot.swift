@@ -182,6 +182,8 @@ public struct StyleBot: BotDriver {
     }
 
     func wantsWhip(_ race: Race, _ faction: Faction, speed: Int) -> Bool {
+        // Only more MFs than it can write will get it out, so the reserve is no use to it.
+        if whip != .never, race.canStrain(faction), race.circled(by: faction) != nil { return true }
         guard race.canStrain(faction), race.chariot(faction).stats.team.endurance >= whipReserve,
               !nursing(race.chariot(faction)) else { return false }
         switch whip {
@@ -217,6 +219,11 @@ public struct StyleBot: BotDriver {
         let remaining = race.currentPhase?.remaining ?? 0
         let brakes = (0..<max(remaining, 0)).map { MoveAction.brake($0 + 1) }
         let legal = (prefer + brakes).filter { race.check($0) == nil }
+        if case .sideslip = legal.first, let been = race.circled(by: faction) {
+            if let out = race.sideslipOut(avoiding: been) { return .steps([out] + legal) }
+            // Sliding is free and never ends; braking wears the team out, which does (10.2).
+            if whip == .never || !race.canStrain(faction) { return .steps(brakes + legal) }
+        }
         guard let risk = risk(race, faction) else { return .steps(legal) }
         let calm = legal.filter { race.strainPoints($0) <= risk }
         return .steps(calm + legal.filter { !calm.contains($0) })
@@ -306,6 +313,42 @@ extension Race {
             if let safe = safeSpeed(track.square(id)), safe < speed { return false }
         }
         return true
+    }
+
+    /// The squares a chariot keeps sideslipping between, once it is back on one for a third turn with no other move made.
+    func circled(by faction: Faction) -> Set<SquareID>? {
+        let here = chariot(faction).team
+        var been: Set<SquareID> = [], turnsHere: Set<Int> = [], ago = 0
+        for event in events.reversed() {
+            switch event {
+            case .turnStarted: ago += 1
+            case .moved(faction, .brake, _, _): continue
+            case .moved(faction, .sideslip, let team, _):
+                been.insert(team)
+                if team == here { turnsHere.insert(ago) }
+            case .moved(faction, _, _, _): return turnsHere.count >= 3 ? been : nil
+            default: continue
+            }
+        }
+        return turnsHere.count >= 3 ? been : nil
+    }
+
+    /// The first of the sideslips this phase can pay for that lead to open track or a new square, without stopping on a wreck.
+    func sideslipOut(avoiding been: Set<SquareID>) -> MoveAction? {
+        guard let mover = currentPhase?.faction else { return nil }
+        for action in [MoveAction.sideslip(.outside), .sideslip(.inside)] where check(action) == nil {
+            var trial = scratch()
+            guard (try? trial.perform(action)) != nil, trial.chariot(mover).status == .racing else { continue }
+            let team = trial.chariot(mover).team
+            guard trial.currentPhase?.faction == mover else {
+                if been.contains(team) { continue }
+                return action
+            }
+            if trial.check(.forward) == nil { return action }
+            if trial.currentPhase?.wreckUnder == nil, !been.contains(team) { return action }
+            if trial.sideslipOut(avoiding: been.union([chariot(mover).team])) != nil { return action }
+        }
+        return nil
     }
 
     /// Corner strain points the step would cost; an illegal step, or one that flips the chariot, counts as the worst.

@@ -1,4 +1,5 @@
 * { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 :root {
   color-scheme: dark; accent-color: var(--label);
   --bg: #1d1f24;
@@ -11,10 +12,15 @@
   --spina: #d8d2c4;
   --label: #f2c14e;
   --finish: #e8e4da;
+  --control: 2rem;
 }
+@media (pointer: coarse) { :root { --control: 2.75rem; --link: 2.5rem; } }
+[hidden] { display: none !important; }
 
-:where(button, select) { background: var(--lane-a); color: var(--text); border: 1px solid var(--muted); border-radius: 4px; font-family: inherit; }
-:where(button) { cursor: pointer; }
+:where(button, .button, select) { min-height: var(--control); background: var(--lane-a); color: var(--text); border: 1px solid var(--muted); border-radius: 6px; font: inherit; font-size: 0.875rem; line-height: 1.2; }
+:where(button, .button) { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; margin: 0; padding: 0.25rem 0.75rem; white-space: nowrap; text-decoration: none; cursor: pointer; }
+:where(select) { padding: 0.2rem 0.4rem; }
+:where(input:not([type="checkbox"], [type="radio"], [type="range"])) { min-height: var(--control); padding: 0.2rem 0.5rem; background: var(--bg); color: var(--text); border: 1px solid var(--muted); border-radius: 6px; font: inherit; font-size: 0.875rem; }
 :where(button:disabled) { opacity: 0.4; cursor: default; }
 
 body {
@@ -22,20 +28,29 @@ body {
   font-family: system-ui, -apple-system, sans-serif;
   background: var(--bg);
   color: var(--text);
+  /* Keeps clear of the notch and the home bar; 0 everywhere else. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
 header {
   display: flex;
-  align-items: baseline;
-  gap: 1rem;
-  padding: 0.75rem 1.25rem;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 1.25rem;
 }
+body > header > * { flex: none; }
 
-body > header :is(button, .button) { font-size: 0.875rem; padding: 0.25rem 0.6rem; }
+#tools { display: contents; }
+#menu-button, .race-log .whose { display: none; }
+body.app > header > :is(h1, #status, #turn-timer) { order: -2; }
+#pause-race { order: -1; }
+#pause-race .count { min-width: 1.35em; padding: 0.05rem 0.3rem; border-radius: 999px; background: var(--bg); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 
 h1 { margin: 0; font-size: 1.25rem; letter-spacing: 0.08em; }
 
-#status { margin: 0; color: var(--muted); font-size: 0.875rem; }
+#status::first-letter { text-transform: uppercase; }
+#status .tight { display: none; }
+body > header > #status { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 0.875rem; }
 
 main { padding: 0 0.75rem 0.75rem; }
 
@@ -98,8 +113,7 @@ body.arena-evening #board .chariot .body, body.arena-evening #board .chariot .yo
 
 .spina { fill: var(--spina); stroke: var(--spina); stroke-width: 0.05; }
 
-.speed {
-  fill: var(--label);
+#board .speed {
   font-size: 0.5px;
   font-weight: 700;
   text-anchor: middle;
@@ -193,18 +207,6 @@ body.arena-evening #board .chariot .body, body.arena-evening #board .chariot .yo
 .lap-markers .skin { fill: #3f8fb0; stroke: #1f5068; stroke-width: 0.03; }
 .lap-markers .eye { fill: #0e2a38; }
 
-#new-race, #panel button, .scene button {
-  margin-left: 1rem;
-  background: var(--lane-a);
-  color: var(--text);
-  border: 1px solid var(--muted);
-  border-radius: 4px;
-  padding: 0.25rem 0.6rem;
-  font: inherit;
-  font-size: 0.875rem;
-  cursor: pointer;
-}
-
 #roster { border-collapse: collapse; font-size: 0.72rem; white-space: nowrap; align-self: start; }
 #roster th, #roster td { padding: 0.12rem 0.45rem; text-align: left; border-bottom: 1px solid var(--line); }
 #roster th { color: var(--muted); font-weight: 500; }
@@ -238,9 +240,11 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 #board { max-height: 68vh; margin: 0 auto; }
 #board.zoomed { cursor: grab; }
 #board.panning { cursor: grabbing; }
-#board-wrap .zoom { position: absolute; right: 0.5rem; bottom: 0.5rem; display: flex; gap: 0.25rem; opacity: 0.75; }
+#board-wrap .zoom { position: absolute; right: 0.5rem; bottom: 0.5rem; display: flex; border: 1px solid var(--muted); border-radius: 6px; overflow: hidden; opacity: 0.85; }
 #board-wrap .zoom:hover, #board-wrap .zoom:focus-within { opacity: 1; }
-#board-wrap .zoom button { padding: 0.15rem 0.5rem; min-width: 2rem; }
+#board-wrap .zoom button { min-width: var(--control); padding: 0.15rem 0.6rem; border: 0; border-radius: 0; }
+#board-wrap .zoom button + button { border-left: 1px solid var(--muted); }
+#board-wrap .zoom button:disabled { opacity: 1; color: var(--muted); }
 #roster { grid-column: 1; grid-row: 2; justify-self: start; }
 #panel { grid-column: 2; grid-row: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 1rem; padding: 0 0.5rem; border-left: 1px solid var(--line); font-size: 0.85rem; }
 /* Bottom row in quarters: roster half, results quarter, actions quarter with the mover's log beneath. */
@@ -248,17 +252,22 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 #panel .live-info { grid-column: 1; grid-row: 1 / span 2; }
 #panel .controls { grid-column: 2; grid-row: 1; }
 #panel .race-log { grid-column: 2; grid-row: 2; }
-#panel h2 { font-size: 1rem; margin: 0.5rem 0; text-transform: capitalize; }
+#panel:has(> .live-info) { grid-template-rows: auto 1fr; }
+#panel h2 { font-size: 1rem; margin: 0.5rem 0; text-wrap: balance; }
+:is(h1, h2, h3, h4) { text-wrap: balance; }
 #panel .hint { color: var(--muted); font-size: 0.8rem; }
 #panel .mf strong { font-size: 1.6rem; color: var(--label); }
 #panel .steps { padding-left: 1.2rem; font-size: 0.85rem; }
 #panel .steps .cost { color: var(--muted); float: right; }
-#panel .actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+#panel .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+#panel .actions + .actions { margin-top: 0.5rem; }
+#panel .actions > .hint { flex-basis: 100%; }
+#panel .controls > :is(button, .button) { margin: 0 0.5rem 0.5rem 0; }
 #panel button:disabled { opacity: 0.4; cursor: default; }
 #panel form { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem 0.8rem; }
 #panel form button { grid-column: 1 / -1; }
-#panel form label { display: flex; align-items: center; gap: 0.4rem; text-transform: capitalize; font-size: 0.85rem; }
-#panel form input { width: 3rem; margin-left: auto; background: var(--bg); color: var(--text); border: 1px solid var(--muted); border-radius: 3px; }
+#panel form label { display: flex; align-items: center; gap: 0.4rem; font-size: 0.875rem; }
+#panel form input { width: 4rem; margin-left: auto; }
 .swatch {
   position: relative; display: inline-block; width: 1.05em; height: 1.05em; margin-right: 0.4em;
   background: var(--faction); border: 1px solid #0e0f12; border-radius: 50%; vertical-align: -0.2em;
@@ -275,6 +284,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 .logos { margin-right: 0.4em; white-space: nowrap; }
 .logos .logo { margin: 0 -0.35em 0 0; }
 .logos .logo:last-child { margin: 0; }
+#roster td.player { max-width: 15rem; overflow: hidden; text-overflow: ellipsis; }
 #roster .logo { width: 1.5em; height: 1.5em; margin-right: 0.35em; }
 .standings .logo { margin: 0; }
 #panel .season-table td.with-logo { position: relative; padding-left: 2.9rem; }
@@ -288,7 +298,6 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 .logo-option b, .logo-option small { display: block; }
 .logo-option b { font-weight: 600; font-size: 0.85rem; }
 .logo-option small { color: var(--muted); font-size: 0.75rem; }
-.logo-option button, .logo-email button { width: auto; margin: 0; }
 .logo-email { display: flex; gap: 0.4rem; }
 .logo-email[hidden] { display: none; }
 .logo-email input { flex: 1; min-width: 0; width: auto; }
@@ -301,7 +310,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 .result-card h3 { margin: 0.2rem 0; font-size: 0.85rem; color: var(--label); }
 .result-card ul { margin: 0; padding-left: 1.1rem; }
 .race-log { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.6rem; font-size: 0.8rem; margin: 0.5rem 0; padding: 0.4rem 0.6rem; border-left: 3px solid var(--faction); background: var(--surface, #24262c); }
-.race-log dt { color: var(--muted); }
+.race-log dt { color: var(--muted); white-space: nowrap; }
 .race-log dd { margin: 0; }
 .race-log .horse { display: inline-block; min-width: 1.6em; margin-right: 0.2em; padding: 0 0.2em; border: 1px solid var(--muted); border-radius: 3px; text-align: center; }
 
@@ -389,8 +398,19 @@ button.attack { border-color: #ff6b5b; }
 .standings li { margin: 0.2rem 0; display: flex; align-items: center; gap: 0.4rem; }
 .standings .place { min-width: 2.2em; font-weight: 600; font-variant-numeric: tabular-nums; }
 .standings .swatch { flex: none; }
-.standings li { white-space: nowrap; }
-.standings .note { margin-left: auto; padding-left: 1rem; white-space: normal; text-align: right; color: var(--muted); font-size: 0.85em; }
+.standings .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.standings .note { flex: none; color: var(--muted); font-size: 0.85em; white-space: nowrap; }
+/* The actions column is a quarter of a desktop, or all of a phone: what's in it goes by its own width. */
+#panel .controls { container-type: inline-size; min-width: 0; }
+@container (max-width: 20rem) {
+  .standings li { display: grid; grid-template-columns: 2.2em auto auto minmax(0, 1fr); gap: 0 0.4rem; margin: 0.4rem 0; }
+  .standings :is(.name, .note) { grid-column: 4; }
+  .season-table.bettors thead { display: none; }
+  .season-table.bettors tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.1rem 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
+  #panel .season-table.bettors td { padding: 0; border: 0; }
+  .season-table.bettors td:nth-child(2) { grid-column: 1; grid-row: 2; }
+  .season-table.bettors td:nth-child(n+3) { grid-column: 2; }
+}
 .standings li:not(.finished) { color: var(--muted); }
 .standings li.finished:first-child { font-size: 1.1em; }
 /* Race summary (#49) */
@@ -406,7 +426,7 @@ button.attack { border-color: #ff6b5b; }
 .moments { list-style: none; padding: 0; margin: 0; }
 .moments li { display: flex; align-items: baseline; gap: 0.5rem; padding: 0.15rem 0; }
 .moments .turn { min-width: 2.2em; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
-#panel .moments button.link { margin-left: auto; padding: 0; border: 0; background: none; color: var(--label); cursor: pointer; font: inherit; font-size: 0.85rem; }
+#panel .moments button.link { flex: none; min-width: var(--link, 0); min-height: var(--link, 0); margin-left: auto; padding: 0; justify-content: flex-end; border: 0; background: none; color: var(--label); font-size: 0.85rem; }
 #panel .moments button.link:hover { text-decoration: underline; }
 #roster tr.home td { color: var(--muted); }
 #roster tr.home td:last-child { color: #6fcf8a; font-weight: 600; }
@@ -417,8 +437,8 @@ button.attack { border-color: #ff6b5b; }
 #panel form.prep h3 { flex: 1 0 100%; margin: 0; font-size: 0.9375rem; }
 #panel form.prep label, #panel .home label { display: flex; gap: 0.375rem; align-items: center; white-space: nowrap; }
 #panel form.prep .points { color: var(--muted); font-size: 0.8125rem; }
-#panel form.prep button, #panel .home button, #panel form#name button { width: auto; margin: 0; }
 #panel ol.members { padding-left: 1.25rem; }
+#panel form#name input { width: 12rem; }
 #panel ul.entrants { list-style: none; padding: 0; display: grid; gap: 0.3rem; }
 #panel ul.entrants .state { margin-left: 0.6em; color: var(--muted); font-size: 0.85em; }
 #panel ul.entrants .done .state { color: var(--text); }
@@ -428,12 +448,12 @@ button.attack { border-color: #ff6b5b; }
 #panel ul.races li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.375rem 0; border-bottom: 1px solid var(--line); }
 #panel #recent .hint { white-space: nowrap; }
 #panel a { color: var(--label); }
-#panel a.button { border: 1px solid var(--muted); border-radius: 4px; padding: 0.2rem 0.6rem; background: var(--lane-a); color: var(--text); text-decoration: none; }
+#panel a.button { color: var(--text); }
 #panel .controls.wide { grid-column: 1 / -1; max-width: 40rem; }
 #panel .setup-forms { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
-#panel form#orders { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
-#panel form#orders label { display: grid; grid-template-columns: 1.1em 6.5em 3.25rem 2.4em auto; gap: 0.3rem; white-space: nowrap; }
-#panel form#orders input { width: 3.25rem; margin-left: 0; }
+#panel form#orders { grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
+#panel form#orders label { display: grid; grid-template-columns: 1.1em 6.5em 4rem 2.4em auto; gap: 0.4rem; white-space: nowrap; }
+#panel form#orders input { width: 4rem; margin-left: 0; }
 #panel form#orders .max { color: var(--muted); font-variant-numeric: tabular-nums; }
 #panel p.speed.locked { display: flex; align-items: center; gap: 0.4rem; margin: 0.3rem 0; font: inherit; }
 #panel p.speed.locked .name { min-width: 6.5em; font-weight: 700; }
@@ -442,7 +462,7 @@ button.attack { border-color: #ff6b5b; }
 #panel .warn { color: var(--label); font-size: 0.8rem; border-left: 2px solid var(--label); padding-left: 0.4rem; }
 
 /* Charts behind a roll, inside the result card */
-.result-card details.chart { flex-basis: 100%; margin: 0.25rem 0 0.4rem; font-size: 0.75rem; }
+.result-card details.chart { flex-basis: 100%; min-width: 0; overflow-x: auto; margin: 0.25rem 0 0.4rem; font-size: 0.75rem; }
 .result-card details.chart summary { cursor: pointer; color: var(--muted); }
 .result-card details.chart table { border-collapse: collapse; margin-top: 0.25rem; }
 .result-card details.chart th, .result-card details.chart td { padding: 0.05rem 0.4rem; border-bottom: 1px solid var(--line); text-align: center; color: var(--muted); font-weight: 400; }
@@ -491,17 +511,18 @@ details.result-card[open] { opacity: 1; }
 .result-card.forced { border-color: #ff6b5b; box-shadow: inset 3px 0 0 #ff6b5b; }
 .result-card.forced h3 { color: #ff8a7a; }
 .result-card .ack { margin: 0.4rem 0 0.2rem; }
-#rewind { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: 0.5rem; }
+#rewind { display: inline-flex; align-items: center; gap: 0.25rem; }
+:is(#rewind, #replay) [data-step]:not([data-step="live"]) { width: var(--control); padding: 0; }
 #rewind[hidden] { display: none; }
-#rewind button { padding: 0.1rem 0.45rem; }
 #rewind .where { min-width: 4.5em; text-align: center; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 #rewind:not(.looking):not(.playing) [data-step="live"], #rewind:not(.looking) [data-step="1"] { display: none; }
 #rewind.looking [data-step="live"] { border-color: var(--label); color: var(--label); }
-#replay { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: 0.5rem; }
+#replay { display: inline-flex; align-items: center; gap: 0.25rem; }
 #replay[hidden] { display: none; }
-#replay button { padding: 0.1rem 0.45rem; }
-#replay .play { min-width: 4.2rem; }
-#replay .speed { font: inherit; }
+#replay .play { min-width: 4.5rem; }
+#replay > :is(button, select) { flex: none; }
+#replay .speed { min-width: 3.75rem; }
+#rewind .where:empty { display: none; }
 #replay .where { min-width: 5.5em; text-align: center; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 #replay .timeline { position: relative; width: clamp(8rem, 24vw, 22rem); height: 1.4rem; cursor: pointer; }
 #replay .timeline > span { position: absolute; }
@@ -513,10 +534,9 @@ details.result-card[open] { opacity: 1; }
 #replay .timeline .marks i.wreck { background: var(--label); }
 #replay .timeline .marks i.lead { top: calc(50% - 7px); width: 2px; height: 14px; margin-left: -1px; border: 0; border-radius: 0; background: var(--muted); }
 #replay .timeline .thumb { top: calc(50% - 7px); width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--text); }
-@media (max-width: 700px) { #replay { flex-wrap: wrap; margin-left: 0; } #replay .timeline { width: 100%; order: 9; } }
 #rewind.behind [data-step="live"]::after { content: " •"; color: #ff6b5b; }
-#settings { position: relative; margin-left: auto; font-size: 0.85rem; }
-#settings summary { cursor: pointer; color: var(--muted); list-style: none; }
+#settings { position: relative; font-size: 0.875rem; }
+#settings summary { cursor: pointer; color: var(--muted); list-style: none; white-space: nowrap; }
 #settings[open] summary { color: var(--label); }
 #settings .menu { position: absolute; right: 0; top: 1.6rem; z-index: 5; white-space: nowrap; display: grid; gap: 0.4rem;
   background: var(--bg); border: 1px solid var(--muted); border-radius: 4px; padding: 0.5rem 0.75rem; }
@@ -524,8 +544,7 @@ details.result-card[open] { opacity: 1; }
 body.hide-paths #board .history :is(.trail, .declared) { display: none; }
 body.hide-clashes #board .history .clash { display: none; }
 #settings label:has(input:disabled) { opacity: 0.5; cursor: not-allowed; }
-#info-button:not([hidden]), #charts-button { margin-left: auto; }
-#info-button:not([hidden]) + #charts-button, #charts-button + #settings { margin-left: 0; }
+#new-race { margin-left: auto; }
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(36rem, 100vw); overflow-y: auto; z-index: 20;
   background: var(--bg); border-left: 1px solid var(--muted); box-shadow: -6px 0 18px rgb(0 0 0 / 0.35); padding: 0 1rem 1rem; font-size: 0.8rem; }
 .drawer[hidden] { display: none; }
@@ -547,6 +566,7 @@ body.hide-clashes #board .history .clash { display: none; }
 #charts details.chart.linked { outline: 2px solid var(--label); outline-offset: 0.4rem; border-radius: 2px; }
 #charts details.chart summary { cursor: pointer; color: var(--text); font-size: 0.95rem; font-weight: 600; padding: 0.2rem 0; }
 #charts details.chart table { border-collapse: collapse; margin-top: 0.25rem; }
+#charts details.chart :is(td, tbody th), .tote-rows th { white-space: nowrap; }
 #charts details.chart th, #charts details.chart td { padding: 0.08rem 0.45rem; border-bottom: 1px solid var(--line); text-align: center; color: var(--muted); font-weight: 400; }
 #charts details.chart tr.hit td, #charts details.chart td.hit, #charts details.chart th.hit { color: #1b1206; background: var(--label); font-weight: 700; }
 #charts details.chart tr.hit-row td, #charts details.chart tr.hit-row th { color: var(--text); }
@@ -554,7 +574,7 @@ body.hide-clashes #board .history .clash { display: none; }
 body.show-markers #board .marker { display: inline; }
 #board .marker-scale { transform: scale(var(--marker-scale, 1.6)); transform-box: view-box; }
 #board .marker .badge { stroke: var(--on); stroke-width: 0.06; }
-#panel .home form.host-setup { display: grid; grid-template-columns: 1fr; gap: 0.6rem; margin: 0 0 1rem; max-width: 34rem; min-width: 0; }
+#panel .home form.host-setup { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; margin: 0 0 1rem; max-width: 34rem; min-width: 0; }
 #panel .host-setup fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin: 0; padding: 0.5rem 0.75rem 0.6rem; border: 1px solid var(--line); border-radius: 6px; }
 #panel .host-setup legend { padding: 0 0.3rem; color: var(--label); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
 #panel .host-setup .teams-hint { flex-basis: 100%; margin: 0; }
@@ -564,7 +584,8 @@ body.show-markers #board .marker { display: inline; }
 #panel .host-setup .drop { padding: 0 0.4rem; margin-left: -1px; }
 #panel .host-setup .actions { display: flex; gap: 0.5rem; }
 #board-wrap .zoom[hidden] { display: none; }
-#panel .host-setup label { text-transform: none; }
+#panel .host-setup label { max-width: 100%; }
+#panel .host-setup label select { flex: 0 1 auto; min-width: 0; }
 #panel .host-setup input[type=checkbox] { width: auto; margin: 0; }
 .dice-preview.result-card { border: 0; padding: 0; margin: 0; }
 #settings .submenu summary { cursor: pointer; color: var(--text, inherit); list-style: none; }
@@ -578,17 +599,20 @@ body.show-markers #board .marker { display: inline; }
 
 body.setup-phase #panel { grid-column: 1 / -1; }
 #panel .controls.wide.setup { max-width: none; }
-#panel .setup-cards { display: grid; gap: 1rem; }
+#panel .setup-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 #panel form.prep { display: grid; grid-template-columns: minmax(16rem, 24rem) minmax(0, 1fr); gap: 1rem; align-items: start;
   padding: 0.75rem; border: 1px solid var(--line, #333); border-left: 4px solid var(--faction); border-radius: 6px; margin: 0; }
-#panel form.prep header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; }
-#panel form.prep header input { width: 100%; }
+#panel form.prep header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; padding: 0; }
+#panel form.prep header > div { flex: 1; min-width: 0; max-width: 18rem; }
+#panel form.prep header h3 { margin-bottom: 0.3rem; }
+#panel form.prep header .name-box { display: flex; }
+#panel form.prep header input { flex: 1; min-width: 0; width: auto; }
 .name-box { display: inline-flex; align-items: center; gap: 0.3rem; }
-#panel .name-box button { flex: none; width: auto; margin: 0; padding: 0.1rem 0.35rem; line-height: 1.2; }
+#panel .name-box button { flex: none; width: var(--control); padding: 0; }
 #panel .prep-art { width: 5.5rem; height: auto; flex: none; background: #d6c095; border-radius: 4px; }
 body.arena-real #panel .prep-art { background: url("/img/arena-sand.webp") 0 0 / 10rem; }
 #panel .quick { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.5rem; }
-#panel .quick button { width: auto; margin: 0; padding: 0.15rem 0.55rem; font-size: 0.75rem; border-radius: 999px; }
+#panel .quick button { border-radius: 999px; }
 #panel fieldset.choice { border: 0; padding: 0; margin: 0 0 0.5rem; }
 #panel fieldset.choice legend { font-weight: 600; font-size: 0.8rem; padding: 0; margin-bottom: 0.2rem; }
 #panel .bubbles { display: flex; gap: 0.4rem; }
@@ -628,7 +652,7 @@ body.arena-real #panel .prep-art { background: url("/img/arena-sand.webp") 0 0 /
 #panel .prep-charts { overflow-x: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.25rem 0.75rem; }
 #panel .prep-charts table { font-size: 0.72rem; }
 .chariot-name { font-weight: 600; }
-@media (max-width: 700px) { #panel form.prep { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { #panel form.prep { grid-template-columns: minmax(0, 1fr); } }
 #panel .prep-charts tr.hit-row td, #panel .prep-charts tr.hit-row th { color: #1b1206; background: var(--label); font-weight: 700; }
 #panel .prep-charts summary { font-weight: 600; font-size: 0.8rem; }
 #panel .prep-charts table { border-collapse: collapse; margin-top: 0.2rem; }
@@ -637,7 +661,7 @@ body.arena-real #panel .prep-art { background: url("/img/arena-sand.webp") 0 0 /
 #panel .prep-charts td { white-space: nowrap; }
 #panel .prep-charts details:last-child { grid-column: 1 / -1; }
 #panel .prep-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.75rem; }
-#panel .prep-tab { display: flex; align-items: center; gap: 0.5rem; width: auto; margin: 0; padding: 0.35rem 0.7rem 0.35rem 0.4rem; text-align: left;
+#panel .prep-tab { display: flex; align-items: center; gap: 0.5rem; width: auto; margin: 0; padding: 0.35rem 0.7rem 0.35rem 0.4rem; text-align: left; white-space: normal; max-width: 100%;
   border: 1px solid var(--line, #333); border-bottom: 3px solid var(--faction); border-radius: 6px; background: none; color: var(--text); cursor: pointer; }
 #panel .prep-tab[aria-selected="true"] { background: var(--surface, #25282e); border-color: var(--faction); }
 #panel .prep-tab.done { cursor: default; opacity: 0.75; }
@@ -671,20 +695,23 @@ body.motion-low #panel .host-setup .switch::after { transition: none; }
 #panel .host-setup .book-switch small { color: var(--muted); }
 #panel .host-setup details { border: 1px solid var(--line); border-radius: 6px; padding: 0.45rem 0.75rem; }
 #panel .host-setup details > summary { cursor: pointer; color: var(--label); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
+#panel .host-setup summary .set { display: block; margin: 0.15rem 0 0 1rem; text-transform: none; letter-spacing: 0; }
 #panel .host-setup details .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin-top: 0.5rem; }
 #panel .host-setup .locked { opacity: 0.6; }
 #panel .host-setup .chips { display: inline-flex; gap: 0.35rem; }
-#panel .host-setup .chip { padding: 0.1rem 0.6rem; border-radius: 1rem; font-size: 0.75rem; }
+#panel .host-setup .chip { border-radius: 999px; }
 #panel .host-setup .chip.on { background: var(--label); color: #1b1206; border-color: var(--label); }
 #tabs { display: none; }
 
 /* Touch: fingertip-sized controls; the board handles its own pinch and pan. */
 @media (pointer: coarse) {
-  button, select, #settings summary, #panel a.button { min-height: 2.75rem; touch-action: manipulation; }
-  #panel a.button { display: inline-flex; align-items: center; }
-  #new-race, #panel button { padding: 0.5rem 0.9rem; }
+  button, .button, select, summary { touch-action: manipulation; }
+  #settings > summary, #panel summary, .drawer summary { min-height: 2.75rem; align-content: center; }
+  #panel input:not([type="checkbox"], [type="radio"]), #race-info input { min-height: 2.5rem; }
   #board-wrap .zoom { opacity: 1; }
-  #board-wrap .zoom button { min-width: 2.75rem; font-size: 1rem; }
+  #user-menu .logo-menu > summary { min-height: var(--link); align-content: center; }
+  #panel :is(.host-setup label:has(> input[type="checkbox"]):not(.book-switch), fieldset.spec .spec-check) { min-height: var(--link); }
+  #panel ol.members li { min-height: 3.1rem; align-content: center; }
   #settings label { min-height: 2.5rem; }
   #settings input[type=checkbox] { width: 1.25rem; height: 1.25rem; }
   #board { touch-action: pan-y; }
@@ -692,40 +719,6 @@ body.motion-low #panel .host-setup .switch::after { transition: none; }
   #panel button#commit.confirm { background: var(--label); color: #1b1206; border-color: var(--label); font-weight: 600; }
 }
 
-/* Phone portrait: board on top, one panel at a time below it. */
-@media (max-width: 700px) {
-  body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
-  body > header { position: relative; z-index: 6; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.4rem; padding: 0.4rem 0.5rem; }
-  body > header h1 { display: none; }
-  #settings > summary { display: flex; align-items: center; }
-  body > header #status { order: 9; flex-basis: 100%; font-size: 0.78rem; }
-  body > header :is(button, .button), body > header #settings summary { font-size: 0.78rem; }
-  #info-button:not([hidden]), #charts-button { margin-left: 0; }
-  #settings { position: static; }
-  #settings .menu { left: 0.5rem; right: 0.5rem; top: 100%; max-height: calc(100dvh - 9rem); overflow-y: auto; white-space: normal; }
-  main { display: flex; flex-direction: column; align-items: stretch; flex: 1; min-height: 0; padding: 0 0.4rem 0.4rem; gap: 0.3rem; }
-  body > header :is(button, .button) { min-height: 2.25rem; padding: 0.2rem 0.5rem; }
-  body > header .button { display: inline-flex; align-items: center; }
-  #board-wrap .zoom { position: static; justify-content: flex-end; margin-top: 0.3rem; }
-  #board-wrap .zoom button { min-height: 2.25rem; padding: 0.1rem 0.6rem; }
-  #board-wrap { flex: none; }
-  #board { max-height: 48dvh; touch-action: none; }
-  main:has(#panel .live-info) #tabs { display: flex; flex: none; gap: 0.25rem; border-bottom: 1px solid var(--line); }
-  #tabs button { flex: 1; position: relative; padding: 0.45rem 0.25rem; background: none; color: var(--muted); border: 0; border-bottom: 2px solid transparent; font: inherit; font-size: 0.85rem; }
-  #tabs button[aria-selected="true"] { color: var(--label); border-bottom-color: var(--label); }
-  #tabs button.fresh::after { content: ""; position: absolute; top: 0.35rem; right: 18%; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--label); }
-  #panel { display: block; flex: 1; min-height: 0; overflow-y: auto; padding: 0 0.2rem; border-left: 0; }
-  #roster { display: block; overflow: auto; min-height: 0; }
-  #roster:empty { display: none; }
-  main:has(#panel .live-info) #roster { display: none; }
-  main[data-tab="chariots"]:has(#panel .live-info) #roster { display: block; flex: 1; }
-  main[data-tab="chariots"]:has(#panel .live-info) #panel { display: none; }
-  main:has(#panel .live-info):not([data-tab="move"]) #panel .controls,
-  main:has(#panel .live-info):not([data-tab="results"]) #panel .live-info,
-  main:has(#panel .live-info):not([data-tab="log"]) #panel .race-log { display: none; }
-  #panel .setup-forms, #panel form { grid-template-columns: 1fr; }
-  #panel form#orders { grid-template-columns: 1fr; }
-}
 #panel form#orders label.strain-s { display: inline-flex; justify-self: start; grid-column: 2 / -1; gap: 0.35rem; align-items: center; margin: 0.15rem 0 0.3rem; padding: 0.15rem 0.5rem;
   border: 1px solid var(--label); border-radius: 4px; color: var(--label); font-weight: 600; cursor: pointer; white-space: nowrap; }
 #panel form#orders label.strain-s input { width: 1.1rem; margin: 0; height: 1.1rem; accent-color: var(--label); }
@@ -750,7 +743,7 @@ body.motion-low #panel .host-setup .switch::after { transition: none; }
 #panel fieldset.spec .spec-check { display: flex; gap: 0.4rem; align-items: center; font-size: 0.8rem; text-transform: none; }
 #panel fieldset.spec .spec-check input { width: auto; margin: 0; }
 #panel form#orders .name { overflow: hidden; text-overflow: ellipsis; }
-#user-menu { position: relative; font-size: 0.85rem; }
+#user-menu { position: relative; font-size: 0.875rem; }
 #user-menu > summary { cursor: pointer; list-style: none; color: var(--muted); max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #user-menu[open] > summary { color: var(--label); }
 #user-menu .menu { position: absolute; right: 0; top: 1.6rem; z-index: 5; width: min(18rem, 90vw); display: grid;
@@ -776,20 +769,15 @@ body.motion-low #panel .host-setup .switch::after { transition: none; }
 #user-menu .tiles .swatch { margin: 0; }
 #user-menu .logins .hint { margin-bottom: 0.7rem; }
 #user-menu .stack { display: grid; gap: 0.5rem; }
-#user-menu .stack button { width: 100%; margin: 0; padding: 0.45rem; }
+#user-menu .stack button { width: 100%; }
 #user-menu .apple-button { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 16rem; max-width: 100%; height: 40px;
   box-sizing: border-box; border-radius: 4px; background: #fff; color: #000; font: 500 1rem -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; text-decoration: none; }
 #user-menu .apple-button:hover { background: #f0f0f0; }
 #user-menu .apple-button svg { height: 1.05rem; margin-top: -0.15rem; }
 #user-menu .menu .problem { color: #ff9a8a; }
 #user-menu .foot { font-size: 0.8rem; }
-#user-menu button.link { width: auto; margin: 0; padding: 0; border: 0; background: none; color: var(--label); cursor: pointer; font: inherit; }
+#user-menu button.link { min-width: var(--link, 0); min-height: var(--link, 0); padding: 0; border: 0; background: none; color: var(--label); font: inherit; }
 #user-menu button.link:hover { text-decoration: underline; }
-@media (max-width: 700px) {
-  #user-menu { position: static; }
-  #user-menu > summary { font-size: 0.78rem; }
-  #user-menu .menu { left: 0.5rem; right: 0.5rem; top: 100%; width: auto; max-height: calc(100dvh - 9rem); overflow-y: auto; }
-}
 @media (pointer: coarse) { #user-menu > summary { min-height: 2.75rem; display: flex; align-items: center; } }
 
 /* Home page: no board, a hero and three cards. */
@@ -818,23 +806,22 @@ body.home-page #panel { grid-column: 1 / -1; grid-row: 1; display: block; border
 #panel .home-card .record { font-size: 1rem; margin: 0; }
 #panel .howto { padding-left: 1.2rem; margin: 0 0 0.6rem; display: grid; gap: 0.4rem; }
 #panel .home-links { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-#panel .home-links button { width: auto; margin: 0; }
 @media (max-width: 1000px) { #panel .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "play host" "past host"; } }
 @media (max-width: 700px) {
-  body.home-page { overflow: auto; height: auto; }
   #panel .home-grid { grid-template-columns: 1fr; grid-template-areas: "play" "host" "past"; }
   #panel .hero { aspect-ratio: auto; height: 11rem; }
   #panel .hero-text p { display: none; }
   #panel .hero-text { padding: 1.5rem 0.9rem 0.6rem; }
 }
 #panel .home-card .races { max-height: 15rem; overflow-y: auto; }
-#panel .races.yours .code { font-family: ui-monospace, monospace; color: var(--label); margin-right: 0.4rem; }
-#panel .races.yours .pill { font-size: 0.7rem; border-radius: 0.6rem; padding: 0.05rem 0.45rem; margin-left: 0.4rem; background: #c0392b; color: #fff; white-space: nowrap; }
+#panel .races li > span:first-child { flex: 1; min-width: 0; }
+#panel .races li > :not(:first-child) { flex: none; }
+#panel .races.yours .code { font-family: ui-monospace, monospace; color: var(--label); }
+#panel .races.yours .where { display: block; margin-top: 0.15rem; color: var(--muted); }
+#panel .races.yours .pill { font-size: 0.7rem; border-radius: 0.6rem; display: inline-block; padding: 0.05rem 0.45rem; background: #c0392b; color: #fff; white-space: nowrap; }
 #panel .races.yours li > span:last-child { display: flex; gap: 0.4rem; }
 #panel .races.yours .button.go { background: var(--label); border-color: var(--label); color: var(--bg); font-weight: 600; }
 #panel .home-card #join input { width: 6.5rem; }
-body > header .button { text-decoration: none; color: var(--text); background: var(--lane-a);
-  border: 1px solid var(--muted); border-radius: 4px; }
 body.rules-page header h1 a { color: inherit; text-decoration: none; }
 body.rules-page header .button { margin-left: auto; }
 main.rules { display: grid; grid-template-columns: 13rem minmax(0, 46rem); gap: 1.5rem; justify-content: center; padding: 1rem; line-height: 1.5; }
@@ -846,15 +833,14 @@ main.rules h2:first-child { margin-top: 0; }
 main.rules li { margin-bottom: 0.3rem; }
 main.rules article a { color: var(--label); }
 @media (max-width: 700px) {
-  body.rules-page { display: block; height: auto; overflow: auto; }
-  main.rules { grid-template-columns: 1fr; display: grid; }
+  main.rules { grid-template-columns: minmax(0, 1fr); display: grid; }
   main.rules .toc { position: static; grid-template-columns: 1fr 1fr; }
 }
 .bot-tag { font-size: 0.7rem; padding: 0 0.35rem; border: 1px solid var(--muted); border-radius: 3px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-.remove-bot { padding: 0 0.4rem; line-height: 1.2; }
-.add-bot { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.4rem 0; }
+.remove-bot { width: var(--control); padding: 0; }
+#panel form.add-bot { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.4rem 0; }
 .add-bot .bot-what { flex-basis: 100%; }
-#race-info .players button { font-size: 0.8rem; padding: 0 0.4rem; margin-left: 0.3rem; }
+#race-info .players button { margin-left: 0.5rem; }
 #turn-timer { display: inline-flex; gap: 0.4rem; white-space: nowrap; align-items: center; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
 #turn-timer[hidden] { display: none; }
 #turn-timer.urgent .left { color: var(--danger, #e66); font-weight: 600; }
@@ -878,6 +864,14 @@ main.rules h3 { font-size: 0.95rem; margin: 1.1rem 0 0.3rem; scroll-margin-top: 
 main.rules table.keys { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin: 0.6rem 0; }
 main.rules table.keys th, main.rules table.keys td { text-align: left; vertical-align: top; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--line); }
 main.rules table.keys th { color: var(--muted); font-weight: 600; }
+@media (max-width: 900px) {
+  main.rules table.keys thead { display: none; }
+  main.rules table.keys tr { display: block; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+  main.rules table.keys td { display: block; padding: 0.1rem 0; border: 0; }
+  main.rules table.keys td[data-label] { position: relative; padding-left: 4rem; }
+  main.rules table.keys td:first-child { color: var(--label); font-weight: 600; }
+  main.rules table.keys td[data-label]::before { content: attr(data-label); position: absolute; left: 0; color: var(--muted); }
+}
 main.rules kbd { font: 0.8rem ui-monospace, monospace; padding: 0.05rem 0.35rem; border: 1px solid var(--muted); border-bottom-width: 2px; border-radius: 4px; }
 main.rules .counter-key { list-style: none; margin: 0.8rem 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 0.6rem 1.2rem; }
 main.rules .counter-key li { display: grid; grid-template-columns: 4.5rem 1fr; gap: 0.75rem; align-items: center; margin: 0; font-size: 0.9rem; }
@@ -913,7 +907,6 @@ main.rules .corner-figure figcaption { color: var(--muted); font-size: 0.8rem; m
 .scene .badge { fill: var(--faction); stroke: #0e0f12; stroke-width: 0.05; }
 .scene .hint { color: var(--muted); font-size: 0.85rem; }
 .scene-close { display: flex; gap: 0.75rem; align-items: center; justify-content: flex-end; margin: 0.9rem 0 0; }
-.scene-close button { width: auto; margin: 0; }
 .scene .builds { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.75rem; margin-top: 0.75rem; }
 .scene .build { border: 1px solid #3a3d44; border-top: 4px solid var(--faction); border-radius: 8px; padding: 0.6rem 0.75rem;
   background: linear-gradient(#dcc79c22, transparent 60%); animation: scene-deal 0.45s ease-out backwards; }
@@ -931,7 +924,7 @@ body.arena-real :is(.scene-figure, .prep-art, .corner-figure, .counter-key) .cha
 .scene .build dl { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.6rem; margin: 0; font-size: 0.85rem; }
 .scene .build dt { color: var(--muted); }
 .scene .build dd { margin: 0; white-space: nowrap; }
-.scene .cap { text-transform: capitalize; }
+.cap, #panel form#orders .name { text-transform: capitalize; }
 .scene.winner .scene-card { width: min(46rem, 100%); padding: 0; overflow: hidden; }
 .scene.winner .scene-card > :not(.stage) { margin-left: 1.25rem; margin-right: 1.25rem; }
 .scene.winner .scene-close { margin-bottom: 1rem; }
@@ -992,13 +985,13 @@ body.motion-low #panel .countdown .bar i { transition: none; }
 #panel .table-scroll { overflow-x: auto; }
 #panel .season-table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
 #panel .season-table th, #panel .season-table td { padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+#panel .season-table .with-logo { min-width: 11rem; }
 #panel .season-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 #panel .season-table tr.you td { font-weight: 600; }
 #panel .season-table .hint { font-weight: normal; font-size: 0.8em; }
 #panel .stable-picks label { display: block; margin: 0.25rem 0; }
 #panel .home-grid.season .stable-card { grid-column: 1 / -1; }
 #panel .stable-actions { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.3rem; }
-#panel .stable-actions button, #panel .stable-actions select { font-size: 0.85rem; padding: 0.2rem 0.5rem; }
 #panel #new-season label { display: block; margin: 0.4rem 0; }
 #panel .home-grid.season { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 @media (max-width: 700px) { #panel .home-grid.season { grid-template-columns: 1fr; } }
@@ -1027,7 +1020,6 @@ body.motion-low #panel .countdown .bar i { transition: none; }
 .tote-result { margin-top: 0.4rem; color: #7ee07e; font-size: 0.85rem; text-transform: none; }
 @media (max-width: 480px) { .tote-rows td { font-size: 0.85rem; } .tote-rows .odds { font-size: 1rem; } }
 .sign-in-prompt { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; color: var(--muted); }
-.sign-in-prompt button { width: auto; margin: 0; }
 .scene .build footer.bet { margin-top: 0.5rem; border-top: 1px solid #3a3d44; padding-top: 0.45rem; }
 .scene .build footer.bet p { margin: 0 0 0.35rem; color: var(--muted); font-size: 0.85rem; }
 .scene .build footer.bet .odds { color: var(--label); font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
@@ -1052,7 +1044,6 @@ body.motion-low #panel .countdown .bar i { transition: none; }
 #panel .ledger td { white-space: nowrap; }
 /* Docked over the board so the action panel stays usable while it's open. */
 #tote.drawer { right: auto; left: 0; border-left: 0; border-right: 1px solid var(--muted); box-shadow: 6px 0 18px rgb(0 0 0 / 0.35); }
-@media (max-width: 700px) { #tote.drawer { bottom: auto; max-height: 50vh; border-right: 0; border-bottom: 1px solid var(--muted); } }
 #panel .bet-steps { display: flex; flex-wrap: wrap; gap: 0.25rem; list-style: none; padding: 0; margin: 0 0 0.5rem; counter-reset: step; }
 #panel .bet-steps li { counter-increment: step; padding: 0.15rem 0.5rem; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 0.75rem; }
 #panel .bet-steps li::before { content: counter(step) " "; }
@@ -1063,14 +1054,12 @@ body.motion-low #panel .countdown .bar i { transition: none; }
 #panel .book button.primary, .scene.field-bets button[type="submit"] { background: var(--label); border-color: var(--label); color: #1b1206; font-weight: 700; }
 #panel .bet-banner { margin: 0 0 0.6rem; padding: 0.5rem 0.6rem; border: 1px solid var(--label); border-radius: 6px; }
 #panel .bet-banner .bet-next { margin: 0; }
-#panel .stable-card h2 button { margin-left: 0.6rem; font-size: 0.8rem; vertical-align: middle; }
+#panel .stable-card h2 button { margin-left: 0.6rem; vertical-align: middle; }
 #panel .home button.primary { background: var(--label); border-color: var(--label); color: #1b1206; font-weight: 700; }
 #panel .builder-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; margin: 0 0 0.5rem; }
 #panel .builder-bar .teams { display: flex; flex-wrap: wrap; gap: 0.3rem; }
-#panel .builder-bar .teams button { font-size: 0.85rem; padding: 0.2rem 0.5rem; }
 #panel .builder-table td { vertical-align: middle; white-space: nowrap; }
 #panel .builder-table input[name="name"] { width: 8rem; }
-#panel .builder-table select { font-size: 0.9rem; }
 #panel .builder-table .over { color: #e06c6c; font-weight: 700; }
 #panel .builder-actions { margin: 0.5rem 0 0; }
 @media (max-width: 700px) {
@@ -1081,7 +1070,6 @@ body.motion-low #panel .countdown .bar i { transition: none; }
   #panel .builder-table td .hint, #panel .builder-table td.hint { flex-basis: 100%; white-space: normal; }
 }
 #panel .side-bets p { margin: 0.2rem 0; font-size: 0.9rem; }
-#panel .side-bets button, #panel .side-offer button { font-size: 0.8rem; padding: 0.15rem 0.5rem; }
 #panel .side-offer p { margin: 0.3rem 0; }
 .scene.side-bet .side-form { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; margin: 0.5rem 0; }
 .scene.side-bet .side-form input[type="number"] { width: 6rem; }
@@ -1092,14 +1080,14 @@ body.motion-low #panel .countdown .bar i { transition: none; }
 .scene.field-bets details.plot legend { font-weight: 700; padding: 0; margin-bottom: 0.25rem; }
 .scene.field-bets details.plot input[type="number"] { width: 5.5rem; }
 #panel .plot-line { font-size: 0.85rem; }
-#panel .plot-line button { font-size: 0.8rem; padding: 0.15rem 0.5rem; margin-left: 0.4rem; }
+#panel .plot-line button { margin-left: 0.4rem; }
 .recap.money .foul-results { margin: 0.25rem 0 0; padding-left: 1.1rem; }
 #panel .new-team summary { cursor: pointer; font-size: 0.85rem; white-space: nowrap; }
 #panel .new-team[open] { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; justify-content: flex-end; flex-basis: 100%; }
 #panel .new-team[open] summary { flex-basis: 100%; text-align: right; }
 #panel .loans { margin: 0.25rem 0 0.75rem; padding-left: 1.1rem; }
 #panel .loans li { margin: 0.3rem 0; }
-#panel .loans button { font-size: 0.8rem; padding: 0.15rem 0.5rem; margin-left: 0.3rem; }
+#panel .loans button { margin-left: 0.3rem; }
 #panel .loan-form { display: flex; flex-wrap: wrap; gap: 0.4rem 0.6rem; align-items: center; }
 #panel .loan-form input[type="number"] { width: 6rem; }
 
@@ -1113,9 +1101,7 @@ main.about .lede h2 { font-size: 1.4rem; margin-top: 1.2rem; }
 main.about .features { padding-left: 1.1rem; display: grid; gap: 0.45rem; }
 main.about .links a, main.about .closer .hint a { color: var(--label); }
 main.about .about-cta { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; }
-main.about .about-cta .button { text-decoration: none; }
 main.about .closer .hint { margin-top: 1.4rem; font-size: 0.8rem; }
-main.about .button { border: 1px solid var(--muted); border-radius: 4px; padding: 0.3rem 0.8rem; background: var(--lane-a); color: var(--text); }
 main.about .button.primary { background: var(--label); border-color: var(--label); color: #1b1206; font-weight: 700; }
 main.rules .tldr { border: 1px solid var(--label); border-radius: 8px; padding: 0.9rem 1.2rem; margin: 0.6rem 0 1.2rem; background: var(--lane-a); }
 main.rules .tldr-title { margin: 0 0 0.4rem; font-size: 1.15rem; font-weight: 700; color: var(--label); }
@@ -1163,7 +1149,7 @@ body.coached #board { max-height: 56vh; }
 #coach p { margin: 0; font-size: 0.92rem; line-height: 1.45; max-width: 78ch; }
 #coach p b, #coach a { color: var(--label); }
 #coach .do { display: grid; gap: 0.4rem; }
-#coach button { background: none; border: 0; color: var(--muted); font: inherit; font-size: 0.82rem; text-decoration: underline; cursor: pointer; padding: 0.2rem; }
+#coach button { background: none; border: 0; color: var(--muted); font-size: 0.8125rem; text-decoration: underline; padding: 0.2rem; }
 #coach button.ok { background: var(--label); color: #1b1206; border-radius: 4px; text-decoration: none; font-weight: 600; font-size: 0.9rem; padding: 0.4rem 0.9rem; }
 .coach-ring { outline: 3px solid var(--label) !important; outline-offset: 3px; border-radius: 6px; box-shadow: 0 0 0 8px rgb(242 193 78 / 0.18) !important; }
 #panel .first-race { display: flex; align-items: center; gap: 1.25rem; border: 1px solid var(--label); border-radius: 8px; padding: 0.9rem 1.1rem; margin: 0 0 1rem;
@@ -1171,7 +1157,7 @@ body.coached #board { max-height: 56vh; }
 #panel .first-race > div { flex: 1; }
 #panel .first-race h2 { margin: 0 0 0.2rem; text-transform: none; }
 #panel .first-race p { margin: 0; }
-#panel .first-race button { background: var(--label); color: #1b1206; border: 0; font-weight: 700; font-size: 1rem; padding: 0.6rem 1.2rem; margin: 0; }
+#panel .first-race button { background: var(--label); color: #1b1206; border: 0; font-weight: 700; font-size: 1rem; padding: 0.6rem 1.2rem; }
 @media (max-width: 700px) {
   #coach { grid-template-columns: minmax(0, 1fr) auto; padding: 0.5rem 0.7rem; flex: none; }
   #coach .coach-count { display: flex; gap: 0.5rem; align-items: center; }
@@ -1189,3 +1175,231 @@ body.coached #board { max-height: 56vh; }
 #reach-tip[hidden] { display: none; }
 #reach-tip strong, #reach-tip span { display: block; }
 #reach-tip .danger { color: #ff9b85; }
+
+/* Below desktop: one header row, with everything that isn't the race in Menu. */
+@media (max-width: 1199px), (max-height: 500px) and (pointer: coarse) {
+  body > header { position: relative; z-index: 6; }
+  body.app > header > #status { flex: 1; }
+  #menu-button { display: inline-flex; order: 9; }
+  body.app > header > #tools { display: none; }
+  body.app > header.open > #tools { position: fixed; z-index: 25; top: calc(env(safe-area-inset-top) + var(--control) + 0.9rem); right: calc(env(safe-area-inset-right) + 0.5rem);
+    width: min(24rem, calc(100vw - 1rem)); max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--control) - 1.4rem); overflow-y: auto; overscroll-behavior: contain;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; padding: 0.75rem;
+    background: var(--bg); border: 1px solid var(--muted); border-radius: 8px; box-shadow: 0 8px 24px #000a; }
+  #tools > * { margin: 0; }
+  #tools #pause-race { order: 0; }
+  #tools > details { grid-column: 1 / -1; margin: 0; position: static; font-size: 0.875rem; border-top: 1px solid var(--line); }
+  #tools > details > summary { display: flex; align-items: center; min-height: var(--control); max-width: none; font-size: 0.875rem; color: var(--text); }
+  #tools > details > summary::after { content: "▸"; margin-left: auto; color: var(--muted); }
+  #tools > details[open] > summary::after { content: "▾"; }
+  #tools > details > .menu { position: static; width: auto; max-height: none; overflow: visible; border: 0; box-shadow: none; padding: 0 0 0.5rem; white-space: normal; }
+  #settings label, #settings .submenu > summary { min-height: var(--control); }
+  #settings .submenu > summary { display: flex; align-items: center; }
+  #settings label:has(select) { justify-content: space-between; }
+  #settings select { max-width: 55%; }
+  /* Nothing on the track to see before the race. */
+  body.app main:not(:has(#panel .live-info)) #board-wrap { display: none; }
+}
+/* The replay bar gets a row of its own wherever the header can't hold its timeline. */
+@media (max-width: 1439px) {
+  body.app > header:has(#replay:not([hidden])) { flex-wrap: wrap; }
+  #replay { order: 10; flex: 1 0 100%; }
+  #replay .timeline { flex: 1; margin: 0 0.75rem; }
+}
+
+/* Between phone and desktop the chariots table needs more than half the width. Actions beside results and log, the table under them. */
+@media (min-width: 701px) and (max-width: 1199px) and (min-height: 501px), (min-width: 701px) and (max-width: 1199px) and (pointer: fine) {
+  #board-wrap .zoom { position: static; width: max-content; margin: 0.5rem 0 0 auto; opacity: 1; }
+  #panel { grid-column: 1 / -1; gap: 0 1.5rem; padding: 0; border-left: 0; font-size: 0.875rem; }
+  #panel .controls { grid-column: 1; grid-row: 1 / span 2; }
+  #panel .live-info { grid-column: 2; grid-row: 1; }
+  #panel .race-log { grid-column: 2; grid-row: 2; }
+  #roster { grid-column: 1 / -1; grid-row: 3; width: 100%; font-size: 0.8125rem; }
+  #roster :is(th, td) { padding-block: 0.3rem; }
+  body.coached #roster { grid-row: 4; }
+  #panel:has(.live-info:empty):not(:has(.race-log)) .controls { grid-column: 1 / -1; }
+  #panel:has(.live-info:empty) .controls:has(.recap) { columns: 2; column-gap: 2rem; }
+  #panel .controls :is(.recap, .standings, .season-table) { break-inside: avoid; }
+}
+@media (min-width: 1000px) and (max-width: 1199px) and (min-height: 501px), (min-width: 1000px) and (max-width: 1199px) and (pointer: fine) {
+  main:has(#roster:not(:empty)) { grid-template-columns: minmax(38rem, max-content) minmax(0, 1fr); }
+  main:has(#roster:not(:empty)) #roster { grid-column: 1; grid-row: 2; font-size: 0.72rem; }
+  main:has(#roster:not(:empty)) #panel { grid-column: 2; grid-template-columns: minmax(0, 1fr); padding-left: 1rem; border-left: 1px solid var(--line); }
+  main:has(#roster:not(:empty)) #panel > * { grid-column: 1; grid-row: auto; }
+  main:has(#roster:not(:empty)) #panel .controls { order: -1; columns: auto; }
+  body.coached main:has(#roster:not(:empty)) :is(#roster, #panel) { grid-row: 3; }
+  body.setup-phase main #panel, body.home-page main #panel { grid-column: 1 / -1; padding: 0; border: 0; }
+}
+
+/* Phones, either way up. Keep the query in step with `phone` in zoom.js. */
+@media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
+  :root { --control: 2.5rem; }
+  html { font-size: 106.25%; overscroll-behavior: none; }
+  /* Under 16px, iOS zooms the page in when a field is tapped and leaves it there. */
+  input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea { font-size: 1rem !important; }
+
+  body > header { gap: 0.4rem; padding: 0.3rem 0.5rem; }
+  body > header #status { font-size: 0.8125rem; }
+  body.app > header > h1, #status .roomy { display: none; }
+  #status .tight { display: inline; }
+  #status:has(~ #rewind.looking:not([hidden])) { visibility: hidden; }
+  #turn-timer:not([hidden]) ~ #rewind.looking .where { display: none; }
+  #rewind .where { min-width: 0; padding: 0 0.2rem; }
+  #rewind.looking { gap: 0.15rem; }
+  #rewind.looking button { padding-inline: 0.45rem; }
+  :is(#rewind, #replay) [data-step]:not([data-step="live"]) { width: 2.4rem; }
+  #user-menu .menu :is(.hint, h3, dt, button.link) { font-size: 0.78rem; }
+
+  body.app:not(.home-page) { height: 100dvh; overflow: hidden; }
+  body.app:not(.home-page) #panel { display: block; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 0.25rem 0.5rem; border-left: 0; font-size: 0.9rem; }
+  main:has(#panel .live-info) #tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--line); }
+  #tabs button { flex: 1; position: relative; padding: 0.3rem 0.1rem; background: none; color: var(--muted); border: 0; border-bottom: 2px solid transparent; border-radius: 0; }
+  #tabs button[aria-selected="true"] { color: var(--label); border-bottom-color: var(--label); }
+  #tabs button.fresh::after { content: ""; position: absolute; top: 0.35rem; right: 12%; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--label); }
+  #roster:empty, main:has(#panel .live-info) #roster { display: none; }
+  main[data-tab="chariots"]:has(#panel .live-info) #roster { display: block; overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+  main[data-tab="chariots"]:has(#panel .live-info) #panel,
+  main:has(#panel .live-info):not([data-tab="move"]) #panel .controls,
+  main:has(#panel .live-info):not([data-tab="results"]) #panel .live-info,
+  main:has(#panel .live-info):not([data-tab="log"]) #panel .race-log { display: none; }
+  main[data-tab="results"] #panel .live-info:empty::before { content: "Nothing has been rolled yet this turn."; display: block; padding: 1rem 0; color: var(--muted); }
+  main[data-tab="log"] #panel:has(.live-info):not(:has(.race-log))::before { content: "The moving chariot's race log shows here. Every chariot is under Chariots."; display: block; padding: 1rem 0; color: var(--muted); }
+
+  /* The board keeps its size when Safari's bars come and go (svh, not dvh). */
+  #board, body.coached #board { width: 100%; max-height: none; border-radius: 0; background: #14151a; touch-action: none; }
+  #board-wrap { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #board-wrap .zoom { right: 0.35rem; bottom: 0.35rem; }
+  /* Before the race the page scrolls as one. */
+  body.app:not(.home-page) main:not(:has(#panel .live-info)) { overflow-y: auto; overscroll-behavior: contain; }
+  body.app:not(.home-page) main:not(:has(#panel .live-info)) > :is(#panel, #roster) { flex: none; overflow: visible; }
+
+  #panel h2 { margin: 0.4rem 0 0.2rem; }
+  #panel .controls > p { margin: 0.4rem 0; }
+  #panel .mf strong { font-size: 1.4rem; }
+  #panel form#name { flex-wrap: nowrap; }
+  #panel form#name label { flex: 1; min-width: 0; white-space: nowrap; }
+  #panel form#name input { width: auto; flex: 1; min-width: 0; }
+  #panel :is(.pill, .means, .hint, small, .what, .tab-build, .tab-state, .bot-tag, .bet-steps li, .book-what, legend, .spec-field, .note),
+  #panel :is(.prep-charts, .result-card) :is(table, details.chart), #panel .lead-turns, #panel .horse-bars span, #panel .races .pill, #panel .season-table .hint, #panel .prep-tab :is(.tab-build, .tab-state), #panel .result-card :is(summary, th, td), #panel .prep-charts :is(th, td), #roster .pips, #tools .submenu > summary, #tools .dice-preview-row,
+  #tools small, .side-roll small, .scene .build dl, .tote-rows :is(th, .owner), #race-info .what, main.rules :is(figcaption, kbd), .draw-badge, .next-tag { font-size: 0.78rem; }
+  #panel .stable-picks label { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; }
+  #panel :is(input[type="checkbox"], input[type="radio"]):not(.bubbles input) { width: 1.25rem; height: 1.25rem; flex: none; }
+  #panel details > summary, .drawer details > summary { min-height: 2.5rem; align-content: center; }
+  .race-log .whose { display: block; }
+  #panel .hint, #panel .risk, .result-card { font-size: 0.82rem; }
+  #panel form#orders { grid-template-columns: minmax(0, 1fr); }
+  #panel form#orders label.speed { grid-template-columns: 1.1em minmax(0, 1fr) 4.5rem 2.4em; gap: 0.5rem; font-size: 1rem; }
+  #panel form#orders label.speed .tags { grid-column: 2 / -1; white-space: normal; }
+  #panel form#orders label.speed .tags:empty { display: none; }
+  #panel form#orders input[type="number"] { width: 100%; text-align: center; }
+  #panel .controls > .actions:last-child { position: sticky; bottom: -0.5rem; background: var(--bg); padding: 0.4rem 0 0.5rem; }
+  #panel .steps { display: flex; flex-wrap: wrap; gap: 0.15rem 0.9rem; list-style: none; margin: 0.3rem 0; padding: 0; }
+  #panel .steps .cost { float: none; }
+
+  #panel .race-log { gap: 0.5rem 1rem; font-size: 0.95rem; padding: 0.6rem 0.75rem; }
+  .race-log .horse { min-width: 2em; }
+
+  #roster { font-size: 0.85rem; white-space: normal; }
+  #roster thead { display: none; }
+  #roster tbody { display: grid; gap: 0.4rem; padding: 0.4rem 0.25rem; }
+  #roster tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.9rem; padding: 0.5rem 0.6rem; border-left: 3px solid var(--faction); border-radius: 4px; background: #24262c; }
+  #roster tr.active { outline: 1px solid var(--label); }
+  #roster tr.out { text-decoration: none; }
+  #roster tr td, #roster tr.active td { padding: 0; border: 0; text-align: left; background: none; box-shadow: none; }
+  #roster td:empty { display: none; }
+  #roster td[data-label]::before { content: attr(data-label) " "; color: var(--muted); }
+  #roster td.player { order: -1; flex: 1 1 60%; min-width: 0; font-size: 0.95rem; }
+  #roster td.drawn { order: -1; }
+  #roster td.driver { flex-basis: 100%; }
+  #roster .whip-slot:empty { display: none; }
+  #roster :is(.draw-badge, .next-tag) { font-size: 0.8rem; }
+
+  .drawer { width: min(36rem, 100vw); overscroll-behavior: contain; font-size: 0.85rem;
+    padding: env(safe-area-inset-top) calc(1rem + env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) 1rem; }
+  .drawer .body { overflow-x: auto; }
+  #tote.drawer { padding-left: calc(1rem + env(safe-area-inset-left)); }
+  .scene { padding: calc(0.5rem + env(safe-area-inset-top)) calc(0.5rem + env(safe-area-inset-right)) calc(0.5rem + env(safe-area-inset-bottom)) calc(0.5rem + env(safe-area-inset-left)); overscroll-behavior: contain; }
+  #away-banner { bottom: calc(1.25rem + env(safe-area-inset-bottom)); }
+  #pause-banner { flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+  #pause-banner p { flex: 1 1 15rem; }
+  #pause-banner { top: auto; bottom: calc(1rem + env(safe-area-inset-bottom)); }
+  #panel .races.yours .pill, #panel .host-setup summary, #panel .host-setup .chips span, #panel .host-setup .game span, #panel fieldset.spec .spec-field, #panel .spec-field span, #panel .host-setup .game .custom { font-size: 0.78rem; }
+  #panel form.prep label:has(> input[type="checkbox"]) { min-height: 2.5rem; align-content: center; }
+  .scene.field-bets details.plot summary { min-height: 2.5rem; align-content: center; }
+
+  #replay { flex-wrap: wrap; gap: 0.1rem 0.4rem; }
+  #replay > button { flex: 1 1 2.4rem; width: auto; }
+  #replay .share { display: none; }
+  #replay .timeline { order: 9; flex: 1; min-width: 60%; width: auto; height: 2.4rem; margin: 0 0.5rem; }
+  #replay .where { order: 10; min-width: 0; }
+}
+
+@media (max-width: 700px) {
+  body.app:not(.home-page) { display: flex; flex-direction: column; }
+  body.app:not(.home-page) main { display: flex; flex-direction: column; align-items: stretch; flex: 1; min-height: 0; padding: 0; gap: 0; }
+  body.app:not(.home-page) :is(#board-wrap, #tabs, #coach) { flex: none; }
+  body.app:not(.home-page) :is(#panel, #roster) { flex: 1; padding-inline: 0.75rem; }
+  #board { height: 42svh; }
+  #panel .setup-forms, #panel form { grid-template-columns: minmax(0, 1fr); }
+  body.coached #board { height: 34svh; }
+  #panel :is(.stable-table, .season-standings) thead { display: none; }
+  #panel .season-standings tr { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 0.4rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+  #panel .season-standings td { padding: 0; border: 0; text-align: left; }
+  #panel .season-standings td.with-logo { flex: 1 0 calc(100% - 1.5rem); min-width: 0; padding-left: 2.6rem; }
+  #panel .season-standings .with-logo > .logo { left: 0; top: 0; }
+  #panel .season-standings td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: 0.78rem; font-weight: 400; }
+  #panel .stable-table tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.9rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+  #panel .stable-table td { display: block; padding: 0; border: 0; text-align: left; }
+  #panel .stable-table td:is(:first-child, :last-child) { flex-basis: 100%; }
+  #panel .stable-table td[data-label]::before { content: attr(data-label) " "; color: var(--muted); }
+  #panel .stable-table :is(.stable-actions, .new-team[open]) { justify-content: flex-start; }
+  #panel .stable-table .new-team[open] summary { text-align: left; }
+  #panel #new-season input[name="name"] { width: 12rem; }
+  #panel #new-season input[name="races"] { width: 4.5rem; }
+  .scene .builds { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+  .scene .laurel h2 { font-size: 1.15rem; letter-spacing: 0.04em; }
+  #tote.drawer { right: 0; bottom: auto; width: auto; max-height: 50dvh; border-right: 0; border-bottom: 1px solid var(--muted); }
+}
+
+@media (max-height: 500px) and (min-width: 701px) and (pointer: coarse) {
+  body.app:not(.home-page):has(#panel .live-info) { display: grid; grid-template-columns: minmax(0, 1fr) clamp(17rem, 36vw, 21rem); grid-template-rows: auto auto auto minmax(0, 1fr); }
+  body.app:not(.home-page):has(#panel .live-info) main { display: contents; }
+  body.app:not(.home-page):not(:has(#panel .live-info)) { display: flex; flex-direction: column; }
+  body.app:not(.home-page):not(:has(#panel .live-info)) main { display: flex; flex-direction: column; align-items: stretch; flex: 1; min-height: 0; padding: 0 0.75rem; }
+  body.app #board-wrap { grid-column: 1; grid-row: 1 / -1; }
+  body.app #board, body.app.coached #board { height: 100%; }
+  body.app > header { grid-column: 2; grid-row: 1; }
+  body.app:has(#panel .live-info) > header { flex-wrap: wrap; justify-content: space-between; padding: 0.2rem 0.5rem 0; gap: 0 0.4rem; }
+  body.app:has(#panel .live-info) > header #status { order: 11; flex: 1 0 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.app:has(#panel .live-info) > header:has(#replay:not([hidden])) #status { order: -2; flex: 1; }
+  #rewind .where { display: none; }
+  body.coached #panel .controls > .hint { display: none; }
+  body.app:has(#panel .live-info) #coach { grid-column: 2; grid-row: 2; max-height: 8rem; overflow-y: auto; margin: 0 0.5rem; padding: 0.4rem 0.6rem; grid-template-columns: minmax(0, 1fr) auto; }
+  body.app:has(#panel .live-info) #coach .pips { display: none; }
+  body.app:has(#panel .live-info) #coach .words { grid-column: 1 / -1; grid-row: 2; }
+  body.app:has(#panel .live-info) #coach p { font-size: 0.82rem; line-height: 1.35; }
+  body.app #tabs { grid-column: 2; grid-row: 3; margin: 0 0.5rem; }
+  body.app:has(#panel .live-info) :is(#panel, #roster) { grid-column: 2; grid-row: 4; align-self: stretch; justify-self: stretch; margin: 0 0.25rem 0 0.5rem; }
+  #panel .how { display: none; }
+  #panel .controls > .actions { gap: 0.3rem; }
+  #panel .controls > .actions button { padding-inline: 0.55rem; }
+  #panel .budget { padding: 0.3rem 0.75rem; gap: 0 1rem; }
+  #panel .budget .spent { font-size: 1.6rem; }
+  #panel .budget .verdict { font-size: 0.95rem; }
+  #panel form.prep .ready { font-size: 1rem; }
+  #tote.drawer { width: min(30rem, 60vw); }
+}
+
+@media (max-width: 360px) {
+  #status:has(~ #turn-timer:not([hidden])) .tight { display: none; }
+  body > header:has(#rewind.looking) { gap: 0.2rem; }
+  #panel .budget .spent { font-size: 2.2rem; }
+  #panel .budget .tally { font-size: 0.875rem; }
+  #panel form.prep .ready { font-size: 1rem; }
+  #panel .quick { gap: 0.2rem; }
+  #panel .quick button { padding-inline: 0.45rem; font-size: 0.8125rem; }
+  .tote { padding: 0.4rem; letter-spacing: 0; }
+  .tote-rows td { font-size: 0.78rem; }
+  .tote-rows .odds { font-size: 0.9rem; }
+  #charts details.chart summary { font-size: 0.875rem; }
+}

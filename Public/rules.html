@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Rules · circvs</title>
   <link rel="stylesheet" href="/css/style.css">
 </head>
@@ -66,7 +66,7 @@
         <li><svg viewBox="-0.58 -0.58 1.16 1.16" aria-hidden="true"><g class="chariot wreck faction-green" data-counter="car" transform="rotate(35)"></g></svg><span><b>Wreck</b> A flipped car left on the track (Advanced Game).</span></li>
         <li><svg viewBox="-0.58 -0.58 1.16 1.16" aria-hidden="true"><g class="chariot carcass" data-counter="carcass" transform="rotate(20)"></g></svg><span><b>Dead horse</b> Cut free and left on the track (optional rule).</span></li>
       </ul>
-      <p>Dots in the team's colour beside a chariot count the laps it has finished. The numbers on counters hide when the board is too small to read them; zoom in to bring them back. Hover over a chariot to see its full race log. This key is for the Figures counters; the Chits style in Settings shows less.</p>
+      <p>Dots in the team's colour beside a chariot count the laps it has finished. The numbers on counters hide when the board is too small to read them; zoom in to bring them back. Hover over a chariot to see its full race log; on a phone, every chariot's log is under the <b>Chariots</b> tab. This key is for the Figures counters; the Chits style in Settings shows less.</p>
       <p>The round logos beside names belong to players. A cog rim always means a bot, and its symbol shows how that bot drives.</p>
 
       <h2 id="turn">A turn (4–5)</h2>
@@ -104,25 +104,37 @@
         <li><b>Shaded red:</b> the cheapest route there takes a corner too fast for its lane, so it needs a corner strain check (7.3).</li>
       </ul>
       <p>Hover a shaded square to see the route a click would plot, with its cost, the MF left and the chance that a strain check has any effect. Click it to plot that route. Each square is reached by its cheapest route in MF and, between routes of equal cost, by the one with the fewest strain checks. Every step stays in the Move panel to check or take back.</p>
-      <p>Press <kbd>R</kbd>, or use <b>Reachability map</b> in Settings, to hide or show it. The map goes with undo: a race without undo, and any race by the book, has no map. On a touch screen there is no hover, so a tap plots the route straight away.</p>
+      <p>Press <kbd>R</kbd>, or use <b>Reachability map</b> in Settings, to hide or show it. The map goes with undo: a race without undo, and any race by the book, has no map. On a touch screen there is no hover, so a tap plots the route straight away, and you take it back with <b>Undo</b>.</p>
       <p>Moves can be entered with the mouse, with the arrow keys, or both in the same move: a click and a key press add to the same plan. The arrows are read from the driver's seat, not the screen. <kbd>↑</kbd> is always one square forward, <kbd>←</kbd> one lane inside (towards Lane 1 and the spina) and <kbd>→</kbd> one lane outside, whichever way the chariot is facing on the board.</p>
       <table class="keys">
         <thead><tr><th>To</th><th>Mouse</th><th>Keyboard</th><th>Touch</th></tr></thead>
         <tbody>
-          <tr><td>Step forward</td><td rowspan="3">Click a highlighted square</td><td><kbd>↑</kbd></td><td rowspan="3">Tap a highlighted square (a near miss picks the closest one)</td></tr>
-          <tr><td>Change lane inside</td><td><kbd>←</kbd></td></tr>
-          <tr><td>Change lane outside</td><td><kbd>→</kbd></td></tr>
-          <tr><td>Plot several steps</td><td>Click a square further ahead: the cheapest route there in MF is filled in. Hover first to see it on the <a href="#reachability">reachability map</a></td><td>Repeat the arrows, in the order you choose</td><td>Tap a square further ahead</td></tr>
-          <tr><td>Show or hide the reachability map</td><td>Settings, Reachability map</td><td><kbd>R</kbd></td><td>Settings, Reachability map</td></tr>
-          <tr><td>Take back a step</td><td>Click your team, or Undo</td><td><kbd>Backspace</kbd></td><td>Tap your team, or Undo</td></tr>
-          <tr><td>Send the move</td><td>Move so far, or End move</td><td><kbd>Enter</kbd></td><td>Tap Move so far or End move, then tap it again to confirm</td></tr>
+          <tr><td>Step forward</td><td data-label="Mouse">Click a highlighted square</td><td data-label="Keys"><kbd>↑</kbd></td><td data-label="Touch">Tap a highlighted square (a near miss picks the closest one)</td></tr>
+          <tr><td>Change lane inside</td><td data-label="Mouse">Click a highlighted square</td><td data-label="Keys"><kbd>←</kbd></td><td data-label="Touch">Tap a highlighted square</td></tr>
+          <tr><td>Change lane outside</td><td data-label="Mouse">Click a highlighted square</td><td data-label="Keys"><kbd>→</kbd></td><td data-label="Touch">Tap a highlighted square</td></tr>
+          <tr><td>Plot several steps</td><td data-label="Mouse">Click a square further ahead: the cheapest route there in MF is filled in. Hover first to see it on the <a href="#reachability">reachability map</a></td><td data-label="Keys">Repeat the arrows, in the order you choose</td><td data-label="Touch">Tap a square further ahead</td></tr>
+          <tr><td>Show or hide the reachability map</td><td data-label="Mouse">Settings, Reachability map</td><td data-label="Keys"><kbd>R</kbd></td><td data-label="Touch">Settings, Reachability map</td></tr>
+          <tr><td>Take back a step</td><td data-label="Mouse">Click your team, or Undo</td><td data-label="Keys"><kbd>Backspace</kbd></td><td data-label="Touch">Tap your team, or Undo</td></tr>
+          <tr><td>Send the move</td><td data-label="Mouse">Move so far, or End move</td><td data-label="Keys"><kbd>Enter</kbd></td><td data-label="Touch">Tap Move so far or End move, then tap it again to confirm</td></tr>
           <tr><td>Brake, sideslip, attack</td><td colspan="3">Buttons in the Move panel, shown only when they are possible</td></tr>
-          <tr><td>Zoom</td><td>Ctrl or ⌘ with the wheel, or pinch on a trackpad</td><td><kbd>+</kbd> <kbd>−</kbd>, <kbd>0</kbd> for the whole track</td><td>Pinch</td></tr>
-          <tr><td>Pan</td><td colspan="3">Drag the board while zoomed in</td></tr>
-          <tr><td>Find the mover</td><td>Mover button</td><td><kbd>F</kbd></td><td>Mover button (on a phone the board zooms to the mover by itself)</td></tr>
-          <tr><td>Close Charts or Race info</td><td>Close</td><td><kbd>Esc</kbd></td><td>Close</td></tr>
+          <tr><td>Zoom</td><td data-label="Mouse">Ctrl or ⌘ with the wheel, or pinch on a trackpad</td><td data-label="Keys"><kbd>+</kbd> <kbd>−</kbd></td><td data-label="Touch">Pinch the board, double-tap to close in, or the + and − buttons</td></tr>
+          <tr><td>See the whole track</td><td data-label="Mouse">Fit button</td><td data-label="Keys"><kbd>0</kbd></td><td data-label="Touch">Fit button, or double-tap while zoomed in</td></tr>
+          <tr><td>Pan</td><td data-label="Mouse">Drag the board while zoomed in</td><td data-label="Keys">None</td><td data-label="Touch">Drag with one finger while zoomed in</td></tr>
+          <tr><td>Find the mover</td><td data-label="Mouse">Mover button</td><td data-label="Keys"><kbd>F</kbd></td><td data-label="Touch">Mover button</td></tr>
+          <tr><td>Close Charts or Race info</td><td data-label="Mouse">Close</td><td data-label="Keys"><kbd>Esc</kbd></td><td data-label="Touch">Close</td></tr>
         </tbody>
       </table>
+      <h3 id="tablet">On a tablet or in a narrow window</h3>
+      <p>Below about 1,200 pixels wide, <b>Menu</b> holds the same buttons as on a phone, and the zoom buttons sit under the board. Held upright, your move is on the left, the results and the race log on the right, and the chariots table underneath. On its side, the table is on the left and the rest on the right.</p>
+      <h3 id="phone">On a phone</h3>
+      <ul>
+        <li>Hold it either way up. Upright, the board is on top with the tabs under it; on its side, the board fills the height with the tabs beside it.</li>
+        <li>The tabs are <b>Move</b>, <b>Results</b>, <b>Log</b> (the moving chariot's race log) and <b>Chariots</b> (everyone's state). A dot marks a tab with something new.</li>
+        <li><b>Menu</b> holds Lobby, Race info, Charts, Tote, Pause, Rules, Settings and your player. The number on Pause is how many pauses you have left.</li>
+        <li>The top line shortens to fit: “1/6 half laps” means one of the six half laps has been led. The race's code and track are in Race info.</li>
+        <li>When it's your move, the board closes in on your chariot and the squares ahead of it, and when you're attacked, on you and the attacker. Once you zoom or drag the board yourself, it keeps your zoom, and only slides across if your chariot would be out of sight. Tap <b>Fit</b> to see the whole track and hand the view back.</li>
+        <li>While you plot a move, quick taps on the squares ahead plot steps, so they don't zoom.</li>
+      </ul>
       <p>The route filled in by a click ahead uses only forward steps and lane changes. Check the steps listed in the Move panel before you send it: the cheapest route may take a corner in a lane with a lower safe speed than you meant. The arrow keys put each lane change exactly where you want it.</p>
       <p class="more"><a href="/rules/moving">Worked examples: moving with the mouse and the arrow keys ›</a></p>
       <p>To try the controls on a real board, start a <a href="/demo">hot-seat demo race</a>: every chariot is yours to move.</p>
@@ -278,7 +290,7 @@
         <li><b>Ram</b> the car to damage a wheel, or the team to injure a horse (<a href="/lobby#chart-horse" target="_blank" rel="noopener">horse injury</a>, <a href="/lobby#chart-car" target="_blank" rel="noopener">car</a> and <a href="/lobby#chart-wheel" target="_blank" rel="noopener">wheel damage</a> charts). <b>Lash</b> the horses to tire them and speed them up, or the driver to wound, slow or swerve him.</li>
         <li>The defender answers first: hold, brake back, or evade a lane sideways. <a href="#combat-examples">Examples</a></li>
         <li>Wounds lower the <a href="#setup">driver modifier</a>. A driver with no hits left is out, and so is the chariot.</li>
-        <li>A dead horse stops the chariot until it is cut free at the start of its next move.</li>
+        <li>A dead horse stops the chariot until it is cut free at the start of its next move. The team also loses endurance: a quarter of what it has left for the first horse, a third for the second, half for the third, and all of it for the last. Until it is cut free, the dead horse shields the team from attacks on its side, even from a chariot forced into it.</li>
       </ul>
       <h3 id="combat-examples">Examples</h3>
       <p><b>On a straight</b>, squares sit side by side, so "beside" is simple: whatever is in the square next to your car.</p>
@@ -434,14 +446,15 @@
       <ul>
         <li>The leader takes down an egg or a dolphin on the spina at each corner, counting the half laps.</li>
         <li>The first chariot over the line after three laps makes that turn the last. Everyone finishing that turn is placed by the MF they had left.</li>
+        <li>The race also ends once nobody left can ever finish: every chariot still out there is stuck for good, with no speed left or a dead horse it can never cut free.</li>
       </ul>
 
       <h2 id="advanced">Advanced Game (11–17)</h2>
       <p>Chosen by the host. Everything above still applies, plus:</p>
       <ul>
         <li><b>Critical hits</b>: a wounding lash can pull the driver out, blind an eye, wound an arm or tangle the whips.</li>
-        <li><b>Wrecks</b>: flipped cars fall somewhere nearby and stay there. Running over one risks your own car.</li>
-        <li><b>Runaway teams</b>: a flipped chariot's horses keep running, maybe dragging their driver, who tries to cut himself loose.</li>
+        <li><b>Wrecks</b>: flipped cars fall somewhere nearby and stay there. Running over one risks your own car, and so does skidding off one.</li>
+        <li><b>Runaway teams</b>: a flipped chariot's horses keep running, maybe dragging their driver, who tries to cut himself loose. A dragged driver can still finish, but not if the last step kills him.</li>
         <li><b>Drivers on foot</b> run for the wall, and anyone who runs one down loses speed.</li>
       </ul>
 
@@ -449,7 +462,7 @@
       <p>The host can add any of these to an Advanced Game.</p>
       <ul>
         <li><b>Detailed chariots</b>: buy every stat off a 32-point chart instead of <a href="#setup">rolling</a>, including long whips and scythe blades. <a href="/rules/setup?detailed">Try the detailed setup screen</a>.</li>
-        <li><b>Special weapons</b>: dust, a throwing knife and a spear. Everyone also carries a small knife, but without a knife you can't cut free.</li>
+        <li><b>Special weapons</b>: dust, a throwing knife and a spear. Everyone also carries a small knife, but without a knife you can't cut a dead horse free, and your chariot stays where it is for the rest of the race.</li>
         <li><b>Horse carcasses</b>: a dead horse left on the track is an obstacle.</li>
         <li><b>Critical horse hits</b>: rams on a team can do extra damage or kill a horse outright.</li>
         <li><b>First-turn acceleration</b>: a harder <a href="#turn">standing start</a>.</li>
@@ -828,7 +841,7 @@
       <h3 id="figure8-attacks">Attacks in the crossing</h3>
       <p>Besides the usual <a href="#combat-examples">attacks to either side</a>, your car can reach a chariot crossing your path on the other leg:</p>
       <ul>
-        <li><b>From behind:</b> ram a car that is directly ahead of you on its own leg. The defender picks where the damage lands (either wheel or the driver), evades at −2 and can't brake out of it.</li>
+        <li><b>From behind:</b> ram a car that is directly ahead of you on its own leg. The defender picks where the damage lands (either wheel or the driver), evades at −2 and can't brake out of it. Hits on the driver roll no movement loss, unlike a lash wound.</li>
         <li><b>Head-on:</b> ram or lash a team whose horses are coming straight at you. A lash in the face doesn't tire the horses, but if it lands they rear: the driver must roll 5 dice plus driver modifier over this turn's speed or the chariot flips.</li>
       </ul>
       <figure class="corner-figure combat-figure f8-figure">

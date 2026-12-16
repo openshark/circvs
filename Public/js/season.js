@@ -1,4 +1,5 @@
 import { api } from "./api.js";
+import { openAccount } from "./account.js";
 import { esc } from "./lobby.js";
 import { renderStableBuilder } from "./stablebuilder.js";
 import { logo, renderLogoPicker } from "./logos.js";
@@ -6,15 +7,37 @@ import { logo, renderLogoPicker } from "./logos.js";
 const STATUS = { forming: "Forming", running: "Under way", finished: "Over" };
 const RACE = { live: "on now", finished: "finished", void: "void" };
 
-const claimed = (me) => me.google || me.apple || me.passkeys > 0;
-const signInPrompt = (what) => `<p class="sign-in-prompt">Sign in to ${what}, so a cleared browser doesn't lose your season.
+export const claimed = (me) => me.google || me.apple || me.passkeys > 0;
+export const signInPrompt = (what) => `<p class="sign-in-prompt">Sign in to ${what}, so a cleared browser doesn't lose your season.
   <button type="button" data-open-account>Sign in</button></p>`;
-function wireSignIn(panel) {
+export function wireSignIn(panel) {
   panel.querySelector("[data-open-account]")?.addEventListener("click", (e) => {
     e.stopPropagation();
-    const menu = document.querySelector("#user-menu");
-    if (menu) { menu.open = true; menu.scrollIntoView({ block: "nearest" }); }
+    openAccount();
   });
+}
+
+const NEEDS = { build: "Build yours", bets: "Place bets", orders: "Your Turn Speed", move: "Your move" };
+const progress = (s) => s.status === "forming" ? `forming · ${s.entrants} ${s.entrants === 1 ? "stable" : "stables"}` : `race ${Math.min(s.racesRun + (s.live ? 1 : 0), s.racesPlanned)} of ${s.racesPlanned}`;
+
+/// The home page's Seasons card: seasons you're in, seasons open to join, and a way to start one.
+/// `races` is the lobby's list of your races, so a season race waiting on you gets the same badge as on Your races.
+export function renderSeasonsPanel(el, me, seasons, races) {
+  const need = new Map(races.filter((r) => r.need).map((r) => [r.code, r.need]));
+  const yours = seasons.filter((s) => s.joined && s.status !== "finished");
+  const open = seasons.filter((s) => !s.joined && s.status === "forming");
+  const signedIn = claimed(me);
+  el.innerHTML = `${yours.length ? `<h3>Your seasons</h3><ul class="races yours">${yours.map((s) => {
+      const waiting = s.live && need.get(s.live);
+      return `<li><span><strong>${esc(s.name)}</strong> · ${progress(s)}${s.hosting ? " · you host" : ""}${s.live ? " · race on" : ""}${waiting ? `<span class="pill need">${NEEDS[waiting]}</span>` : ""}</span>
+        <span>${s.live ? `<a class="button${waiting ? " go" : ""}" href="/r/${s.live}" target="circvs-${s.live}">Race</a> ` : ""}<a class="button" href="/s/${s.id}">Continue</a></span></li>`;
+    }).join("")}</ul>` : ""}
+    <h3>Open to join</h3><ul class="races">${open.map((s) => `<li>
+      <span><strong>${esc(s.name)}</strong> · ${esc(s.hostName)} · ${s.entrants} ${s.entrants === 1 ? "stable" : "stables"} · ${s.racesPlanned} ${s.racesPlanned === 1 ? "race" : "races"}</span>
+      <a class="button" href="/s/${s.id}">${signedIn ? "Join" : "View"}</a></li>`).join("") || `<li class="hint">None right now.</li>`}</ul>
+    ${signedIn ? `<p class="home-links"><a class="button" href="/seasons#start">Start a season</a> <a class="button" href="/seasons">All seasons</a></p>`
+      : `${signInPrompt("start or join a season")}<p class="home-links"><a class="button" href="/seasons">All seasons</a></p>`}`;
+  wireSignIn(el);
 }
 
 /// /seasons: open seasons, and a form to start one.
@@ -31,6 +54,7 @@ export async function renderSeasons(panel, me, { onError }) {
       <p class="home-links"><a class="button" href="/lobby">Lobby</a></p></section>
   </div></div>`;
   wireSignIn(panel);
+  if (location.hash === "#start") panel.querySelector("#new-season input[name=name]")?.focus();
   panel.querySelector("#new-season")?.addEventListener("submit", (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -49,7 +73,7 @@ export async function renderSeason(panel, id, me, { onError }) {
   const isHost = s.host === me.id;
   const rows = s.standings.map((r, i) => `<tr${r.player === me.id ? ` class="you"` : ""}>
     <td>${i + 1}</td><td class="with-logo">${logo(r.player, { season: id, size: "md" })}${esc(r.name)}<div class="hint">${r.bankrupt ? "Disqualified (defaulted on a loan)" : r.bettor ? "Bettor" : `${esc(r.stable)} · ${r.ready} of 5 can race`}</div></td>
-    <td class="num">${r.coins.toLocaleString()}</td><td class="num">${r.points}</td><td class="num">${r.wins}</td><td class="num">${r.placed}</td><td class="num">${r.starts}</td></tr>`).join("");
+    <td class="num" data-label="Sesterces">${r.coins.toLocaleString()}</td><td class="num" data-label="Points">${r.points}</td><td class="num" data-label="Wins">${r.wins}</td><td class="num" data-label="Placed">${r.placed}</td><td class="num" data-label="Starts">${r.starts}</td></tr>`).join("");
   const races = Array.from({ length: Math.max(s.racesPlanned, s.schedule.length) }, (_, i) => s.schedule[i]);
   panel.innerHTML = `<div class="home"><div class="home-grid season">
     <section class="home-card"><h2>${esc(s.name)}</h2>
@@ -59,7 +83,7 @@ export async function renderSeason(panel, id, me, { onError }) {
       ${!s.joined && s.status === "forming" && claimed(me) ? `<button type="button" id="join-season">Join with a stable</button> <button type="button" id="join-bettor" title="No chariots: a 10,000 s purse to bet with (26.5)">Join as a bettor</button>` : ""}
       ${isHost && !s.live && s.status !== "finished" ? `<button type="button" id="next-race">Start race ${s.schedule.length + 1}</button>` : ""}
       <h3>Standings</h3>
-      <div class="table-scroll"><table class="season-table"><thead><tr><th>#</th><th>Stable</th><th class="num">Sesterces</th><th class="num" title="14, 8, 4 and 1 for first to fourth (23.1)">Points</th><th class="num">Wins</th><th class="num" title="Second to fourth">Placed</th><th class="num">Starts</th></tr></thead>
+      <div class="table-scroll"><table class="season-table season-standings"><thead><tr><th>#</th><th>Stable</th><th class="num">Sesterces</th><th class="num" title="14, 8, 4 and 1 for first to fourth (23.1)">Points</th><th class="num">Wins</th><th class="num" title="Second to fourth">Placed</th><th class="num">Starts</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
       <p class="hint">The richest player wins (26.5). Ties go to points (14, 8, 4 and 1 for first to fourth), then wins.</p></section>
     <section class="home-card"><h2>Schedule</h2><ol class="races schedule">${races.map((r, i) => r
@@ -183,9 +207,9 @@ async function renderStable(el, season, me, { bettor, onError, onChange }) {
         <button type="button" data-buy="team">Buy <span class="hint" data-team-total>8,000</span></button></details>`,
     ].join("");
     return `<tr data-entry="${e.id}"><td><strong>${esc(e.name)}</strong><div class="hint">${status(e)}</div></td>
-      <td>+${d.modifier} <span class="hint">${d.hits - d.hitsTaken}/${d.hits}</span></td><td>${e.chariot.car.type}</td>
-      <td class="horses">${horses(e)}</td><td class="num">${e.chariot.team.startingEndurance}</td>
-      <td class="num">${e.driverExperience}<span class="hint">/</span>${e.teamExperience}</td><td class="num">${e.races}</td>
+      <td data-label="Driver">+${d.modifier} <span class="hint">${d.hits - d.hitsTaken}/${d.hits}</span></td><td data-label="Car">${e.chariot.car.type}</td>
+      <td class="horses" data-label="Horses">${horses(e)}</td><td class="num" data-label="Endurance">${e.chariot.team.startingEndurance}</td>
+      <td class="num" data-label="XP">${e.driverExperience}<span class="hint">/</span>${e.teamExperience}</td><td class="num" data-label="Races">${e.races}</td>
       <td>${actions ? `<div class="stable-actions">${actions}</div>` : ""}</td></tr>`;
   };
   const unraced = stable.entries.every((e) => e.races === 0);
