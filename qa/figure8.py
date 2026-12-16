@@ -22,9 +22,7 @@ class FigureEightMixin:
     def evade_free(self, dfn, away):
         tgt = self.t.lane_change_target(dfn.team, away)
         ncar = self.t.car_behind(tgt, dfn.car) if tgt is not None else None
-        lane = self.t.sq[dfn.team]["lane"]
-        wall = (away == "inside" and lane == 1) or (away == "outside" and lane == self.t.lanes)
-        return (not wall and tgt is not None and ncar is not None and not self.blocked(dfn)
+        return (not self.lane_change_wall(dfn.team, away) and tgt is not None and ncar is not None and not self.blocked(dfn)
                 and not self.occupied(tgt, dfn.f) and not self.occupied(ncar, dfn.f))
 
     def approach_away(self, dfn):

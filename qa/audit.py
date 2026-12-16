@@ -316,6 +316,10 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
         t = self.t.sideslip_target(c.team, side)
         return self.strain_trigger(c, [x for x in (t, self.t.car_behind(t, c.car)) if x is not None], speed, p["checked"]) is not None
 
+    def lane_change_wall(self, team, side):
+        """6.4.1 goes forward first, and the lanes renumber halfway through the figure 8 crossing (rulings 28)."""
+        return self.t.sq[self.t.sq[team]["next"]]["lane"] == (1 if side == "inside" else self.t.lanes)
+
     def blocked(self, c):
         return self.occupied(self.t.sq[c.team]["next"], c.f) is not None
 
@@ -524,6 +528,9 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
 
     def lap_progress(self, c, old_team, team, marker=True):
         """10.1: corners entered from the straight before them, in race order."""
+        # Ruling 28.4: a wrong-way team counts no corners, however it is moved.
+        if getattr(c, "heading", 1) < 0:
+            return
         want = "turn1" if c.corners % 2 == 0 else "turn2"
         os_, ns = self.t.sq[old_team]["segment"], self.t.sq[team]["segment"]
         if ns == want and os_ != want and self.t.kind[os_] != "corner":
@@ -682,6 +689,9 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
         if self.adv and got != want and total >= 14:
             # 12.4: a wreck jumped as the move starts can damage a wheel before the checks.
             want = [w for w in ("left", "right") if p["start_wheels"][w] > 0 or c.wheels[w] > 0]
+        if p.get("flipped_on_start") and not got:
+            # 12.4: the jump at the move's start flipped it, so there was no move to check for.
+            want = []
         if c.status != "racing" and got:
             want = want[:want.index(got[-1]) + 1] if got[-1] in want else want
         self.ok("7.4.1", got == want, "%s phase of %d MFs with wheels %s checked %s" % (c.f, total, p["start_wheels"], got))
@@ -785,6 +795,11 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
 
     def flip(self, c, cause):
         if self.adv:
+            p, i = self.phase, self.i - 1
+            while "wheelDamaged" in self.ev[i]:
+                i -= 1
+            if p and p["f"] == c.f and p["prelude"] and self.ev[i].get("wreckJump", {}).get("_0") == c.f:
+                p["flipped_on_start"] = True
             self.adv_flipped(c, cause)
         else:
             c.status = "flipped"
@@ -886,8 +901,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
         elif t == "laneChange":
             side = a["side"]
             self.ok("6.7.1", not self.blocked(c), "%s changed lanes while blocked" % c.f)
-            lane = self.t.sq[old_team]["lane"]
-            self.ok("6.4.4", not ((side == "inside" and lane == 1) or (side == "outside" and lane == self.t.lanes)))
+            self.ok("6.4.4", not self.lane_change_wall(old_team, side), "%s changed lanes %s into a wall" % (c.f, side))
             if side == "inside":
                 self.ok("7.3.3", c.no_inside_through < self.turn, "%s moved inside after a sideslip result" % c.f)
             tgt = self.t.lane_change_target(old_team, side)
@@ -1050,9 +1064,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
             ncar = self.t.car_behind(tgt, dfn.car) if tgt is not None else None
             if dfn.status == "runaway" and not dfn.dragged:
                 ncar = tgt
-            lane = self.t.sq[dfn.team]["lane"]
-            wall = (away == "inside" and lane == 1) or (away == "outside" and lane == self.t.lanes)
-            free = (not wall and tgt is not None and ncar is not None and not self.blocked(dfn)
+            free = (not self.lane_change_wall(dfn.team, away) and tgt is not None and ncar is not None and not self.blocked(dfn)
                     and not self.occupied(tgt, dfn.f) and not self.occupied(ncar, dfn.f))
             if b["succeeded"]:
                 self.ok("9.3.1.3", a.get("fromWreck") or (free and not cutting), "%s evaded %s but cannot change lanes" % (dfn.f, away))

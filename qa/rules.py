@@ -102,7 +102,7 @@ RULES = {
     "9.4.3 G": ("Lash G: attacker loses the whip", True, "whip lost or kept by a whipless defender"),
     "9.5": ("Horse Injury Table, car type +/-3", True, "2 dice + attacker car modifier"),
     "9.5.1": ("Injury to the horse nearest the attacker", True, "horse, excess ignored, speed drops"),
-    "9.5.2": ("Dead horse: stops, endurance 1/4, 1/3, 1/2", True, "endurance loss and stop"),
+    "9.5.2": ("Dead horse: stops, endurance 1/4, 1/3, 1/2, then all", True, "endurance loss and stop"),
     "9.5.3": ("Cutting a dead horse free", True, "one die per live horse minus CDM off the Turn Speed"),
     "9.5.4": ("Damage to Cars Table", True, "3 dice + CDM(att) - CDM(def)"),
     "9.5.5": ("Wheel Damage Effect Chart", True, "2 dice + opponent car modifier, wheel nearest"),
@@ -266,8 +266,8 @@ def wheel_damage(total):
     return 8
 
 
-# 9.5.2: share of remaining endurance lost on the first, second and third dead horse.
-DEAD_HORSE_SHARE = {1: 4, 2: 3, 3: 2}
+# 9.5.2: share of remaining endurance lost on the first, second and third dead horse; ruling: the fourth takes it all.
+DEAD_HORSE_SHARE = {1: 4, 2: 3, 3: 2, 4: 1}
 
 
 # 12.2 Wreck Location Chart: dice -> (lanes to the driver's right, squares forward).

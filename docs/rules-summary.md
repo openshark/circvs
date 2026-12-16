@@ -43,7 +43,7 @@ Only the moving chariot attacks, from the lane beside the target. Next to the ta
 - **Defender reaction**: hold, brake (2 endurance, drop back a square) or evade (instant lane change, paid from next turn's MF). Brake/evade only works if defender's 2d6+DM ≥ attacker's.
 - **Lash team**: defender loses endurance and is forced to gain speed.
 - **Lash driver**: opposed rolls give a lash factor (−4…+5) read against 2d6 on the Lash table: forced brake, swerve, speed loss, wound, or the defender grabs the attacker's whip.
-- **Ram horses**: 2d6 (+3 heavy, −3 light) on Horse Injury table; a dead horse stops the chariot until cut free.
+- **Ram horses**: 2d6 (+3 heavy, −3 light) on Horse Injury table; a dead horse stops the chariot until cut free and costs 1/4, 1/3, 1/2, then all of the endurance left.
 - **Ram car**: 3d6 + DM difference decides whose car is hit, then a wheel-damage roll and a flip check.
 - Forced moves into occupied squares become **involuntary rams**.
 

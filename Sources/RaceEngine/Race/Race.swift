@@ -381,6 +381,8 @@ public struct Race: Codable, Sendable {
     var fallingWrecks: [Wreck] = []
     /// 12.4: chariots a wreck fell onto, due a jump at the start of their move.
     var landedOn: Set<Faction> = []
+    /// Set only inside `resolve`, so never saved.
+    var resolvingAttack = false
     public internal(set) var footDrivers: [FootDriver] = []
     public var optionals: Set<OptionalRule> = []
     /// 27.6: Turn Speeds written with an S this turn.
@@ -651,7 +653,10 @@ public struct Race: Codable, Sendable {
         phase.remaining = phase.totalSpeed
         stage = .moving(phase)
         // 12.4: a wreck that fell onto this chariot is jumped before it moves.
-        if landedOn.remove(faction) != nil, onWreck(chariots[i]), runOverWreck(i, dice: &dice) == .flip { return }
+        if landedOn.remove(faction) != nil, onWreck(chariots[i]) {
+            runOverWreck(i, dice: &dice)
+            guard chariots[i].status == .racing else { return }
+        }
         // 7.4.1: a damaged wheel is checked before a phase of 14 or more MFs.
         if phase.totalSpeed >= 14, !wheelChecks(i, dice: &dice) { return }
         finishIfDone()
@@ -1153,7 +1158,8 @@ public struct Race: Codable, Sendable {
         var lost = 0
         if dead {
             chariots[i].stats.team.horsesLost += 1
-            let fraction = [4, 3, 2][min(chariots[i].stats.team.horsesLost, 3) - 1]
+            // Ruling: the last horse takes all the endurance left.
+            let fraction = [4, 3, 2, 1][min(chariots[i].stats.team.horsesLost, 4) - 1]
             lost = max(chariots[i].stats.team.endurance, 0) / fraction
             capSpeed(i, to: 0)
         }
@@ -1215,16 +1221,21 @@ public struct Race: Codable, Sendable {
         if ruleset == .advanced {
             fallingWrecks.append(Wreck(faction: chariots[i].faction, square: chariots[i].car))
             becomeRunaway(i)
-            // 15.1: the team completes the flipped chariot's move.
-            if let phase = currentPhase, phase.faction == chariots[i].faction, chariots[i].status == .runaway {
-                stage = .awaitingStart(phase.faction)
-                let moved = runaway(i, mfs: phase.remaining)
-                if moved > 0 { chariots[i].pendingDrag?.moved = true }
-                endPhase(phase.faction)
-                return
-            }
         }
-        if let phase = currentPhase, phase.faction == chariots[i].faction { endPhase(phase.faction) }
+        // Ruling: the rest of the attack is resolved before the mover's team runs on.
+        if currentPhase?.faction == chariots[i].faction, !resolvingAttack { endFlippedPhase() }
+    }
+
+    /// 15.1: the team completes the flipped chariot's move.
+    mutating func endFlippedPhase() {
+        guard let phase = currentPhase else { return }
+        let i = index(of: phase.faction)
+        if chariots[i].status == .runaway {
+            stage = .awaitingStart(phase.faction)
+            let moved = runaway(i, mfs: phase.remaining)
+            if moved > 0 { chariots[i].pendingDrag?.moved = true }
+        }
+        endPhase(phase.faction)
     }
 
     /// 6.2.2: every MF must be spent. 6.7.4: a chariot that can neither move nor brake loses
