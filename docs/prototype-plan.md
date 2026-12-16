@@ -171,9 +171,9 @@ Modeled on guts2's working setup (`openshark/guts2`: `fly.toml`, `Dockerfile`, `
 
 ### Web address
 
-Decision (ttt, 2026-12-16): the permanent address is `circvs.openshark.com`, so the host can change without players noticing. Not set up yet; until then the site is at `circvs.fly.dev`.
+Decision (ttt, 2026-12-16): the permanent address is `circvs.openshark.com`, so the host can change without players noticing. It serves the site since that day, alongside `circvs.fly.dev`.
 
-1. `fly certs add circvs.openshark.com -a circvs`, then add the DNS records it prints at openshark.com's DNS host.
+1. DNS is at WorldwideDNS (GoDaddy is only the registrar): `circvs` is a CNAME to `q8d9gle.circvs.fly.dev`. Fly holds the certificate (`fly certs check circvs.openshark.com -a circvs`).
 2. Add `https://circvs.openshark.com` to the Google client's authorized JavaScript origins. No redirect URI: the Google button returns its token to the page.
 
 Passkeys and guest cookies belong to the address they were made on, so neither carries over from `circvs.fly.dev`. Google and Apple logins do.
