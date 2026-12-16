@@ -336,11 +336,17 @@ extension Race {
             }
         }
         if result == .attacker || result == .both {
-            // The attacker's side facing the defender's car, across the attacker's own lanes.
-            let ahead = track.square(chariots[di].car).coincident.map(track.square)
-            let side: Track.Side = (ahead?.lane ?? 0) < track.square(chariots[ai].car).lane ? .inside : .outside
-            damageWheel(ai, left: track.isLeft(side, at: chariots[ai].car), opponent: di, dice: &dice)
+            damageWheel(ai, left: track.isLeft(rearRamSide(ai, di), at: chariots[ai].car), opponent: di, dice: &dice)
         }
+    }
+
+    /// The attacker's side facing the defender's car, across the attacker's own lanes.
+    func rearRamSide(_ ai: Int, _ di: Int) -> Track.Side {
+        let here = track.square(chariots[ai].car), ahead = track.square(chariots[di].car)
+        if let shared = ahead.coincident { return track.square(shared).lane < here.lane ? .inside : .outside }
+        // The defender's car is just out of the crossing: it lies opposite the shared square behind the attacker's.
+        let back = here.coincident.flatMap { track.square($0).previous }.flatMap { track.square($0).coincident }
+        return back.map { track.square($0).lane < here.lane ? .outside : .inside } ?? .inside
     }
 
     /// 9.4.1, 8.5.
@@ -499,6 +505,12 @@ extension Race {
         let corner = [c.team, c.car].map(track.square).filter { $0.safeSpeed != nil }
         let speed = movingSpeed(c)
         guard let square = corner.min(by: { $0.safeSpeed! < $1.safeSpeed! }), let safe = safeSpeed(square), speed > safe else { return }
+        if var phase = currentPhase, phase.faction == c.faction {
+            // 7.2.2: only a safe speed below any checked this phase is checked again.
+            guard safe < (phase.checkedSafeSpeed ?? .max) else { return }
+            phase.checkedSafeSpeed = safe
+            stage = .moving(phase)
+        }
         if c.stats.team.endurance <= 0 {
             flip(i, .exhaustedInCorner)
             return

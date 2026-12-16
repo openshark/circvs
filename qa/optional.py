@@ -292,13 +292,17 @@ class OptionalMixin:
         fa = [x for d in self.faces() for x in d]
         if w in ("dust", "spear"):
             rel = self.t.relation(att.car, dfn.car)
+            if w == "spear" and rel not in ("parallel", "partiallyAhead"):
+                rel = self.t.relation(att.car, dfn.team)
             self.ok("27.2", rel in ("parallel", "partiallyAhead"), "%s %s at %s, not beside (%s)" % (att.f, w, dfn.f, rel))
             if w == "dust":
                 self.ok("27.8", not self.wx["raining"], "%s threw dust in the rain" % att.f)
             total = sum(fa) + att.cdm
             ok = len(fa) == 2 and total >= 10
         else:
-            rng = self.knife_range(att.car, dfn.car, 3 + max(att.cdm, 0))
+            # The event doesn't say whether the driver or the team was the target, so either range will do.
+            ranges = [self.knife_range(att.car, at, 3 + max(att.cdm, 0)) for at in (dfn.car, dfn.team)]
+            rng = len(fa) if len(fa) in ranges else ranges[0]
             total = sum(fa) - att.cdm + (rng or 0 if w == "smallKnife" else 0)
             self.ok("27.2", rng is not None and len(fa) == rng, "%s knife at %s: %d dice for range %s" % (att.f, dfn.f, len(fa), rng))
             ok = total <= 3
@@ -315,6 +319,16 @@ class OptionalMixin:
         if b["hit"]:
             away = "outside" if self.t.sq[att.car]["lane"] < self.t.sq[dfn.car]["lane"] else "inside"
             self.expect("weaponHit", dfn.f, "27.2", lambda e, att=att, dfn=dfn, w=w, away=away: self.weapon_hit(att, dfn, w, e, away))
+
+    def on_noKnife(self, kind, b):
+        c = self.c[b["_0"]]
+        arms = self.arms.get(c.f)
+        self.ok("27.2", arms is not None and not arms["knife"] and not arms["smallKnife"], "%s has a knife: %s" % (c.f, arms))
+
+    def out_for_good(self, c):
+        """Rulings 8.4.3, 27.2.2: an exhausted team with no speed left, or a dead horse and no knife."""
+        arms = self.arms.get(c.f)
+        return c.spent() or (c.dead_horse() and arms is not None and not arms["knife"] and not arms["smallKnife"])
 
     def weapon_hit(self, att, dfn, w, e, away):
         fa = self.faces(0)

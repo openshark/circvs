@@ -1324,7 +1324,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
         self.ok("10.4", b["standings"] == want, "standings %s want %s" % (b["standings"], want))
         ties = [x for x in fin if sum(1 for y in fin if y[1] == x[1]) > 1]
         self.ok("10.5", b["standings"] == want or not ties)
-        racing = [c for c in self.c.values() if c.status == "racing" and not c.spent()]
+        racing = [c for c in self.c.values() if c.status == "racing" and not self.out_for_good(c)]
         self.ok("10.2", self.final_turn == self.turn or not racing, "race ended in turn %d, final %s" % (self.turn, self.final_turn))
 
     def on_other(self, kind, b):

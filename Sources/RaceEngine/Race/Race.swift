@@ -21,9 +21,11 @@ public struct RaceChariot: Codable, Sendable, Hashable {
     public var noInsideThroughTurn: Int?
     /// 8.4: endurance has run out.
     public var exhausted = false
-    /// Ruling 8.4.3: an exhausted team with no speed left over its driver can never move again.
+    /// Rulings 8.4.3, 27.2.2: out for good with no endurance and no speed left over its driver,
+    /// or with a dead horse and no knife to cut it free.
     var spent: Bool {
-        exhausted && stats.team.horses.reduce(0) { $0 + $1.currentSpeed } - stats.team.fatigue + stats.driver.modifier <= 0
+        if stats.team.hasDeadHorse, !stats.driver.hasKnife { return true }
+        return exhausted && stats.team.horses.reduce(0) { $0 + $1.currentSpeed } - stats.team.fatigue + stats.driver.modifier <= 0
     }
     /// MFs used in the chariot's last movement phase: the speed for forced inside moves (9.4.3 S).
     public var lastSpeed = 0
