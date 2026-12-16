@@ -28,7 +28,7 @@ export const api = {
   signIn: (credential) => call("POST", "/api/passkeys/signin/finish", credential),
   google: (credential) => call("POST", "/api/google", { credential }),
   signOut: () => call("POST", "/api/signout", {}),
-  createRoom: ({ seats, track, ruleset, undo, teams, optionals, walkAway, fillLanes, turnTimer, byTheBook, roundPause }) => call("POST", "/api/rooms", { seats, track, ruleset, undo, teams, optionals, walkAway, fillLanes, turnTimer, byTheBook, roundPause }),
+  createRoom: ({ seats, track, ruleset, undo, teams, optionals, walkAway, fillLanes, turnTimer, byTheBook, roundPause, quick }) => call("POST", "/api/rooms", { seats, track, ruleset, undo, teams, optionals, walkAway, fillLanes, turnTimer, byTheBook, roundPause, quick }),
   firstRace: () => call("POST", "/api/rooms", { firstRace: true }),
   room: (since) => call("GET", since == null ? base : `${base}?since=${since}`),
   lobby: () => call("GET", "/api/lobby"),
