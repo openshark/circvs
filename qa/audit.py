@@ -813,6 +813,10 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
         """7.4.3."""
         c = self.c[b["_0"]]
         w = "left" if b["left"] else "right"
+        before = self.ev[self.i - 1].get("wheelCheck", {})
+        if before.get("_0") == c.f:
+            self.ok("7.4.4", before["left"] != b["left"] and len(self.faces(0)) == 2,
+                    "%s checked its %s wheel after the %s one with dice %s" % (c.f, w, "left" if before["left"] else "right", self.faces(0)))
         # 27.1.2c: a lopsided car's wheel rolls are one lower.
         roll = sum(self.faces(0)) - (1 if self.lopsided(c) else 0)
         self.ok("7.4.3", b["roll"] == roll and b["damage"] == c.wheels[w], "%s wheel check %s, damage %d" % (c.f, b, c.wheels[w]))

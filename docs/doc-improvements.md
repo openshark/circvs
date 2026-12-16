@@ -35,7 +35,7 @@ Done: chariot setup (`/rules/setup`, and `?detailed` for 27.1), hot-seat demo fr
 
 ## Examples and figures
 
-- Rules the QA sims never triggered (3.4, 7.4.4, 8.5): players rarely see them, so worked examples would carry their weight.
+- Rules the QA sims rarely or never triggered (3.4, 8.5): players rarely see them, so worked examples would carry their weight.
 - Wreck on the track: jumping it, and the risk to your car.
 - Runaway team and dragged driver.
 - Figure 8 crossing: attacks from behind and head-on, and a bolting team.
