@@ -13,7 +13,7 @@ export function raceInfo(track, room, names, me) {
   const [teams] = TEAMS[rules.teams] ?? [rules.teams];
   const host = room && (names[room.host] ?? room.host);
   return `<table class="info">
-    ${room ? row("Race", room.code, `hosted by ${esc(host)} · ${room.members.length} of ${room.seats} players`) : row("Race", "Hot-seat demo")}
+    ${room ? row("Race", room.code, `hosted by ${esc(host)} · ${field(room)}`) : row("Race", "Hot-seat demo")}
     ${row("Track", esc(track.name))}
     ${rules.ruleset === "advanced" ? row("Ruleset", "Advanced Game", "rules 1–10, plus wrecks (12, 14), critical injuries (13), runaway teams, dragged drivers and drivers on foot (15–17)")
       : row("Ruleset", "Standard Game", "rules 1–10")}
@@ -41,6 +41,16 @@ export function raceInfo(track, room, names, me) {
     <li>Wreckus Maximus (28)</li>
   </ul>
   ${room ? `<p class="hint">The host fixed these when creating the race; they cannot change mid-race. Your own Settings menu only changes how this browser shows the race.</p>` : ""}`;
+}
+
+const count = (n, what) => `${n} ${what}${n === 1 ? "" : "s"}`;
+
+/// Seats while the race is being set up; once it runs, players and bots, since bots that fill empty lanes take no seat.
+export function field(room) {
+  const n = room.members.length;
+  if (room.phase === "lobby") return room.rules?.quick ? `${n} in, room for ${room.seats - n} more` : `${n} of ${room.seats} players`;
+  const bots = room.members.filter((m) => m.bot && !m.left).length;
+  return bots ? `${count(n - bots, "player")} and ${count(bots, "bot")}` : count(n, "player");
 }
 
 function players(room, me) {
