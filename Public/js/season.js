@@ -73,7 +73,7 @@ export async function renderSeason(panel, id, me, { onError }) {
   const isHost = s.host === me.id;
   const rows = s.standings.map((r, i) => `<tr${r.player === me.id ? ` class="you"` : ""}>
     <td>${i + 1}</td><td class="with-logo">${logo(r.player, { season: id, size: "md" })}${esc(r.name)}<div class="hint">${r.bankrupt ? "Disqualified (defaulted on a loan)" : r.bettor ? "Bettor" : `${esc(r.stable)} · ${r.ready} of 5 can race`}</div></td>
-    <td class="num">${r.coins.toLocaleString()}</td><td class="num">${r.points}</td><td class="num">${r.wins}</td><td class="num">${r.placed}</td><td class="num">${r.starts}</td></tr>`).join("");
+    <td class="num" data-label="Sesterces">${r.coins.toLocaleString()}</td><td class="num" data-label="Points">${r.points}</td><td class="num" data-label="Wins">${r.wins}</td><td class="num" data-label="Placed">${r.placed}</td><td class="num" data-label="Starts">${r.starts}</td></tr>`).join("");
   const races = Array.from({ length: Math.max(s.racesPlanned, s.schedule.length) }, (_, i) => s.schedule[i]);
   panel.innerHTML = `<div class="home"><div class="home-grid season">
     <section class="home-card"><h2>${esc(s.name)}</h2>
@@ -83,7 +83,7 @@ export async function renderSeason(panel, id, me, { onError }) {
       ${!s.joined && s.status === "forming" && claimed(me) ? `<button type="button" id="join-season">Join with a stable</button> <button type="button" id="join-bettor" title="No chariots: a 10,000 s purse to bet with (26.5)">Join as a bettor</button>` : ""}
       ${isHost && !s.live && s.status !== "finished" ? `<button type="button" id="next-race">Start race ${s.schedule.length + 1}</button>` : ""}
       <h3>Standings</h3>
-      <div class="table-scroll"><table class="season-table"><thead><tr><th>#</th><th>Stable</th><th class="num">Sesterces</th><th class="num" title="14, 8, 4 and 1 for first to fourth (23.1)">Points</th><th class="num">Wins</th><th class="num" title="Second to fourth">Placed</th><th class="num">Starts</th></tr></thead>
+      <div class="table-scroll"><table class="season-table season-standings"><thead><tr><th>#</th><th>Stable</th><th class="num">Sesterces</th><th class="num" title="14, 8, 4 and 1 for first to fourth (23.1)">Points</th><th class="num">Wins</th><th class="num" title="Second to fourth">Placed</th><th class="num">Starts</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
       <p class="hint">The richest player wins (26.5). Ties go to points (14, 8, 4 and 1 for first to fourth), then wins.</p></section>
     <section class="home-card"><h2>Schedule</h2><ol class="races schedule">${races.map((r, i) => r

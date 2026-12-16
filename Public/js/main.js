@@ -85,7 +85,7 @@ const watching = () => online() && !room.members.some((m) => m.id === me.id);
 const nameOf = (view, f) => names[ownerOf(view, f)] ?? ownerOf(view, f);
 
 function waiting(view, f, doing) {
-  panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${who(f)} ${doing}</h2>
+  panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span><span class="cap">${who(f)}</span> ${doing}</h2>
     <p class="hint">Waiting for ${nameOf(view, f)}.</p></div>`;
 }
 
@@ -216,7 +216,7 @@ function drawFrame(before, view, { events, dice, prior, id }, fr) {
     return;
   }
   const shown = resultCard(events.slice(fr.cardFrom, fr.to), fr.card, dice.slice(fr.cardFrom, fr.to), { acked: true });
-  panel.innerHTML = `<div class="live-info">${shown}</div><div class="controls"><h2 class="faction-${fr.faction}"><span class="swatch"></span>${who(fr.faction)} moves</h2>
+  panel.innerHTML = `<div class="live-info">${shown}</div><div class="controls"><h2 class="faction-${fr.faction}"><span class="swatch"></span><span class="cap">${who(fr.faction)}</span> moves</h2>
     <p class="hint">Turn ${fr.turn} · ${esc(nameOf(view, fr.faction))}</p>
 </div>`;
 }
@@ -367,7 +367,7 @@ function renderAwaitingStart(view) {
     n.speedLoss && `−${n.speedLoss} speed from combat`,
     n.forcedBoost && `+${n.forcedBoost} MF forced by a lash`,
   ].filter(Boolean);
-  panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${who(f)} to move</h2>
+  panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span><span class="cap">${who(f)}</span> to move</h2>
     <p class="hint">Turn ${view.turn} · drawn ${ordinal(view.order.length)} of ${view.chariots.filter((x) => ["racing", "runaway"].includes(x.status)).length}</p>
     ${notes.map((x) => `<p class="hint">${x}</p>`).join("")}
     <p class="written">Turn Speed locked in: <strong>${view.written[f] ?? "?"}${writtenS ? "S" : ""}</strong>${n.forcedBoost ? ` + ${n.forcedBoost} forced` : ""}${n.speedLoss ? `, −${n.speedLoss} from combat` : ""}</p>
@@ -387,7 +387,7 @@ function renderRunawayStart(view, c) {
   const speed = c.stats.team.horses.reduce((t, h) => t + Math.max(h.speed - h.damage, 0), 0) - (c.stats.team.fatigue ?? 0);
   const driver = c.dragging ? "Your driver is dragged behind it and takes half a die of hits for the move (16.3)."
     : "No driver is with it, so it cannot place.";
-  panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${who(f)} runaway team</h2>
+  panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span><span class="cap">${who(f)}</span> runaway team</h2>
     <p class="hint">Turn ${view.turn} · drawn ${ordinal(view.order.length)} of ${view.chariots.filter((x) => ["racing", "runaway"].includes(x.status)).length}</p>
     <p class="hint">The team runs at its full speed of ${Math.max(speed, 0)} MF, swerving only round chariots and wrecks (15.2). ${driver}</p>
     <button id="go" type="button">Let it run</button></div>`;
@@ -408,7 +408,7 @@ function renderDefence(view, a) {
     brake: "back one square, −2 endurance",
     evade: "lane change away, paid from the next move",
   };
-  panel.innerHTML = top(view, a.defender) + `<div class="controls"><h2 class="faction-${a.defender}"><span class="swatch"></span>${who(a.defender)} defends</h2>
+  panel.innerHTML = top(view, a.defender) + `<div class="controls"><h2 class="faction-${a.defender}"><span class="swatch"></span><span class="cap">${who(a.defender)}</span> defends</h2>
     <p>${attackLine(a)}.</p>
     <p class="hint">${a.fromWreck ? "Brake or evade needs 2 dice + CDM at least equal to the wreck's 2 dice, which have no driver modifier (12.4). Staying on the wreck means jumping it at the start of your move."
       : `Brake or evade needs 2 dice + CDM at least equal to the attacker's (9.3.2).${a.approach === "rear" ? " From behind: no braking, and evading rolls at −2 (28.1)." : ""}`}</p>
@@ -452,7 +452,7 @@ function renderOver(view) {
   const rows = finishingOrder(view).map((c, i) => {
     const note = c.status === "finished" ? `${c.finishRemaining} MF left` : c.status === "flipped" ? "flipped" : c.status === "runaway" ? "flipped, team running" : "did not finish";
     return `<li class="faction-${c.faction} ${c.status}"><span class="place">${ordinal(i + 1)}</span>
-      <span class="swatch" title="${c.faction}"></span>${raceLogo(c.owner)}${c.stats?.name ? `${esc(c.stats.name)} · ` : ""}${esc(c.ownerName)}<span class="note">${note}</span></li>`;
+      <span class="swatch" title="${c.faction}"></span>${raceLogo(c.owner)}<span class="name">${c.stats?.name ? `${esc(c.stats.name)} · ` : ""}${esc(c.ownerName)}</span><span class="note">${note}</span></li>`;
   }).join("");
   panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Race over</h2>
     <ol class="standings">${rows}</ol>
@@ -581,8 +581,11 @@ async function refresh(view, instant = false) {
   show(view);
   const sky = view.weather?.mud ? " · mud" + (view.weather.raining ? " and rain" : "") : view.weather?.raining ? " · rain" : "";
   // Phones drop the race and track: there is no room, and Race info has them.
-  const where = Object.assign(document.createElement("span"), { className: "roomy", textContent: `${room ? `Race ${room.code} · ` : ""}${track.name} · ` });
-  status.replaceChildren(replayMode ? "Replay · " : watching() ? "Watching · " : "", where, `turn ${view.turn} · ${raceState(view)}${sky}`);
+  const span = (className, textContent) => Object.assign(document.createElement("span"), { className, textContent });
+  const state = raceState(view);
+  status.replaceChildren(replayMode ? "Replay · " : watching() ? "Watching · " : "",
+    span("roomy", `${room ? `Race ${room.code} · ` : ""}${track.name} · `), `turn ${view.turn}`,
+    span("roomy", ` · ${state}`), span("tight", ` · ${state}`.replace(/(\d) of (\d) half laps led$/, "$1/$2 half laps")), sky);
   if (view.stage.kind === "over") renderOver(view);
   else if (view.wreckRam) renderDefence(view, view.wreckRam);
   else if (view.stage.kind === "orders") renderOrders(view);
@@ -875,7 +878,10 @@ function drawPause() {
     pauseBanner.querySelector(".resume").hidden = !(me && (me.id === p.by || me.id === room.host));
   }
   pauseButton.hidden = !!p || room?.pausesLeft == null || room.pausesLeft <= 0;
-  pauseButton.textContent = `Pause (${room?.pausesLeft ?? 0} left)`;
+  const pauses = room?.pausesLeft ?? 0;
+  pauseButton.innerHTML = `Pause <span class="count">${pauses}</span>`;
+  pauseButton.ariaLabel = `Pause, ${pauses} left`;
+  pauseButton.title = `Freeze the timers for everyone. You have ${pauses} left.`;
 }
 setInterval(() => drawTimer(), 250);
 function drawTimer() {

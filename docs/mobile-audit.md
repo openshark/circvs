@@ -1,4 +1,4 @@
-# Mobile audit
+# Mobile and tablet audit
 
 Checked 2026-12-16 at 390x844, 844x390 and 375x667 in an emulated iPhone, with the core race screens also in iPhone Safari (iOS 26.4 simulator). iOS Chrome uses the same engine; it was not run on its own.
 
@@ -41,9 +41,26 @@ Severity: **high** stops or derails play, **medium** makes it slow or hard to re
 - [x] **Medium.** Every page: text from 10 to 12.8px. At least 13px.
 - [x] **Low.** Home, settings, player menu, rules, moving examples, About: safe areas, spacing, menu in one panel.
 
+## Buttons, text and tablets
+
+Checked 2026-12-16 at 45 sizes from 320 to 1440px wide: phones both ways up, tablets both ways up, and a mouse in a narrow window. The check loads every page and looks for button labels on more than one line, text squeezed into a column under 60px or down to a word or two a line, clipped, overlapping or off-screen text, page overflow, touch targets under 40px, and buttons in a row with different heights or type sizes. It is `polish.mjs`, kept with the other browser scripts outside the repo. Before: 1,403 of about 1,700 screens had a finding. After: none.
+
+- [x] **High.** From 701 to 1199px the desktop header ran out of room: the race line wrapped to a word or two a line and Pause to three lines. One header row now, with the rest in Menu.
+- [x] **High.** At those widths the chariots table, which needs about 600px, ran over the results. It has its own row upright and a wider column on its side. The half, quarter, quarter row starts at 1200px.
+- [x] **High.** Stepping back through moves on a phone pushed Menu off the screen.
+- [x] **High.** Chariot setup on a phone was wider than the screen, with Ready cut off.
+- [x] **Medium.** The replay speed menu looked blank: it took its type size from the board's speed numbers.
+- [x] **Medium.** Buttons had a dozen paddings and type sizes and a stray left margin. One size now: 32px with a mouse, at least 40px by touch.
+- [x] **Medium.** The zoom buttons covered the board on tablets. They sit under it; elsewhere they are one compact group.
+- [x] **Medium.** An empty board took half the screen before a race on tablets, as it had on phones.
+- [x] **Medium.** The controls table on the Rules page was four squeezed columns. Below 900px it is one block per control.
+- [x] **Medium.** Season standings scrolled sideways on an upright phone.
+- [x] **Low.** Headings mixed “Lock In Speed” and “Lock in Speed”. Sentence case throughout.
+
+Allowed by the check: the build line in a chariot's setup tab and the summary beside House options and Ledger may wrap, as they are descriptions; wide charts scroll sideways in their own box; and at 320 to 360px the race line drops the half laps while a timer runs.
+
 ## Not done
 
-- [ ] **Medium.** Season standings on an upright phone scroll sideways inside their own box.
 - [ ] **Medium.** Not tried on a real iPhone, where finger accuracy and speed can differ.
 - [ ] **Low.** The route preview on the reachability map needs a hover. On a phone a tap plots the route and Undo takes it back; a long press could show it first.
 - [ ] **Low.** Home page lists scroll inside their cards.

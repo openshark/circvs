@@ -341,7 +341,7 @@ export class MovePlotter {
     const boxedIn = !this.done && left > 0 && this.preview.options.every((o) => o.action.type === "brake");
     const brakeAll = boxedIn && this.preview.options.find((o) => same(o.action, { type: "brake", count: left }));
     if (brakeAll && left > 1) extras.push(brakeAll);
-    this.panel.innerHTML = this.top(view, f) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span>${who(f)} moving</h2>
+    this.panel.innerHTML = this.top(view, f) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span><span class="cap">${who(f)}</span> moving</h2>
       <p class="mf"><strong>${left}</strong> of ${this.start.phase.turnSpeed + this.start.phase.strainAdded + this.start.phase.lashAdded} movement factors left</p>
       ${this.start.phase.lashAdded ? `<p class="hint">Lashed: +${this.start.phase.lashAdded}</p>` : ""}
       ${this.start.phase.standingStartRoll ? `<p class="hint">Standing start: −${this.start.phase.standingStartRoll}</p>` : ""}

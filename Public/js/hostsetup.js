@@ -61,7 +61,7 @@ export function renderHostSetup(host, { onError }) {
     <details class="optionals" open><summary></summary><div class="row">
       ${Object.entries(OPTIONALS).map(([k, [name, what]]) => `<label title="${what}"><input type="checkbox" name="optional" value="${k}"> ${name}</label>`).join("")}
     </div></details>
-    <details class="house"><summary></summary><div class="row">
+    <details class="house"><summary>House options<span class="set hint"></span></summary><div class="row">
       <label class="lockable">Teams <select name="teams">${Object.entries(TEAMS).map(([k, [name, what]]) =>
         `<option value="${k}" title="${what}">${name}</option>`).join("")}</select></label>
       <label class="timer" title="Time to lock in a Turn Speed, start a move, take each step or defend; then the player's chosen behaviour decides">Turn timer <select name="turnTimer">
@@ -160,8 +160,8 @@ export function renderHostSetup(host, { onError }) {
     opt.hidden = !book;
     const bots = now.fillLanes ? "bots fill empty lanes" : "no bot fill-ins";
     const timer = now.turnTimer ? `${TIMERS[now.turnTimer] ?? `${now.turnTimer} s`} timer` : "no timer";
-    form.querySelector(".house summary").textContent = ["House options", ...(book ? ["by the book", bots, timer]
-      : [TEAMS[now.teams][0].toLowerCase(), bots, timer, now.undo ? "undo" : "no undo"])].map((part) => part.replaceAll(" ", "\u00a0")).join(" · ");
+    form.querySelector(".house .set").textContent = (book ? ["by the book", bots, timer]
+      : [TEAMS[now.teams][0].toLowerCase(), bots, timer, now.undo ? "undo" : "no undo"]).map((part) => part.replaceAll(" ", "\u00a0")).join(" · ");
     form.querySelector(".teams-hint").textContent = quick ? "Teams: quick race, one team each with bots in the other lanes."
       : `Teams: ${TEAMS[now.teams][1]}.`;
     form.querySelector(".fill-lanes").hidden = !quick && now.teams === "byTheBook";

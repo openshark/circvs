@@ -106,7 +106,7 @@ export function renderHome(panel, me, { onError }) {
     busy = yours.length > 0;
     offerFirstRace();
     panel.querySelector("#yours").innerHTML = yours.length ? `<h3>Your races</h3><ul class="races yours">${yours.map((r) => `<li>
-      <span><span class="code">${r.code}</span>${esc(r.track)} · ${r.status === "open" ? "waiting to start" : r.turn ? `turn ${r.turn}` : "building chariots"}${r.paused ? " · <strong>paused</strong>" : ""}${r.need ? `<span class="pill need">${NEEDS[r.need]}</span>` : ""}</span>
+      <span><span class="code">${r.code}</span> ${r.need ? `<span class="pill need">${NEEDS[r.need]}</span>` : ""}<span class="where">${esc(r.track)} · ${r.status === "open" ? "waiting to start" : r.turn ? `turn ${r.turn}` : "building chariots"}${r.paused ? " · <strong>paused</strong>" : ""}</span></span>
       <span><a class="button${r.need ? " go" : ""}" href="/r/${r.code}" target="${tabName(r.code)}">Open</a>
         <button type="button" class="danger" data-stop="${r.code}" title="End this race for everyone in it">End</button></span></li>`).join("")}</ul>
       ${yours.length > 1 ? `<p class="hint">Each race opens in its own tab. Turn on Your-turn notifications in Settings to hear when a background race waits on you.</p>` : ""}` : "";
@@ -120,7 +120,7 @@ export function renderHome(panel, me, { onError }) {
     }
     panel.querySelector("#open").innerHTML = lobby.open.map((r) => `<li>
       <span>${logos(r)}<strong>${esc(r.host)}</strong> · ${r.rules?.quick ? `quick race · ${r.players.length} in` : `${r.players.length} of ${r.seats} players`} · ${esc(r.track)}${r.rules?.teams && r.rules.teams !== "byTheBook" && !r.rules.quick ? ` · ${TEAMS[r.rules.teams][0].toLowerCase()}` : ""}${r.rules?.ruleset === "advanced" ? " · advanced" : ""}${r.rules?.byTheBook ? " · by the book" : r.rules?.undo === false ? " · no undo" : ""} · ${ago(r.created)}</span>
-      ${mine.has(r.code) ? `<a href="/r/${r.code}" target="${tabName(r.code)}">Open</a>`
+      ${mine.has(r.code) ? `<a class="button" href="/r/${r.code}" target="${tabName(r.code)}">Open</a>`
         : r.players.length >= r.seats ? "" : `<a class="button" href="/r/${r.code}">Join</a>`}</li>`).join("")
       || `<li class="hint">None yet.</li>`;
     panel.querySelector("#running").innerHTML = lobby.running.map((r) => `<li>
