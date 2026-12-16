@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from advanced import AdvancedMixin
 from figure8 import FigureEightMixin  # noqa: E402
 from optional import OptionalMixin  # noqa: E402
+from scrambled import ScrambledMixin  # noqa: E402
 from timeouts import TimeoutMixin  # noqa: E402
 from rules import (CAR_COST, CAR_MOD, DEAD_HORSE_SHARE, DRIVER_HITS, ENDURANCE, RULES, TEAM_SPEED,  # noqa: E402
                    car_damage, corner_strain, horse_injury, lash_result, wheel_damage)
@@ -160,7 +161,7 @@ class Chariot:
         return any(d >= s for s, d in self.horses)
 
 
-class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
+class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, ScrambledMixin):
     def __init__(self):
         self.checked = collections.Counter()
         self.violations = collections.defaultdict(list)
@@ -189,6 +190,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
         line = dict(zip(race["lineUp"][::2], race["lineUp"][1::2]))
         first = {r["faction"]: r for r in race["snapshots"][0]["rows"]}
         self.c = {f: Chariot(f, first[f]["stats"], line[f]["team"], line[f]["car"]) for f in line}
+        self.base_modifier = {e["faction"]: e["chariot"]["driver"]["modifier"] for e in setup["entrants"]}
         self.declared = {d["at"]: d for d in race["declared"]}
         self.written_all = {(d["turn"], d["faction"]): d["speed"] for d in rec.get("written", race["declared"])}
         self.snaps = {s["at"]: s["rows"] for s in race["snapshots"][1:]}
@@ -205,6 +207,9 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
         self.final_turn = None
         self.finishers = []
         self.orders_max = {}
+        self.first_turn = 1
+        if rec.get("start"):
+            self.load_start(rec["start"])
         for self.i, e in enumerate(self.ev):
             self.take_forfeits()
             if self.i in self.declared:
@@ -629,7 +634,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
         self.weather_at_draw(b["turn"])
         self.turn = b["turn"]
         self.ok("10.2", self.final_turn is None, "turn %d started after the final turn" % self.turn)
-        if self.turn > 1:
+        if self.turn > self.first_turn:
             for c in self.c.values():
                 if c.status != "racing":
                     continue
@@ -966,6 +971,8 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin):
         self.ok("6.2.3", msg is None, msg or "")
         self.lap_progress(c, old_team, c.team)
         if self.finishing(c, old_team, c.team):
+            # 10.3: off the track, so a lane change over the line can't skid.
+            self.pending = [x for x in self.pending if not (x["kind"] == "skid" and x["f"] == c.f)]
             self.finish(c, (p["cap"] if p["cap"] is not None else self.avail()) - p["used"])
             return
         speed = p["cap"] if p["cap"] is not None else self.avail()
