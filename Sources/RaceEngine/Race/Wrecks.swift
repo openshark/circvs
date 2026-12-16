@@ -196,7 +196,7 @@ extension Race {
         var left = mfs
         bolt(i, dice: &dice)
         while left > 0, chariots[i].status == .runaway {
-            guard let (action, team) = runawayStep(i, budget: left) else { break }
+            guard let (action, team) = runawayStep(chariots[i], budget: left) else { break }
             left -= action.cost
             let car = chariots[i].dragging == true ? (runawayCar(behind: track.square(team), from: chariots[i]) ?? chariots[i].team) : team
             chariots[i].team = team
@@ -215,8 +215,7 @@ extension Race {
         return mfs - left
     }
 
-    private func runawayStep(_ i: Int, budget: Int) -> (MoveAction, SquareID)? {
-        let c = chariots[i]
+    private func runawayStep(_ c: RaceChariot, budget: Int) -> (MoveAction, SquareID)? {
         let clear = { (id: SquareID) in !self.isOccupied(id, ignoring: c.faction) && self.wreck(at: id) == nil }
         let wrongWay = c.wrongWay == true
         let ahead = wrongWay ? track.square(c.team).previous! : track.square(c.team).next
@@ -233,6 +232,12 @@ extension Race {
             return (action, target.id)
         }
         return chariotAhead ? nil : (.forward, ahead)
+    }
+
+    /// Nowhere to run on to, counting only the chariots in this race. A team yet to roll for bolting may still turn off.
+    func shutsIn(_ c: RaceChariot) -> Bool {
+        if track.square(c.team).coincident != nil, c.boltRolled != true { return false }
+        return runawayStep(c, budget: c.bestRun) == nil
     }
 
     private func runawayCar(behind target: Square, from c: RaceChariot) -> SquareID? {
@@ -454,5 +459,5 @@ extension Race {
     }
 
     /// 12.4: still sharing a square with a wreck at the start of its move.
-    func onWreck(_ c: RaceChariot) -> Bool { wreck(at: c.team) != nil || wreck(at: c.car) != nil }
+    func wreckUnderfoot(_ c: RaceChariot) -> SquareID? { [c.team, c.car].first { wreck(at: $0) != nil } }
 }

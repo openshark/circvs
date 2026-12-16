@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import RaceEngine
 
@@ -528,7 +529,45 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         var dice = ScriptedDice([1, 1, 6, 6])
         try race.defend(.brake, dice: &dice)
         #expect(race.events.contains(.defended(.blue, .brake, attackerTotal: 2, defenderTotal: 12, succeeded: true)))
-        #expect(!race.onWreck(race.chariot(.blue)))
+        #expect(race.wreckUnderfoot(race.chariot(.blue)) == nil)
+    }
+
+    @Test func aFallingWrecksBladesDontCutACar() throws {
+        var race = try flippedRed(others: [chariot(.blue, lane: 5, at: 14)])
+        race.chariots[0].stats.car.leftBlades = .long
+        race.chariots[0].stats.car.rightBlades = .long
+        // Red's driver cuts loose, then the wreck lands three ahead and one lane right: blue's car.
+        var land = ScriptedDice([1, 1, 3, 4])
+        race.landFallingWrecks(dice: &land)
+        #expect(race.pendingWreckRam?.target == .car)
+        // Car damage 18, then a wheel roll of 2.
+        var dice = ScriptedDice([6, 6, 6, 1, 1] + Array(repeating: 1, count: 20))
+        try race.defend(.hold, dice: &dice)
+        let rolls = race.events.compactMap { if case .wheelDamaged(.blue, _, let roll, _) = $0 { roll } else { nil } }
+        #expect(rolls.first == 2)
+    }
+
+    @Test func aWreckDodgedOntoIsJumpedAtItsOwnModifier() throws {
+        var race = Race(track: oval, chariots: [chariot(.red, lane: 4, at: 10)], turn: 2)
+        race.ruleset = .advanced
+        race.landedOn = [.red]
+        race.wrecks = [Wreck(faction: .black, square: sq(4, 10), jumpModifier: 3)]
+        try race.submitTurnSpeed(4, for: .red, by: "p")
+        // Draw, then one endurance and a roll of 6.
+        var dice = ScriptedDice([1, 2, 2, 2])
+        race.startTurnIfReady(dice: &dice)
+        dice = ScriptedDice([1, 2, 2, 2, 6, 6])
+        try race.beginMove(strain: false, dice: &dice)
+        #expect(race.events.contains(.wreckJump(.red, enduranceRoll: 1, enduranceLost: 1, roll: 6, total: 9, result: .jostle)))
+    }
+
+    @Test func aRaceSavedUnderAFallingWreckStillTurns() throws {
+        var race = try falling()
+        #expect(race.stage == .orders && race.turn == 2)
+        race = try JSONDecoder().decode(Race.self, from: JSONEncoder().encode(race))
+        var dice = ScriptedDice([2, 2] + Array(repeating: 1, count: 20))
+        try race.defend(.hold, dice: &dice)
+        #expect(race.turn == 3)
     }
 }
 
@@ -716,6 +755,66 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         #expect(r.contenders.isEmpty)
     }
 
+    private func ends(_ change: (inout RaceChariot) -> Void) -> Bool {
+        var red = chariot(.red, lane: 4, at: 10)
+        change(&red)
+        return Race(track: oval, chariots: [red], turn: 9).contenders.isEmpty
+    }
+
+    @Test func aDeadHorseNoRollCanFreeEndsTheRace() {
+        // One live horse left with speed 2; its die is at least 1.
+        func held(_ modifier: Int) -> Bool {
+            ends {
+                for h in 0..<4 { $0.stats.team.horses[h].damage = $0.stats.team.horses[h].speed - (h == 0 ? 2 : 0) }
+                $0.stats.driver.modifier = modifier
+                // A jostle wears off.
+                $0.stats.driver.currentModifier = modifier - 5
+            }
+        }
+        #expect(!held(0) && held(-1))
+    }
+
+    @Test func noSpeedOverTheDriverEndsTheRaceUnlessWhippedOn() {
+        func tired(_ modifier: Int, whip: Bool = true, owed: Int = 0, weather: Int? = nil) -> Bool {
+            ends {
+                for h in 0..<4 { $0.stats.team.horses[h].damage = $0.stats.team.horses[h].speed - 1 }
+                $0.stats.team.fatigue = 2
+                $0.stats.driver.modifier = modifier
+                $0.stats.driver.hasWhip = whip
+                $0.next.forcedBoost = owed
+                $0.stats.team.weather = weather
+            }
+        }
+        #expect(tired(-2) && !tired(-1))
+        #expect(!tired(-2, owed: 3))
+        // Mud lasts and rain may not; with no speed, a whip can still strain.
+        #expect(tired(-1, weather: 2) && !tired(-1, weather: 1))
+        #expect(!tired(0, weather: 2) && tired(0, whip: false, weather: 2))
+    }
+
+    @Test func aDraggedDriverBehindAStoppedTeamEndsTheRace() {
+        #expect(!ends { $0.status = .runaway; $0.dragging = true })
+        #expect(ends { $0.status = .runaway; $0.dragging = true; $0.stats.team.fatigue = 40 })
+    }
+
+    @Test func aDraggedDriverShutInBehindSpentChariotsEndsTheRace() {
+        var red = chariot(.red, lane: 1, at: 10)
+        red.status = .runaway
+        red.dragging = true
+        var ahead = chariot(.blue, lane: 1, at: 12), beside = chariot(.green, lane: 2, at: 10)
+        for i in ahead.stats.team.horses.indices {
+            ahead.stats.team.horses[i].damage = 9
+            beside.stats.team.horses[i].damage = 9
+        }
+        ahead.stats.driver.modifier = -1
+        beside.stats.driver.modifier = -1
+        #expect(Race(track: oval, chariots: [red, ahead, beside], turn: 9).contenders.isEmpty)
+        #expect(Race(track: oval, chariots: [red, ahead], turn: 9).contenders.map(\.faction) == [.red])
+        // One that can still drive off may clear the way.
+        ahead.stats = chariot(.blue, lane: 1, at: 12).stats
+        #expect(Race(track: oval, chariots: [red, ahead, beside], turn: 9).contenders.map(\.faction) == [.red, .blue])
+    }
+
     @Test func theSkidsStrainCheckCoversTheRestOfThePhase() throws {
         let last = oval.squares(lane: 4, segment: "home").count - 1
         var r = try movingPast([], speed: 11, others: [])
@@ -741,6 +840,18 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         #expect(r.events.contains(.skid(.red, roll: 5, skidded: true)))
         #expect(outcome.interrupted)
         #expect(oval.square(r.chariot(.red).team).lane == 6)
+    }
+
+    @Test func aSkidOffAWreckJumpsIt() throws {
+        var r = try movingPast([], speed: 1)
+        r.optionals = [.weather]
+        r.weather = Weather(raining: true)
+        r.wrecks = [Wreck(faction: .black, square: oval.laneChangeTarget(from: r.chariot(.red).team, side: .outside)!.id)]
+        // Skids on the 5, then one endurance and a jump of 3.
+        var dice = ScriptedDice([5, 1, 1, 1, 1] + Array(repeating: 1, count: 20))
+        try r.commit([.laneChange(.outside)], dice: &dice)
+        #expect(r.events.contains(.wreckJump(.red, enduranceRoll: 1, enduranceLost: 1, roll: 3, total: 3, result: .none)))
+        #expect(r.chariot(.red).status == .racing)
     }
 
     @Test func anInwardSkidTakesTheOnlyStrainCheck() throws {

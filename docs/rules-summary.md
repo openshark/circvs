@@ -53,7 +53,7 @@ At 0: no straining or braking, team speed −1 every turn, DM −1 permanently. 
 
 ## Winning
 
-Half-laps are tracked with markers on the centre wall. When the last stretch is reached, the first chariot over the line ends the game at the end of that turn. Ties: most unused movement points, then earliest in the draw order.
+Half-laps are tracked with markers on the centre wall. When the last stretch is reached, the first chariot over the line ends the game at the end of that turn. Ties: most unused movement points, then earliest in the draw order. The game also ends once nobody left can ever finish.
 
 ## Advanced game (layer 2)
 

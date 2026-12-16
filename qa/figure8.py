@@ -95,6 +95,26 @@ class FigureEightMixin:
         sq = self.t.sq[c.team if at is None else at]
         return sq["next"] if getattr(c, "heading", 1) > 0 else sq.get("previous")
 
+    def shut_in(self, c, legs, squares):
+        """15.2.1: no square to run on to, swerving included, with those squares taken for good."""
+        back = getattr(c, "heading", 1) < 0
+        if self.t.sq[c.team].get("coincident") is not None and getattr(c, "own_end", None) != c.team:
+            # 28.4: it may yet bolt down the other leg.
+            return False
+        if self.t.cell(self.runaway_ahead(c)) not in squares:
+            return False
+        if legs < 3:
+            return True
+        for side in ("inside", "outside"):
+            to = next((o["id"] for o in self.t.beside(c.team, side)), None) if back else self.t.sideslip_target(c.team, side)
+            # 6.7.3 cost 3, into a free square with room behind for the driver.
+            if to is None or self.t.cell(to) in squares or to in self.wrecks:
+                continue
+            behind = self.t.sq[to]["next"] if back else self.t.sq[to].get("previous")
+            if not (c.dragged and behind is not None and self.t.cell(behind) in squares):
+                return False
+        return True
+
     def centre(self, i):
         shape = self.t.sq[i]["shape"]
         if "rect" in shape:

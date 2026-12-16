@@ -329,9 +329,33 @@ class OptionalMixin:
             self.phase["base"] = 0
 
     def out_for_good(self, c):
-        """Rulings 8.4.3, 27.2.2: an exhausted team with no speed left, or a dead horse and no knife."""
+        """Rulings 10.2: a chariot that can never move again. Its modifier recovers, and rain may stop; mud stays."""
         arms = self.arms.get(c.f)
-        return c.spent() or (c.dead_horse() and arms is not None and not arms["knife"] and not arms["smallKnife"])
+        if c.spent():
+            return True
+        live = [s - d for s, d in c.horses if s > d]
+        mud = 2 if self.wx["mud"] else 0
+        top = max(max(sum(live) - c.fatigue - mud, 0) + c.dm, 0)
+        if c.dead_horse():
+            armed = arms is None or arms["knife"] or arms["smallKnife"]
+            # 9.5.3: one pip per live horse, less the modifier, is the least cutting free can cost.
+            return not armed or top - (len(live) - c.dm) < 0
+        strains = c.whip and c.endurance > 0 and c.dm >= 0
+        return top == 0 and not strains and not c.next["forcedBoost"] and not c.next["optionalBoost"]
+
+    def can_finish(self):
+        """Ruling 10.2: those who may still finish, a driver dragged behind a team that can run on included."""
+        on = [c for c in self.c.values() if self.on_track(c)]
+        mud = 2 if self.wx["mud"] else 0
+        legs = lambda c: sum(max(s - d, 0) for s, d in c.horses) - c.fatigue - mud
+        stopped = {c.f for c in on if (self.out_for_good(c) if c.status == "racing" else legs(c) <= 0)}
+        grown = True
+        while grown:
+            squares = {self.t.cell(x) for c in on if c.f in stopped for x in self.counters(c)}
+            shut = {c.f for c in on if c.status == "runaway" and c.f not in stopped and self.shut_in(c, legs(c), squares)}
+            stopped |= shut
+            grown = bool(shut)
+        return [c.f for c in on if c.f not in stopped and (c.status == "racing" or c.dragged)]
 
     def weapon_hit(self, att, dfn, w, e, away):
         fa = self.faces(0)

@@ -476,7 +476,8 @@ extension Race {
         let defenderLeft = track.isLeft(attack.side, at: chariots[di].car)
         let attackerLeft = track.isLeft(attack.side.opposite, at: chariots[ai].car)
         if result == .defender || result == .both {
-            damageWheel(di, left: defenderLeft, opponent: ai, blades: chariots[ai].stats.car.bladeBonus(left: attackerLeft), dice: &dice)
+            let blades = attack.fromWreck == true ? 0 : chariots[ai].stats.car.bladeBonus(left: attackerLeft)
+            damageWheel(di, left: defenderLeft, opponent: ai, blades: blades, dice: &dice)
         }
         if result == .attacker || result == .both {
             damageWheel(ai, left: attackerLeft, opponent: di, blades: chariots[di].stats.car.bladeBonus(left: defenderLeft), dice: &dice)

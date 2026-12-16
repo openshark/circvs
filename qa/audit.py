@@ -208,6 +208,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
         self.finishers = []
         self.orders_max = {}
         self.first_turn = 1
+        self.could_finish = True
         if rec.get("start"):
             self.load_start(rec["start"])
         for self.i, e in enumerate(self.ev):
@@ -624,6 +625,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
 
     def start_turn(self, b):
         self.settle("turn %d" % b["turn"])
+        self.ok("10.2", self.turn < self.first_turn or self.could_finish, "turn %d started with nobody able to finish" % b["turn"])
         prev = self.turn
         for f in self.order:
             c = self.c[f]
@@ -1338,6 +1340,8 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
 
     def on_phaseEnded(self, kind, b):
         self.end_phase(b)
+        if not any(self.on_track(self.c[f]) for f in self.order if f not in self.moved_this_turn):
+            self.could_finish = bool(self.can_finish())
 
     def on_raceOver(self, kind, b):
         self.settle("race over")
@@ -1346,8 +1350,8 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
         self.ok("10.4", b["standings"] == want, "standings %s want %s" % (b["standings"], want))
         ties = [x for x in fin if sum(1 for y in fin if y[1] == x[1]) > 1]
         self.ok("10.5", b["standings"] == want or not ties)
-        racing = [c for c in self.c.values() if c.status == "racing" and not self.out_for_good(c)]
-        self.ok("10.2", self.final_turn == self.turn or not racing, "race ended in turn %d, final %s" % (self.turn, self.final_turn))
+        left = self.can_finish()
+        self.ok("10.2", self.final_turn == self.turn or not left, "race ended in turn %d, final %s, with %s still able to finish" % (self.turn, self.final_turn, left))
 
     def on_other(self, kind, b):
         self.ok("6.2.1", False, "event %s is not part of the Basic Game" % kind)

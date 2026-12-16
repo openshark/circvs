@@ -424,13 +424,16 @@ class AdvancedMixin:
         if t == "forward":
             self.ok("15.2.1", c.team == self.runaway_ahead(c, old), "runaway %s ran to %s from %s" % (c.f, c.team, old))
         self.bolt_check(c, old)
-        if c.dragged and c.car in self.wrecks:
-            self.expect("driverKilled", c.f, "16.6", lambda e: e["overWreck"], required=False)
+        # Ruling 16.4: killed on the step itself, he is gone before the team's marker or finish counts.
+        killed = c.dragged and c.car in self.wrecks
+        if killed:
+            self.expect("driverKilled", c.f, "16.6", lambda e: e["overWreck"])
+        driven = c.dragged and not killed
         if getattr(c, "heading", 1) < 0:
             return
         # Ruling: a runaway with no driver behind it takes no lap marker.
-        self.lap_progress(c, old, c.team, marker=c.dragged)
-        if c.dragged:
+        self.lap_progress(c, old, c.team, marker=driven)
+        if driven:
             if self.finishing(c, old, c.team):
                 self.ok("16.4", True)
                 self.finish(c, self.avail() - p["used"])
