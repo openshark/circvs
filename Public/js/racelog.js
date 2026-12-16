@@ -1,5 +1,6 @@
 import { driverCell, CAR_LETTER, enduranceCell, wheelsCell, speedBreakdown } from "./chariots.js";
 import { health } from "./health.js";
+import { who } from "./names.js";
 
 /// Tier 1 of the tables plan: the moving chariot's race log, always in view.
 export function raceLog(c, phase, turn, written) {
@@ -21,5 +22,5 @@ export function raceLog(c, phase, turn, written) {
     ["Whip", s.driver.hasWhip ? "yes" : "lost"],
   ];
   if (bans.length) rows.push(["This turn", bans.join(", ")]);
-  return `<dl class="race-log faction-${c.faction}">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
+  return `<dl class="race-log faction-${c.faction}"><dt class="whose">Chariot</dt><dd class="whose"><span class="swatch"></span>${who(c.faction)}</dd>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
 }
