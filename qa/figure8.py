@@ -82,8 +82,11 @@ class FigureEightMixin:
         total = sum(fa) + CAR_MOD[att.car_type]
         self.ok("28.2", len(fa) == 2 and b["roll"] == total and b["points"] == wheel_damage(total),
                 "%s rear driver hit %s dice %s" % (dfn.f, b, fa))
-        for _ in range(b["points"]):
-            self.expect_wound(dfn)
+        for _ in range(min(b["points"], dfn.hits - dfn.hits_taken)):
+            # Ruling: only a lash wound rolls for lost movement.
+            self.expect("wounded", dfn.f, "28.2", lambda e: self.take_hit(dfn, e, "28.2"))
+        if b["points"] >= dfn.hits - dfn.hits_taken:
+            self.expect("flipped", dfn.f, "28.2", lambda e: e["_1"] == "driverDown")
         return True
 
     # 28.4 Bolting

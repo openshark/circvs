@@ -105,7 +105,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 
 - By the book: a missed move goes straight ahead (11.3) and a missed Turn Speed repeats the last one written, capped by the maximum (11.7), even into a corner the chariot is barred from straining in.
 - Other races: a missed Turn Speed for a chariot barred from straining whose team or car is in a corner is capped at the lowest safe speed under it (ttt, 2026-12-12).
-- An exhausted team whose horses, less fatigue, plus the driver's own modifier come to 0 or less can never move again (8.4.3). It stands where it is; once every chariot still racing is like that, the race is over (ttt, 2026-12-14).
+- An exhausted team whose horses, less fatigue, plus the driver's own modifier come to 0 or less can never move again (8.4.3). It stands where it is; once every chariot still racing is like that, the race is over (ttt, 2026-12-14). A team with a dead horse and a driver with no knife left (27.2.2) counts the same way (ttt, 2026-12-15).
 - A missed move forfeits the rest of that movement phase (11.3, 11.6). Weapons count as attacks, so none are thrown. Braking is allowed only when no step is open. With voluntary straining (27.6), an S already written still counts; a missed Turn Speed writes none.
 - The maximum for 11.7 is the most the player could have written when the orders were due.
 
@@ -115,7 +115,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Lanes are numbered from the spina being raced round, so lane 1 becomes lane 8 halfway through the crossing. Every lane is the same length per lap. The start grid is the oval's: 16 boxes in Lane 1 down to 9 in Lane 8, as on the board (ttt, 2026-12-14).
 - Only the two end turns count for laps (10.1). Bends need strain checks but drop no markers.
 - The ribbon edges on the crossing legs are walls.
-- Rear attack (28.1, 28.2): the attacker's car is on the square directly behind the defender's car, across the crossing. Ram only; the defender cannot brake and evades at −2. The defender picks a wheel or the driver for the damage; the default is the less damaged wheel. When both cars are hurt, the defender's damage comes first, as in a side ram.
+- Rear attack (28.1, 28.2): the attacker's car is on the square directly behind the defender's car, across the crossing. Ram only; the defender cannot brake and evades at −2. The defender picks a wheel or the driver for the damage; the default is the less damaged wheel. Hits on the driver roll no movement loss, unlike a lash wound (ttt, 2026-12-15). When both cars are hurt, the defender's damage comes first, as in a side ram.
 - Front attack (28.3, 28.5): the attacker's car is on the square directly ahead of the defender's team. Evasion tries the outside first, then the inside.
 - Front lash: one die each plus CDM. A miss does nothing. A hit is not a strain; the defender then rolls 5d6 + CDM and flips unless it beats the MFs for this turn (the speed used if it has already moved, otherwise the written speed).
 - Bolting (28.4): a runaway rolls a die each time its team enters the crossing's shared squares. On a 1 or 6 it turns 90° left or right onto the other leg on the same square, at no MF cost, and runs on that way, against the race direction if that is where it points. A wrong-way team counts no corners and takes no lap markers, however it is moved.

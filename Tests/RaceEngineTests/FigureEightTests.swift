@@ -16,6 +16,12 @@ private func chariot(_ faction: Faction, team: SquareID, car: SquareID? = nil, m
 }
 
 /// Turn 2, red moving at `speed`, everyone else ordered 0 and already done.
+private func middle(_ square: Square) -> Point {
+    guard case .polygon(let points) = square.shape else { return Point(.nan, .nan) }
+    let n = Double(points.count)
+    return Point(points.map(\.x).reduce(0, +) / n, points.map(\.y).reduce(0, +) / n)
+}
+
 private func moving(_ chariots: [RaceChariot], speed: Int = 10) throws -> Race {
     var race = Race(track: track, chariots: chariots, turn: 2)
     for c in chariots { try race.submitTurnSpeed(c.faction == .red ? speed : 0, for: c.faction, by: "p") }
@@ -141,6 +147,20 @@ private func crossing(_ step: (Square) -> SquareID, of blueSquare: (RaceChariot)
         let hit = race.events.firstIndex { if case .driverHit(.blue, _, _) = $0 { true } else { false } }
         let flip = race.events.firstIndex { if case .flipped(.red, _) = $0 { true } else { false } }
         #expect(hit != nil && flip != nil && hit! < flip!)
+    }
+
+    @Test func aRearRamHurtsTheAttackersSideNearestTheDefender() throws {
+        for square in track.squares {
+            guard let twin = square.coincident else { continue }
+            let defender = track.square(track.square(twin).next)
+            let race = Race(track: track, chariots: [chariot(.red, team: square.next, car: square.id),
+                                                     chariot(.blue, team: defender.next, car: defender.id)], turn: 2)
+            let side = race.rearRamSide(race.index(of: .red), race.index(of: .blue))
+            let (at, ahead, target) = (middle(square), middle(track.square(square.next)), middle(defender))
+            // y runs down the board, so a positive turn is to the right.
+            let turn = (ahead.x - at.x) * (target.y - at.y) - (ahead.y - at.y) * (target.x - at.x)
+            #expect(track.isLeft(side, at: square.id) == (turn < 0), "\(square.id)")
+        }
     }
 
     @Test func frontLashThatLandsCanRearTheHorsesOver() throws {

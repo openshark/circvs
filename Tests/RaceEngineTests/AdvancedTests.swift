@@ -705,6 +705,33 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         #expect(r.stage == .over)
     }
 
+    @Test func aTeamThatCanNeverCutItsDeadHorseFreeEndsTheRace() throws {
+        var red = chariot(.red, lane: 4, at: 10)
+        red.stats.team.horses[0].damage = red.stats.team.horses[0].speed
+        var r = Race(track: oval, chariots: [red], turn: 9)
+        #expect(r.contenders.map(\.faction) == [.red])
+        r.chariots[0].stats.driver.arms = Arms()
+        #expect(r.contenders.map(\.faction) == [.red])
+        r.chariots[0].stats.driver.arms?.smallKnife = false
+        #expect(r.contenders.isEmpty)
+    }
+
+    @Test func theSkidsStrainCheckCoversTheRestOfThePhase() throws {
+        let last = oval.squares(lane: 4, segment: "home").count - 1
+        var r = try movingPast([], speed: 11, others: [])
+        r.chariots[0].team = oval.squares(lane: 4, segment: "home")[last].id
+        r.chariots[0].car = oval.square(r.chariots[0].team).previous!
+        r.optionals = [.weather]
+        r.weather = Weather(raining: true)
+        var dice = ScriptedDice([5] + Array(repeating: 2, count: 30))
+        try r.commit([.laneChange(.inside)], dice: &dice)
+        #expect(r.currentPhase?.checkedSafeSpeed == 9)
+        try r.commit([.laneChange(.outside)], dice: &dice)
+        try r.commit([.laneChange(.inside)], dice: &dice)
+        let checks = r.events.filter { if case .cornerStrain = $0 { true } else { false } }
+        #expect(checks.count == 1)
+    }
+
     @Test func wetLaneChangesMaySkid() throws {
         var r = try movingPast([], speed: 4)
         r.optionals = [.weather]
