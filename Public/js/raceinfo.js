@@ -5,10 +5,12 @@ import { BOTS, WALK_AWAY } from "./bots.js";
 
 const row = (name, value, what) => `<tr><th scope="row">${name}</th><td><strong>${value}</strong>${what ? `<span class="what">${what}</span>` : ""}</td></tr>`;
 
+const cited = ([, what = "", section] = []) => section ? `${what} (${section})` : what;
+
 /// Rules in force for this race; room is null in the hot-seat demo.
 export function raceInfo(track, room, names, me) {
   const rules = room?.rules ?? { teams: "byTheBook" };
-  const [teams, teamsWhat] = TEAMS[rules.teams] ?? [rules.teams, ""];
+  const [teams] = TEAMS[rules.teams] ?? [rules.teams];
   const host = room && (names[room.host] ?? room.host);
   return `<table class="info">
     ${room ? row("Race", room.code, `hosted by ${esc(host)} · ${room.members.length} of ${room.seats} players`) : row("Race", "Hot-seat demo")}
@@ -16,16 +18,16 @@ export function raceInfo(track, room, names, me) {
     ${rules.ruleset === "advanced" ? row("Ruleset", "Advanced Game", "rules 1–10, plus wrecks (12, 14), critical injuries (13), runaway teams, dragged drivers and drivers on foot (15–17)")
       : row("Ruleset", "Standard Game", "rules 1–10")}
     ${(rules.optionals ?? []).length ? row("Optional rules", rules.optionals.map((k) => OPTIONALS[k]?.[0] ?? k).join(", "),
-      rules.optionals.map((k) => OPTIONALS[k]?.[1]).filter(Boolean).join("; ")) : ""}
+      rules.optionals.map((k) => cited(OPTIONALS[k])).filter(Boolean).join("; ")) : ""}
     ${rules.byTheBook ? row("Play", "By the book", "countdowns (the turn timer below; the book says 5 s) with the book's penalties (11.3, 11.6, 11.7), no limit on defences (11.5); steps are final (11.2) and moves can't be plotted ahead (11.4)") : ""}
-    ${row("Teams", teams, teamsWhat)}
+    ${row("Teams", teams, cited(TEAMS[rules.teams]))}
     ${room && rules.fillLanes ? row("Empty lanes", "Filled with bots", "a random preset in each lane the teams left empty") : ""}
     ${room ? row("Turn timer (11)", rules.turnTimer ? (TIMERS[rules.turnTimer] ?? `${rules.turnTimer} s`) : "Off", rules.turnTimer
       ? rules.byTheBook ? "for each Turn Speed, start and step; a missed Turn Speed repeats the last one (11.7), a missed move runs straight ahead with no attacks (11.3). Two in a row marks the player away"
         : "for each Turn Speed, start, step and defence; then the player's chosen behaviour decides (Settings). Two in a row marks the player away, and their decisions are made at once" : "") : ""}
     ${room ? row("End-of-turn pause", rules.roundPause ? (PAUSES[rules.roundPause] ?? `${rules.roundPause} s`) : "Off",
       rules.roundPause ? "replays hold on each finished turn before the next; the Turn Speed timer gets the same extra time" : "") : ""}
-    ${room ? row("If a player leaves", (WALK_AWAY[rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[0], (WALK_AWAY[rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[1]) : ""}
+    ${room ? row("If a player leaves", (WALK_AWAY[rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[0], cited(WALK_AWAY[rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)) : ""}
     ${room ? row("Undo and reachability map", rules.undo ? "Allowed" : "Off", rules.undo
       ? "the mover may take back steps that rolled no dice, until their move ends, and sees every square the move can reach"
       : "every step is final, and there is no reachability map") : ""}
