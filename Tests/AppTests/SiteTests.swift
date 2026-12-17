@@ -101,6 +101,16 @@ import VaporTesting
         }
     }
 
+    @Test func theRulingsPageIsLinkedFromRulesAndNews() async throws {
+        try await withApp { app async throws in
+            let rulings = try await send(app, .GET, "rules/rulings")
+            #expect(rulings.status == .ok)
+            #expect(rulings.body.string.contains("By the book"))
+            #expect(try await send(app, .GET, "rules").body.string.contains("href=\"/rules/rulings\""))
+            #expect(try await send(app, .GET, "news").body.string.contains("href=\"/rules/rulings\""))
+        }
+    }
+
     @Test func stoppingClosesLiveConnectionsFirst() async throws {
         let app = try await Application.make(.testing)
         try await configure(app)
