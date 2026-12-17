@@ -231,6 +231,24 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         #expect(BotKind.daredevil.driver.turnSpeed(inTurnOne(modifier: -1), for: .red).speed == 8)
     }
 
+    @Test func byTheBookRepeatsAWrittenZero() throws {
+        let team = Tracks.oval.squares(lane: 4, segment: "home")[2].id
+        let red = RaceChariot(faction: .red, owner: "p",
+                              stats: Chariot(faction: .red, driver: Driver(modifier: 0, hits: 7), car: Car(type: .normal),
+                                             team: Team(speeds: [5, 4, 4, 5], endurance: 40)),
+                              team: team, car: Tracks.oval.square(team).previous!)
+        var race = Race(track: Tracks.oval, chariots: [red], turn: 2)
+        #expect(BotKind.book.driver.turnSpeed(race, for: .red).speed > 0)
+        try race.submitTurnSpeed(0, for: .red, by: "p")
+        var order = ScriptedDice(Array(repeating: 1, count: 20))
+        race.startTurnIfReady(dice: &order)
+        var dice = ScriptedDice([])
+        try race.beginMove(strain: false, dice: &dice)
+        try race.commit([], dice: &dice)
+        #expect(race.turn == 3)
+        #expect(BotKind.book.driver.turnSpeed(race, for: .red).speed == 0)
+    }
+
     @Test func byTheBookRepeatsTheWrittenSpeedNotTheMFsUsed() throws {
         let team = Tracks.oval.squares(lane: 4, segment: "home")[2].id
         let red = RaceChariot(faction: .red, owner: "p",

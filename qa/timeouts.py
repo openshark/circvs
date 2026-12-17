@@ -27,7 +27,8 @@ class TimeoutMixin:
                 self.walked_from[f] = x["turn"] if x.get("beforeOrders") else x["turn"] + 1
                 if x["by"] == "book" and self.phase and self.phase["f"] == f:
                     self.forfeiting = (f, False)
-                if x["by"] == "retire":
+                # A chariot already out of the race has nothing to withdraw.
+                if x["by"] == "retire" and self.c[f].status in ("racing", "runaway"):
                     self.expect("withdrew", f, "11 walk-away")
                 continue
             if d == "orders":

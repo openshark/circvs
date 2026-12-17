@@ -68,7 +68,7 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
                                        dust: true, knife: true))
         case .holding: StyleBot(build: .walkAway, lane: nil, speed: .hold)
         case .coasting: StyleBot(build: .walkAway, lane: nil, speed: .coast)
-        case .book: StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .hold, contest: false, throwsWeapons: false)
+        case .book: StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .repeatLast, contest: false, throwsWeapons: false)
         }
     }
 }
@@ -115,7 +115,7 @@ extension Race {
 public struct StyleBot: BotDriver {
     public enum Whip: Sendable { case never, straights, always }
     public enum Attacks: Sendable { case never, any, tactical }
-    public enum Speed: Sendable { case fast, hold, coast }
+    public enum Speed: Sendable { case fast, hold, coast, repeatLast }
 
     /// The Preparation Point spend when the race does not use detailed specifications.
     var build: Preparation
@@ -170,6 +170,9 @@ public struct StyleBot: BotDriver {
             // 11.7: the last Turn Speed written, not the MFs used.
             let written = race.declared.last { $0.faction == faction }?.speed ?? 0
             wanted = written > 0 ? written : top
+        case .repeatLast:
+            // 11.7: a written 0 repeats as 0; only a chariot with nothing written yet takes the maximum.
+            wanted = race.declared.last { $0.faction == faction }?.speed ?? top
         case .coast: wanted = max(c.lastSpeed - 2, 2)
         }
         var s = min(wanted, top)
