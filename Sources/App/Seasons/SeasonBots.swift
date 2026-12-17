@@ -53,7 +53,16 @@ enum SeasonBots {
             purse -= cost(needs)
             ready += 1
         }
+        // Ruling: short of a stake, it sells chariots it can't race, dearest first.
+        let idle = try await Stables.find(of: bot, season: season, on: db)?.entries.filter(\.outOfAction)
+            .sorted { value($0) > value($1) } ?? []
+        for row in idle where purse < Book.botStake {
+            guard (try? await Stables.sell(row.requireID(), of: bot, directory: nil, on: db)) != nil else { break }
+            purse += value(row)
+        }
     }
+
+    private static func value(_ row: StableEntry) -> Int { row.chariot.saleValue(driverKilled: row.driverKilled, carLost: row.carLost) }
 
     private static func train(_ row: StableEntry, of bot: UUID, on db: any Database) async throws {
         let id = try row.requireID()
