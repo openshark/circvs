@@ -1,5 +1,5 @@
 import { BOTS, PRESET_BOTS, WALK_AWAY } from "./bots.js";
-import { api } from "./api.js";
+import { api, SOCKETS_FULL, socketRetry, socketsFull } from "./api.js";
 import { heroArt } from "./home.js";
 import { renderHostSetup, TEAMS, TIMERS } from "./hostsetup.js";
 import { setupCharts, setupRanges } from "./events.js";
@@ -138,7 +138,10 @@ export function renderHome(panel, me, { onError }) {
   const listen = () => {
     const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/lobby/live`);
     ws.onmessage = () => draw().catch(onError);
-    ws.onclose = () => setTimeout(listen, 2000);
+    ws.onclose = (e) => {
+      if (e.code === SOCKETS_FULL) onError(socketsFull());
+      setTimeout(listen, socketRetry(e));
+    };
   };
   draw().catch(onError);
   listen();

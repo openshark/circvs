@@ -86,14 +86,15 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
         return HTTPStatus.noContent
     }
     api.get("lobby") { req in try await registry.lobby(for: try req.player.member.id) }
-    api.webSocket("lobby", "live") { _, ws in
+    api.webSocket("lobby", "live") { req, ws in
+        guard await ws.admit(req) else { return }
         let id = UUID()
         await registry.listen(id) { version in ws.send("\(version)") }
         ws.onClose.whenComplete { _ in Task { await registry.stopListening(id) } }
     }
 
     let rooms = api.grouped("rooms")
-    rooms.post { req -> RoomView in
+    app.grouped("api").grouped(RouteLimitMiddleware.creates, GuestMiddleware()).post("rooms") { req -> RoomView in
         let body = try req.content.decode(CreateRoomRequest.self)
         if body.firstRace == true {
             let me = try req.player.member
@@ -291,6 +292,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     // Pushes the room's version; clients refetch their own view, so hidden information
     // never goes over the socket.
     room.webSocket("live") { req, ws in
+        guard await ws.admit(req) else { return }
         guard let room = try? await registry.room(req.parameters.get("code") ?? "") else {
             try? await ws.close(code: .policyViolation)
             return

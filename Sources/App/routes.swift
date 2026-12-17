@@ -8,7 +8,8 @@ func routes(_ app: Application) async throws {
 
     demoRoutes(app)
     let store = RaceStore(db: app.db)
-    let demos = DemoRaces(store: store), registry = RoomRegistry(store: store, directory: RaceDirectory(db: app.db), clock: app.turnClock)
+    let demos = DemoRaces(store: store), registry = RoomRegistry(store: store, directory: RaceDirectory(db: app.db), clock: app.turnClock,
+                                                                  limits: app.limits.settings)
     let restored = (rooms: try await registry.restore(), demos: try await demos.restore())
     app.logger.notice("Restored \(restored.rooms) rooms and \(restored.demos) demo races")
     demoRaceRoutes(app, demos: demos)

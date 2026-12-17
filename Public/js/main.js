@@ -1,4 +1,4 @@
-import { api } from "./api.js";
+import { api, SOCKETS_FULL, socketRetry, socketsFull } from "./api.js";
 import { drawTrack, setStartPhase } from "./track.js";
 import { drawChariots, drawWrecks, drawCombat, drawHistory, drawLapMarkers, renderRoster, ordinal, nextTags, speedBreakdown } from "./chariots.js";
 import { MovePlotter } from "./plotter.js";
@@ -311,7 +311,8 @@ async function fail(err) {
       <p><a href="/lobby">Back to the lobby</a></p></div>`;
     return;
   }
-  if (resyncing || !track) return;
+  // Asking for more would only prolong a 429.
+  if (resyncing || !track || err.status === 429) return;
   resyncing = true;
   try {
     if (online()) await loadRoom();
@@ -970,6 +971,8 @@ async function loadRoom() {
 async function drawRoom() {
   const fresh = await api.room(seen ?? undefined);
   room = fresh;
+  // A first-time visitor only gets a player of their own on joining.
+  if (me && fresh.you !== me.id) showPlayer(await api.me());
   // A pause restarts the hold for the same decision, so this browser must report again.
   if (!fresh.timerHeld?.includes(me?.id)) readyFor = null;
   timerEnds = fresh.timerLeft == null || fresh.pause ? null : Date.now() + fresh.timerLeft * 1000;
@@ -992,6 +995,12 @@ async function drawRoom() {
   await refresh(fresh.race);
 }
 
+function showPlayer(player) {
+  me = player;
+  document.getElementById("user-menu")?.remove();
+  renderUserMenu(header, me, handlers);
+}
+
 function listen(code) {
   const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/rooms/${code}/live`);
   let last = -1;
@@ -999,7 +1008,10 @@ function listen(code) {
     const version = Number(e.data);
     if (version > last) { last = version; loadRoom().catch(fail); }
   };
-  ws.onclose = () => setTimeout(() => listen(code), 2000);
+  ws.onclose = (e) => {
+    if (e.code === SOCKETS_FULL) fail(socketsFull());
+    setTimeout(() => listen(code), socketRetry(e));
+  };
 }
 
 try {
@@ -1016,13 +1028,12 @@ try {
       api.newRace().then(refresh).catch(fail);
     });
     info.button.hidden = false;
-    await refresh();
+    await refresh(await api.race().catch((err) => { if (err.status !== 404) throw err; return api.newRace(); }));
   } else {
     const elsewhere = code || path === "/seasons" || path.startsWith("/s/");
     newRace.textContent = elsewhere ? "Lobby" : "Hot-seat demo";
     newRace.addEventListener("click", () => { location.href = elsewhere ? "/lobby" : "/demo"; });
-    me = await api.me();
-    renderUserMenu(header, me, handlers);
+    showPlayer(await api.me());
     // Coming back to the site returns a player to their race when they have just one; /lobby shows the lobby regardless.
     if (path === "/" && me.races?.length === 1) {
       location.replace(`/r/${me.races[0]}`);
@@ -1031,9 +1042,13 @@ try {
     } else if (code) {
       api.useRoom(code);
       room = await api.room();
-      if (room.phase === "lobby" && !room.members.some((m) => m.id === me.id)) await api.join().catch(() => {});
+      let refused = null;
+      if (room.phase === "lobby" && !room.members.some((m) => m.id === me.id)) {
+        await api.join().catch((err) => { if (err.status === 429) refused = err; });
+      }
       listen(code);
       await loadRoom();
+      if (refused) fail(refused);
     } else if (path === "/seasons") {
       status.textContent = "Seasons";
       await renderSeasons(panel, me, handlers);

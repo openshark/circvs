@@ -319,7 +319,11 @@ func demoRaceRoutes(_ app: Application, demos: DemoRaces) {
     @Sendable func demo(_ req: Request) async throws -> DemoRace {
         try await demos.race(for: req.player.member.id)
     }
-    r.get { req in try await demo(req).view }
+    r.get { req in
+        // Opening a demo race saves it, so a visitor without a player has to POST for one.
+        guard req.hasSavedPlayer else { throw Abort(.notFound, reason: "No demo race yet") }
+        return try await demo(req).view
+    }
     r.post { req -> RaceView in
         let seed = req.query[UInt64.self, at: "seed"] ?? UInt64.random(in: 1...UInt64(UInt32.max))
         let race = try await demo(req)

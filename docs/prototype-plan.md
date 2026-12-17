@@ -151,7 +151,8 @@ Drawn in `Sources/App/Players/Emblem.swift` (`BotIcon`); a new `BotKind` doesn't
 
 Decision (2026-12-09, ttt): guest-first accounts that can be claimed later. Getting into a race fast matters now; persistent player data matters later (campaigns, stats, leagues, rewards).
 
-- First visit creates an anonymous `Player` with a random ID in a long-lived cookie. Pick a display name, join from a link, no signup.
+- A visitor's first action (creating or joining a race, renaming, opening the demo, signing in) creates an anonymous `Player` and keeps its secret token in a long-lived cookie. Pick a display name, join from a link, no signup.
+- Looking creates nothing: a `GET` without a cookie is answered as "Guest", whose all-zero ID is never saved. So crawlers and link previews leave no players behind.
 - The guest is a real Postgres row (Fly Postgres, as in guts2). Race results are recorded against the player ID from day one.
 - A guest attaches Google, Apple or a passkey (email later) to the same `Player`, losing nothing; signing in on another device merges into it.
 - Identity is separate from the player: a `Player` has many `Identities` (guest token, Google, Apple). Campaign, faction and stats data belong to `Player` only, so adding a login method never touches game data.
@@ -180,6 +181,24 @@ Modeled on guts2's working setup (`openshark/guts2`: `fly.toml`, `Dockerfile`, `
 - **Account**: flyctl is installed on this Mac but not logged in. The Fly account needs a card on file, or trial mode stops machines after 5 minutes (guts2 hit this).
 - App `circvs` in region `sjc`. First deploy happens at milestone 7 (online play).
 - **Database**: Fly Postgres (ttt, 2026-12-09), attached as the `DATABASE_URL` secret. Without it the app uses SQLite at `SQLITE_PATH`, or `circvs.sqlite` in the working directory locally. Tests use in-memory SQLite.
+
+### Abuse limits
+
+Issue found in the 2026-12-16 security pass. `Sources/App/Limits.swift` keeps token buckets in memory per client address (`Fly-Client-IP`; an IPv6 /64 counts as one). A refused request gets a 429 with a reason the page shows and `Retry-After`. Set an environment variable to change a limit; 0 turns it off.
+
+| Variable | Default | What it limits |
+|---|---|---|
+| `LIMIT_API_PER_SECOND`, `LIMIT_API_BURST` | 20, 60 | Every `/api` request per address, except logos |
+| `LIMIT_LOGOS_PER_SECOND`, `LIMIT_LOGOS_BURST` | 50, 300 | Logo pictures; a lobby page asks for dozens at once |
+| `LIMIT_CREATES_PER_MINUTE` | 10 | New races per address |
+| `LIMIT_SIGNINS_PER_MINUTE` | 10 | Passkey, Google and Apple sign-ins started per address |
+| `LIMIT_ADMIN_FAILURES_PER_MINUTE` | 5 | Wrong admin tokens per address; after that the right one waits too |
+| `LIMIT_GUESTS_PER_HOUR` | 30 | New guest players per address |
+| `LIMIT_SOCKETS_PER_ADDRESS` | 40 | Open live connections, race and lobby together |
+| `MAX_HOSTED_RACES` | 3 | Unfinished races one player hosts |
+| `MAX_ACTIVE_RACES` | 300 | Unfinished races on the site, not counting those untouched for a day |
+
+Raise the per-address ones before an event where many players share one network, such as a convention.
 
 ### Web address
 
