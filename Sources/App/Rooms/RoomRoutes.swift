@@ -58,6 +58,8 @@ struct MeResponse: Content {
     var apple: Bool
     /// false: Apple sign-in is not configured on this server.
     var appleSignIn: Bool
+    /// May end any race and hand over its chariots.
+    var admin: Bool
 }
 
 struct RenameRequest: Content {
@@ -82,7 +84,9 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     }
 
     api.post("rooms", ":code", "stop") { req in
-        try await registry.stop(try req.parameters.require("code"), by: try req.player.member.id)
+        let code = try req.parameters.require("code"), me = try req.player.member.id, admin = try await req.isAdmin
+        try await registry.stop(code, by: me, admin: admin)
+        if admin { req.logger.notice("Admin \(me) ended race \(code.uppercased())") }
         return HTTPStatus.noContent
     }
     api.get("lobby") { req in try await registry.lobby(for: try req.player.member.id) }
@@ -192,7 +196,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     }
     room.post("handover") { req in
         try await handle(req) { room, me in
-            try await room.handOver(try req.content.decode(HandOverRequest.self).player, by: me)
+            try await room.handOver(try req.content.decode(HandOverRequest.self).player, by: me, admin: try await req.isAdmin)
             return await room.view(for: me, since: nil)
         }
     }
@@ -313,6 +317,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     app.get("rules", "moving") { req in try await req.fileio.asyncStreamFile(at: app.directory.publicDirectory + "moving.html") }
     app.get("rules", "setup") { req in try await req.fileio.asyncStreamFile(at: app.directory.publicDirectory + "setup-preview.html") }
     app.get("about") { req in try await req.fileio.asyncStreamFile(at: app.directory.publicDirectory + "about.html") }
+    app.get("privacy") { req in try await req.fileio.asyncStreamFile(at: app.directory.publicDirectory + "privacy.html") }
     app.get("news") { req in try await req.fileio.asyncStreamFile(at: app.directory.publicDirectory + "news.html") }
     app.get("colophon") { req in try await req.fileio.asyncStreamFile(at: app.directory.publicDirectory + "colophon.html") }
     app.get("demo") { req in try await req.fileio.asyncStreamFile(at: index) }

@@ -167,6 +167,36 @@ struct FakeAuthenticator {
         }
     }
 
+    @Test func onlyAVerifiedEmailAtTheExactDomainCounts() {
+        #expect(Admins.domain(of: "Ann@OpenShark.com", verified: true) == "openshark.com")
+        #expect(Admins.domain(of: "\"a@openshark.com\"@evil.com", verified: true) == "evil.com")
+        for bad in ["ann@openshark.com.evil.com", "ann@evilopenshark.com", "ann@mail.openshark.com", "ann@openshark.com ", "@openshark.com", "openshark.com", "ann@"] {
+            #expect(Admins.domain(of: bad, verified: true) != "openshark.com", "\(bad)")
+        }
+        #expect(Admins.domain(of: "ann@openshark.com", verified: false) == nil)
+        #expect(Admins.domain(of: nil, verified: true) == nil)
+        let login = Identity(playerID: UUID(), kind: .google, secretHash: "x")
+        #expect(!login.isAdmin(at: "") && !login.isAdmin(at: "openshark.com"))
+        login.verifiedDomain = "openshark.com"
+        #expect(login.isAdmin(at: "openshark.com") && !login.isAdmin(at: "example.com") && !login.isAdmin(at: ""))
+    }
+
+    @Test func adminFollowsTheLastSignIn() async throws {
+        try await withApp { app in
+            // The credential stands for the domain Google vouches for.
+            app.googleSignIn = GoogleSignIn(clientID: "test") { _, token in
+                GoogleProfile(subject: "ann", verifiedDomain: token == "none" ? nil : token)
+            }
+            let ann = Client(app)
+            #expect(try await ann.saved().admin == false)
+            for (domain, admin) in [("none", false), ("openshark.com", true), ("example.com", false), ("openshark.com", true), ("none", false)] {
+                let me = try await ann.call(.POST, "api/google", GoogleSignInRequest(credential: domain), as: MeResponse.self)
+                #expect(me?.admin == admin, "\(domain)")
+                #expect(try await ann.call(.GET, "api/me", as: MeResponse.self)?.admin == admin)
+            }
+        }
+    }
+
     @Test func googleSignsInAndOutLikeAPasskey() async throws {
         try await withApp { app in
             let laptop = Client(app), phone = Client(app)
