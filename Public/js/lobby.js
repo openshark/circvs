@@ -66,7 +66,9 @@ export function renderHome(panel, me, { onError }) {
           <p class="home-links"><button type="button" data-first-race>Take the walkthrough</button> <a class="button" href="/rules">Read the rules</a> <a class="button" href="/demo">Try the hot-seat demo</a>
             <button type="button" id="open-charts">Open the charts</button></p></section>
       </div>
-    </div></div>`;
+    </div>
+    <footer class="site-foot"><span>circvs is an independent fan project.</span>
+      <nav><a href="/about">About</a> <a href="/rules">Rules</a> <a href="/colophon">Colophon</a> <a href="https://github.com/openshark/circvs" rel="noopener">GitHub</a> <a href="mailto:ttt@openshark.com">Feedback</a></nav></footer></div>`;
   panel.querySelector("#open-charts").addEventListener("click", () => document.querySelector("#charts-button")?.click());
   const guided = [...panel.querySelectorAll("[data-first-race]")];
   for (const b of guided) {

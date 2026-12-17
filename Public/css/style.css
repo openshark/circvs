@@ -1102,6 +1102,10 @@ main.about .features { padding-left: 1.1rem; display: grid; gap: 0.45rem; }
 main.about .links a, main.about .closer .hint a { color: var(--label); }
 main.about .about-cta { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; }
 main.about .closer .hint { margin-top: 1.4rem; font-size: 0.8rem; }
+#panel .site-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.3rem 1rem; margin: 1.2rem 0 0.4rem; padding-top: 0.7rem; border-top: 1px solid #3a3d44; color: var(--muted); font-size: 0.8rem; }
+#panel .site-foot nav { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; }
+#panel .site-foot a, #user-menu .site-links a { color: var(--label); }
+#user-menu .site-links { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; margin-top: 0.7rem; padding-top: 0.5rem; border-top: 1px solid #3a3d44; font-size: 0.8rem; }
 main.about .button.primary { background: var(--label); border-color: var(--label); color: #1b1206; font-weight: 700; }
 main.rules .tldr { border: 1px solid var(--label); border-radius: 8px; padding: 0.9rem 1.2rem; margin: 0.6rem 0 1.2rem; background: var(--lane-a); }
 main.rules .tldr-title { margin: 0 0 0.4rem; font-size: 1.15rem; font-weight: 700; color: var(--label); }

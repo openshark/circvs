@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Colophon · circvs</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="rules-page about-page colophon-page">
+  <header>
+    <h1><a href="/lobby">circvs</a></h1>
+    <p id="status">Colophon</p>
+    <a class="button" href="/lobby">Home</a>
+  </header>
+  <main class="about colophon">
+    <div class="about-hero" id="about-hero"></div>
+
+    <section class="lede">
+      <h2>Colophon</h2>
+      <p>circvs is an independent fan project, started in a vibe coding session one night in December.</p>
+    </section>
+
+    <section>
+      <h2>How it's tested</h2>
+      <p>It seems fairly stable, but there's been no load testing. Frankly, there's been little outside testing at all. I built an automation harness and basically let it play a few thousand simulated races, looking for rules violations and holes. Fix and retest. Rinse and repeat.</p>
+      <p>The replay and rewind engine came with the harness almost for free, and the walkthrough and docs grew out of it too.</p>
+    </section>
+
+    <section>
+      <h2>Rights</h2>
+      <p>This effort is not affiliated with or endorsed by the publishers or rights holders of <i>Circus Maximus</i> or its variants. Its art and code are its own; the rules follow the original game. <a href="/about">Where it comes from</a>.</p>
+      <p>But I've frankly no idea whether there are IP issues with running or publishing this site. If you know, let me know at <a href="mailto:ttt@openshark.com">ttt@openshark.com</a>.</p>
+    </section>
+
+    <section>
+      <h2>Built with</h2>
+      <ul class="features">
+        <li><b>Server.</b> Swift 6 and Vapor 4, with the race engine in its own Swift module. Players and races are kept in Postgres.</li>
+        <li><b>Browser.</b> Plain JavaScript modules and SVG, no framework. The track, the figures and the dice are all drawn in code.</li>
+        <li><b>Hosting.</b> Fly.io.</li>
+      </ul>
+    </section>
+
+    <section class="closer">
+      <h2>Code and feedback</h2>
+      <ul class="links">
+        <li>GitHub: <a href="https://github.com/openshark/circvs" rel="noopener">github.com/openshark/circvs</a></li>
+        <li>Feedback: <a href="mailto:ttt@openshark.com">ttt@openshark.com</a></li>
+      </ul>
+      <p class="about-cta"><a class="button primary" href="/lobby">Start a race</a> <a class="button" href="/about">About the game</a> <a class="button" href="/rules">Read the rules</a></p>
+    </section>
+  </main>
+  <script type="module">
+    import { heroArt } from "/js/home.js";
+    document.getElementById("about-hero").innerHTML = heroArt();
+  </script>
+</body>
+</html>
