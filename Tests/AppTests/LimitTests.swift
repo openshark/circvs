@@ -5,9 +5,15 @@ import Testing
 import VaporTesting
 
 @Suite struct LimitTests {
+    /// Time stands still, so no bucket refills while a busy machine is slow to send the next request.
+    private func frozen(_ settings: LimitSettings) -> Limits {
+        let start = Date()
+        return Limits(settings, clock: { start })
+    }
+
     private func withApp(_ settings: LimitSettings = .off, _ test: (Application) async throws -> Void) async throws {
         let app = try await Application.make(.testing)
-        app.limits = Limits(settings)
+        app.limits = frozen(settings)
         do {
             try await configure(app)
             try await test(app)
@@ -129,7 +135,7 @@ import VaporTesting
 
     @Test func onlyWrongAdminTokensCount() async throws {
         let app = try await Application.make(.testing)
-        app.limits = Limits(settings { $0.adminFailuresPerMinute = 2 })
+        app.limits = frozen(settings { $0.adminFailuresPerMinute = 2 })
         adminRoutes(app, registry: RoomRegistry(), token: "right")
         do {
             for _ in 0..<5 { #expect(try await status(app, .GET, "api/admin/races", token: "right").status == .ok) }
