@@ -1,0 +1,140 @@
+@testable import App
+import Testing
+import VaporTesting
+
+@Suite struct SiteTests {
+    private func withApp(origin: String? = nil, _ test: (Application) async throws -> Void) async throws {
+        let app = try await Application.make(.testing)
+        app.publicOrigin = origin.flatMap(SiteOrigin.init)
+        do {
+            try await configure(app)
+            try await test(app)
+        } catch {
+            try await app.asyncShutdown()
+            throw error
+        }
+        try await app.asyncShutdown()
+    }
+
+    private func send(_ app: Application, _ method: HTTPMethod, _ path: String, _ headers: HTTPHeaders = [:]) async throws -> TestingHTTPResponse {
+        var result: TestingHTTPResponse?
+        try await app.testing().test(method, path, headers: headers) { res async in result = res }
+        return try #require(result)
+    }
+
+    @Test func anOriginIsSchemeAndHostOnly() {
+        #expect(SiteOrigin("https://Circvs.example.com/")?.description == "https://circvs.example.com")
+        #expect(SiteOrigin("http://localhost:8095")?.description == "http://localhost:8095")
+        #expect(SiteOrigin("http://localhost:8095")?.name == "localhost")
+        for bad in ["circvs.example.com", "https://circvs.example.com/lobby", "ftp://example.com", "https://", "https://a@example.com"] {
+            #expect(SiteOrigin(bad) == nil, "\(bad)")
+        }
+    }
+
+    @Test func productionNeedsItsAddress() async throws {
+        let app = try await Application.make(.production)
+        #expect(throws: Abort.self) { try app.readPublicOrigin(nil) }
+        #expect(throws: Abort.self) { try app.readPublicOrigin("circvs") }
+        #expect(throws: Never.self) { try app.readPublicOrigin("https://circvs.example.com") }
+        #expect(app.publicOrigin?.host == "circvs.example.com")
+        try await app.asyncShutdown()
+    }
+
+    @Test func everyResponseCarriesTheHeaders() async throws {
+        try await withApp(origin: "https://circvs.example.com") { app async throws in
+            for path in ["health", "js/main.js", "about", "api/tracks", "api/nowhere", "nowhere"] {
+                let res = try await send(app, .GET, path, ["Host": "circvs.example.com"])
+                let policy = res.headers.first(name: "Content-Security-Policy") ?? ""
+                #expect(policy.contains("frame-ancestors 'none'") && policy.contains("wss://circvs.example.com"), "\(path)")
+                #expect(!policy.contains("script-src 'self' 'unsafe"))
+                #expect(res.headers.first(name: "X-Frame-Options") == "DENY")
+                #expect(res.headers.first(name: "X-Content-Type-Options") == "nosniff")
+                #expect(res.headers.first(name: "Referrer-Policy") == "strict-origin-when-cross-origin")
+                #expect(res.headers.first(name: "Strict-Transport-Security") == nil)
+            }
+        }
+    }
+
+    @Test func onlyProductionAsksForHTTPSFromNowOn() async throws {
+        let app = try await Application.make(.testing)
+        app.middleware.use(SecurityHeadersMiddleware(origin: nil, production: true))
+        app.get("ping") { _ in "ok" }
+        let res = try await send(app, .GET, "ping")
+        #expect(res.headers.first(name: "Strict-Transport-Security") == "max-age=31536000")
+        try await app.asyncShutdown()
+    }
+
+    @Test func noPageHoldsAnInlineScript() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Public").standardized
+        let files = try #require(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)).compactMap { $0 as? URL }
+        let pages = files.filter { $0.pathExtension == "html" }
+        #expect(pages.count >= 7)
+        for page in pages {
+            let html = try String(contentsOf: page, encoding: .utf8)
+            for tag in html.matches(of: /<script[^>]*>/) { #expect(tag.output.contains("src="), "\(page.lastPathComponent)") }
+        }
+    }
+
+    @Test func pagesMoveToThePublicAddress() async throws {
+        try await withApp(origin: "https://circvs.example.com") { app async throws in
+            let old: HTTPHeaders = ["Host": "circvs.fly.dev"]
+            for (path, target) in [("r/ABC123?tote", "/r/ABC123?tote"), ("/", "/")] {
+                let res = try await send(app, .GET, path, old)
+                #expect(res.status == .movedPermanently && res.headers.first(name: .location) == "https://circvs.example.com\(target)")
+            }
+            #expect(try await send(app, .GET, "health", old).status == .ok)
+            #expect(try await send(app, .GET, "api/tracks", old).status == .ok)
+            #expect(try await send(app, .GET, "about", ["Host": "circvs.example.com"]).status == .ok)
+        }
+    }
+
+    @Test func anotherSiteCannotActForAPlayer() async throws {
+        try await withApp(origin: "https://circvs.example.com") { app async throws in
+            for origin in ["https://other.example.com", "http://circvs.example.com", "null"] {
+                for path in ["api/rooms", "//api/rooms"] {
+                    let res = try await send(app, .POST, path, ["Origin": origin])
+                    #expect(res.status == .forbidden && res.body.string.contains("circvs.example.com"), "\(origin) \(path)")
+                }
+                #expect(try await send(app, .DELETE, "api/logo", ["Origin": origin]).status == .forbidden)
+                #expect(try await send(app, .GET, "api/lobby", ["Origin": origin]).status == .ok)
+            }
+            #expect(try await send(app, .DELETE, "api/logo", ["Origin": "https://circvs.example.com"]).status == .ok)
+            #expect(try await send(app, .DELETE, "api/logo").status == .ok)
+            #expect(try await send(app, .POST, "api/apple/callback", ["Origin": "https://appleid.apple.com"]).status == .seeOther)
+        }
+    }
+
+    @Test func withoutAPublicAddressTheRequestsOwnHostCounts() async throws {
+        try await withApp { app async throws in
+            #expect(try await send(app, .DELETE, "api/logo", ["Host": "localhost:8095", "Origin": "http://localhost:8095"]).status == .ok)
+            #expect(try await send(app, .DELETE, "api/logo", ["Host": "localhost:8095", "Origin": "http://localhost:3000"]).status == .forbidden)
+            #expect(try await send(app, .GET, "about", ["Host": "anything.test"]).status == .ok)
+        }
+    }
+
+    @Test func aForgedHostDoesNotReachSignIn() async throws {
+        try await withApp(origin: "https://circvs.example.com") { app async throws in
+            let forged: HTTPHeaders = ["Host": "evil.example", "X-Forwarded-Proto": "http"]
+            let passkey = try await send(app, .POST, "api/passkeys/signin", forged)
+            #expect(passkey.body.string.contains(#""rpId":"circvs.example.com""#), "\(passkey.body.string)")
+            app.appleSignIn = try FakeApple().signIn()
+            let apple = try await send(app, .GET, "api/apple/start", forged)
+            #expect(apple.headers.first(name: .location)?.contains("redirect_uri=https://circvs.example.com/api/apple/callback") == true)
+        }
+    }
+
+    @Test func theClearedCookieMatchesTheRealOne() async throws {
+        try await withApp { app async throws in
+            let ann = try await Client(app).signedUp()
+            let cookie = try #require(ann.cookie)
+            let real = try await send(app, .GET, "api/me")
+            let cleared = try await send(app, .POST, "api/signout", ["Cookie": cookie])
+            #expect(cleared.status == .noContent)
+            let value = try #require(cleared.headers.setCookie?[GuestMiddleware.cookie])
+            #expect(value.string.isEmpty && value.maxAge == 0 && value.isHTTPOnly && value.sameSite == .lax && value.path == "/")
+            if let issued = real.headers.setCookie?[GuestMiddleware.cookie] {
+                #expect(issued.isHTTPOnly == value.isHTTPOnly && issued.isSecure == value.isSecure && issued.sameSite == value.sameSite)
+            }
+        }
+    }
+}

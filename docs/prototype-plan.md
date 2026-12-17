@@ -157,7 +157,7 @@ Decision (2026-12-09, ttt): guest-first accounts that can be claimed later. Gett
 - A guest attaches Google, Apple or a passkey (email later) to the same `Player`, losing nothing; signing in on another device merges into it.
 - Identity is separate from the player: a `Player` has many `Identities` (guest token, Google, Apple). Campaign, faction and stats data belong to `Player` only, so adding a login method never touches game data.
 - Accepted risk: a guest who clears cookies loses their history until they claim an account.
-- Passkeys (issues 39 and 40): the player menu adds a passkey to the current player, or signs in with one. Credentials live in `passkeys`; the relying party is the page's own host, so a passkey made on localhost doesn't work on circvs.fly.dev. Signing in on a device whose guest has no login moves that guest's finished races to the account and removes the guest; a guest in a live race must finish or leave it first, because live race state names players by ID. Sign-out needs a login.
+- Passkeys (issues 39 and 40): the player menu adds a passkey to the current player, or signs in with one. Credentials live in `passkeys`; the relying party is the host in `PUBLIC_ORIGIN` (the page's own host in development), so a passkey made on localhost doesn't work on circvs.openshark.com. Signing in on a device whose guest has no login moves that guest's finished races to the account and removes the guest; a guest in a live race must finish or leave it first, because live race state names players by ID. Sign-out needs a login.
 - Profile (issue 41): finished races write one `race_results` row per chariot; the home page shows races, wins, average best finish and most-raced faction.
 - Results (championship prerequisite): each `race_results` row names its entrant (the player's ID, or `bot:<preset>` so a preset adds up across races; bots have no player ID), how the chariot's race ended (finished, retired, driver killed, flipped, wrecked, running), half laps begun, and the chariot as it ended plus attacks made and received (`state`, JSON). `races.entrants` parallels `races.players`; `races.winner_entrant` names the winner. Profile stats count only the player's own rows.
 - Google (ttt, 2026-12-10: before Apple): Google Identity Services button; the server verifies the ID token for `GOOGLE_CLIENT_ID` and stores an `Identity` of kind `google`. A known Google account signs in to its player, a new one attaches to the current player. Hidden when `GOOGLE_CLIENT_ID` is unset.
@@ -202,12 +202,22 @@ Raise the per-address ones before an event where many players share one network,
 
 ### Web address
 
-Decision (ttt, 2026-12-16): the permanent address is `circvs.openshark.com`, so the host can change without players noticing. It serves the site since that day, alongside `circvs.fly.dev`.
+Decision (ttt, 2026-12-16): the permanent address is `circvs.openshark.com`, so the host can change without players noticing. It serves the site since that day; pages asked for at `circvs.fly.dev` redirect to it (301). `/health` and API calls still answer there.
 
 1. DNS is at WorldwideDNS (GoDaddy is only the registrar): `circvs` is a CNAME to `q8d9gle.circvs.fly.dev`. Fly holds the certificate (`fly certs check circvs.openshark.com -a circvs`).
 2. Add `https://circvs.openshark.com` to the Google client's authorized JavaScript origins. No redirect URI: the Google button returns its token to the page.
 
+`PUBLIC_ORIGIN` in `fly.toml` holds the address: the passkey relying party, Apple's return address, the redirect and the origin check all use it, never the request's `Host`. In production the server won't start without it. Elsewhere it is optional, and the request's own host counts.
+
 Passkeys and guest cookies belong to the address they were made on, so neither carries over from `circvs.fly.dev`. Google and Apple logins do.
+
+### Browser protections
+
+`Sources/App/Site.swift` adds these to every response.
+
+- **Content-Security-Policy**: scripts, styles, pictures and connections come from this site, plus Google's sign-in button and Google profile pictures. Inline scripts are refused, so page scripts live in `Public/js/`. Anything new from another host needs adding to the policy.
+- `X-Frame-Options: DENY` (and `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`. `Strict-Transport-Security` for a year, in production only and for this host only.
+- **Origin check**: a `POST`, `PUT`, `PATCH` or `DELETE` under `/api` from a page at another address gets a 403. Other `openshark.com` sites share the guest cookie's "site", so `SameSite=Lax` doesn't stop them. Apple's callback is exempt: it is a cross-site post by design, without a cookie.
 
 ### Sign in with Apple settings
 
@@ -215,7 +225,7 @@ Decision (ttt, 2026-12-16): permanent IDs from the start, no temporary ones. In 
 
 1. App ID `com.openshark.circvs`, with Sign in with Apple on. A future iOS app uses the same one.
 2. Services ID `com.openshark.circvs.web`, linked to that App ID. A separate test site would get its own, `com.openshark.circvs.web.dev`.
-3. On the Services ID's web settings, domain `circvs.openshark.com` and return URL `https://circvs.openshark.com/api/apple/callback`. During the switch, also list `circvs.fly.dev` and `https://circvs.fly.dev/api/apple/callback`.
+3. On the Services ID's web settings, domain `circvs.openshark.com` and return URL `https://circvs.openshark.com/api/apple/callback`.
 4. A Sign in with Apple key for the App ID. Both Services IDs can share it. The `.p8` file downloads only once.
 
 Apple accepts neither `http` nor `localhost`, so the real flow can't run on a local server.

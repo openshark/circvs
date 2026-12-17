@@ -7,7 +7,7 @@ import Testing
 import VaporTesting
 
 /// Apple's side: a signing key with its JWKS, and a circvs configuration that trusts it.
-private struct FakeApple {
+struct FakeApple {
     static let servicesID = "dev.circvs.web", teamID = "TEAM123456", keyID = "KEY1234567"
     let appleKey = P256.Signing.PrivateKey()
     let clientKey = P256.Signing.PrivateKey()

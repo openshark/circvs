@@ -159,17 +159,11 @@ private func signIn(to account: Player, on req: Request, directory: RaceDirector
     try await GuestMiddleware.issueToken(for: account, on: req)
 }
 
-/// localhost in development, the Fly host in production.
-func pageOrigin(_ req: Request) -> String {
-    "\(req.headers.first(name: "X-Forwarded-Proto") ?? "http")://\(req.headers.first(name: .host) ?? "localhost:8080")"
-}
-
-/// The page's origin is the relying party.
+/// The site's address is the relying party.
 private func webAuthn(_ req: Request) -> WebAuthnManager {
-    let host = req.headers.first(name: .host) ?? "localhost:8080"
+    let site = req.siteOrigin
     return WebAuthnManager(configuration: .init(
-        relyingPartyID: String(host.split(separator: ":").first ?? "localhost"),
-        relyingPartyName: "circvs", relyingPartyOrigin: pageOrigin(req)))
+        relyingPartyID: site.name, relyingPartyName: "circvs", relyingPartyOrigin: site.description))
 }
 
 func accountRoutes(_ app: Application, directory: RaceDirectory?) {

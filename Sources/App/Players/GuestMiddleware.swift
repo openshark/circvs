@@ -47,13 +47,16 @@ struct GuestMiddleware: AsyncMiddleware {
         }
         let response = try await next.respond(to: req)
         if let issued = req.storage[IssuedTokenKey.self] {
-            response.cookies[Self.cookie] = HTTPCookies.Value(
-                string: issued, maxAge: 60 * 60 * 24 * 365, path: "/",
-                isSecure: req.application.environment == .production, isHTTPOnly: true, sameSite: .lax)
+            response.cookies[Self.cookie] = Self.cookie(issued, maxAge: 60 * 60 * 24 * 365, on: req)
         } else if req.storage[GuestIdentityKey.self] == nil, req.cookies[Self.cookie] != nil {
-            response.cookies[Self.cookie] = HTTPCookies.Value(string: "", expires: Date(timeIntervalSince1970: 0), path: "/")
+            response.cookies[Self.cookie] = Self.cookie("", maxAge: 0, on: req)
         }
         return response
+    }
+
+    private static func cookie(_ token: String, maxAge: Int, on req: Request) -> HTTPCookies.Value {
+        .init(string: token, expires: maxAge == 0 ? Date(timeIntervalSince1970: 0) : nil, maxAge: maxAge, path: "/",
+              isSecure: req.application.environment == .production, isHTTPOnly: true, sameSite: .lax)
     }
 
     /// Points this browser at `player` from now on; the cookie is set on the way out.
