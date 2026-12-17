@@ -45,6 +45,7 @@ public func configure(_ app: Application) async throws {
     app.migrations.add(CreateLogos())
     app.migrations.add(DropOneRacePerPlayer())
     app.migrations.add(AddAppleIdentities())
+    app.migrations.add(AddVerifiedDomains())
     if let clientID = Environment.get("GOOGLE_CLIENT_ID") { app.googleSignIn = GoogleSignIn(clientID: clientID) }
     do {
         app.appleSignIn = try AppleSignIn(environment: Environment.get)
@@ -53,6 +54,7 @@ public func configure(_ app: Application) async throws {
         app.logger.error("Apple sign-in is off: APPLE_PRIVATE_KEY isn't a readable .p8 key")
     }
     try await app.autoMigrate()
+    app.http.server.configuration.shutdownTimeout = .seconds(3)
 
     try app.readPublicOrigin()
     // Outside the error middleware, so error responses carry the headers too.

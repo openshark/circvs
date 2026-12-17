@@ -18,6 +18,7 @@ import { initCoach, ahead } from "./coach.js";
 import { announce } from "./alerts.js";
 import { raceInfo } from "./raceinfo.js";
 import { report, reportContext } from "./report.js";
+import { problemContext } from "./problem.js";
 import { setChariotNames, who } from "./names.js";
 import { revealBuilds, winnerScene } from "./scenes.js";
 import { recapHTML } from "./recap.js";
@@ -845,7 +846,7 @@ info.el.addEventListener("click", async (e) => {
   const hand = e.target.closest("[data-hand-over]");
   if (hand) {
     const who = names[hand.dataset.handOver] ?? "this player";
-    if (!confirm(`Hand ${who}'s chariots over for the rest of the race?`)) return;
+    if (!confirm(`Hand ${who}'s chariots over? ${hand.title[0].toUpperCase()}${hand.title.slice(1)}. They can take back any still racing.`)) return;
     await api.handOver(hand.dataset.handOver).then(() => { info.show(false); return loadRoom(); }).catch(fail);
   }
   if (e.target.closest("[data-leave-race]")) {
@@ -867,6 +868,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 reportContext(() => ({ race: room?.code, version: room?.version }));
+problemContext(() => ({ race: room?.code ?? (latest ? "Hot-seat demo" : undefined), turn: latest?.turn }));
 
 const handlers = { onError: fail, onChange: () => loadRoom() };
 
@@ -914,7 +916,14 @@ function drawTimer() {
   turnTimer.hidden = left == null;
   turnTimer.querySelector(".left").textContent = left == null ? "" : `${frozen !== undefined ? "⏸" : "⏱"} ${left}s`;
   turnTimer.classList.toggle("urgent", left != null && left <= 10);
-  awayBanner.hidden = !mine?.away;
+  awayBanner.hidden = !mine?.away && !mine?.left;
+  // Redrawn every second: an unchanged alert must not be read out again.
+  if (awayBanner.hidden || awayBanner.dataset.left === String(!!mine.left)) return;
+  awayBanner.dataset.left = String(!!mine.left);
+  awayBanner.querySelector("p").innerHTML = mine.left
+    ? "<b>Your chariots are being driven for you.</b> You left, or they were handed over."
+    : "<b>You're marked away.</b> Your decisions are made for you as soon as each one comes up.";
+  awayBanner.querySelector(".back").textContent = mine.left ? "Take them back" : "I'm back";
 }
 const TICK_SECONDS = 5;
 let ticked = null;
@@ -949,7 +958,10 @@ function drawCountdown() {
   bar.querySelector("i").style.width = `${Math.min(100, (left / Math.max(total, 1)) * 100)}%`;
   bar.classList.toggle("urgent", left <= Math.min(10, total / 3));
 }
-awayBanner.querySelector(".back").addEventListener("click", () => api.back().then(() => loadRoom()).catch(fail));
+awayBanner.querySelector(".back").addEventListener("click", () => {
+  const left = room?.members.find((m) => m.id === me?.id)?.left;
+  (left ? api.join() : api.back()).then(() => loadRoom()).catch(fail);
+});
 pauseButton.addEventListener("click", () => api.pause().then(() => loadRoom()).catch(fail));
 pauseBanner.querySelector(".resume").addEventListener("click", () => api.resume().then(() => loadRoom()).catch(fail));
 const syncOnTimeout = () => {
