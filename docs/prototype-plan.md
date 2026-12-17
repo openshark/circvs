@@ -175,7 +175,8 @@ Modeled on guts2's working setup (`openshark/guts2`: `fly.toml`, `Dockerfile`, `
 
 - **Image**: Vapor's two-stage Dockerfile. Build on `swift:6.3-noble`, release build with `--static-swift-stdlib` and jemalloc, run on `ubuntu:noble` as a non-root user, port 8080, `Public/` copied read-only.
 - **fly.toml**: one always-on machine (`auto_stop_machines = 'off'`, `min_machines_running = 1`), because live races and WebSockets are held in one process. `/health` check. At least 512 MB: guts2 was OOM-killed at 256 MB.
-- **Deploy**: `scripts/deploy.sh` wrapping `fly deploy --remote-only` with the same sanity checks and a live probe. Builds run on Fly's builders, so no local Docker images fill the main drive.
+- **Deploy**: `scripts/deploy.sh` wrapping `fly deploy --remote-only` with the same sanity checks. Builds run on Fly's builders, so no local Docker images fill the main drive.
+- **Check**: `scripts/smoke.sh` runs after each deploy, and by hand at any time (`SITE=` for another address). It waits for the new build on `/health`, then checks the main pages, the database through `/api/health`, the security headers and the move from circvs.fly.dev. `/health` leaves the database out on purpose: Fly takes a machine that fails it out of service, and there is only one.
 - **State**: races run in memory and are written behind to the `saved_races` table after every change (room or demo snapshot: race, dice and lobby state). Startup restores them, so a deploy or restart resumes races in progress.
 - **CI**: pull requests are tested locally with `swift test` before they open, and say so. `scripts/deploy.sh` runs the GitHub tests (`scripts/ci.sh`) on the exact commit and deploys only if they pass; a commit that already passed isn't run again. `--skip-ci` skips them, for emergencies. This is temporary (ttt, 2026-12-17), while many PRs land: once the alpha is out, the tests go back on every PR (`pull_request` in `test.yml`) and the `test` check is required again in the "Protect main" ruleset.
 - **Account**: flyctl is installed on this Mac but not logged in. The Fly account needs a card on file, or trial mode stops machines after 5 minutes (guts2 hit this).
@@ -191,8 +192,8 @@ To cut a release:
 
 1. Set the new number in `VERSION`: the last part for fixes, the middle one for new features.
 2. Add an entry at the top of the list in `Public/news.html`, with the same number, the release date and a one-sentence `teaser`, which the home page's What's new strip shows. A test fails if the newest entry and `VERSION` differ.
-3. Merge to `main`, then deploy with `scripts/deploy.sh`, which waits for the GitHub tests first.
-4. Check `https://circvs.openshark.com/health`, then tag the deployed commit: `git tag "v$(cat VERSION)" && git push origin "v$(cat VERSION)"`.
+3. Merge to `main`, then deploy with `scripts/deploy.sh`, which waits for the GitHub tests first and checks the live site after.
+4. Tag the deployed commit: `git tag "v$(cat VERSION)" && git push origin "v$(cat VERSION)"`.
 
 The What's new strip is a general slot (`Public/js/slot.js`): its height is fixed for each layout, so it can carry something else, such as a featured race, without moving the cards below.
 

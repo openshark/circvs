@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy the checked-out commit to Fly once its GitHub tests pass. Builds on Fly's builders, so no local Docker.
+# Deploy the checked-out commit to Fly once its GitHub tests pass, then check the live site. Builds on Fly's builders, so no local Docker.
 # --skip-ci deploys without them, uncommitted changes included: for emergencies. Other arguments go to fly deploy.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -26,3 +26,8 @@ fi
 
 echo "Deploying $(cat VERSION) ($sha)"
 fly deploy --remote-only --build-arg GIT_SHA="$sha" ${args[@]+"${args[@]}"}
+
+scripts/smoke.sh "$sha" || {
+  echo "The deploy went out, but the checks failed. To go back: fly releases --image, then fly deploy --image <the one before>." >&2
+  exit 1
+}
