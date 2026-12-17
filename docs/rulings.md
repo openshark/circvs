@@ -53,6 +53,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Start lanes: factions are placed in the start lanes at random (3.2).
 - House options, not book rules: the host may pick **One team each** (every player draws one colour) or **Equal teams** (8 ÷ players each, rounded down, no roll-off). Undrawn colours never race; the chariots that do are still placed at random across all eight lanes, so empty lanes fall where the draw puts them.
 - House option, not a book rule: the host may allow **undo** of steps that only moved the mover's own chariot. Any roll, attack, marker or other effect ends what can be undone. The same option allows the **reachability map** (every square the move can reach, with its cheapest route and strain checks). By the book, both are off (11.2, 11.4).
+- House rule (ttt, 2026-12-17): only the race's host or an admin ends a race or hands over another player's chariots. An active player's go to a Steady bot, an absent player's to the race's walk-away choice, and the player can take them back. By the book, only an absent player's can be handed over, to the closest book reading (11.3, 11.7).
 - Preparation Points are secret until every faction has submitted; then all are revealed and rolled in faction order (yellow, red, blue, green, purple, black, brown, white): driver hits, team speed, endurance.
 - Lap markers start at 3 eggs and 3 dolphins (3.7).
 

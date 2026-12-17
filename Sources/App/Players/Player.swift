@@ -42,6 +42,8 @@ final class Identity: Model, @unchecked Sendable {
     /// Google's address for the account picture, as of the last sign-in.
     @OptionalField(key: "picture") var picture: String?
     @OptionalField(key: "email") var email: String?
+    /// The domain of the email Google or Apple vouched for at the last sign-in.
+    @OptionalField(key: "verified_domain") var verifiedDomain: String?
     /// Apple sends it only with the first approval.
     @OptionalField(key: "name") var name: String?
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?

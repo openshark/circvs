@@ -55,17 +55,20 @@ export function field(room) {
 
 function players(room, me) {
   const isHost = room.host === me?.id;
+  const inCharge = isHost || me?.admin;
+  const walkAway = (WALK_AWAY[room.rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[1];
   const inRace = room.members.some((m) => m.id === me?.id && !m.left);
   const live = room.phase !== "lobby";
   const line = (m) => {
     const what = m.away ? "away" : m.left ? `${m.abandoned ? "abandoned" : "left"} · ${(BOTS[m.bot]?.[0] ?? "").toLowerCase()}` : m.bot ? "" : m.id === room.host ? "host" : "";
-    const hand = live && isHost && !m.bot && m.id !== room.host
-      ? ` <button type="button" data-hand-over="${esc(m.id)}" title="${esc((WALK_AWAY[room.rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[1])}">Hand over</button>` : "";
+    // By the book, only an absent player's chariots change hands.
+    const hand = live && inCharge && !m.bot && m.id !== me.id && (m.away || !room.rules.byTheBook)
+      ? ` <button type="button" data-hand-over="${esc(m.id)}" title="${esc(m.away ? walkAway : WALK_AWAY.bot[1])}">Hand over</button>` : "";
     return `<li>${raceLogo(m.id)}${esc(m.name)}${what ? ` <span class="hint">${esc(what)}</span>` : ""}${m.id === me?.id ? " · you" : ""}${hand}</li>`;
   };
   return `<h3>Players</h3><ul class="players">${room.members.map(line).join("")}</ul>
     ${live && inRace && !isHost ? `<p><button type="button" data-leave-race>Leave the race</button>
-      <span class="hint">Your chariots: ${esc((WALK_AWAY[room.rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[1])}.</span></p>` : ""}
+      <span class="hint">Your chariots: ${esc(walkAway)}.</span></p>` : ""}
     ${pauses(room)}`;
 }
 
