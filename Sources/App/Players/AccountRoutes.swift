@@ -38,6 +38,7 @@ actor PasskeyChallenges {
 struct GoogleProfile: Sendable {
     var subject: String
     var picture: String?
+    var verifiedDomain: String?
 }
 
 struct GoogleSignIn: Sendable {
@@ -49,7 +50,8 @@ struct GoogleSignIn: Sendable {
         self.clientID = clientID
         self.verify = verify ?? { req, token in
             let token = try await req.jwt.google.verify(token, applicationIdentifier: clientID)
-            return GoogleProfile(subject: token.subject.value, picture: token.picture)
+            return GoogleProfile(subject: token.subject.value, picture: token.picture,
+                                 verifiedDomain: Admins.domain(of: token.email, verified: token.emailVerified?.value == true))
         }
     }
 }
@@ -79,7 +81,8 @@ extension MeResponse {
                   passkeys: try await Passkey.query(on: req.db).filter(\.$player.$id == id).count(),
                   google: google != nil, googleClientID: req.application.googleSignIn?.clientID,
                   googlePicture: google?.picture.flatMap(Logos.googleURL)?.string,
-                  apple: logins.contains { $0.kind == .apple }, appleSignIn: req.application.appleSignIn != nil)
+                  apple: logins.contains { $0.kind == .apple }, appleSignIn: req.application.appleSignIn != nil,
+                  admin: logins.contains { $0.isAdmin(at: req.application.adminDomain) })
     }
 }
 
@@ -125,6 +128,7 @@ struct ExternalLogin {
     var subject: String
     var picture: String?
     var email: String?
+    var verifiedDomain: String?
     var name: String?
 }
 
@@ -135,6 +139,7 @@ func signIn(with login: ExternalLogin, on req: Request, directory: RaceDirectory
         known.picture = login.picture
         known.email = login.email ?? known.email
         known.name = login.name ?? known.name
+        known.verifiedDomain = login.verifiedDomain
         try await known.update(on: req.db)
         try await signIn(to: known.player, on: req, directory: directory)
         return known.player
@@ -146,6 +151,7 @@ func signIn(with login: ExternalLogin, on req: Request, directory: RaceDirectory
     let identity = Identity(playerID: try player.requireID(), kind: login.kind, secretHash: hash, picture: login.picture)
     identity.email = login.email
     identity.name = login.name
+    identity.verifiedDomain = login.verifiedDomain
     try await identity.create(on: req.db)
     return player
 }
@@ -233,7 +239,8 @@ func accountRoutes(_ app: Application, directory: RaceDirectory?) {
         } catch let error as JWTError {
             throw Abort(.unauthorized, reason: "Google sign-in didn't check out (\(error.reason ?? "invalid token")).")
         }
-        let player = try await signIn(with: .init(kind: .google, subject: profile.subject, picture: profile.picture), on: req, directory: directory)
+        let player = try await signIn(with: .init(kind: .google, subject: profile.subject, picture: profile.picture,
+                                                  verifiedDomain: profile.verifiedDomain), on: req, directory: directory)
         return try await MeResponse(player, on: req, directory: directory)
     }
 

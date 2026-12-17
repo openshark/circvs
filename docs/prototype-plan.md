@@ -168,6 +168,8 @@ Decision (2026-12-09, ttt): guest-first accounts that can be claimed later. Gett
   - `identities.email` (often a private relay address) and `identities.name` are kept for Apple logins. Apple sends the name only with the first approval. Neither is shown to anyone.
   - Sign-ins under way live in memory for 15 minutes, so a deploy in the middle means trying again.
 - Deleting (`AccountDeletion`, `DELETE /api/me`, player menu): removes the logins, passkeys, guest tokens, logo and stables, and leaves the `players` row nameless, because other players' results, standings and loans point at its ID. The name also comes out of ended races' saved snapshots, where members, bettors and pauses repeat it. Refused while a race of theirs is live. They leave unfinished seasons; the purse in a running one stays, so loans can still be collected from it. `/privacy` describes this: change the two together.
+- **Admins** (ttt, 2026-12-17): a player signed in with Google or Apple whose email the provider marks verified and whose domain is exactly `ADMIN_EMAIL_DOMAIN` (default `openshark.com`; empty means no admins). They can end any race and hand over its chariots; the operator page still needs `ADMIN_TOKEN`.
+  - Only the domain is kept, in `identities.verified_domain`, replaced at every sign-in. Logins from before it count after their next sign-in. A passkey alone never makes an admin.
 - Email sign-in: later; it waits on a sending service.
 
 ## Deploy (Fly.io)

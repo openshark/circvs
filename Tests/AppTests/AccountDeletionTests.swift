@@ -38,6 +38,9 @@ import VaporTesting
             let ann = try await Client(app).signedUp(), phone = Client(app), player = try await id(ann), token = UUID().uuidString
             try await Identity(playerID: player, kind: .guest, secretHash: GuestMiddleware.hash(token)).create(on: app.db)
             phone.cookie = "\(GuestMiddleware.cookie)=\(token)"
+            let google = Identity(playerID: player, kind: .google, secretHash: token)
+            google.verifiedDomain = "example.com"
+            try await google.create(on: app.db)
             #expect(try await id(phone) == player)
             try await ann.call(.POST, "api/stable", CreateStableRequest(name: "Home"), as: StableView.self)
             try await Passkey(id: token, playerID: player, publicKey: [1], signCount: 0).create(on: app.db)
@@ -47,6 +50,7 @@ import VaporTesting
             #expect(try await id(phone) == Player.visitorID)
             #expect(try await Player.find(player, on: app.db)?.name == "Deleted player")
             #expect(try await Identity.query(on: app.db).filter(\.$player.$id == player).count() == 0)
+            #expect(try await Identity.query(on: app.db).filter(\.$verifiedDomain == "example.com").count() == 0)
             #expect(try await Passkey.query(on: app.db).filter(\.$player.$id == player).count() == 0)
             #expect(try await Stable.query(on: app.db).filter(\.$player == player).count() == 0)
             #expect(try await CoinTransaction.query(on: app.db).filter(\.$player == player).count() == 0)
