@@ -198,6 +198,10 @@ The What's new strip is a general slot (`Public/js/slot.js`): its height is fixe
 
 Not every deploy is a release: the commit tells deploys of the same version apart.
 
+### Problem reports
+
+"Report a problem" (`problem.js`: lobby footer, player menu, Race info, News) opens the GitHub form in `.github/ISSUE_TEMPLATE/bug_report.yml`. It fills the form's `race`, `turn`, `version` and `browser` fields by their ids, so keep the two in step. Reports are public: send a short browser name, never the full user agent, and nothing about the player.
+
 ### Abuse limits
 
 Issue found in the 2026-12-16 security pass. `Sources/App/Limits.swift` keeps token buckets in memory per client address (`Fly-Client-IP`; an IPv6 /64 counts as one). A refused request gets a 429 with a reason the page shows and `Retry-After`. Set an environment variable to change a limit; 0 turns it off.
