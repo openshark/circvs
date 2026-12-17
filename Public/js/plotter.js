@@ -339,6 +339,7 @@ export class MovePlotter {
     const f = this.faction;
     const extras = this.done ? [] : this.preview.options.filter((o) => o.action.type === "sideslip" || same(o.action, { type: "brake", count: 1 }));
     const boxedIn = !this.done && left > 0 && this.preview.options.every((o) => o.action.type === "brake");
+    const slipEarly = !this.done && this.preview.options.some((o) => o.action.type === "sideslip") && this.preview.options.some((o) => o.action.type === "forward");
     const brakeAll = boxedIn && this.preview.options.find((o) => same(o.action, { type: "brake", count: left }));
     if (brakeAll && left > 1) extras.push(brakeAll);
     this.panel.innerHTML = this.top(view, f) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span><span class="cap">${who(f)}</span> moving</h2>
@@ -351,6 +352,7 @@ export class MovePlotter {
       ${risk ? `<ul class="risk">${risk}</ul>` : ""}
       ${this.strict ? `<p class="hint">By the book: each step is final (11.2) and there is no plotting ahead (11.4). Out of time, the team runs straight ahead at its Turn Speed (11.3).</p>` : ""}
       ${final ? `<p class="hint">All movement factors plotted. ${coarse.matches ? "Tap End move" : "Press End move or Enter"} to make the move, or undo a step.</p>` : ""}
+      ${slipEarly ? `<p class="hint">Every way ahead runs into a chariot before your MFs are spent, so you may sideslip now (6.7.3).</p>` : ""}
       ${boxedIn ? `<p class="warn">Boxed in: no free square ahead or beside you. Every MF must be spent (6.2.2), so brake the rest at 1 endurance each${attacks.length ? ", or attack" : ""}.</p>`
         : this.strict ? `<p class="hint how">${coarse.matches ? "Tap a highlighted square." : "Click a highlighted square, or ↑ forward, ← inside, → outside."} <a href="/rules#controls" target="_blank" rel="noopener">Controls</a></p>`
         : coarse.matches ? `<p class="hint how">Tap a highlighted square. Tap your team to undo. <a href="/rules#controls" target="_blank" rel="noopener">Controls</a></p>`

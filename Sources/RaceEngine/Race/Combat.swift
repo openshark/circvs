@@ -67,8 +67,10 @@ extension Race {
         var options: [AttackOption] = []
         let bribed = Set(a.wontAttack ?? [])
         for d in onTrack where d.faction != a.faction && d.status == .runaway && !bribed.contains(d.faction) {
-            // 16.5: the only attack a team makes, from the dragged driver's own square.
-            if d.dragging == true, track.cell(a.team) == track.cell(d.car) {
+            // 16.5: the only attack a team makes, from the dragged driver's own square;
+            // 16.7: from directly behind the empty car he lies on.
+            let ramFrom = d.emptyCar == true ? track.square(d.car).previous : d.car
+            if d.dragging == true, let ramFrom, track.cell(a.team) == track.cell(ramFrom) {
                 options.append(AttackOption(defender: d.faction, target: .car, side: .outside, kinds: [.ram]))
             }
             // 15.2.5: only the team, by lash or ram.
@@ -243,7 +245,7 @@ extension Race {
 
     mutating func evade(_ i: Int, side: Track.Side, dice: inout some Dice) {
         guard let (team, landing) = evadeLanding(chariots[i], side: side) else { return }
-        let alone = chariots[i].status == .runaway && chariots[i].dragging != true
+        let alone = chariots[i].status == .runaway && !chariots[i].trailing
         let car = alone ? team : landing
         chariots[i].team = team
         chariots[i].car = car

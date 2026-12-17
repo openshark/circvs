@@ -80,7 +80,9 @@ class AdvancedMixin:
             self.wrecks[c.car] = max(self.wrecks.get(c.car, 0), 0)
             return
         # Ruling 27.2: a driver thrown out or slain leaves the car with the team, so no wreck falls.
-        if cause not in ("thrownOut", "slain"):
+        # 16.7: nor does one pulled out, if the team can run on with the empty car.
+        c.empty_car = cause == "pulledOut" and not c.dead_horse()
+        if cause not in ("thrownOut", "slain") and not c.empty_car:
             self.falling[c.f] = c.car
         driver_alive = c.hits_taken < c.hits
         if c.dead_horse():
@@ -256,12 +258,30 @@ class AdvancedMixin:
             self.finishers = [x for x in self.finishers if x[-1] != c.f]
 
     def on_teamDown(self, kind, b):
-        """15.2.5 ruling: a runaway with a dead horse stays as a wreck, jumped at +3."""
+        """15.2.5 ruling: a runaway with a dead horse stays as a wreck, jumped at +3; its empty car (16.7) is a plain wreck."""
         c = self.c[b["_0"]]
         self.ok("15.2.5", c.status == "runaway" and c.dead_horse(), "%s team down %s" % (c.f, c.horses))
         self.wrecks[c.team] = max(self.wrecks.get(c.team, 3), 3)
+        if getattr(c, "empty_car", False):
+            self.wrecks[c.car] = max(self.wrecks.get(c.car, 0), 0)
+            c.empty_car = False
         c.status = "flipped"
         c.dragged = False
+
+    def empty_car_check(self, c, b):
+        """16.7: the empty car's corner check, 3 dice at CDM 0; ruling: only a flip counts."""
+        fa = self.faces(0)
+        self.ok("16.7", c.status == "runaway" and len(fa) == 3 and b["roll"] == sum(fa) and b["enduranceLost"] == 0
+                and b["result"] in ("flip", "none"), "%s empty car check %s dice %s, %s" % (c.f, b, fa, c.status))
+
+    def on_carWrecked(self, kind, b):
+        """16.7: the empty car falls as a wreck; a driver still dragged stays behind the team."""
+        c = self.c[b["_0"]]
+        self.ok("16.7", getattr(c, "empty_car", False), "%s car wrecked with no empty car" % c.f)
+        c.empty_car = False
+        self.falling[c.f] = c.car
+        if not c.dragged:
+            c.car = c.team
 
     def on_teamLeft(self, kind, b):
         c = self.c[b["_0"]]

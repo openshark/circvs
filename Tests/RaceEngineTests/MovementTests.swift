@@ -137,6 +137,36 @@ private func moving(_ chariots: [RaceChariot], speeds: [Faction: Int], turn: Int
         #expect(race.check(.sideslip(.outside)) == .notBlocked)
     }
 
+    /// Lane 1, blue two squares ahead and green beside: one step forward, then nowhere to go.
+    private func boxedLane(speed: Int) throws -> Race {
+        let others = [
+            entrant(.blue, lane: 1, at: 8),
+            RaceChariot(faction: .green, owner: "p", stats: stats(.green), team: sq(2, "home", 7), car: sq(2, "home", 6)),
+        ]
+        return try solo(speed: speed, lane: 1, others: others)
+    }
+
+    @Test func boxedInLaterMaySideslipNow() throws {
+        var race = try boxedLane(speed: 4)
+        #expect(!race.isBlocked(.red))
+        #expect(race.check(.forward) == nil)
+        try race.perform(.sideslip(.outside))
+        #expect(race.chariot(.red).team == sq(2, "home", 5))
+        #expect(race.currentPhase?.remaining == 1)
+    }
+
+    @Test func aRouteThatOnlyBrakingFinishesStillAllowsTheSideslip() throws {
+        let race = try boxedLane(speed: 4)
+        #expect(race.check(.brake(3)) == nil)
+        #expect(race.legalActions().contains(.sideslip(.outside)))
+    }
+
+    @Test func noEarlySideslipWhileARouteSpendsEveryMF() throws {
+        // Without green, the lane change out spends them.
+        let race = try solo(speed: 4, lane: 1, others: [entrant(.blue, lane: 1, at: 8)])
+        #expect(race.check(.sideslip(.outside)) == .notBlocked)
+    }
+
     @Test func cornerSideslipGoesBesideOrPartlyBehind() throws {
         // Lane 2 square 1 of turn 1; ahead is blocked.
         let team = sq(2, "turn1", 1)
