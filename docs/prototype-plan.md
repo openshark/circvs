@@ -187,18 +187,18 @@ Modeled on guts2's working setup (`openshark/guts2`: `fly.toml`, `Dockerfile`, `
 
 ### Releases
 
-`VERSION` holds the release (semver, `-alpha` until the beta). `scripts/deploy.sh` adds the commit it builds, `-dirty` with uncommitted changes. Both show in `/health`, `/api/version`, the home page footer and the News page. A plain `fly deploy` reports the commit as `dev`.
+`VERSION` holds the release as plain `X.Y.Z` (ttt, 2026-12-17): 0.1.x is the alpha, 0.2.x the beta, 1.x the release. Add one to the last number for each release. `scripts/deploy.sh` adds the commit it builds, `-dirty` with uncommitted changes. Both show in `/health`, `/api/version`, the home page footer and the News page. A plain `fly deploy` reports the commit as `dev`.
 
 To cut a release:
 
-1. Set the new number in `VERSION`: the last part for fixes, the middle one for new features.
+1. Set the new number in `VERSION`.
 2. Add an entry at the top of the list in `Public/news.html`, with the same number, the release date and a one-sentence `teaser`, which the home page's What's new strip shows. A test fails if the newest entry and `VERSION` differ.
 3. Merge to `main`, then deploy with `scripts/deploy.sh`.
 4. Check `https://circvs.openshark.com/health`, then tag the deployed commit: `git tag "v$(cat VERSION)" && git push origin "v$(cat VERSION)"`.
 
 The What's new strip is a general slot (`Public/js/slot.js`): its height is fixed for each layout, so it can carry something else, such as a featured race, without moving the cards below.
 
-Not every deploy is a release: the commit tells deploys of the same version apart.
+Make every deploy that changes the site a release. If one has to go out without a new number, the commit tells the two apart. The first release is 0.1.0; its tag, `v0.1.0-alpha`, is from before versions lost their suffix.
 
 ### Abuse limits
 

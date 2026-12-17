@@ -78,7 +78,7 @@ import VaporTesting
     @Test func theVersionIsOnHealthAndTheApi() async throws {
         try await withApp { app async throws in
             let expected = SiteVersion(directory: app.directory)
-            #expect(expected.version.contains(/^\d+\.\d+\.\d+(-[a-z0-9.]+)?$/))
+            #expect(expected.version.wholeMatch(of: /\d+\.\d+\.\d+/) != nil)
             #expect(try await send(app, .GET, "health").body.string == "ok \(expected)")
             let shown = try await send(app, .GET, "api/version").content.decode(SiteVersion.self)
             #expect(shown.version == expected.version && shown.build == expected.build)
