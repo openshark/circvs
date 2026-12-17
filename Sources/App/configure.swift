@@ -54,10 +54,12 @@ public func configure(_ app: Application) async throws {
         app.logger.error("Apple sign-in is off: APPLE_PRIVATE_KEY isn't a readable .p8 key")
     }
     try await app.autoMigrate()
+    app.http.server.configuration.shutdownTimeout = .seconds(3)
 
     try app.readPublicOrigin()
     // Outside the error middleware, so error responses carry the headers too.
     app.middleware.use(SecurityHeadersMiddleware(origin: app.publicOrigin, production: app.environment == .production), at: .beginning)
+    app.middleware.use(ServerErrorMiddleware())
     app.middleware.use(PublicHostMiddleware())
     app.middleware.use(OriginCheckMiddleware())
     app.middleware.use(RevalidateMiddleware())

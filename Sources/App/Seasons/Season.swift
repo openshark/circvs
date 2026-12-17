@@ -186,12 +186,14 @@ enum Seasons {
         return season
     }
 
+    static func defaultName(host: String) -> String { "\(host)'s season" }
+
     static func create(by player: Player, _ request: CreateSeasonRequest, on db: any Database) async throws -> Season {
         let name = request.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard name.fits(40) else { throw Abort(.badRequest, reason: "Season names are up to 40 characters") }
         let races = request.races ?? Season.bookLength
         guard (1...Season.bookLength).contains(races) else { throw Abort(.badRequest, reason: "1 to \(Season.bookLength) races") }
-        let season = Season(host: try player.requireID(), name: name.isEmpty ? "\(player.name)'s season" : name, racesPlanned: races)
+        let season = Season(host: try player.requireID(), name: name.isEmpty ? defaultName(host: player.name) : name, racesPlanned: races)
         try await season.create(on: db)
         try await join(season, player, on: db)
         return season
