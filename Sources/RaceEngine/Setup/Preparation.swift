@@ -25,7 +25,7 @@ public struct Preparation: Codable, Sendable, Hashable {
         self.teamSpeed = teamSpeed
         self.endurance = endurance
         let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxNameLength)
-        self.name = trimmed.flatMap { $0.isEmpty ? nil : String($0) }
+        self.name = trimmed.flatMap { $0.isEmpty || !String($0).fits(Self.maxNameLength) ? nil : String($0) }
     }
 
     public init(from decoder: any Decoder) throws {
@@ -69,6 +69,11 @@ public struct Preparation: Codable, Sendable, Hashable {
             name: name
         )
     }
+}
+
+extension String {
+    /// Up to `limit` characters. One character can hold any number of combining marks, so bytes are capped too.
+    public func fits(_ limit: Int) -> Bool { utf8.count <= limit * 16 && count <= limit }
 }
 
 extension Preparation {
