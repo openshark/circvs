@@ -100,9 +100,16 @@ actor RaceStore {
         draining = false
     }
 
-    /// Ensures every queued write has landed (tests, shutdown).
-    func flush() async {
-        while draining || !pending.isEmpty || handing.withLockedValue({ $0 }) > 0 { await Task.yield() }
+    /// Ensures every queued write has landed (tests, shutdown). With a limit, gives up after it.
+    func flush(within limit: Duration? = nil) async {
+        let deadline = limit.map { ContinuousClock.now + $0 }
+        while draining || !pending.isEmpty || handing.withLockedValue({ $0 }) > 0 {
+            if let deadline, ContinuousClock.now >= deadline {
+                db.logger.error("Stopped waiting for race saves")
+                return
+            }
+            await Task.yield()
+        }
     }
 
     func load(_ id: String) async throws -> Data? {

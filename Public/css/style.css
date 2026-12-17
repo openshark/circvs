@@ -555,6 +555,7 @@ body.hide-clashes #board .history .clash { display: none; }
 #race-info table.info th { text-align: left; color: var(--muted); font-weight: 400; padding: 0.45rem 0.8rem 0.45rem 0; vertical-align: top; white-space: nowrap; }
 #race-info table.info td { padding: 0.45rem 0; border-bottom: 1px solid var(--line); }
 #race-info .what { display: block; color: var(--muted); font-size: 0.82rem; }
+#race-info a { color: var(--label); }
 #race-info h3 { margin: 1.2rem 0 0.4rem; font-size: 0.85rem; color: var(--label); text-transform: uppercase; letter-spacing: 0.06em; }
 #race-info ul.off { margin: 0; padding-left: 1.1rem; color: var(--muted); }
 #charts .chart-group { margin-top: 1.2rem; padding-top: 0.5rem; border-top: 3px solid var(--label); }

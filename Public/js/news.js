@@ -1,4 +1,5 @@
 import { api } from "./api.js";
+import "./problem.js";
 
 api.version().then(({ version, build }) => {
   const running = document.getElementById("running-version");

@@ -1,5 +1,6 @@
 app = 'circvs'
 primary_region = 'sjc'
+kill_timeout = '15s'
 
 [build]
   dockerfile = 'Dockerfile'

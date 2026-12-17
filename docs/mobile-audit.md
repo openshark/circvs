@@ -41,6 +41,14 @@ Severity: **high** stops or derails play, **medium** makes it slow or hard to re
 - [x] **Medium.** Every page: text from 10 to 12.8px. At least 13px.
 - [x] **Low.** Home, settings, player menu, rules, moving examples, About: safe areas, spacing, menu in one panel.
 
+## A whole race by touch
+
+Checked 2026-12-17 in an emulated phone in Chrome, tapping only what was on the screen: a first race at 390x844 and a hosted race against a bot with a 20-second timer at 375x667, each from the lobby to the result.
+
+- [x] **Medium.** The turn timer ran behind the line-up scene before turn 1, so reading it could use most of the first turn. It now starts when the scene closes. This was the same on a desktop.
+
+Nothing stopped play, and no page was wider than the screen.
+
 ## Buttons, text and tablets
 
 Checked 2026-12-16 at 45 sizes from 320 to 1440px wide: phones both ways up, tablets both ways up, and a mouse in a narrow window. The check loads every page and looks for button labels on more than one line, text squeezed into a column under 60px or down to a word or two a line, clipped, overlapping or off-screen text, page overflow, touch targets under 40px, and buttons in a row with different heights or type sizes. It is `polish.mjs`, kept with the other browser scripts outside the repo. Before: 1,403 of about 1,700 screens had a finding. After: none.
