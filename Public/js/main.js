@@ -900,7 +900,7 @@ let rendering = 0;
 let readyFor = null;
 function sayReady() {
   const key = room?.timerKey;
-  if (!key || !me || rendering || playback || readyFor === key || !room.timerHeld?.includes(me.id)) return;
+  if (!key || !me || rendering || playback || document.querySelector(".scene") || readyFor === key || !room.timerHeld?.includes(me.id)) return;
   readyFor = key;
   api.ready(key).catch(() => { readyFor = null; });
 }
