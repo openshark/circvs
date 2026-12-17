@@ -72,7 +72,7 @@ struct Book: Codable, Sendable {
     enum Window: String, Codable, Sendable { case pre, lap1, lap2 }
 
     static let increment = 100
-    /// Ruling: a bot stakes this on each chariot it drives.
+    /// Ruling: a bot stakes this on each chariot it drives, or what its season purse still holds.
     static let botStake = 1_000
     /// Ruling: a racer who lets the timer run out stakes this on each of their chariots, if they can.
     static let defaultStake = 100
@@ -85,6 +85,8 @@ struct Book: Codable, Sendable {
         var purse: Int
         /// Bets without a chariot in the race (26.5).
         var bettorOnly: Bool
+        /// Optional so snapshots from before season bots still load.
+        var bot: Bool?
     }
 
     var bettors: [Bettor]
@@ -369,7 +371,7 @@ struct Settlement: Content, Equatable {
         var side: Int
         /// On skullduggery and security (24, 25).
         var plotted: Int
-        /// Nil for bots, who keep no purse.
+        /// Nil for a bot outside the season, who keeps no purse.
         var before: Int?
         var after: Int?
     }

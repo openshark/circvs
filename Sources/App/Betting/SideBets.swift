@@ -70,7 +70,7 @@ extension Book {
         set { side = newValue.isEmpty ? nil : newValue }
     }
 
-    private func player(_ id: PlayerID) -> Bool { bettor(id) != nil && UUID(uuidString: id) != nil }
+    private func player(_ id: PlayerID) -> Bool { bettor(id).map { $0.bot != true && UUID(uuidString: id) != nil } ?? false }
 
     mutating func offer(_ o: SideBetOffer, by id: PlayerID, field: Set<Faction>) throws -> SideBet {
         guard player(id) else { throw Abort(.forbidden, reason: "Only the season's players make side bets") }

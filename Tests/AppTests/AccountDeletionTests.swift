@@ -118,8 +118,8 @@ import VaporTesting
     @Test func aFormingSeasonPassesToTheNextPlayer() async throws {
         try await withApp { app in
             let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp(), boID = try await id(bo)
-            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(), as: SeasonView.self))
-            let alone = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(), as: SeasonView.self))
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(bots: 0), as: SeasonView.self))
+            let alone = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(bots: 0), as: SeasonView.self))
             try await bo.call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self)
             try await ann.call(.POST, "api/seasons/\(season.id)/loans",
                                LoanRequest(with: boID, lend: true, principal: 100, repay: 100, dueAfter: 1), as: [LoanView].self)
@@ -137,7 +137,7 @@ import VaporTesting
         try await withApp { app in
             let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp()
             let annID = try await id(ann), boID = try await id(bo)
-            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(), as: SeasonView.self))
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(bots: 0), as: SeasonView.self))
             try await bo.call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self)
             try await Season.query(on: app.db).filter(\.$id == season.id).set(\.$status, to: .running).update()
             let loan = Loan(season: season.id, lender: annID, borrower: boID, proposedBy: annID, principal: 1_000, repay: 1_200, dueAfter: 1)
@@ -149,6 +149,18 @@ import VaporTesting
             #expect(try await Loan.find(loan.id, on: app.db)?.state == .repaid)
             let view = try #require(try await ann.call(.GET, "api/seasons/\(season.id)", as: SeasonView.self))
             #expect(view.status == .running && view.standings.map(\.player) == [annID] && view.standings[0].coins == 11_200)
+        }
+    }
+
+    @Test func aSeasonLeftToItsBotsIsOver() async throws {
+        try await withApp { app in
+            let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp()
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(), as: SeasonView.self))
+            let lobby = try #require(try await ann.call(.POST, "api/seasons/\(season.id)/next", Empty()))
+            try await ann.call(.POST, "api/rooms/\(lobby.code)/cancel", Empty(), as: String.self, status: .noContent)
+            try await ann.call(.DELETE, "api/me", as: String.self, status: .noContent)
+            let left = try #require(try await bo.call(.GET, "api/seasons/\(season.id)", as: SeasonView.self))
+            #expect(left.status == .finished && left.standings.count == 7)
         }
     }
 }

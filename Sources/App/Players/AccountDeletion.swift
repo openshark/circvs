@@ -66,7 +66,9 @@ enum AccountDeletion {
             try await CoinTransaction.query(on: db).filter(\.$player == player).filter(\.$season == id).delete()
         }
         guard season.host == player else { return }
-        if let next = try await SeasonEntrant.query(on: db).filter(\.$season == id).sort(\.$bankrupt).sort(\.$joinedAt).first() {
+        let heirs = try await SeasonEntrant.query(on: db).filter(\.$season == id).sort(\.$bankrupt).sort(\.$joinedAt).all()
+        let bots = Set(try await Player.query(on: db).filter(\.$id ~~ heirs.map(\.player)).filter(\.$bot != nil).all().compactMap(\.id))
+        if let next = heirs.first(where: { !bots.contains($0.player) }) {
             season.host = next.player
             try await season.update(on: db)
         } else if season.status == .forming {

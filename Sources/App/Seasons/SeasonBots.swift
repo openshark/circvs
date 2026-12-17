@@ -1,0 +1,103 @@
+import Fluent
+import RaceEngine
+import Vapor
+
+/// Issue 131: bots that enter a season as rivals, each with a stable, a purse and a place in the standings.
+enum SeasonBots {
+    static let fieldSize = 8
+    /// The host always races, so this many fill every lane.
+    static let most = fieldSize - 1
+
+    /// Ruling: chariots fit to race that a bot pays to keep.
+    static let wantedReady = 3
+    static let horseSpend = 1_000
+
+    private static let owners = ["Scorpus", "Diocles", "Fuscus", "Crescens", "Epaphroditus", "Musclosus", "Porphyrius", "Eutyches", "Florus", "Hierax"]
+    /// Enough that no two rivals' chariots share a name.
+    private static let chariotNames = [
+        "Aether", "Boreas", "Zephyrus", "Auster", "Corus", "Favonius", "Notus", "Cometa", "Sirius", "Orion", "Arcturus", "Lucifer", "Hesperus", "Titan",
+        "Vulcanus", "Triton", "Pegasus", "Arion", "Xanthus", "Balius", "Pyrois", "Aethon", "Phlegon", "Eous", "Falco", "Corvus", "Leopardus", "Tigris",
+        "Delphinus", "Cervus", "Hydra", "Draco", "Gryphus", "Phoenix", "Turbo",
+    ]
+
+    /// Called once the first race is open. People come first: bots take only the lanes they leave.
+    static func join(_ season: Season, racers: Int, on db: any Database) async throws {
+        let count = min(season.bots, fieldSize - racers)
+        guard count > 0 else { return }
+        let kinds = BotKind.presets.shuffled(), owners = owners.shuffled(), names = chariotNames.shuffled()
+        for i in 0..<count {
+            let kind = kinds[i % kinds.count], turn = i / kinds.count
+            let builds = names.dropFirst(i * Stable.startingSize).prefix(Stable.startingSize).map { name in
+                Preparation(driver: kind.build.driver, car: kind.build.car, teamSpeed: kind.build.teamSpeed, endurance: kind.build.endurance, name: name)
+            }
+            let player = Player(name: "\(kind.name) bot" + (turn == 0 ? "" : " \(turn + 1)"))
+            player.bot = kind
+            try await player.create(on: db)
+            try await Seasons.join(season, player, stable: CreateStableRequest(name: "Stable of \(owners[i])", builds: builds), on: db)
+        }
+    }
+
+    /// Between races: spends experience as it comes, and buys back lost chariots, cheapest first, while too few are fit to race.
+    static func manage(_ bot: UUID, season: UUID, on db: any Database) async throws {
+        guard let stable = try await Stables.find(of: bot, season: season, on: db) else { return }
+        for row in stable.entries { try await train(row, of: bot, on: db) }
+
+        var ready = stable.entries.filter { !$0.outOfAction }.count
+        var purse = try await Ledger.balance(of: bot, season: season, on: db)
+        let lost = stable.entries.filter(\.outOfAction).map { (row: $0, needs: needs($0)) }
+            .sorted { (cost($0.needs), $0.row.name) < (cost($1.needs), $1.row.name) }
+        for (row, needs) in lost where ready < wantedReady {
+            // With a chariot still to race, it keeps its next stake.
+            guard cost(needs) <= purse - (ready == 0 ? 0 : Book.botStake) else { break }
+            for need in needs { _ = try await Stables.buy(row.requireID(), need, of: bot, directory: nil, on: db) }
+            purse -= cost(needs)
+            ready += 1
+        }
+    }
+
+    private static func train(_ row: StableEntry, of bot: UUID, on db: any Database) async throws {
+        let id = try row.requireID()
+        if !row.driverKilled {
+            for _ in 0..<(row.driverExperience / Experience.driverCost) {
+                _ = try await Stables.train(id, TrainRequest(target: .driver), of: bot, directory: nil, on: db)
+            }
+        }
+        var horses = row.chariot.team.horses
+        for _ in 0..<(row.teamExperience / Experience.teamCost) {
+            let slowest = horses.indices.filter { !horses[$0].isDead && horses[$0].speed < 10 }.min { horses[$0].speed < horses[$1].speed }
+            // 23.5: none above 8 until every horse, dead ones too, is 6 or more.
+            if let slowest, horses[slowest].speed < 8 || horses.allSatisfy({ $0.speed >= 6 }) {
+                _ = try await Stables.train(id, TrainRequest(target: .horse, horse: slowest), of: bot, directory: nil, on: db)
+                horses[slowest].speed += 1
+            } else {
+                _ = try await Stables.train(id, TrainRequest(target: .endurance), of: bot, directory: nil, on: db)
+            }
+        }
+    }
+
+    private static func needs(_ row: StableEntry) -> [BuyRequest] {
+        let horses = row.chariot.team.horses
+        let places = horses.indices.filter { horses[$0].isDead } + Array(horses.count..<max(horses.count, 4))
+        return (row.carLost ? [BuyRequest(item: .car)] : [])
+            + (row.driverKilled ? [BuyRequest(item: .driver, modifier: 0)] : [])
+            + places.map { BuyRequest(item: .horse, horse: $0, spend: horseSpend) }
+    }
+
+    private static func cost(_ needs: [BuyRequest]) -> Int {
+        needs.reduce(0) { sum, need in
+            sum + (need.item == .car ? Purchase.car : need.item == .driver ? Purchase.drivers[need.modifier ?? 0]! : need.spend ?? 0)
+        }
+    }
+}
+
+struct AddSeasonBots: AsyncMigration {
+    func prepare(on db: Database) async throws {
+        try await db.schema(Player.schema).field("bot", .string).update()
+        try await db.schema(Season.schema).field("bots", .int, .required, .sql(.default(0))).update()
+    }
+
+    func revert(on db: Database) async throws {
+        try await db.schema(Season.schema).deleteField("bots").update()
+        try await db.schema(Player.schema).deleteField("bot").update()
+    }
+}

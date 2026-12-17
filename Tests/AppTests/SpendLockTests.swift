@@ -93,7 +93,7 @@ struct SpendLockTests {
         try await withApp { app in
             let ann = try await player(app), bo = try await player(app), db = app.db
             let a = try ann.requireID(), b = try bo.requireID()
-            let season = try await Seasons.create(by: ann, CreateSeasonRequest(races: 3), on: db), id = try season.requireID()
+            let season = try await Seasons.create(by: ann, CreateSeasonRequest(races: 3, bots: 0), on: db), id = try season.requireID()
             try await Seasons.join(season, bo, on: db)
             // Both ways at once: each call locks both players.
             for (lender, borrower) in [(a, b), (b, a)] {
@@ -120,7 +120,7 @@ struct SpendLockTests {
             let db = app.db
             for _ in 0..<10 {
                 let ann = try await player(app), bo = try await player(app), b = try bo.requireID()
-                let season = try await Seasons.create(by: ann, CreateSeasonRequest(races: 1), on: db), id = try season.requireID()
+                let season = try await Seasons.create(by: ann, CreateSeasonRequest(races: 1, bots: 0), on: db), id = try season.requireID()
                 try await Seasons.join(season, bo, on: db)
                 // Their purses are read after bo's, which leaves bo time to spend.
                 for _ in 0..<4 { try await Seasons.join(season, player(app), on: db) }

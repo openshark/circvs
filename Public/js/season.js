@@ -1,9 +1,11 @@
 import { api } from "./api.js";
 import { openAccount } from "./account.js";
 import { esc } from "./lobby.js";
+import { BOTS } from "./bots.js";
 import { renderStableBuilder } from "./stablebuilder.js";
 import { logo, renderLogoPicker } from "./logos.js";
 
+const LANES = 8;
 const STATUS = { forming: "Forming", running: "Under way", finished: "Over" };
 const RACE = { live: "on now", finished: "finished", void: "void" };
 
@@ -50,6 +52,8 @@ export async function renderSeasons(panel, me, { onError }) {
     <section class="home-card"><h2>Start a season</h2>
       ${claimed(me) ? `<form id="new-season"><label>Name <input name="name" maxlength="40" placeholder="Ludi Romani"></label>
         <label>Races <input name="races" type="number" min="1" max="10" value="10"></label>
+        <label>Bot rivals <select name="bots"><option value="${LANES - 1}">Fill the empty lanes</option>${[1, 2, 3, 4, 5, 6].map((n) => `<option>${n}</option>`).join("")}<option value="0">None</option></select></label>
+        <p class="hint">Each has its own stable and purse, and can win the season. They join with the first race. Pick fewer to leave lanes for second chariots.</p>
         <button type="submit">Start a season</button></form>` : signInPrompt("create or join a season")}
       <p class="home-links"><a class="button" href="/lobby">Lobby</a></p></section>
   </div></div>`;
@@ -58,7 +62,7 @@ export async function renderSeasons(panel, me, { onError }) {
   panel.querySelector("#new-season")?.addEventListener("submit", (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
-    api.createSeason(String(f.get("name")), Number(f.get("races"))).then((s) => { location.href = `/s/${s.id}?build`; }).catch(onError);
+    api.createSeason(String(f.get("name")), Number(f.get("races")), Number(f.get("bots"))).then((s) => { location.href = `/s/${s.id}?build`; }).catch(onError);
   });
   const seasons = await api.seasons();
   panel.querySelector("#seasons").innerHTML = seasons.map((s) => `<li>
@@ -81,10 +85,11 @@ export async function renderSeason(panel, id, me, { onError }) {
   document.body.classList.add("home-page");
   const s = await api.season(id);
   const isHost = s.host === me.id;
-  const heirs = isHost && s.status !== "finished" ? s.standings.filter((r) => r.player !== me.id && !r.bankrupt) : [];
+  const heirs = isHost && s.status !== "finished" ? s.standings.filter((r) => r.player !== me.id && !r.bankrupt && !r.bot) : [];
   const rows = s.standings.map((r, i) => `<tr${r.player === me.id ? ` class="you"` : ""}>
-    <td>${i + 1}</td><td class="with-logo">${logo(r.player, { season: id, size: "md" })}${esc(r.name)}<div class="hint">${r.bankrupt ? "Disqualified (defaulted on a loan)" : r.bettor ? "Bettor" : `${esc(r.stable)} · ${r.ready} of 5 can race`}</div></td>
+    <td>${i + 1}</td><td class="with-logo">${logo(r.player, { season: id, size: "md" })}${esc(r.name)}${r.bot ? ` <span class="bot-tag" title="${esc(BOTS[r.bot][1])}">bot</span>` : ""}<div class="hint">${r.bankrupt ? "Disqualified (defaulted on a loan)" : r.bettor ? "Bettor" : `${esc(r.stable)} · ${r.ready} of 5 can race`}</div></td>
     <td class="num" data-label="Sesterces">${r.coins.toLocaleString()}</td><td class="num" data-label="Points">${r.points}</td><td class="num" data-label="Wins">${r.wins}</td><td class="num" data-label="Placed">${r.placed}</td><td class="num" data-label="Starts">${r.starts}</td></tr>`).join("");
+  const joining = s.status === "forming" ? Math.min(s.bots, LANES - s.standings.filter((r) => !r.bettor).length) : 0;
   const races = Array.from({ length: Math.max(s.racesPlanned, s.schedule.length) }, (_, i) => s.schedule[i]);
   panel.innerHTML = `<div class="home"><div class="home-grid season">
     <section class="home-card"><h2>${esc(s.name)}</h2>
@@ -92,6 +97,7 @@ export async function renderSeason(panel, id, me, { onError }) {
       ${s.live ? `<p>Race ${s.schedule.length} is on: <a class="button" href="/r/${s.live}">${s.joined ? "Go to it" : "Watch"}</a> <a class="button" href="/r/${s.live}?tote">Tote</a>${isHost || me.admin ? ` <button type="button" class="danger" id="end-race" title="End this race for everyone in it">End</button>` : ""}</p>` : ""}
       ${!s.joined && s.status === "forming" && !claimed(me) ? signInPrompt("join this season") : ""}
       ${!s.joined && s.status === "forming" && claimed(me) ? `<button type="button" id="join-season">Join with a stable</button> <button type="button" id="join-bettor" title="No chariots: a 10,000 s purse to bet with (26.5)">Join as a bettor</button>` : ""}
+      ${joining > 0 ? `<p class="hint">${joining === 1 ? "A bot joins" : `${joining} bots join`} with the first race, ${joining === 1 ? "with its own stable and purse" : "each with a stable and purse"}.</p>` : ""}
       <div id="next-race"></div>
       ${heirs.length ? `<form id="hand-over" class="hand-over"><label>Hand the season to <select name="to">${heirs.map((r) => `<option value="${r.player}">${esc(r.name)}</option>`).join("")}</select></label>
         <button type="submit">Hand over</button></form>` : ""}
@@ -150,7 +156,8 @@ export async function renderSeason(panel, id, me, { onError }) {
 export async function renderStablePicker(el, room, me, { onError, onChange }) {
   const stable = await api.stable(room.rules.season).catch(() => null);
   if (!stable) { el.innerHTML = `<p class="hint">You have no stable yet, so you'll prepare a fresh chariot.</p>`; return; }
-  const max = room.rules.chariotsEach ?? 1;
+  // A second chariot needs a lane left once every stable has one (20.2.2).
+  const max = room.members.length < room.seats ? room.rules.chariotsEach ?? 1 : 1;
   const picked = new Set(room.members.find((m) => m.id === me.id)?.stableEntries ?? []);
   const fit = (e) => !e.driverKilled && !e.carLost && !e.chariot.team.horses.some((h) => h.damage >= h.speed);
   const entries = [...stable.entries].sort((a, b) => fit(b) - fit(a) || a.injury - b.injury);
@@ -292,7 +299,7 @@ const LOAN_STATE = { offered: "offered", active: "outstanding", repaid: "repaid"
 /// 21.2: loans between the season's players, on terms they agree; due when a race finishes.
 async function renderLoans(el, s, me, { onError, onChange }) {
   const loans = await api.loans(s.id).catch(() => []);
-  const others = s.standings.filter((r) => r.player !== me.id && !r.bankrupt);
+  const others = s.standings.filter((r) => r.player !== me.id && !r.bankrupt && !r.bot);
   const mine = s.standings.find((r) => r.player === me.id);
   const open = s.status !== "finished" && !mine?.bankrupt && others.length && !s.live;
   const first = s.schedule.length + 1;

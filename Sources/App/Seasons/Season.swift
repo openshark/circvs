@@ -17,15 +17,18 @@ final class Season: Model, @unchecked Sendable {
     @Field(key: "name") var name: String
     @Field(key: "status") var status: Status
     @Field(key: "races_planned") var racesPlanned: Int
+    /// Bot rivals the host asked for; as many as there is room for join with the first race.
+    @Field(key: "bots") var bots: Int
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
 
     init() {}
 
-    init(host: UUID, name: String, racesPlanned: Int) {
+    init(host: UUID, name: String, racesPlanned: Int, bots: Int = 0) {
         self.host = host
         self.name = name
         status = .forming
         self.racesPlanned = racesPlanned
+        self.bots = bots
     }
 }
 
@@ -121,6 +124,7 @@ struct SeasonView: Content, Equatable {
     struct Standing: Content, Equatable {
         var player: UUID
         var name: String
+        var bot: BotKind?
         var stable: String
         var bettor: Bool
         var bankrupt: Bool
@@ -149,6 +153,7 @@ struct SeasonView: Content, Equatable {
     var status: Season.Status
     var racesPlanned: Int
     var racesRun: Int
+    var bots: Int
     /// Ranked: coins, then points, then wins; the disqualified last (21.2).
     var standings: [Standing]
     var schedule: [Race]
@@ -180,6 +185,8 @@ struct SeasonSummary: Content, Equatable {
 struct CreateSeasonRequest: Content {
     var name: String?
     var races: Int?
+    /// Bot rivals; nil fills the lanes.
+    var bots: Int?
 }
 
 enum Seasons {
@@ -203,7 +210,9 @@ enum Seasons {
         guard name.fits(40) else { throw Abort(.badRequest, reason: "Season names are up to 40 characters") }
         let races = request.races ?? Season.bookLength
         guard (1...Season.bookLength).contains(races) else { throw Abort(.badRequest, reason: "1 to \(Season.bookLength) races") }
-        let season = Season(host: try player.requireID(), name: name.isEmpty ? defaultName(host: player.name) : name, racesPlanned: races)
+        let bots = request.bots ?? SeasonBots.most
+        guard (0...SeasonBots.most).contains(bots) else { throw Abort(.badRequest, reason: "Up to \(SeasonBots.most) bots") }
+        let season = Season(host: try player.requireID(), name: name.isEmpty ? defaultName(host: player.name) : name, racesPlanned: races, bots: bots)
         try await season.create(on: db)
         try await join(season, player, on: db)
         return season
@@ -211,7 +220,8 @@ enum Seasons {
 
     /// Entrants join before the first race, each with a fresh stable and purse for this season (20.1);
     /// a bettor gets the purse alone (26.5).
-    static func join(_ season: Season, _ player: Player, bettor: Bool = false, on db: any Database) async throws {
+    static func join(_ season: Season, _ player: Player, bettor: Bool = false, stable: CreateStableRequest = .init(),
+                     on db: any Database) async throws {
         let id = try player.requireID(), seasonID = try season.requireID()
         try await Ledger.locking([id], on: db) { db in
             guard try await SeasonEntrant.query(on: db).filter(\.$season == seasonID).filter(\.$player == id).count() == 0 else { return }
@@ -220,7 +230,7 @@ enum Seasons {
             if bettor {
                 try await Ledger.post(.starting, Stable.startingCoins, to: id, season: seasonID, reference: "bettor", on: db)
             } else {
-                _ = try await Stables.create(for: player, season: seasonID, CreateStableRequest(), on: db)
+                _ = try await Stables.create(for: player, season: seasonID, stable, on: db)
             }
         }
     }
@@ -232,6 +242,7 @@ enum Seasons {
         let players = try await Player.query(on: db).filter(\.$id ~~ ids).all()
         var names: [UUID: String] = [:]
         for p in players { if let id = p.id { names[id] = p.name } }
+        let bots = Dictionary(players.compactMap { p in p.bot.flatMap { bot in p.id.map { ($0, bot) } } }, uniquingKeysWith: { a, _ in a })
         let races = try await SeasonRace.query(on: db).filter(\.$season == seasonID).sort(\.$number).all()
         let records = try await RaceRecord.query(on: db).filter(\.$id ~~ races.map(\.race)).all()
         let byCode = Dictionary(records.compactMap { r in r.id.map { ($0, r) } }, uniquingKeysWith: { a, _ in a })
@@ -257,7 +268,7 @@ enum Seasons {
             let ready: Int = stable?.entries.filter { !$0.outOfAction }.count ?? 0
             let points: Int = places.map { placePoints[$0] ?? 0 }.reduce(0, +)
             standings.append(SeasonView.Standing(
-                player: entrant.player, name: names[entrant.player] ?? "?", stable: stable?.name ?? "", bettor: entrant.bettor, bankrupt: entrant.bankrupt, coins: coins,
+                player: entrant.player, name: names[entrant.player] ?? "?", bot: bots[entrant.player], stable: stable?.name ?? "", bettor: entrant.bettor, bankrupt: entrant.bankrupt, coins: coins,
                 ready: ready, starts: mine.count, wins: places.filter { $0 == 1 }.count,
                 placed: places.filter { (2...4).contains($0) }.count, points: points))
         }
@@ -283,7 +294,7 @@ enum Seasons {
             othersStartIn = max(from.timeIntervalSince(now), 0)
         }
         return SeasonView(id: seasonID, name: season.name, host: season.host, hostName: names[season.host] ?? "?",
-                          status: season.status, racesPlanned: season.racesPlanned, racesRun: counted.count,
+                          status: season.status, racesPlanned: season.racesPlanned, racesRun: counted.count, bots: season.bots,
                           standings: standings, schedule: schedule, joined: entrants.contains { $0.player == me }, live: live,
                           othersStartIn: othersStartIn)
     }
@@ -304,7 +315,7 @@ enum Seasons {
         guard season.status != .finished else { throw Abort(.conflict, reason: "The season is over") }
         let there = try await SeasonEntrant.query(on: db).filter(\.$season == season.requireID()).filter(\.$player == next)
             .filter(\.$bankrupt == false).count() > 0
-        guard there, next != player else { throw Abort(.badRequest, reason: "Pick another player in the season") }
+        guard there, next != player, try await Player.find(next, on: db)?.bot == nil else { throw Abort(.badRequest, reason: "Pick another player in the season") }
         season.host = next
         try await season.update(on: db)
     }
@@ -327,22 +338,21 @@ enum Seasons {
         guard view.joined else { throw Abort(.forbidden, reason: "The host is not in this season") }
 
         try await Loans.collect(season: seasonID, upTo: view.schedule.count, on: db)
-        let entrants = try await SeasonEntrant.query(on: db).filter(\.$season == seasonID).filter(\.$bankrupt == false).sort(\.$joinedAt).all()
-        let found = try await Player.query(on: db).filter(\.$id ~~ entrants.map(\.player)).all()
-        let players = entrants.compactMap { e in found.first { $0.id == e.player } }
-        var picks: [UUID: [Room.StablePick]] = [:]
-        for entrant in entrants where !entrant.bettor {
-            let fit = try await Stables.fittest(1, of: entrant.player, season: seasonID, on: db)
-            if !fit.isEmpty { picks[entrant.player] = fit }
+        // Two players may open the race at once; a bot the other request is already managing must not stop this one.
+        for rival in view.standings where rival.bot != nil { try? await SeasonBots.manage(rival.player, season: seasonID, on: db) }
+        let (people, _) = try await solvent(season, on: db)
+        var canRace: Set<UUID> = []
+        for (entrant, _) in people where !entrant.bettor {
+            if try await !Stables.fittest(1, of: entrant.player, season: seasonID, on: db).isEmpty { canRace.insert(entrant.player) }
         }
 
         let rules = RaceRules(teams: .oneEach, ruleset: .advanced, walkAway: .bot, fillLanes: true, turnTimer: RaceRules.defaultSeconds,
                               stableEntries: true, chariotsEach: 2, season: seasonID)
         // A room's host must race in it. The season's host comes last when someone else opens: they may be away.
-        let others = players.filter { $0.id != openerID }
+        let others = people.map(\.player).filter { $0.id != openerID }
         let order = [opener] + others.filter { $0.id != season.host } + others.filter { $0.id == season.host }
         var room: Room?
-        for player in order where try picks[player.requireID()] != nil {
+        for player in order where try canRace.contains(player.requireID()) {
             let open = { try await registry.create(track: Tracks.oval, host: player.member, seats: 8, rules: rules) }
             // The opener hears why they can't host (too many races, say); anyone else is passed over.
             room = player.id == openerID ? try await open() : try? await open()
@@ -360,21 +370,31 @@ enum Seasons {
             }
             throw error
         }
+        if season.status == .forming, !view.standings.contains(where: { $0.bot != nil }) {
+            try await SeasonBots.join(season, racers: people.filter { !$0.entrant.bettor }.count, on: db)
+        }
+        let (late, bots) = try await solvent(season, on: db)
+        // People first, so bots never take a seat from one who joined at the last moment.
+        let entrants = late + bots
         // Waits out any spend that began before that.
-        try await Ledger.locking(Set(entrants.map(\.player)), on: db) { _ in }
+        try await Ledger.locking(Set(entrants.map(\.entrant.player)), on: db) { _ in }
 
         var bettors: [Book.Bettor] = []
-        for player in players {
-            let id = try player.requireID()
+        for (entrant, player) in entrants {
+            let id = entrant.player
+            let fit = entrant.bettor ? [] : try await Stables.fittest(1, of: id, season: seasonID, on: db)
             let purse = try await Ledger.balance(of: id, season: seasonID, on: db)
             var seated = false
             // No chariot fit to race: this one is sat out (20.2.1), betting only.
-            if picks[id] != nil {
+            if !fit.isEmpty {
                 if await !room.isMember(id.uuidString) { try? await registry.join(room, player.member) }
                 seated = await room.isMember(id.uuidString)
-                if seated { try await room.enter(Stables.fittest(1, of: id, season: seasonID, on: db), by: id.uuidString) }
+                if seated { try await room.enter(fit, by: id.uuidString) }
             }
-            bettors.append(.init(id: id.uuidString, name: player.name, purse: purse, bettorOnly: !seated))
+            // A bot bets only on the chariot it drives.
+            if seated || player.bot == nil {
+                bettors.append(.init(id: id.uuidString, name: player.name, purse: purse, bettorOnly: !seated, bot: player.bot == nil ? nil : true))
+            }
         }
         try await room.openBook(bettors)
         if season.status == .forming {
@@ -382,6 +402,15 @@ enum Seasons {
             try await season.update(on: db)
         }
         return room
+    }
+
+    /// Everyone still in the season in joining order, people and bots apart.
+    private static func solvent(_ season: Season, on db: any Database) async throws
+        -> (people: [(entrant: SeasonEntrant, player: Player)], bots: [(entrant: SeasonEntrant, player: Player)]) {
+        let entrants = try await SeasonEntrant.query(on: db).filter(\.$season == season.requireID()).filter(\.$bankrupt == false).sort(\.$joinedAt).all()
+        let found = try await Player.query(on: db).filter(\.$id ~~ entrants.map(\.player)).all()
+        let all = entrants.compactMap { e in found.first { $0.id == e.player }.map { (entrant: e, player: $0) } }
+        return (all.filter { $0.player.bot == nil }, all.filter { $0.player.bot != nil })
     }
 
     /// A guest signing in keeps their seasons, except one the account is already in (ttt: account wins).

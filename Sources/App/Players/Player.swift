@@ -1,4 +1,5 @@
 import Fluent
+import RaceEngine
 import Vapor
 
 /// Game data hangs off `Player`; login methods are `Identity` rows, so adding one never
@@ -8,6 +9,8 @@ final class Player: Model, Content, @unchecked Sendable {
 
     @ID(key: .id) var id: UUID?
     @Field(key: "name") var name: String
+    /// A season's bot rival, with no login.
+    @OptionalField(key: "bot") var bot: BotKind?
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     @Children(for: \.$player) var identities: [Identity]
 
