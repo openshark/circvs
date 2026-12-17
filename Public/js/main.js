@@ -18,6 +18,7 @@ import { initCoach, ahead } from "./coach.js";
 import { announce } from "./alerts.js";
 import { raceInfo } from "./raceinfo.js";
 import { report, reportContext } from "./report.js";
+import { problemContext } from "./problem.js";
 import { setChariotNames, who } from "./names.js";
 import { revealBuilds, winnerScene } from "./scenes.js";
 import { recapHTML } from "./recap.js";
@@ -867,6 +868,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 reportContext(() => ({ race: room?.code, version: room?.version }));
+problemContext(() => ({ race: room?.code ?? (latest ? "Hot-seat demo" : undefined), turn: latest?.turn }));
 
 const handlers = { onError: fail, onChange: () => loadRoom() };
 
