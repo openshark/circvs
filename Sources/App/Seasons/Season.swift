@@ -310,19 +310,19 @@ enum Seasons {
         guard let room else { throw Abort(.conflict, reason: "No one has a chariot fit to race") }
         // Before purses are read: from here on purchases and loans are refused, so what they show can't be spent elsewhere.
         try await SeasonRace(season: seasonID, number: view.schedule.count + 1, race: room.code).create(on: db)
+        // Waits out any spend that began before that.
+        try await Ledger.locking(Set(entrants.map(\.player)), on: db) { _ in }
 
         var bettors: [Book.Bettor] = []
         for player in players {
             let id = try player.requireID()
-            let (purse, fit) = try await Ledger.locking([id], on: db) { db in
-                (try await Ledger.balance(of: id, season: seasonID, on: db), try await Stables.fittest(1, of: id, season: seasonID, on: db))
-            }
+            let purse = try await Ledger.balance(of: id, season: seasonID, on: db)
             var seated = false
             // No chariot fit to race: this one is sat out (20.2.1), betting only.
             if picks[id] != nil {
                 if await !room.isMember(id.uuidString) { try? await registry.join(room, player.member) }
                 seated = await room.isMember(id.uuidString)
-                if seated { try await room.enter(fit, by: id.uuidString) }
+                if seated { try await room.enter(Stables.fittest(1, of: id, season: seasonID, on: db), by: id.uuidString) }
             }
             bettors.append(.init(id: id.uuidString, name: player.name, purse: purse, bettorOnly: !seated))
         }
