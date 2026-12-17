@@ -1,0 +1,33 @@
+name: Rules question
+description: The game ruled something differently from what you expected.
+labels: [question]
+body:
+  - type: textarea
+    id: ruling
+    attributes:
+      label: What did the game do, and what did you expect?
+      description: The results card shows the rule number, such as (6.4). Please describe the rule in your own words rather than pasting from the rulebook.
+    validations:
+      required: true
+  - type: input
+    id: rule
+    attributes:
+      label: Rule number
+      placeholder: "6.4"
+  - type: input
+    id: race
+    attributes:
+      label: Race code
+      description: The six characters at the top of the race, also in its address after /r/.
+      placeholder: ABC123
+  - type: input
+    id: turn
+    attributes:
+      label: Turn
+      placeholder: "7"
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: At the bottom of the home page.
+      placeholder: v0.1.0-alpha
