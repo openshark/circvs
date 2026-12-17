@@ -648,6 +648,13 @@ import VaporTesting
             let home = try #require(try await StableEntry.find(entry, on: app.db)).chariot.team
             #expect(home.horses.count == 4 && !home.needsHorse && home.horsesLost == 0 && home.startingEndurance >= 1)
             #expect(try await Stables.pick([entry], of: owner, season: season, on: app.db).count == 1)
+            let arrange = "api/stable/entries/\(entry)/arrange"
+            try await ann.call(.POST, arrange, ArrangeRequest(order: [0, 1]), as: StableView.self, status: .badRequest)
+            try await Client(app).signedUp().call(.POST, arrange, ArrangeRequest(order: [3, 2, 1, 0]), as: StableView.self, status: .notFound)
+            let placed = try #require(try await ann.call(.POST, arrange, ArrangeRequest(order: [3, 2, 1, 0]), as: StableView.self))
+            #expect(placed.entries.first { $0.id == entry }?.chariot.team.horses == home.horses.reversed() && placed.coins == 10_000 - 500 * loss.lost)
+            let untouched = try #require(placed.entries.first { $0.id != entry }).id
+            try await ann.call(.POST, "api/stable/entries/\(untouched)/arrange", ArrangeRequest(order: [3, 2, 1, 0]), as: StableView.self, status: .conflict)
             for extra in [0, 4] {
                 try await ann.call(.POST, "api/stable/entries/\(entry)/buy", BuyRequest(item: .horse, horse: extra, spend: 500), as: StableView.self, status: .conflict)
             }

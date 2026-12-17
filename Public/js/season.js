@@ -45,7 +45,7 @@ export async function renderSeasons(panel, me, { onError }) {
   document.body.classList.add("home-page");
   panel.innerHTML = `<div class="home"><div class="home-grid">
     <section class="home-card"><h2>Seasons</h2>
-      <p class="hint">A season is ten races run by the same stables. Each player gets five chariots and 10,000 sesterces; injuries carry from race to race.</p>
+      <p class="hint">A season is ten races run by the same stables. Each player gets five chariots and 10,000 sesterces; injuries carry from race to race. <a href="/rules#campaign">How seasons work</a></p>
       <ul id="seasons" class="races"><li class="hint">…</li></ul></section>
     <section class="home-card"><h2>Start a season</h2>
       ${claimed(me) ? `<form id="new-season"><label>Name <input name="name" maxlength="40" placeholder="Ludi Romani"></label>
@@ -98,7 +98,7 @@ export async function renderSeason(panel, id, me, { onError }) {
       <h3>Standings</h3>
       <div class="table-scroll"><table class="season-table season-standings"><thead><tr><th>#</th><th>Stable</th><th class="num">Sesterces</th><th class="num" title="14, 8, 4 and 1 for first to fourth (23.1)">Points</th><th class="num">Wins</th><th class="num" title="Second to fourth">Placed</th><th class="num">Starts</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
-      <p class="hint">The richest player wins (26.5). Ties go to points (14, 8, 4 and 1 for first to fourth), then wins.</p></section>
+      <p class="hint">The richest player wins (26.5). Ties go to points (14, 8, 4 and 1 for first to fourth), then wins. <a href="/rules#campaign" target="_blank" rel="noopener">Season rules</a></p></section>
     <section class="home-card"><h2>Schedule</h2><ol class="races schedule">${races.map((r, i) => r
       ? `<li><span>Race ${r.number} · ${RACE[r.status]}${r.winner ? ` · won by <strong>${esc(r.winner)}</strong>` : ""}</span>
         <a class="button" href="/r/${r.code}${r.status === "finished" ? "/replay" : ""}">${r.status === "live" ? "Open" : r.status === "finished" ? "Replay" : r.code}</a></li>`
@@ -221,10 +221,14 @@ async function renderStable(el, season, me, { bettor, onError, onChange }) {
   const row = (e) => {
     const d = e.chariot.driver, team = e.chariot.team.horses;
     const dead = team.map((h, i) => [h, i]).filter(([h]) => h.damage >= h.speed).map(([, i]) => [i, `Horse ${i + 1}`]);
-    // A horse cut free leaves no place: its replacement joins at the end of the team.
+    // A horse cut free leaves no place: its replacement joins at the end, to be moved from there (21.4.2).
     if (team.length < 4) dead.push([team.length, "Horse cut free"]);
     const living = e.chariot.team.horses.map((h, i) => [h, i]).filter(([h]) => h.damage < h.speed);
+    const shown = (h) => h.damage >= h.speed ? "dead" : h.damage ? `${h.speed - h.damage}/${h.speed}` : h.speed;
+    const places = team.map((h, i) => `${i ? `<button type="button" data-swap="${i}" title="Swap these two" aria-label="Swap horse ${i} and horse ${i + 1}">⇄</button>` : ""}<b>${shown(h)}</b>`).join("");
     const actions = [
+      e.chariot.team.newHorses && team.length > 1 ? `<div class="place-horses" role="group" aria-label="Place ${esc(e.name)}'s horses"><span class="hint">Place the horses until its next race (21.4.2)</span>
+        <span class="places"><span class="hint">inside</span>${places}<span class="hint">outside</span></span></div>` : "",
       e.driverExperience >= 25 && !e.driverKilled ? `<button type="button" data-train="driver">Driver +1 <span class="hint">25</span></button>` : "",
       e.teamExperience >= 10 ? `<select data-horse>${living.map(([h, i]) => `<option value="${i}">Horse ${i + 1} (${h.speed})</option>`).join("")}</select>
         <button type="button" data-train="horse">Horse +1 <span class="hint">10</span></button>
@@ -263,6 +267,13 @@ async function renderStable(el, season, me, { bettor, onError, onChange }) {
     const entry = li.dataset.entry, again = onChange;
     li.querySelectorAll("[data-train]").forEach((b) => b.addEventListener("click", () =>
       api.train(entry, b.dataset.train, Number(li.querySelector("[data-horse]")?.value)).then(again).catch(onError)));
+    // Only this card is redrawn, and the same button keeps the focus, so a horse can be moved several places in a row.
+    li.querySelectorAll("[data-swap]").forEach((b) => b.addEventListener("click", () => {
+      const i = Number(b.dataset.swap), order = [...li.querySelectorAll(".places b")].map((_, n) => n);
+      [order[i - 1], order[i]] = [order[i], order[i - 1]];
+      api.arrangeHorses(entry, order).then(() => renderStable(el, season, me, { bettor, onError, onChange }))
+        .then(() => el.querySelector(`tr[data-entry="${entry}"] [data-swap="${i}"]`)?.focus()).catch(onError);
+    }));
     li.querySelector(".new-team")?.addEventListener("change", (e) => {
       e.currentTarget.querySelector("[data-team-total]").textContent = [...e.currentTarget.querySelectorAll("[data-team-spend]")].reduce((n, s) => n + Number(s.value), 0).toLocaleString();
     });

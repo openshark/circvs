@@ -1093,6 +1093,8 @@ body.motion-low #panel .countdown .bar i { transition: none; }
 #panel .plot-line { font-size: 0.85rem; }
 #panel .plot-line button { margin-left: 0.4rem; }
 .recap.money .foul-results { margin: 0.25rem 0 0; padding-left: 1.1rem; }
+#panel .place-horses { display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; align-items: center; justify-content: flex-end; flex-basis: 100%; }
+#panel .place-horses .places { display: inline-flex; gap: 0.35rem; align-items: center; font-variant-numeric: tabular-nums; }
 #panel .new-team summary { cursor: pointer; font-size: 0.85rem; white-space: nowrap; }
 #panel .new-team[open] { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; justify-content: flex-end; flex-basis: 100%; }
 #panel .new-team[open] summary { flex-basis: 100%; text-align: right; }
@@ -1370,7 +1372,7 @@ body.coached #board { max-height: 56vh; }
   #panel .stable-table td { display: block; padding: 0; border: 0; text-align: left; }
   #panel .stable-table td:is(:first-child, :last-child) { flex-basis: 100%; }
   #panel .stable-table td[data-label]::before { content: attr(data-label) " "; color: var(--muted); }
-  #panel .stable-table :is(.stable-actions, .new-team[open]) { justify-content: flex-start; }
+  #panel .stable-table :is(.stable-actions, .new-team[open], .place-horses) { justify-content: flex-start; }
   #panel .stable-table .new-team[open] summary { text-align: left; }
   #panel #new-season input[name="name"] { width: 12rem; }
   #panel #new-season input[name="races"] { width: 4.5rem; }
