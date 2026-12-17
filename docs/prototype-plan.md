@@ -180,7 +180,8 @@ Modeled on guts2's working setup (`openshark/guts2`: `fly.toml`, `Dockerfile`, `
 - **CI**: GitHub Actions `swift test` on push to `main` plus a manual button, like guts2, to keep Actions minutes down.
 - **Account**: flyctl is installed on this Mac but not logged in. The Fly account needs a card on file, or trial mode stops machines after 5 minutes (guts2 hit this).
 - App `circvs` in region `sjc`. First deploy happens at milestone 7 (online play).
-- **Database**: Fly Postgres (ttt, 2026-12-09), attached as the `DATABASE_URL` secret. Without it the app uses SQLite at `SQLITE_PATH`, or `circvs.sqlite` in the working directory locally. Tests use in-memory SQLite.
+- **Database**: Fly Postgres (ttt, 2026-12-09), attached as the `DATABASE_URL` secret. Without it the app uses SQLite at `SQLITE_PATH`, or `circvs.sqlite` in the working directory locally. Tests use in-memory SQLite. `SpendLockTests` needs Postgres: CI starts one, and locally they are skipped unless `TEST_DATABASE_URL` names one.
+- **Spending**: whatever checks a purse and then spends it runs inside `Ledger.locking`, which holds the players' rows, so two requests at once can't overdraw a purse or buy the same thing twice.
 
 ### Abuse limits
 

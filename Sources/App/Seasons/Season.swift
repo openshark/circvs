@@ -201,9 +201,9 @@ enum Seasons {
     /// a bettor gets the purse alone (26.5).
     static func join(_ season: Season, _ player: Player, bettor: Bool = false, on db: any Database) async throws {
         let id = try player.requireID(), seasonID = try season.requireID()
-        guard try await SeasonEntrant.query(on: db).filter(\.$season == seasonID).filter(\.$player == id).count() == 0 else { return }
-        guard season.status == .forming else { throw Abort(.conflict, reason: "This season has already started") }
-        try await db.transaction { db in
+        try await Ledger.locking([id], on: db) { db in
+            guard try await SeasonEntrant.query(on: db).filter(\.$season == seasonID).filter(\.$player == id).count() == 0 else { return }
+            guard season.status == .forming else { throw Abort(.conflict, reason: "This season has already started") }
             try await SeasonEntrant(season: seasonID, player: id, bettor: bettor).create(on: db)
             if bettor {
                 try await Ledger.post(.starting, Stable.startingCoins, to: id, season: seasonID, reference: "bettor", on: db)
@@ -308,6 +308,10 @@ enum Seasons {
             }
         }
         guard let room else { throw Abort(.conflict, reason: "No one has a chariot fit to race") }
+        // Before purses are read: from here on purchases and loans are refused, so what they show can't be spent elsewhere.
+        try await SeasonRace(season: seasonID, number: view.schedule.count + 1, race: room.code).create(on: db)
+        // Waits out any spend that began before that.
+        try await Ledger.locking(Set(entrants.map(\.player)), on: db) { _ in }
 
         var bettors: [Book.Bettor] = []
         for player in players {
@@ -315,15 +319,14 @@ enum Seasons {
             let purse = try await Ledger.balance(of: id, season: seasonID, on: db)
             var seated = false
             // No chariot fit to race: this one is sat out (20.2.1), betting only.
-            if let picks = picks[id] {
+            if picks[id] != nil {
                 if await !room.isMember(id.uuidString) { try? await registry.join(room, player.member) }
                 seated = await room.isMember(id.uuidString)
-                if seated { try await room.enter(picks, by: id.uuidString) }
+                if seated { try await room.enter(Stables.fittest(1, of: id, season: seasonID, on: db), by: id.uuidString) }
             }
             bettors.append(.init(id: id.uuidString, name: player.name, purse: purse, bettorOnly: !seated))
         }
         try await room.openBook(bettors)
-        try await SeasonRace(season: seasonID, number: view.schedule.count + 1, race: room.code).create(on: db)
         if season.status == .forming {
             season.status = .running
             try await season.update(on: db)

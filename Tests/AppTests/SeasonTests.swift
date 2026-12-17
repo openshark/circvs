@@ -18,10 +18,13 @@ import VaporTesting
         try await app.asyncShutdown()
     }
 
+    /// Saves are queued, so an earlier one may be all there is yet.
     private func saved(_ app: Application, _ code: String) async throws -> Room.Snapshot {
+        let version = try #require(try await Client(app).call(.GET, "api/rooms/\(code)")).version
         for _ in 0..<200 {
             if let row = try await SavedRace.find(code, on: app.db),
-               let snapshot = try? SnapshotFormat.decode(Room.Snapshot.self, from: row.state), case .racing = snapshot.phase {
+               let snapshot = try? SnapshotFormat.decode(Room.Snapshot.self, from: row.state), case .racing = snapshot.phase,
+               snapshot.version >= version {
                 return snapshot
             }
             try await Task.sleep(for: .milliseconds(20))
