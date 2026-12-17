@@ -21,8 +21,16 @@ jobs:
         options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
     env:
       TEST_DATABASE_URL: postgres://postgres:test@postgres:5432/postgres?sslmode=disable
+      # Builds the race engine with -O, as `make test` does: the debug engine spends minutes playing races.
+      FAST_ENGINE: 1
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.commit || github.sha }}
+      # Compiled dependencies, saved once per set of package versions; circvs's own code rebuilds every run.
+      - uses: actions/cache@v6
+        with:
+          path: .build
+          key: swift-6.3-build-${{ hashFiles('Package.resolved', 'Package.swift') }}
+          restore-keys: swift-6.3-build-
       - run: swift test
