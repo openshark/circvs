@@ -32,6 +32,7 @@ func routes(_ app: Application) async throws {
     demoRaceRoutes(app, demos: demos)
     roomRoutes(app, registry: registry)
     accountRoutes(app, directory: registry.directory)
+    accountDeletionRoutes(app, registry: registry, demos: demos)
     appleRoutes(app, directory: registry.directory)
     logoRoutes(app)
     stableRoutes(app, directory: registry.directory)
