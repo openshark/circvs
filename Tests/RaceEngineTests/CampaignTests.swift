@@ -70,6 +70,24 @@ import Testing
         #expect(!c.team.hasDeadHorse && c.team.startingEndurance < 20 && c.team.endurance == c.team.startingEndurance)
     }
 
+    @Test func aNewHorseLetsTheTeamBeArrangedUntilTheNextRace() throws {
+        var c = chariot([5, 4, 3, 6])
+        var dice = SeededDice(seed: 3)
+        #expect(throws: Purchase.Failure.notNeeded) { try c.arrangeHorses([3, 0, 1, 2]) }
+        c.team.horses[0].damage = 2
+        c.team.horses[2].damage = 3
+        try c.replaceHorse(2, spend: 1_000, dice: &dice)
+        let new = c.team.horses[2], hurt = c.team.horses[0]
+        for bad in [[0, 1, 2], [0, 0, 1, 2], [1, 2, 3, 4]] {
+            #expect(throws: Purchase.Failure.badOrder) { try c.arrangeHorses(bad) }
+        }
+        try c.arrangeHorses([3, 2, 0, 1])
+        #expect(c.team.horses[1] == new && c.team.horses[2] == hurt && c.team.horses.map(\.speed) == [6, new.speed, 5, 4])
+        var raced = c.carriedOver
+        #expect(raced.team.horses == c.team.horses)
+        #expect(throws: Purchase.Failure.notNeeded) { try raced.arrangeHorses([0, 1, 2, 3]) }
+    }
+
     @Test func aHorseCutFreeIsReplacedLikeADeadOne() throws {
         var c = chariot()
         var dice = SeededDice(seed: 3)

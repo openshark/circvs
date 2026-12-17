@@ -15,7 +15,7 @@ Done: chariot setup (`/rules/setup`, and `?detailed` for 27.1), hot-seat demo fr
 - Race setup (host options: game, by the book, teams, undo, bots, timers): a preview like `/rules/setup` built on `renderHostSetup`, linked from By the book and the Advanced/optional sections.
 - Race info drawer ("Rules in force") and the results card, from the overview's rule-number promise.
 - A sample replay of a race with wrecks and runaways, from the Advanced Game section.
-- Tote board, bets, side bets and loans, from a future campaign-game section.
+- Tote board, bets, side bets and loans, from the campaign section (`/rules#campaign`).
 
 ## Rules gaps
 
@@ -31,7 +31,6 @@ Done: chariot setup (`/rules/setup`, and `?detailed` for 27.1), hot-seat demo fr
 - **Rulings players will hit** are only in `docs/rulings.md`. Bring the common ones onto the rules page where they apply: braked MFs still count for corner strain, and brake-or-stuck when straining is barred; single jeopardy in corners (7.2.1); the strain chart reads dice minus the current modifier (7.3.2); cutting a dead horse free and then being blocked loses the leftover MFs; lash MFs are discarded after a horse injury; cutting loose uses the current modifier (16.2); the wreck chart moves forward first, then the lane shift; a carcass plus a wreck uses the worse jump modifier; blades only side-on, including the front ram at the Figure 8 crossing; lash MF timing; lash dice (1 per side on horses, 2 on the driver); stable modifier losses last one race; exhausted immobile teams stand and end the race; loan default means bankruptcy.
 - **Long whip** (open, needs a ruling): are its two columns added after the lash factor is capped, so −5 becomes −2? Document once ruled.
 - **By the book vs casual**: one clear section comparing timeouts, undo, bots in empty lanes, and what happens to an abandoned chariot (a bot takes over, except by the book, which follows the closest book reading). Today it's split between Controls, By the book and the host setup screen.
-- **Campaign game** (seasons, stables, betting, side bets, skullduggery, loans): no rules page section; only explained in-game.
 
 ## Examples and figures
 

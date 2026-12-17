@@ -126,6 +126,8 @@ public struct Team: Codable, Sendable, Hashable {
     public var weather: Int?
     /// 24.3.2.2: speed a bribed driver gives up.
     public var bribed: Int?
+    /// 21.4.2: horses bought since the last race, so the owner may still arrange the team.
+    public var newHorses: Bool?
 
     public init(speeds: [Int], endurance: Int) {
         horses = speeds.map(Horse.init)

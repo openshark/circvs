@@ -13,6 +13,7 @@ extension Chariot {
         c.team.horsesLost = 0
         c.team.cutLoose = nil
         c.team.cutSpeed = nil
+        c.team.newHorses = nil
         c.driver.daze = nil
         c.driver.hasWhip = true
         return c
@@ -111,7 +112,7 @@ public enum Purchase {
     }
 
     public enum Failure: Error, Equatable {
-        case notNeeded, badSpend, badModifier
+        case notNeeded, badSpend, badModifier, badOrder
     }
 }
 
@@ -141,7 +142,16 @@ extension Chariot {
             team.horses[i] = Horse(speed: speed)
         }
         team.horsesLost = 4 - team.horses.count + team.horses.filter(\.isDead).count
+        team.newHorses = true
         loseEndurance(dice.d6())
+    }
+
+    /// 21.4.2: places the horses, `order` naming each place's horse by its place now. Only with a new horse in the
+    /// team: without one, a team's order is fixed.
+    public mutating func arrangeHorses(_ order: [Int]) throws(Purchase.Failure) {
+        guard team.newHorses == true else { throw .notNeeded }
+        guard order.sorted() == Array(team.horses.indices) else { throw .badOrder }
+        team.horses = order.map { team.horses[$0] }
     }
 
     /// 21.4: a whole team of four, each horse bought and rolled on its own (21.4.1). Ruling: the new team's
@@ -154,6 +164,7 @@ extension Chariot {
             speeds.append(speed)
         }
         team = Team(speeds: speeds, endurance: SetupTables.endurance[1][dice.d6() - 1])
+        team.newHorses = true
     }
 
     /// Not in the book: endurance never drops below 1.
