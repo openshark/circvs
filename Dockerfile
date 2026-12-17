@@ -7,7 +7,10 @@ RUN export DEBIAN_FRONTEND=noninteractive DEBCONF_NONINTERACTIVE_SEEN=true \
 
 WORKDIR /build
 
-COPY . .
+# Only what the compiler reads, so a change to the pages, VERSION or docs skips the build step.
+COPY Package.swift Package.resolved ./
+COPY Sources ./Sources
+COPY Tests ./Tests
 
 # `.build` is a cache mount, so it exists only during this RUN: stage everything needed from it here.
 # N.B.: The static version of jemalloc is incompatible with the static Swift runtime.
@@ -25,10 +28,11 @@ RUN --mount=type=cache,id=circvs-swift-build,target=/build/.build,sharing=locked
 
 WORKDIR /staging
 
-RUN cp "/usr/libexec/swift/linux/swift-backtrace-static" /build/VERSION ./
+RUN cp "/usr/libexec/swift/linux/swift-backtrace-static" ./
 
-RUN [ -d /build/Public ] && { mv /build/Public ./Public && chmod -R a-w ./Public; } || true
-RUN [ -d /build/Resources ] && { mv /build/Resources ./Resources && chmod -R a-w ./Resources; } || true
+COPY VERSION ./
+COPY Public ./Public
+RUN chmod -R a-w ./Public
 
 FROM ubuntu:noble
 
