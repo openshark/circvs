@@ -24,9 +24,9 @@ export function raceInfo(track, room, names, me) {
     ${room && rules.fillLanes ? row("Empty lanes", "Filled with bots", "a random preset in each lane the teams left empty") : ""}
     ${room ? row("Turn timer (11)", rules.turnTimer ? (TIMERS[rules.turnTimer] ?? `${rules.turnTimer} s`) : "Off", rules.turnTimer
       ? rules.byTheBook ? "for each Turn Speed, start and step; a missed Turn Speed repeats the last one (11.7), a missed move runs straight ahead with no attacks (11.3). Two in a row marks the player away"
-        : "for each Turn Speed, start, step and defence; then the player's chosen behaviour decides (Settings). Two in a row marks the player away, and their decisions are made at once" : "") : ""}
+        : "for each Turn Speed, start, step and defence, starting once replays are over; then the player's chosen behaviour decides (Settings). Two in a row marks the player away, and their decisions are made at once" : "") : ""}
     ${room ? row("End-of-turn pause", rules.roundPause ? (PAUSES[rules.roundPause] ?? `${rules.roundPause} s`) : "Off",
-      rules.roundPause ? "replays hold on each finished turn before the next; the Turn Speed timer gets the same extra time" : "") : ""}
+      rules.roundPause ? "replays hold on each finished turn before the next, counting down; no one's timer runs until their replay and this pause are over" : "") : ""}
     ${room ? row("If a player leaves", (WALK_AWAY[rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[0], cited(WALK_AWAY[rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)) : ""}
     ${room ? row("Undo and reachability map", rules.undo ? "Allowed" : "Off", rules.undo
       ? "the mover may take back steps that rolled no dice, until their move ends, and sees every square the move can reach"

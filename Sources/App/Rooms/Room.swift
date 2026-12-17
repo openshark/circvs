@@ -205,6 +205,11 @@ struct RoomView: Content {
     var version: Int
     /// Seconds left on the rule 11 timer for whoever the race waits on.
     var timerLeft: Double?
+    /// The decision the timer belongs to, running or held.
+    var timerKey: String?
+    /// Players whose browsers are still replaying the moves before the decision (or the end-of-turn pause):
+    /// its timer starts once they all say they're ready.
+    var timerHeld: Set<PlayerID>?
     var setup: SetupView?
     var race: RaceView?
     var rematch: String?
@@ -287,6 +292,15 @@ actor Room {
     /// The running timer. Each start gets its own id, so a sleep left over from an earlier start of the same
     /// decision (after an undo or "I'm back") can't cut the new one short.
     private var timer: (key: String, id: UUID, deadline: Date)?
+    /// A system lockout before a timed decision: connected players watching replays or the end-of-turn pause.
+    /// No timer runs until they report ready, or the hold runs out.
+    private var held: (key: String, players: Set<PlayerID>, id: UUID)?
+    /// The last decision whose hold ended: plotting or "I'm back" restarts its timer without a new hold.
+    private var released: String?
+    /// Live sockets and whose they are.
+    private var watchers: [UUID: PlayerID] = [:]
+    /// The longest a hold can last on top of the end-of-turn pause, so a stalled browser can't stop the race.
+    static let holdLimit: TimeInterval = 60
     /// Event ranges the server decided (timeouts, away players, bots): playback shows them even on the owner's screen.
     private var autoPlayed: [[Int]] = []
     private let clock: any TurnClock
@@ -418,13 +432,20 @@ actor Room {
 
     // MARK: Live updates
 
-    func listen(_ id: UUID, _ send: @escaping @Sendable (Int) -> Void) {
+    func listen(_ id: UUID, player: PlayerID? = nil, _ send: @escaping @Sendable (Int) -> Void) {
         listeners[id] = send
+        if let player { watchers[id] = player }
         send(version)
     }
 
     func stopListening(_ id: UUID) {
         listeners[id] = nil
+        // A closed browser replays nothing: don't hold the timer for it.
+        if let player = watchers.removeValue(forKey: id), !watchers.values.contains(player),
+           held?.players.contains(player) == true {
+            held?.players.remove(player)
+            changed()
+        }
     }
 
     var watched: Bool { !listeners.isEmpty }
@@ -576,13 +597,44 @@ actor Room {
     }
 
     private func scheduleTimer() {
-        guard pause == nil, let turn = rules.turnTimer, turn > 0, let (key, _) = timedDecision() else { timer = nil; return }
+        guard pause == nil, let turn = rules.turnTimer, turn > 0, let (key, players) = timedDecision() else {
+            timer = nil
+            held = nil
+            return
+        }
         if timer?.key == key { return }
+        // ttt: no player's timer runs during a system lockout (replays of other moves, the end-of-turn pause).
+        if released != key {
+            if held?.key != key { hold(key, players) }
+            if held?.players.isEmpty == false { timer = nil; return }
+            held = nil
+            released = key
+        }
         // Ruling: betting gets longer than one decision.
-        var seconds = key == "bets" ? max(turn * Book.timerTurns, 60) : turn
-        // The end-of-turn pause plays on clients before the Turn Speed form shows.
-        if key.hasPrefix("orders-"), key != "orders-1" { seconds += rules.roundPause }
+        let seconds = key == "bets" ? max(turn * Book.timerTurns, 60) : turn
         startTimer(key, seconds: Double(seconds))
+    }
+
+    /// Holds the decision's timer for the players whose browsers are open, until each reports its replay done.
+    private func hold(_ key: String, _ players: Set<PlayerID>) {
+        let id = UUID()
+        held = (key, players.intersection(watchers.values), id)
+        guard held?.players.isEmpty == false else { return }
+        let limit = Self.holdLimit + (key.hasPrefix("orders-") ? Double(rules.roundPause) : 0)
+        clock.schedule(at: clock.now.addingTimeInterval(limit)) { [weak self] in await self?.holdRanOut(id) }
+    }
+
+    private func holdRanOut(_ id: UUID) {
+        guard held?.id == id, held?.players.isEmpty == false else { return }
+        held?.players = []
+        changed()
+    }
+
+    /// A player's browser has finished replaying and shows the decision: their part of the hold ends.
+    func ready(_ player: PlayerID, key: String) {
+        guard held?.key == key, held?.players.contains(player) == true else { return }
+        held?.players.remove(player)
+        changed()
     }
 
     private func startTimer(_ key: String, seconds: Double) {
@@ -685,6 +737,8 @@ actor Room {
                          timerKey: timer?.key, timerLeft: timer.map { max($0.deadline.timeIntervalSince(now), 0) })
         pause = next
         timer = nil
+        // A hold starts over after the pause; browsers still on the decision report ready at once.
+        held = nil
         abandonCheck = nil
         schedulePauseEnd(next)
         changed()
@@ -1242,6 +1296,8 @@ actor Room {
         var view = RoomView(code: code, trackID: track.id, phase: .lobby, seats: seats, rules: rules, host: host, you: player,
                             members: members, version: version, rematch: rematch)
         view.timerLeft = pause.map(\.timerLeft) ?? timer.map { max($0.deadline.timeIntervalSince(clock.now), 0) }
+        view.timerKey = pause?.timerKey ?? timer?.key ?? held?.key
+        if pause == nil, let held, !held.players.isEmpty { view.timerHeld = held.players }
         view.pause = pause
         view.pauses = pauses.isEmpty ? nil : pauses
         if canPause(player) { view.pausesLeft = Pause.perPlayer - pausesUsed(by: player) }
