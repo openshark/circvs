@@ -10,7 +10,7 @@ struct ClientErrorReport: Content {
     var userAgent: String?
 }
 
-/// Caps reports per player so a loop in the browser can't flood the log.
+/// Caps reports per player (per address before there is one) so a loop in the browser can't flood the log.
 actor ReportBudget {
     private var spent: [String: (window: Date, count: Int)] = [:]
     private let perMinute: Int
@@ -29,10 +29,10 @@ actor ReportBudget {
 
 func clientErrorRoutes(_ app: Application) {
     let budget = ReportBudget()
-    app.grouped("api").grouped(GuestMiddleware()).on(.POST, "client-errors", body: .collect(maxSize: "32kb")) { req -> HTTPStatus in
+    app.grouped("api").grouped(GuestMiddleware(saving: .never)).on(.POST, "client-errors", body: .collect(maxSize: "32kb")) { req -> HTTPStatus in
         let report = try req.content.decode(ClientErrorReport.self)
         let player = try req.player.member
-        guard await budget.allow(player.id) else { return .tooManyRequests }
+        guard await budget.allow(req.hasSavedPlayer ? player.id : req.clientAddress) else { return .tooManyRequests }
         let clip = { (s: String?, n: Int) in s.map { String($0.prefix(n)) } ?? "-" }
         req.logger.error("""
             Client error [\(clip(report.kind, 40))] \(clip(report.message, 500))

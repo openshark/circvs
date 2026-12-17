@@ -183,6 +183,8 @@ func localPath(_ asked: String?) -> String {
 func appleRoutes(_ app: Application, directory: RaceDirectory?) {
     let attempts = AppleAttempts()
     let api = app.grouped("api", "apple"), known = api.grouped(GuestMiddleware())
+    // The attempt is tied to this browser's player, so one has to exist before leaving for Apple.
+    let starting = api.grouped(RouteLimitMiddleware.signIns, GuestMiddleware(saving: .always))
 
     func go(_ location: String, problem: String? = nil) -> Response {
         var to = location
@@ -193,7 +195,7 @@ func appleRoutes(_ app: Application, directory: RaceDirectory?) {
         return Response(status: .seeOther, headers: ["Location": to, "Cache-Control": "no-store"])
     }
 
-    known.get("start") { req -> Response in
+    starting.get("start") { req -> Response in
         guard let apple = req.application.appleSignIn else { throw Abort(.notFound, reason: "Apple sign-in isn't set up here.") }
         let redirectURI = "\(pageOrigin(req))/api/apple/callback"
         let (state, nonce) = await attempts.start(for: try req.player.requireID(), redirectURI: redirectURI, returnTo: localPath(req.query["from"]))

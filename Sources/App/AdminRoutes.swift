@@ -15,7 +15,11 @@ struct AdminMiddleware: AsyncMiddleware {
     func respond(to req: Request, chainingTo next: any AsyncResponder) async throws -> Response {
         guard let token, !token.isEmpty else { throw Abort(.notFound) }
         let given = req.headers.first(name: "X-Admin-Token") ?? ""
+        let failures = req.application.limits.adminFailures, address = req.clientAddress
+        // Only wrong tokens count: the admin page asks every few seconds.
+        try failures.spend(address, "Too many wrong admin tokens.", spending: false)
         guard SHA256.hash(data: Data(given.utf8)) == SHA256.hash(data: Data(token.utf8)) else {
+            _ = failures.take(address)
             throw Abort(.unauthorized, reason: "Wrong admin token")
         }
         return try await next.respond(to: req)

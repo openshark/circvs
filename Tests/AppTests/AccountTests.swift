@@ -98,7 +98,7 @@ struct FakeAuthenticator {
             #expect(ann.passkeys == 0)
             #expect(try await addPasskey(laptop, passkey).passkeys == 1)
 
-            let guest = try #require(try await phone.call(.GET, "api/me", as: MeResponse.self))
+            let guest = try await phone.saved()
             let me = try #require(try await signIn(phone, passkey))
             #expect(me.id == ann.id && me.name == "Ann" && me.passkeys == 1)
             #expect(try await phone.call(.GET, "api/me", as: MeResponse.self)?.id == ann.id)
@@ -139,7 +139,7 @@ struct FakeAuthenticator {
         try await withApp { app in
             let laptop = Client(app), phone = Client(app), passkey = FakeAuthenticator()
             let ann = try #require(UUID(uuidString: try await addPasskey(laptop, passkey).id))
-            let guestMe = try #require(try await phone.call(.GET, "api/me", as: MeResponse.self))
+            let guestMe = try await phone.saved()
             let guest = try #require(UUID(uuidString: guestMe.id))
             try await finish(app, race: "AAAAAA", host: ann, [(ann.uuidString, .red, 1), (ann.uuidString, .blue, 4), (guest.uuidString, .green, 2)])
             try await finish(app, race: "BBBBBB", host: guest, [("bot:steady", .yellow, 1), (guest.uuidString, .red, 3), (ann.uuidString, .white, nil)])

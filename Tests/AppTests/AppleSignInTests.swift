@@ -214,7 +214,7 @@ private actor Codes {
     @Test func aGuestKeepsTheirPlayerAndSignsInElsewhere() async throws {
         try await withApple { app, fake, codes in
             let laptop = Client(app), phone = Client(app)
-            let ann = try await me(laptop), guest = try await me(phone)
+            let ann = try await laptop.saved(), guest = try await phone.saved()
             let user = #"{"name":{"firstName":"Ann","lastName":"Lee"},"email":"x1@privaterelay.appleid.com"}"#
             #expect(try await signIn(laptop, "ann", fake, codes, user: user) == "/seasons")
             let claimed = try await me(laptop)

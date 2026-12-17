@@ -1352,8 +1352,12 @@ actor RoomRegistry {
     nonisolated let directory: RaceDirectory?
     private let logger = Logger(label: "circvs.rooms")
     private let clock: any TurnClock
+    private let limits: LimitSettings
+    /// Hosts of races being created, not yet in `rooms`.
+    private var creating: [PlayerID] = []
 
-    init(store: RaceStore? = nil, directory: RaceDirectory? = nil, clock: any TurnClock = LiveClock()) {
+    init(store: RaceStore? = nil, directory: RaceDirectory? = nil, clock: any TurnClock = LiveClock(), limits: LimitSettings = .off) {
+        self.limits = limits
         self.store = store
         self.directory = directory
         self.clock = clock
@@ -1444,6 +1448,10 @@ actor RoomRegistry {
 
     func create(track: Track, host: Member, seats: Int, rules: RaceRules = RaceRules()) async throws -> Room {
         await prune()
+        // Holds a place across the awaits below, so requests sent at once can't all pass the caps.
+        creating.append(host.id)
+        defer { creating.remove(at: creating.firstIndex(of: host.id)!) }
+        try await requireRoom(for: host.id)
         var code: String
         repeat {
             code = String((0..<6).map { _ in Self.alphabet.randomElement()! })
@@ -1460,6 +1468,26 @@ actor RoomRegistry {
         }
         await self.track(room, host: host.id)
         return room
+    }
+
+    /// A race nobody has touched for this long no longer counts towards the site's cap: without it, races left
+    /// unfinished would add up until nobody could start one.
+    static let idleAfter: TimeInterval = 24 * 60 * 60
+
+    /// Call with the new race's host already in `creating`.
+    private func requireRoom(for host: PlayerID, now: Date = Date()) async throws {
+        let starting = creating.count, theirs = creating.filter { $0 == host }.count
+        var active = 0, hosted = 0
+        for (code, room) in rooms where await !room.status.ended {
+            if hosts[code] == host { hosted += 1 }
+            if await now.timeIntervalSince(room.updated) < Self.idleAfter { active += 1 }
+        }
+        if limits.hostedRaces > 0, hosted + theirs > limits.hostedRaces {
+            throw Abort(.conflict, reason: "You're already hosting \(hosted) unfinished race\(hosted == 1 ? "" : "s"). Finish or end one first.")
+        }
+        if limits.activeRaces > 0, active + starting > limits.activeRaces {
+            throw Abort(.serviceUnavailable, reason: "Every track is busy right now. Try again in a few minutes.")
+        }
     }
 
     private func cancelledSummary(_ summary: RaceSummary) -> RaceSummary {

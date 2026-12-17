@@ -1,11 +1,11 @@
-/// Sends unexpected browser errors to the server log. Rule refusals (4xx from the API) are not bugs and stay local.
+/// Sends unexpected browser errors to the server log. Refusals (4xx, or 503 when the site is full) are not bugs and stay local.
 let context = () => ({});
 const sent = new Set();
 
 export function reportContext(get) { context = get; }
 
 export function report(err, kind = "error") {
-  if (err?.status && err.status < 500) return;
+  if (err?.status && (err.status < 500 || err.status === 503)) return;
   const message = String(err?.message ?? err);
   const stack = err?.stack ? String(err.stack) : undefined;
   const key = `${kind}|${message}|${stack?.split("\n")[1] ?? ""}`;

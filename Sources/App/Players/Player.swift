@@ -16,6 +16,15 @@ final class Player: Model, Content, @unchecked Sendable {
     init(name: String) {
         self.name = name
     }
+
+    static let visitorID = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
+
+    /// Stands in for someone with no player yet; never saved.
+    static var visitor: Player {
+        let player = Player(name: "Guest")
+        player.id = visitorID
+        return player
+    }
 }
 
 final class Identity: Model, @unchecked Sendable {
