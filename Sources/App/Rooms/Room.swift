@@ -430,6 +430,19 @@ actor Room {
         lastSummary = summary
     }
 
+    func forget(_ player: PlayerID) {
+        var saved = snapshot
+        saved.forget(player)
+        members = saved.members
+        book = saved.book
+        pauses = saved.pauses ?? []
+        version += 1
+        store?.save(code, kind: .room, version: version, state: snapshot)
+        // Not a change to record: that would write the race's results again.
+        lastSummary = summary
+        for send in listeners.values { send(version) }
+    }
+
     // MARK: Live updates
 
     func listen(_ id: UUID, player: PlayerID? = nil, _ send: @escaping @Sendable (Int) -> Void) {
@@ -1522,6 +1535,24 @@ actor RoomRegistry {
             throw Abort(.gone, reason: "Race \(code.uppercased()) was ended by a server update")
         }
         throw Abort(.notFound, reason: "No race with code \(code)")
+    }
+
+    /// Takes a deleted player's name out of their ended races.
+    func forget(_ player: PlayerID, in races: Set<String>) async throws {
+        for code in races {
+            if let room = try? await room(code) {
+                if await room.status.ended { await room.forget(player) }
+            } else if let store, let data = try await store.load(code) {
+                // Stopped, or too old to load: kept for inspection only.
+                if var saved = try? SnapshotFormat.decode(Room.Snapshot.self, from: data) {
+                    saved.forget(player)
+                    saved.version += 1
+                    store.save(code, kind: .room, version: saved.version, state: saved)
+                } else {
+                    store.delete(code)
+                }
+            }
+        }
     }
 
     func join(_ room: Room, _ member: Member) async throws {

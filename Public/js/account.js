@@ -72,6 +72,9 @@ export function renderAccount(el, me, { onError }) {
   el.querySelector(".foot").innerHTML = claimed ? `<button type="button" class="link" data-act="signout">Sign out</button>
     ${external.length ? `<span class="hint">to switch ${external.join(" or ")} accounts</span>` : ""}`
     : passkeys ? `<span class="hint">Played here before?</span> <button type="button" class="link" data-act="signin">Sign in with a passkey</button>` : "";
+  // A visitor who has only looked has no player yet: the server answers for them with the all-zero ID.
+  el.querySelector(".delete").innerHTML = /[1-9a-f]/i.test(me.id)
+    ? `<button type="button" class="link" data-act="delete">${claimed ? "Delete my account" : "Delete this player"}</button>` : "";
   const slot = el.querySelector("#google-button");
   if (slot) {
     loadGoogle().then(() => {
@@ -98,6 +101,12 @@ export function renderAccount(el, me, { onError }) {
   el.querySelector('[data-act="signout"]')?.addEventListener("click", run(async () => {
     if (!confirm("Sign out of this browser? You can sign back in later.")) throw Object.assign(new Error(), { name: "AbortError" });
     await api.signOut();
+  }));
+  el.querySelector('[data-act="delete"]')?.addEventListener("click", run(async () => {
+    if (!confirm(`Delete ${me.name}? This can't be undone.\n\nYour name, logo, logins and stables are removed, and you leave any season still running. Finished races stay for the other players, without your name.`)) {
+      throw Object.assign(new Error(), { name: "AbortError" });
+    }
+    await api.deletePlayer();
   }));
 }
 
@@ -126,7 +135,8 @@ export function renderUserMenu(header, me, { onError }) {
       <p class="hint">Other players see it beside your name.</p><div class="logo-picker"></div></details></section>
     <section class="logins"></section>
     <footer class="foot"></footer>
-    <nav class="site-links"><a href="/about" target="_blank" rel="noopener">About</a> <a href="/rules" target="_blank" rel="noopener">Rules</a> <a href="/news" target="_blank" rel="noopener">News</a></nav></div>`;
+    <nav class="site-links"><a href="/about" target="_blank" rel="noopener">About</a> <a href="/rules" target="_blank" rel="noopener">Rules</a> <a href="/news" target="_blank" rel="noopener">News</a> <a href="/privacy" target="_blank" rel="noopener">Privacy</a></nav>
+    <p class="delete"></p></div>`;
   (header.querySelector("#tools") ?? header).append(menu);
   let drawn = false;
   menu.addEventListener("toggle", () => {

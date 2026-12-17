@@ -96,6 +96,8 @@ import VaporTesting
             #expect(news.body.string.contains("<p class=\"teaser\">"))
             #expect(news.body.string.contains("href=\"/colophon\""))
             #expect(try await send(app, .GET, "colophon").status == .ok)
+            #expect(try await send(app, .GET, "privacy").status == .ok)
+            #expect(news.body.string.contains("href=\"/privacy\""))
         }
     }
 
