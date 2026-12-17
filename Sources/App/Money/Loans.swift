@@ -196,7 +196,7 @@ enum Loans {
     }
 
     /// 21.2: due the moment its race is over. A borrower who can't pay in full hands over all they have and is bankrupt.
-    /// Ruling: no auction yet, so the rest of the debt is lost to the lender and the bankrupt races no more.
+    /// Ruling: no auction, so the rest of the debt is lost to the lender and the bankrupt races no more.
     static func collect(season: UUID, upTo number: Int, on db: any Database) async throws {
         let found = try await Loan.query(on: db).filter(\.$season == season).filter(\.$state == .active).filter(\.$dueAfter <= number).all()
         guard !found.isEmpty else { return }

@@ -154,6 +154,12 @@ struct SeasonView: Content, Equatable {
     var schedule: [Race]
     var joined: Bool
     var live: String?
+    /// Seconds until any player in the season may start the next race, 0 once they may; nil when there's none to start.
+    var othersStartIn: Double?
+}
+
+struct SeasonHostRequest: Content {
+    var to: UUID
 }
 
 struct SeasonSummary: Content, Equatable {
@@ -177,9 +183,13 @@ struct CreateSeasonRequest: Content {
 }
 
 enum Seasons {
-    /// Interim standings points, until betting makes coins move: the place values of the
-    /// Experience Point Chart (23.1).
+    /// Standings points, the tie-break on coins: the place values of the Experience Point Chart (23.1).
     static let placePoints = [1: 14, 2: 8, 3: 4, 4: 1]
+
+    /// Ruling: how long the host alone may start the next race, from the end of the last one.
+    static let hostGrace: TimeInterval = 10 * 60
+    /// Longer before the first race, whose start closes the season to new players.
+    static let firstRaceGrace: TimeInterval = 24 * 60 * 60
 
     static func find(_ id: UUID?, on db: any Database) async throws -> Season {
         guard let id, let season = try await Season.find(id, on: db) else { throw Abort(.notFound, reason: "No such season") }
@@ -265,9 +275,17 @@ enum Seasons {
             season.status = .finished
             try await season.update(on: db)
         }
+        let now = Date()
+        var othersStartIn: Double?
+        if season.status != .finished, live == nil {
+            let from = races.last.map { (byCode[$0.race]?.endedAt ?? $0.createdAt ?? now).addingTimeInterval(hostGrace) }
+                ?? (season.createdAt ?? now).addingTimeInterval(firstRaceGrace)
+            othersStartIn = max(from.timeIntervalSince(now), 0)
+        }
         return SeasonView(id: seasonID, name: season.name, host: season.host, hostName: names[season.host] ?? "?",
                           status: season.status, racesPlanned: season.racesPlanned, racesRun: counted.count,
-                          standings: standings, schedule: schedule, joined: entrants.contains { $0.player == me }, live: live)
+                          standings: standings, schedule: schedule, joined: entrants.contains { $0.player == me }, live: live,
+                          othersStartIn: othersStartIn)
     }
 
     static func host(ofRace code: String, on db: any Database) async throws -> UUID? {
@@ -281,12 +299,29 @@ enum Seasons {
         return try await RaceRecord.query(on: db).filter(\.$id ~~ codes).filter(\.$status ~~ on).first()?.id
     }
 
-    /// The host opens the next race: every entrant with a chariot fit to race is seated with their fittest chariot (22.4),
-    /// and may switch it or add a second (20.2.2) before the start. Bots fill the empty lanes.
-    static func next(_ season: Season, by host: Player, registry: RoomRegistry, on db: any Database) async throws -> Room {
-        let hostID = try host.requireID(), seasonID = try season.requireID()
-        guard season.host == hostID else { throw Abort(.forbidden, reason: "Only the host starts the next race") }
-        let view = try await view(season, for: hostID, on: db)
+    static func handOver(_ season: Season, by player: UUID, to next: UUID, on db: any Database) async throws {
+        guard season.host == player else { throw Abort(.forbidden, reason: "Only the host can hand the season over") }
+        guard season.status != .finished else { throw Abort(.conflict, reason: "The season is over") }
+        let there = try await SeasonEntrant.query(on: db).filter(\.$season == season.requireID()).filter(\.$player == next)
+            .filter(\.$bankrupt == false).count() > 0
+        guard there, next != player else { throw Abort(.badRequest, reason: "Pick another player in the season") }
+        season.host = next
+        try await season.update(on: db)
+    }
+
+    /// The host, or anyone in the season after the host's grace, opens the next race: every entrant with a chariot
+    /// fit to race is seated with their fittest (22.4), and may switch it or add a second (20.2.2) before the start. Bots fill the empty lanes.
+    static func next(_ season: Season, by opener: Player, registry: RoomRegistry, on db: any Database) async throws -> Room {
+        let openerID = try opener.requireID(), seasonID = try season.requireID()
+        let view = try await view(season, for: openerID, on: db)
+        if season.host != openerID {
+            guard let me = view.standings.first(where: { $0.player == openerID }), !me.bankrupt else {
+                throw Abort(.forbidden, reason: "Only players in the season can start its races")
+            }
+            if let wait = view.othersStartIn, wait > 0 {
+                throw Abort(.forbidden, reason: "Only the host can start this race for now")
+            }
+        }
         guard view.status != .finished else { throw Abort(.conflict, reason: "The season is over") }
         if let live = view.live { throw Abort(.conflict, reason: "Race \(live) is still on") }
         guard view.joined else { throw Abort(.forbidden, reason: "The host is not in this season") }
@@ -303,20 +338,28 @@ enum Seasons {
 
         let rules = RaceRules(teams: .oneEach, ruleset: .advanced, walkAway: .bot, fillLanes: true, turnTimer: RaceRules.defaultSeconds,
                               stableEntries: true, chariotsEach: 2, season: seasonID)
-        // A room's host must race in it, so when the season's host can't, the first entrant who can runs the race.
-        let open = { (p: Player) in try await registry.create(track: Tracks.oval, host: p.member, seats: 8, rules: rules) }
+        // A room's host must race in it. The season's host comes last when someone else opens: they may be away.
+        let others = players.filter { $0.id != openerID }
+        let order = [opener] + others.filter { $0.id != season.host } + others.filter { $0.id == season.host }
         var room: Room?
-        if picks[hostID] != nil {
-            room = try await open(host)
-        } else {
-            for player in players where try picks[player.requireID()] != nil {
-                room = try? await open(player)
-                if room != nil { break }
-            }
+        for player in order where try picks[player.requireID()] != nil {
+            let open = { try await registry.create(track: Tracks.oval, host: player.member, seats: 8, rules: rules) }
+            // The opener hears why they can't host (too many races, say); anyone else is passed over.
+            room = player.id == openerID ? try await open() : try? await open()
+            if room != nil { break }
         }
         guard let room else { throw Abort(.conflict, reason: "No one has a chariot fit to race") }
         // Before purses are read: from here on purchases and loans are refused, so what they show can't be spent elsewhere.
-        try await SeasonRace(season: seasonID, number: view.schedule.count + 1, race: room.code).create(on: db)
+        do {
+            try await SeasonRace(season: seasonID, number: view.schedule.count + 1, race: room.code).create(on: db)
+        } catch {
+            // Two players started it at once: the race number is unique, so only one room stays.
+            try? await registry.cancel(room, by: room.host)
+            if let error = error as? any DatabaseError, error.isConstraintFailure {
+                throw Abort(.conflict, reason: "Another player has just started this race")
+            }
+            throw error
+        }
         // Waits out any spend that began before that.
         try await Ledger.locking(Set(entrants.map(\.player)), on: db) { _ in }
 
@@ -432,6 +475,13 @@ func seasonRoutes(_ app: Application, registry: RoomRegistry) {
         let me = try await req.account
         let room = try await Seasons.next(season, by: me, registry: registry, on: req.db)
         return await room.view(for: try me.requireID().uuidString, since: nil)
+    }
+
+    one.post("host") { req -> SeasonView in
+        let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
+        let me = try await req.account.requireID()
+        try await Seasons.handOver(season, by: me, to: try req.content.decode(SeasonHostRequest.self).to, on: req.db)
+        return try await Seasons.view(season, for: me, on: req.db)
     }
 
     let index = app.directory.publicDirectory + "index.html"

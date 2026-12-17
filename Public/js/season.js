@@ -66,11 +66,22 @@ export async function renderSeasons(panel, me, { onError }) {
     <a class="button" href="/s/${s.id}">Open</a></li>`).join("") || `<li class="hint">None yet.</li>`;
 }
 
-/// /s/<id>: entrants, standings and the schedule; the host starts each race from here.
+/// Shows `waiting(when)` until any player may start the season's race, then `ready()`. Only `el` is redrawn, so forms elsewhere keep what's typed.
+export function renderHostWait(el, seconds, waiting, ready) {
+  if (seconds <= 0) return ready();
+  const at = new Date(Date.now() + seconds * 1000);
+  const time = at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const when = at.toDateString() === new Date().toDateString() ? time : `${at.toLocaleDateString([], { weekday: "long" })} at ${time}`;
+  el.innerHTML = `<p class="hint">${waiting(when)}</p>`;
+  setTimeout(() => { if (el.isConnected) ready(); }, seconds * 1000 + 500);
+}
+
+/// /s/<id>: entrants, standings and the schedule; each race is started from here.
 export async function renderSeason(panel, id, me, { onError }) {
   document.body.classList.add("home-page");
   const s = await api.season(id);
   const isHost = s.host === me.id;
+  const heirs = isHost && s.status !== "finished" ? s.standings.filter((r) => r.player !== me.id && !r.bankrupt) : [];
   const rows = s.standings.map((r, i) => `<tr${r.player === me.id ? ` class="you"` : ""}>
     <td>${i + 1}</td><td class="with-logo">${logo(r.player, { season: id, size: "md" })}${esc(r.name)}<div class="hint">${r.bankrupt ? "Disqualified (defaulted on a loan)" : r.bettor ? "Bettor" : `${esc(r.stable)} · ${r.ready} of 5 can race`}</div></td>
     <td class="num" data-label="Sesterces">${r.coins.toLocaleString()}</td><td class="num" data-label="Points">${r.points}</td><td class="num" data-label="Wins">${r.wins}</td><td class="num" data-label="Placed">${r.placed}</td><td class="num" data-label="Starts">${r.starts}</td></tr>`).join("");
@@ -81,7 +92,9 @@ export async function renderSeason(panel, id, me, { onError }) {
       ${s.live ? `<p>Race ${s.schedule.length} is on: <a class="button" href="/r/${s.live}">${s.joined ? "Go to it" : "Watch"}</a> <a class="button" href="/r/${s.live}?tote">Tote</a>${isHost || me.admin ? ` <button type="button" class="danger" id="end-race" title="End this race for everyone in it">End</button>` : ""}</p>` : ""}
       ${!s.joined && s.status === "forming" && !claimed(me) ? signInPrompt("join this season") : ""}
       ${!s.joined && s.status === "forming" && claimed(me) ? `<button type="button" id="join-season">Join with a stable</button> <button type="button" id="join-bettor" title="No chariots: a 10,000 s purse to bet with (26.5)">Join as a bettor</button>` : ""}
-      ${isHost && !s.live && s.status !== "finished" ? `<button type="button" id="next-race">Start race ${s.schedule.length + 1}</button>` : ""}
+      <div id="next-race"></div>
+      ${heirs.length ? `<form id="hand-over" class="hand-over"><label>Hand the season to <select name="to">${heirs.map((r) => `<option value="${r.player}">${esc(r.name)}</option>`).join("")}</select></label>
+        <button type="submit">Hand over</button></form>` : ""}
       <h3>Standings</h3>
       <div class="table-scroll"><table class="season-table season-standings"><thead><tr><th>#</th><th>Stable</th><th class="num">Sesterces</th><th class="num" title="14, 8, 4 and 1 for first to fourth (23.1)">Points</th><th class="num">Wins</th><th class="num" title="Second to fourth">Placed</th><th class="num">Starts</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
@@ -114,7 +127,23 @@ export async function renderSeason(panel, id, me, { onError }) {
     if (!confirm(`End race ${s.schedule.length} for everyone in it? It stops where it is and won't count for the season.`)) return;
     api.stopRace(s.live).then(() => renderSeason(panel, id, me, { onError })).catch(onError);
   });
-  panel.querySelector("#next-race")?.addEventListener("click", () => api.nextSeasonRace(id).then((room) => { location.href = `/r/${room.code}`; }).catch(onError));
+  panel.querySelector("#hand-over")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const to = e.target.to;
+    if (!confirm(`Hand ${s.name} over to ${to.selectedOptions[0].text}? They'll host it from now on, and only they can hand it back.`)) return;
+    api.handOverSeason(id, to.value).then(() => renderSeason(panel, id, me, { onError })).catch(onError);
+  });
+  const next = panel.querySelector("#next-race"), number = s.schedule.length + 1;
+  const offerStart = (why = "") => {
+    next.innerHTML = `${why}<button type="button">Start race ${number}</button>`;
+    next.querySelector("button").addEventListener("click", () => api.nextSeasonRace(id).then((room) => { location.href = `/r/${room.code}`; }).catch(onError));
+  };
+  if (s.othersStartIn != null && isHost) offerStart();
+  else if (s.othersStartIn != null && s.joined && !s.standings.find((r) => r.player === me.id)?.bankrupt) {
+    renderHostWait(next, s.othersStartIn,
+      (when) => `Waiting for ${esc(s.hostName)} to start race ${number}. From ${when}, anyone in the season can.`,
+      () => offerStart(`<p class="hint">${esc(s.hostName)} hasn't started race ${number}, so anyone in the season can.</p>`));
+  }
 }
 
 /// In a race that takes stable chariots: pick which of yours race, fittest first.

@@ -288,6 +288,7 @@ Issue 52: a race in progress keeps loading after a deploy, or ends cleanly if it
 - **Hidden information**: preparations stay secret until all are in (3.6) and Turn Speeds until the turn starts. The WebSocket at `/api/rooms/<code>/live` sends only a version number; each client refetches its own view, so nothing hidden goes over the socket.
 - **Reconnect**: the guest cookie identifies the player, so reopening the link resumes the race.
 - **Home page Seasons card**: lists the unfinished seasons you're in (Continue, plus a Race button and the same need badge as Your races when a season race is on), seasons others are forming that you haven't joined, and Start a season (`/seasons#start`). Guests see the open seasons and a sign-in prompt, since seasons need an account. `GET /api/seasons` carries `joined`, `hosting`, `racesRun` and `live` for the asking player, and always includes their unfinished seasons beyond the newest 20.
+- **Season host who goes quiet**: the season page names the host and says from when others can start the next race; the race lobby does the same. `othersStartIn` (seconds, in the season and room views) drives both, from `Seasons.hostGrace` and `Seasons.firstRaceGrace`. `POST /api/seasons/:id/host` with `{to}` hands the season over. The rule is in `docs/rulings.md`.
 
 ## Disk
 
