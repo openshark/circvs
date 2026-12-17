@@ -355,6 +355,17 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         #expect(race.attackOptions().contains(AttackOption(defender: .blue, target: .car, side: .outside, kinds: [.ram])))
     }
 
+    @Test func aWreckOnAnEmptyCarWithNoDriverDoesNothing() throws {
+        var race = try wounded(.advanced, critical: [1, 1])
+        let b = race.chariots.firstIndex { $0.faction == .blue }!
+        race.chariots[b].dragging = false
+        let attack = Attack(attacker: .red, defender: .blue, kind: .ram, target: .car, side: .outside, fromWreck: true)
+        var dice = ScriptedDice(Array(repeating: 6, count: 10))
+        race.resolve(attack, horse: nil, dice: &dice)
+        #expect(!race.events.contains { if case .draggedRam = $0 { true } else { false } })
+        #expect(race.chariot(.blue).emptyCar == true)
+    }
+
     @Test func aDriverWhoCutsLooseLeavesTheCarWithTheTeam() throws {
         var race = try wounded(.advanced, critical: [1, 1])
         let car = race.chariot(.blue).car

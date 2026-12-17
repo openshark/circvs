@@ -1044,8 +1044,9 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
         if self.adv:
             self.ok("15.2.3", att.status == "racing", "runaway %s attacked" % att.f)
             if dfn.status == "runaway" and a["target"] == "car":
-                # 16.5: the attacking team rams the dragged driver from his own square.
-                self.ok("16.5", dfn.dragged and a["kind"] == "ram" and self.t.cell(att.team) == self.t.cell(dfn.car),
+                # 16.5: the attacking team rams the dragged driver from his own square; 16.7: from behind his empty car.
+                at = self.t.sq[dfn.car].get("previous") if getattr(dfn, "empty_car", False) else dfn.car
+                self.ok("16.5", dfn.dragged and a["kind"] == "ram" and at is not None and self.t.cell(att.team) == self.t.cell(at),
                         "%s rammed %s's dragged driver from %s, driver at %s" % (att.f, dfn.f, att.team, dfn.car))
                 if p:
                     p["used"] += 1
@@ -1176,7 +1177,9 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
         acdm = 0 if a.get("fromWreck") else att.cdm + (a.get("modifierPenalty") or 0)
         dcdm = self.defence_cdm(dfn)
         if dfn.status == "runaway" and a["target"] == "car":
-            self.expect("draggedRam", dfn.f, "16.5", lambda e: self.dragged_ram(dfn, e))
+            # Ruling (16.7): a wreck falling on an empty car with no driver on it does nothing.
+            if dfn.dragged:
+                self.expect("draggedRam", dfn.f, "16.5", lambda e: self.dragged_ram(dfn, e))
         elif a.get("approach") == "front" and a["kind"] == "lash":
             self.expect("lashedTeam", dfn.f, "28.3", lambda e: self.lash_front(att, dfn, e, acdm, dcdm))
         elif a.get("approach") == "rear":

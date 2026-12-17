@@ -270,7 +270,8 @@ extension Race {
     private mutating func strike(_ attack: Attack, horse: Int?, rearDamage: RearDamage?, dice: inout some Dice) {
         let ai = index(of: attack.attacker), di = index(of: attack.defender)
         if chariots[di].status == .runaway, attack.target == .car {
-            ramDraggedDriver(ai, di, dice: &dice)
+            // Ruling (16.7): a wreck falling on an empty car with no driver on it does nothing.
+            if chariots[di].dragging == true { ramDraggedDriver(ai, di, dice: &dice) }
             return
         }
         // Defers run last first: a runaway felled by this ram stops before the spear slips.
