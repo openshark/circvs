@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Rulings and variants · circvs</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="rules-page arena-real">
+  <!-- Keep in step with docs/rulings.md: every new ruling or house option goes on this page in the same change (docs/prototype-plan.md#keeping-the-docs-in-step). -->
+  <header>
+    <h1><a href="/lobby">circvs</a></h1>
+    <p id="status">Rulings and variants</p>
+    <a class="button" href="/rules">Rules</a>
+  </header>
+  <main class="rules rulings">
+    <nav class="toc" aria-label="Contents">
+      <a href="#about">About this page</a>
+      <a href="#variants">Ways to play</a>
+      <a href="#setup">Setup</a>
+      <a href="#moving">Moving</a>
+      <a href="#corners">Corners and endurance</a>
+      <a href="#combat">Combat</a>
+      <a href="#finish">Laps and the finish</a>
+      <a href="#timeouts">Timeouts and leaving</a>
+      <a href="#advanced">Advanced Game</a>
+      <a href="#optional">Optional rules</a>
+      <a href="#figure8">Figure 8 track</a>
+      <a href="#stables">Stables</a>
+      <a href="#seasons">Seasons</a>
+      <a href="#betting">Betting</a>
+      <a href="#skullduggery">Skullduggery</a>
+      <a href="#not-yet">Not built yet</a>
+      <a href="/rules">‹ Rules</a>
+      <a href="/news">News</a>
+    </nav>
+    <article>
+      <h2 id="about">About this page</h2>
+      <p>circvs follows the second edition of the rules, and the numbers in brackets, such as (7.2.1), are that book's. In some places the book is unclear, leaves a case out, or assumes players sitting round one table. This page lists every call circvs makes in those places, and every house option it adds. The <a href="/rules">rules page</a> explains the game itself.</p>
+      <p>Most calls come from play and from automated test races. When a ruling surprises you, the results card names the rule it used. <a href="https://github.com/openshark/circvs/issues/new?template=rules_question.yml" target="_blank" rel="noopener">Ask a rules question on GitHub</a> and say what you expected.</p>
+      <p class="updated">Updated <time datetime="2026-12-17">17 December 2026</time>.</p>
+
+      <h2 id="variants">Ways to play</h2>
+      <p>The host picks these when setting up a race. <b>By the book</b> switches every house option off and plays the rules as written. Without it, the race is <b>casual</b> and the host's options apply.</p>
+      <table class="keys">
+        <thead><tr><th>Option</th><th>Casual</th><th>By the book</th></tr></thead>
+        <tbody>
+          <tr><td>Teams per player</td><td data-label="Casual">One team each, or equal teams (8 ÷ players, rounded down). Spare lanes stay empty or get bots.</td><td data-label="Book">Every lane filled. A roll-off decides who gets the extra teams (3.3, 3.4).</td></tr>
+          <tr><td>Bots in empty lanes</td><td data-label="Casual">On by default.</td><td data-label="Book">No empty lanes.</td></tr>
+          <tr><td>Undo and reachability map</td><td data-label="Casual">If the host allows it: take back steps that only moved your own chariot, and see every square your move can reach with its cheapest route. Any roll or attack ends what can be undone. The two always come together.</td><td data-label="Book">Off. Steps are final (11.2, 11.4).</td></tr>
+          <tr><td>Plotting ahead</td><td data-label="Casual">Click ahead and the cheapest path fills in. Previews show the strain odds.</td><td data-label="Book">One square at a time.</td></tr>
+          <tr><td>Turn timer</td><td data-label="Casual">Off to 2 minutes; 20 s by default.</td><td data-label="Book">The book's 5 s, which the host may lengthen (11).</td></tr>
+          <tr><td>A missed Turn Speed</td><td data-label="Casual">Your chosen stand-in decides. A chariot barred from straining in a corner is capped at the corner's safe speed.</td><td data-label="Book">The last speed written is repeated, up to the most you could write, even into a corner (11.7).</td></tr>
+          <tr><td>A missed move</td><td data-label="Casual">Your chosen stand-in decides.</td><td data-label="Book">Straight ahead, no attacks, and the rest of the phase is lost (11.3, 11.6).</td></tr>
+          <tr><td>If a player leaves</td><td data-label="Casual">The host chooses: a Steady bot takes over (the default), hold speed, coast, or retire.</td><td data-label="Book">Their chariots miss every countdown, as above.</td></tr>
+          <tr><td>Handing a chariot to a bot</td><td data-label="Casual">The host or an admin may give an active player's chariot to a Steady bot. The player can take it back.</td><td data-label="Book">Only an absent player's, played the closest way to the book.</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li><b>Game.</b> Basic, Advanced, or Advanced with optional rules. Optional rules (27) only apply in the Advanced Game. Race info lists what is in play.</li>
+        <li><b>Quick race.</b> One team per player and bots in every other lane, startable at any time, even alone.</li>
+        <li><b>Turn timers and stand-ins.</b> When your time runs out, the behaviour you chose in Settings decides for you: the book's choice or a bot's. Two timeouts in a row mark you away, and your later decisions are made at once until you return. The book's defence is no contest (hold); a bot defends its own way. Timers never run while the game is busy, such as during replays and the end-of-turn pause.</li>
+        <li><b>Ending a race.</b> The race's host or an admin can end it. A season's host can end any race in that season.</li>
+        <li><b>Accounts.</b> Guests play one-off casual races. Seasons need a signed-in player.</li>
+      </ul>
+
+      <h2 id="setup">Setup (3)</h2>
+      <ul>
+        <li><b>3.6 Preparation points.</b> The chart comes from the printed race log: each of driver, car, team speed and endurance takes 0, 1 or 2 points, 4 in all. Light cars give −3 to the other side's damage roll, heavy cars +3.</li>
+        <li><b>3.3 Colours.</b> Each player draws a colour in turn; with 2, 4 or 8 players this repeats until all eight are taken. Otherwise a roll-off decides who gets the leftovers. Chariots are placed in the start lanes at random (3.2), so empty lanes can fall anywhere.</li>
+        <li><b>Secret choices.</b> Preparation points stay hidden until every chariot is ready. Then all are rolled in colour order.</li>
+        <li><b>3.6.1, 3.6.2 Limits.</b> A driver has at most 10 hit boxes, a horse up to 10 damage boxes, a wheel 10. Endurance runs down to −3, with no extra effect below 0 (8.5).</li>
+        <li><b>3.2 Start grid.</b> 16 boxes in Lane 1 down to 9 in Lane 8. The car starts on the rearmost box and the team on the one ahead.</li>
+        <li><b>Track.</b> The oval's square counts, corners and start boxes match the original mapboard. Its colours, labels and art are circvs's own.</li>
+      </ul>
+
+      <h2 id="moving">Moving (5–6)</h2>
+      <ul>
+        <li><b>Standing start.</b> On turn 1, the die comes off the Turn Speed, not below 0. Straining is announced first, then the standing-start die, then the whip die.</li>
+        <li><b>6.4.5 The car.</b> It always ends directly behind its team. A lane change whose car square doesn't exist, such as from the rearmost start box, isn't possible.</li>
+        <li><b>6.4.2 Corner lane changes.</b> Step forward first, then sideways: straight across where the squares line up, back to the inside, or forward to the outside.</li>
+        <li><b>6.7.1 Blocked.</b> A team or car in the square ahead also rules out both lane changes, since each starts with that step.</li>
+        <li><b>6.7.3 Sideslip.</b> Allowed only while blocked. In a corner it goes to the square beside the team if there is one, else the furthest-forward square partly behind it.</li>
+        <li><b>6.7.4 Stuck.</b> A chariot that can't spend its MFs loses all its remaining endurance, then is rammed on its horses by the chariot ahead. That ram carries no penalty, and the stuck chariot picks the horse.</li>
+        <li><b>6.4.4 Walls.</b> A lane change into the spina or the outer wall flips the chariot.</li>
+      </ul>
+
+      <h2 id="corners">Corners and endurance (7–8)</h2>
+      <ul>
+        <li><b>7.3.2 Strain chart.</b> The rows are three dice minus the current driver modifier, and the columns are strain points. (The engine first had them the other way round; the printed board settled it.)</li>
+        <li><b>7.2 When a check is due.</b> Entering a corner square whose safe speed is below your speed for the phase, counting MFs used and still to come, and below any safe speed already checked this phase. Strain and endurance use the lowest safe speed entered (6.5.1.1).</li>
+        <li><b>Braked MFs count.</b> MFs you brake away still count toward the phase speed for corner strain.</li>
+        <li><b>7.2.1 Single jeopardy.</b> Once a check is made, carrying on in that corner lane is legal until another check is due, even after a jostle or while straining is otherwise barred.</li>
+        <li><b>Barred from straining.</b> While a jostle, a negative driver modifier or similar bars straining, moves that would need a new check are refused. A chariot that starts in a corner over the safe speed brakes its MFs at 1 endurance each (6.6.1). It is only stuck (6.7.4) if it can't afford to brake.</li>
+        <li><b>8.4.1 Exhausted.</b> With a driver modifier of 0 or more, an exhausted chariot may still take a corner too fast, and flips. With a negative modifier the move is refused.</li>
+        <li><b>A committed path</b> runs until a check gives anything but "no effect". Then you plot the rest from where you are.</li>
+        <li><b>Strain injuries.</b> Horse injuries from corner strain roll two dice on the 9.5 table with no car modifier. Left outside is horse 1, right outside horse 4.</li>
+        <li><b>7.3.4 Double sideslip</b> from Lane 7 moves to Lane 8, then flips against the wall.</li>
+        <li><b>8.4.4 Running out of endurance</b> lowers the driver modifier and the current modifier by one at once. The team then loses one speed at the start of each later turn (8.4.3).</li>
+        <li><b>7.4.1 Damaged wheels</b> are checked at the start of a phase of 14 or more MFs (after the standing-start and whip dice) and with every corner strain check.</li>
+      </ul>
+
+      <h2 id="combat">Combat (9)</h2>
+      <ul>
+        <li><b>Timing.</b> An attack comes between plotted steps. The path so far is committed, and the defender answers before any die is rolled.</li>
+        <li><b>9.2 Beside.</b> The attacker's car is level with or partly ahead of the defender's team or car in the next lane, never partly behind. On a straight that means directly abreast.</li>
+        <li><b>9.4.1, 9.4.2 Lash dice.</b> A lash on the horses is one die each plus the current modifier. A lash on the driver is two dice each for the lash factor, then two dice on the chart.</li>
+        <li><b>9.4.1 Lash MFs.</b> Forced MFs land on the victim's next movement phase. If they haven't moved yet this turn, that is this turn: the MFs add to the speed already written and can push them over a corner's safe speed. If they have moved, it is next turn, and they can write a lower speed to absorb them. Mid-move, they can spend MFs on lane changes or brake.</li>
+        <li><b>Lash MFs after an injury.</b> A horse injury that cuts the Turn Speed discards any lash MFs owed in that phase.</li>
+        <li><b>Defences.</b> A defensive brake (6.6.2) costs two endurance. Evasion is a normal lane change (9.3.1), refused where a move inside is banned or would take the chariot over a safe speed it can't strain past.</li>
+        <li><b>9.3.1.2 Speed for forced moves inside</b> is the MFs used in the chariot's last movement phase, or the current phase speed during its own move.</li>
+        <li><b>Effects on the next phase</b> (evasion cost, M and W losses, 9.6.3) lower the speed available, capped by the written Turn Speed. A forced lash gain is always taken. A gain the defender earned is offered when they start to move.</li>
+        <li><b>9.6 Involuntary rams.</b> A forced car entering an occupied square rams with the −3 penalty (9.6.2). Otherwise its team ran into the other chariot, played as the other car ramming its horses (9.6.1). The forced chariot loses one speed next phase (9.6.3).</li>
+        <li><b>9.5.2 Dead horses as shields.</b> A dead horse shields its side of the team from a forced ram too. The forced chariot stays put and no ram is made.</li>
+        <li><b>9.4.3 Wounds.</b> The modifier drops once at half the hit boxes gone and once more at a third or fewer left, and the current modifier with it. A driver wounded by a ram from behind makes no movement-loss roll; that roll is for lash wounds.</li>
+        <li><b>9.5.2, 9.5.3 Dead horses.</b> A death stops the chariot for the rest of its phase. Cutting free is rolled automatically at the start of the next phase. Endurance loss for the first three deaths is ¼, ⅓ and ½. The book stops there: when the fourth horse dies, endurance drops to 0.</li>
+        <li><b>Cut-free turns.</b> A chariot that cut a horse free can't brake that turn. If it is then blocked, its leftover MFs are simply lost, with no endurance loss and no ram.</li>
+        <li><b>Forced brake on a held chariot.</b> A lash B on a chariot held by a dead horse costs its two endurance without moving.</li>
+      </ul>
+
+      <h2 id="finish">Laps and the finish (10)</h2>
+      <ul>
+        <li><b>10.1 Half laps.</b> Each chariot counts the corners it enters. Backing out and re-entering doesn't count twice. A marker comes down only for the first chariot to reach each count.</li>
+        <li><b>10.2 Finishing.</b> After five corners, a chariot finishes when its team leaves the back straight. The first finisher makes this turn the last; no strain check is due on that step.</li>
+        <li><b>10.4 Placing.</b> MFs left are counted after paying for the step over the line. A defensive or forced move over the line finishes with 0 left. Ties go by draw order that turn. Chariots that didn't finish are unplaced.</li>
+        <li><b>When nobody can finish.</b> The race ends once no chariot still racing can ever finish. A chariot is out of it only when it can never move again: an exhausted team with no speed left, a dead horse and no knife to cut it free (27.2.2), a dead horse no roll could cut free (9.5.3), or no possible speed, owed MFs or strain. A jostle wears off and rain can stop, so neither counts; mud does. An immobile team stands where it is.</li>
+      </ul>
+
+      <h2 id="timeouts">Timeouts and leaving (11)</h2>
+      <ul>
+        <li><b>11.3, 11.6 Missed move.</b> It forfeits the rest of the phase. Weapons count as attacks, so none are thrown. Braking is allowed only when no step is open.</li>
+        <li><b>11.7 Maximum.</b> The most a player could have written when the orders were due.</li>
+        <li><b>Strain on the order.</b> With 27.6, an S already written still counts. A missed Turn Speed writes none.</li>
+        <li><b>Leaving a race.</b> In casual races a bot takes over an abandoned chariot by default. By the book, the closest reading of the rules applies: the chariot misses every countdown.</li>
+        <li>For the casual and by-the-book differences, see <a href="#variants">Ways to play</a>.</li>
+      </ul>
+
+      <h2 id="advanced">Advanced Game (12–17)</h2>
+      <ul>
+        <li><b>13.1 Critical hits</b> follow any W from a driver lash, including a forced brake that couldn't be taken.</li>
+        <li><b>Pulled out</b> (13.1, rolls 2 and 12) is played as a flip: the team runs away dragging the driver.</li>
+        <li><b>Whip tangle</b> (roll 12): a tie pulls nobody out. The attacker loses the whip either way.</li>
+        <li><b>Surprise</b> (roll 6): the repeat keeps the lash factor less one, costs no MF, and can crit again.</li>
+        <li><b>Eye wound</b> (roll 5): the blind side is the side the lash came from, for the rest of the race.</li>
+        <li><b>Flipping in a ram.</b> The ram is finished first, including the other car's damage. Then the team runs on and the phase ends.</li>
+        <li><b>12.1, 12.2 Wrecks</b> land just before the next roll that needs them: the next mover's start or the next turn's draw. On the wreck chart, squares forward are counted first, then the lane shift. Left and right are the driver's.</li>
+        <li><b>12.4 A wreck landing on a chariot</b> rams it first. The wreck rolls two dice with no modifier against a brake or evasion, and the defender picks the horse.</li>
+        <li><b>14.2, 14.3 Running over a wreck.</b> The endurance die is paid as far as the team can; the rest is added to the jump roll. Rolls of 12 to 16 count as car damaged. A team that ends its move on a wreck flips; one forced off it jumps it at once. Wrecks and carcasses in one square are jumped at the worst modifier among them.</li>
+        <li><b>15 Runaway teams</b> move by themselves at team speed, go straight on, and swerve outside first, then inside, only round something directly ahead. They run over wrecks but stop behind a chariot. A runaway defends at modifier 0 and may hold or evade, never brake.</li>
+        <li><b>Runaways at the finish.</b> With no driver, a runaway takes no lap marker and can't start the final turn. A dragged driver killed on the step that takes his team over the line, or into a corner, doesn't finish.</li>
+        <li><b>16.2 Cutting loose</b> uses the driver's current modifier, once, after the phase his chariot flipped.</li>
+        <li><b>16.5 Dragged drivers</b> don't block their square.</li>
+        <li><b>17 Drivers on foot</b> move at the end of each turn, from the turn after they came free: sideways to the nearer wall, then along it. A chariot that runs one down loses its die of MFs; a runaway loses nothing.</li>
+      </ul>
+
+      <h2 id="optional">Optional rules (27)</h2>
+      <ul>
+        <li><b>27.1 Detailed chariots.</b> Up to 32 points; unspent points are lost. Every car is a normal car. Mixed blades cost 4 + 6.</li>
+        <li><b>Scythe blades</b> add to damage only in side rams from the wheel facing the target, including the Figure 8 front ram. Not in rear rams, team rams from ahead, or falling wrecks.</li>
+        <li><b>Long whip.</b> +2 to the lash factor on drivers only. A grabbed long whip stays long.</li>
+        <li><b>27.2 Special weapons</b> are bought from the 32 points. Without Detailed chariots only the small knife is in play. Dust and spears reach targets beside the thrower; a knife reaches 3 squares plus the thrower's modifier in any direction. Table rolls are kept within 2–12.</li>
+        <li><b>Dust push.</b> A dust sideslip into an inner corner lane is strain-checked. If that check throws the chariot back out into a ram, the ram is resolved first with the chariot staying put (9.6.3), then the rest of the push goes on from there.</li>
+        <li><b>Blinded</b> (dust 11): the Turn Speed is half the team speed, with no voluntary straining, until a recovery roll at the start of a later move.</li>
+        <li><b>27.3 Horse carcasses.</b> The chariot that cut the horse free never jumps it; a jump is only made on entering a square. A carcass and a wreck together use the worse modifier.</li>
+        <li><b>27.4 Critical horse hits</b> follow any ram on the team, including a falling wreck's.</li>
+        <li><b>27.5 First-turn acceleration</b> replaces the standing-start die on turn 1.</li>
+        <li><b>27.6 Strain on the order.</b> The S is written with the Turn Speed and shown once that colour is drawn. If the whip, endurance or a dead horse rules out straining by then, it lapses.</li>
+        <li><b>27.7 Weather</b> is rolled at turn 1's draw and at each later draw that's due. Rain turns to mud once a chariot has entered three corners since the rain began and is back on a straight. Rain costs 1 team speed and mud 2, not both. Skids (27.8.4) apply only to your own lane changes, and stop the plotted path.</li>
+      </ul>
+
+      <h2 id="figure8">Figure 8 track (28)</h2>
+      <ul>
+        <li><b>Layout.</b> Two end turns like the oval, a 45° bend into each side of the crossing, and diagonal legs that share the crossing. Bends need strain checks at the end turn's safe speed for that lane + 3, but drop no lap markers.</li>
+        <li><b>Lanes</b> are numbered from the spina you're racing round, so Lane 1 becomes Lane 8 halfway across. Every lane is the same length.</li>
+        <li><b>Start grid.</b> Staggered like the oval's board: 16 boxes in Lane 1 down to 9 in Lane 8.</li>
+        <li><b>28.1, 28.2 Rear attack.</b> Ram only. The defender can't brake, evades at −2, and picks a wheel or the driver for the damage. A driver hit this way makes no movement-loss roll.</li>
+        <li><b>28.3, 28.5 Front attack.</b> Evasion tries the outside first. A front lash that hits makes the defender roll 5 dice plus modifier against this turn's MFs, or flip.</li>
+        <li><b>28.4 Bolting.</b> A runaway rolls each time it enters the crossing. On a 1 or 6 it turns onto the other leg, maybe against the traffic. A wrong-way team takes no lap markers.</li>
+      </ul>
+
+      <h2 id="stables">Stables (19–23)</h2>
+      <ul>
+        <li><b>20.1 Starting stable.</b> 10,000 sesterces and five chariots built as in the Basic Game.</li>
+        <li><b>21.7 One record per chariot.</b> Driver, team and car stay together. They are never swapped between chariots.</li>
+        <li><b>22.2 Healing.</b> Driver hits and horse damage carry over, then heal one point after each race. Arm and eye wounds heal with the driver's last hit. Dead horses don't heal.</li>
+        <li><b>Modifier losses last one race.</b> Losses from hit thresholds, severe wounds and exhaustion end with the race. A driver who starts with carried hits past half, or a third, starts that race at −1, or −2.</li>
+        <li><b>22.3 Cars.</b> A car still running at the end is fully repaired, sabotage included. One that flipped or was wrecked is lost.</li>
+        <li><b>Between races</b> endurance, fatigue, weather and dazes reset, and a lost whip is replaced.</li>
+        <li><b>23.2 Experience.</b> The book's example gives the team 20 where the driver gets 22 for the same win. Read as a misprint: both get 22. Gaps are counted in MFs to the next finisher.</li>
+        <li><b>21.4.1 New horses.</b> The chart's column headed 4,500 sits between 3,000 and 4,000 and is read as 3,500. A whole new team rolls endurance as for one preparation point. A new driver starts with no experience.</li>
+        <li><b>21.4.2 Placing a new horse.</b> After buying a horse or a whole team, you may put that team's horses in any order, free, until the chariot's next race. You choose after the roll, so you know the new horse's speed. Each horse keeps its speed and injuries. Otherwise the order is fixed, and horses never move between teams.</li>
+        <li><b>Signing in</b> keeps the account's stables and money. A guest's stable only moves over where the account has none.</li>
+      </ul>
+
+      <h2 id="seasons">Seasons (20)</h2>
+      <p>How a season runs is on the <a href="/rules#campaign">rules page</a>. These are the calls behind it.</p>
+      <ul>
+        <li><b>20.2 Length.</b> Ten races, or fewer if the host plans fewer. A stopped or cancelled race is void and isn't counted.</li>
+        <li><b>20.2.1 Sitting out.</b> Only an entrant with no chariot fit to race sits out. Being in another race doesn't count: you play the season race in another tab.</li>
+        <li><b>A host who can't race</b>, being bankrupt or with no chariot fit to race, still opens each race. The first entrant who can race starts it.</li>
+        <li><b>A host who goes quiet.</b> Ten minutes after a season race ends, any entrant who isn't bankrupt may open the next one. Before the first race, that takes 24 hours from the season's creation. Any racer may start a season race that has sat in its lobby for ten minutes. The season keeps its host.</li>
+        <li><b>Handing a season over.</b> The host may pass the season to any other entrant who isn't bankrupt.</li>
+        <li><b>Ending races.</b> The season's host can end any race in the season, even one another player hosts. A race ended early doesn't count.</li>
+        <li><b>20.2.2 Two chariots.</b> Each entrant may race up to two. Second chariots take lanes only once everyone has one, and bots fill the rest.</li>
+        <li><b>20.3</b> Season races use the Advanced Game without optional rules, the default turn timer, and a bot for anyone who leaves.</li>
+        <li><b>No carry-over.</b> Each season gives its entrants a fresh stable and 10,000 sesterces. A player can be in several seasons at once.</li>
+        <li><b>Standings.</b> By sesterces (26.5), then by points (14, 8, 4, 1 for first to fourth), then wins.</li>
+        <li><b>21.2 Loans</b> are agreed between any two season players and made or repaid only between races. A default means immediate bankruptcy and disqualification, with no auction: the lender takes everything, and the borrower races and bets no more.</li>
+      </ul>
+
+      <h2 id="betting">Betting (26)</h2>
+      <ul>
+        <li><b>26.2 Win bets only</b>, pooled, with the odds rounded down. Bets are secret until every racer has bet. A racer who runs out of time stakes 100 on each of their chariots if they can afford it.</li>
+        <li><b>26.4 Payout.</b> A winning bet pays odds × stake; the stake isn't returned on top. If nobody backed the winner, the whole pool goes to the money-changers.</li>
+        <li><b>Bots</b> bet a flat 1,000 on each chariot they drive. Their bets count in the pool.</li>
+        <li><b>26.3 During the race.</b> A window opens when the leader completes lap one, and again for lap two, for one game turn. The race doesn't wait.</li>
+        <li><b>26.1 Side bets.</b> The book sets no terms. Any two season players may bet on a chariot winning or beating another, at any stakes in 100s, from the start to the finish. If neither chariot finishes, the bet is void.</li>
+        <li>Stakes and payouts move when the race finishes. A void race moves nothing.</li>
+      </ul>
+
+      <h2 id="skullduggery">Skullduggery and security (24–25)</h2>
+      <ul>
+        <li><b>When.</b> Planned with the pre-race bets, in the same secret window. Nobody waits for it. Bots don't plot or buy security.</li>
+        <li><b>Minimums.</b> Bribes and drugs at least 500, sabotage at least 1,000, all in 100s.</li>
+        <li><b>Drugs and sabotage</b> take effect as soon as the bets are revealed, before the first Turn Speed.</li>
+        <li><b>Bribes</b> wait until the briber reveals them, at any moment of the race. Any of the briber's chariots attacking the bribed driver calls the bribe off. Unrevealed at the finish, it is spent for nothing.</li>
+        <li><b>24.5.3 Sabotage damage</b> lasts one race: the post-race repair (22.3) clears it.</li>
+      </ul>
+
+      <h2 id="not-yet">Not built yet</h2>
+      <ul>
+        <li><b>6.7.3 Sideslip</b> when you would otherwise be forced into a blocked position later in the turn. Only the plain blocked case is in.</li>
+        <li><b>16.7 The empty car</b> after a driver is pulled out isn't modelled.</li>
+        <li><b>21.3 Selling equipment</b> isn't possible yet.</li>
+      </ul>
+      <p><a href="/rules">‹ Back to the rules</a></p>
+    </article>
+  </main>
+</body>
+</html>

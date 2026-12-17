@@ -2,6 +2,8 @@
 
 Data and readings that settle what the rulebook text leaves open. Each entry names its rule and source. Where the rulebook is ambiguous, [player-notes.md](player-notes.md) decides (ttt, 2026-12-09).
 
+Players read these on the site at `/rules/rulings` (`Public/rulings.html`). Add every new ruling or house option there too, in the same change, and update its date (see [Keeping the docs in step](prototype-plan.md#keeping-the-docs-in-step)).
+
 ## 3.6 Preparation Point Performance Chart
 
 Source: the printed Chariot Race Log sheet (not in the rulebook PDF).

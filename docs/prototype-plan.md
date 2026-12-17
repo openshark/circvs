@@ -197,12 +197,22 @@ To cut a release:
 
 1. Set the new number in `VERSION`.
 2. Add an entry at the top of the list in `Public/news.html`, with the same number, the release date and a one-sentence `teaser`, which the home page's What's new strip shows. A test fails if the newest entry and `VERSION` differ.
-3. Merge to `main`, then deploy with `scripts/deploy.sh`, which waits for the GitHub tests first and checks the live site after.
-4. Tag the deployed commit: `git tag "v$(cat VERSION)" && git push origin "v$(cat VERSION)"`.
+3. Check that `Public/rulings.html` lists every ruling and house option added since the last release (compare `docs/rulings.md`), and mention new ones in the News entry.
+4. Merge to `main`, then deploy with `scripts/deploy.sh`, which waits for the GitHub tests first and checks the live site after.
+5. Tag the deployed commit: `git tag "v$(cat VERSION)" && git push origin "v$(cat VERSION)"`.
 
 The What's new strip is a general slot (`Public/js/slot.js`): its height is fixed for each layout, so it can carry something else, such as a featured race, without moving the cards below.
 
 Make every deploy that changes the site a release. If one has to go out without a new number, the commit tells the two apart. The first release is 0.1.0; its tag, `v0.1.0-alpha`, is from before versions lost their suffix.
+
+### Keeping the docs in step
+
+Standing rule (ttt, 2026-12-15): a change to a feature or a rule updates, in the same pull request, everything that describes it: the rules page, the walkthrough, the host setup text, these docs, and anything else that explains it.
+
+A new ruling, or a new or changed house option, also goes in two places (ttt, 2026-12-17):
+
+- `docs/rulings.md`, the full record for developers, with its rule number and who decided it.
+- `Public/rulings.html` (`/rules/rulings`), the players' version: plain words, rule numbers only, never the rulebook's text. Put it in the matching section, and move the page's "Updated" date. Something built that was listed under "Not built yet" comes off that list.
 
 ### Problem reports
 
