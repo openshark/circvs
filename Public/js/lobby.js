@@ -182,14 +182,15 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
   const quick = room.rules.quick;
   // With bots filling the empty lanes, the host may start alone.
   const fewest = room.rules.fillLanes && room.rules.teams !== "byTheBook" ? 1 : 2;
-  const teams = room.rules.chariotsEach > 1 ? `Up to ${room.rules.chariotsEach} chariots each from your stable; a second gets a lane once everyone has one. `
+  const teams = room.rules.chariotsEach > 1 && room.members.length >= room.seats ? "One chariot each from your stable, with every lane taken. "
+    : room.rules.chariotsEach > 1 ? `Up to ${room.rules.chariotsEach} chariots each from your stable; a second gets a lane once everyone has one. `
     : quick ? "Quick race: one team each, and bots take every other lane at the start. "
     : `Teams: ${TEAMS[room.rules.teams][0]}, ${TEAMS[room.rules.teams][1]}. `;
   panel.innerHTML = `<div class="controls wide"><h2>Race ${room.code}</h2>
     <p class="hint">Share this link: <a href="${link}">${link}</a> <button type="button" id="copy">Copy</button></p>
     <ol class="members">${room.members.map((m) =>
       `<li>${raceLogo(m.id)}${esc(m.name)}${m.id === room.host ? " (host)" : ""}${m.id === me.id ? " · you" : ""}${m.bot
-        ? ` <span class="bot-tag" title="${esc(BOTS[m.bot]?.[1] ?? "")}">bot</span>${isHost ? ` <button type="button" class="remove-bot" data-id="${esc(m.id)}" aria-label="Remove ${esc(m.name)}">×</button>` : ""}`
+        ? ` <span class="bot-tag" title="${esc(BOTS[m.bot]?.[1] ?? "")}">bot</span>${isHost && m.id.startsWith("bot-") ? ` <button type="button" class="remove-bot" data-id="${esc(m.id)}" aria-label="Remove ${esc(m.name)}">×</button>` : ""}`
         : ""}</li>`).join("")}</ol>
     ${isHost && room.members.length < room.seats ? `<form id="add-bot" class="add-bot"><label>Fill a seat with <select name="kind">${PRESET_BOTS.map((k) =>
       `<option value="${k}" title="${esc(BOTS[k][1])}">${BOTS[k][0]}</option>`).join("")}</select></label> <button type="submit">Add a bot</button>

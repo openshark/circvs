@@ -21,8 +21,11 @@ struct Member: Content, Hashable {
     /// Chariots picked from their stable, in the order they race.
     var stableEntries: [UUID]?
 
-    /// Bots race as their preset, so a preset's results add up across races; a player keeps their ID
-    /// while a bot stands in for them.
+    /// A bot itself, not a player with one standing in.
+    var isBot: Bool { bot != nil && left != true }
+
+    /// Bots race as their preset, so a preset's results add up across races; a season's bot, and a player
+    /// a bot stands in for, race under their own ID.
     var entrant: String {
         guard let bot, UUID(uuidString: id) == nil else { return id }
         return "bot:\(bot.rawValue)"
@@ -533,6 +536,7 @@ actor Room {
         guard player == host else { throw Abort(.forbidden, reason: "Only the host can remove bots") }
         guard case .lobby = phase else { throw Abort(.conflict, reason: "This race has already started") }
         guard members.contains(where: { $0.id == id && $0.bot != nil }) else { throw Abort(.notFound, reason: "No such bot") }
+        guard stablePicks[id] == nil else { throw Abort(.conflict, reason: "That bot is one of the season's rivals") }
         members.removeAll { $0.id == id }
         changed()
     }
@@ -954,7 +958,7 @@ actor Room {
         guard rules.stableEntries else { throw Abort(.conflict, reason: "This race doesn't take stable chariots") }
         guard case .lobby = phase else { throw Abort(.conflict, reason: "This race has already started") }
         guard picks.count <= rules.chariotsEach ?? 1 else { throw Abort(.badRequest, reason: "Up to \(rules.chariotsEach ?? 1) chariots each") }
-        guard let i = members.firstIndex(where: { $0.id == player && $0.bot == nil }) else { throw Abort(.notFound, reason: "Not a player in this race") }
+        guard let i = members.firstIndex(where: { $0.id == player }) else { throw Abort(.notFound, reason: "Not a player in this race") }
         members[i].stableEntries = picks.isEmpty ? nil : picks.map(\.id)
         stablePicks[player] = picks.isEmpty ? nil : picks
         changed()
@@ -993,7 +997,7 @@ actor Room {
     }
 
     private func racers(_ race: Race) -> Set<PlayerID> {
-        Set(race.chariots.map(\.owner).filter { UUID(uuidString: $0) != nil })
+        Set(race.chariots.map(\.owner)).subtracting(members.filter(\.isBot).map(\.id))
     }
 
     private var racers: Set<PlayerID> {
@@ -1004,8 +1008,11 @@ actor Room {
     /// 26.2: the field is known; bots stake on their own chariots at once.
     private func openBets(_ race: Race) {
         book?.window = .pre
-        for c in race.chariots where UUID(uuidString: c.owner) == nil {
-            let slip = BetSlip(selections: [c.faction], stake: Book.botStake)
+        let people = racers(race)
+        for c in race.chariots where !people.contains(c.owner) {
+            let purse = book?.bettor(c.owner)?.purse ?? Book.botStake
+            let slip = BetSlip(selections: [c.faction], stake: min(Book.botStake, purse / Book.increment * Book.increment))
+            guard slip.stake > 0 else { continue }
             let placed = PlacedBet(id: UUID(), bettor: c.owner, market: slip.market, selections: slip.selections, stake: slip.stake, timing: .pre)
             book?.sealed[c.owner, default: []].append(placed)
         }

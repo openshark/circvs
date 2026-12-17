@@ -134,7 +134,7 @@ import Vapor
             try await player.create(on: db)
             players.append(player)
         }
-        let season = try await Seasons.create(by: players[0], CreateSeasonRequest(races: races), on: db)
+        let season = try await Seasons.create(by: players[0], CreateSeasonRequest(races: races, bots: 0), on: db)
         let seasonID = try season.requireID()
         // The last player only bets (26.5).
         for (n, player) in players.enumerated().dropFirst() { try await Seasons.join(season, player, bettor: n == 5, on: db) }

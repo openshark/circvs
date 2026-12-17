@@ -126,6 +126,7 @@ enum Loans {
         guard try await solvent(me, season: id, on: db), try await solvent(request.with, season: id, on: db) else {
             throw Abort(.forbidden, reason: "Loans are between the season's players (21.2)")
         }
+        guard view.standings.first(where: { $0.player == request.with })?.bot == nil else { throw Abort(.forbidden, reason: "Bots neither lend nor borrow") }
         guard request.principal > 0, request.principal % Book.increment == 0, request.repay % Book.increment == 0 else {
             throw Abort(.badRequest, reason: "Sums are in 100s")
         }

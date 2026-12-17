@@ -78,6 +78,8 @@ extension Preparation {
 }
 
 extension BotKind {
+    public var build: Preparation { (driver as? StyleBot)?.build ?? .walkAway }
+
     /// Who takes a timed-out decision: 11.3 and 11.7 by the book, otherwise the player's pick.
     public static func onTimeout(_ kind: BotKind?, byTheBook: Bool) -> any BotDriver {
         byTheBook ? BotKind.book.driver : CornerCapped(base: (kind ?? .book).driver)

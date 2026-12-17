@@ -31,7 +31,7 @@ export function raceLogo(owner) {
   const bot = race.bots[owner];
   if (owner.startsWith("bot-")) return logo(bot ?? "bot:steady");
   const own = logo(owner, { season: race.season });
-  // A bot standing in for a player who left: still their team, marked with the bot's icon.
+  // A bot with a stable, or standing in for a player who left: the team's own logo, marked with the bot's icon.
   return bot ? `<span class="stand-in">${own}${logo(bot)}</span>` : own;
 }
 

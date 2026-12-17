@@ -24,7 +24,7 @@ export function renderBook(panel, room, view, names, { onOpenField, onError, onC
       : "Your bets for this lap are in."
     : "";
   const over = view.stage.kind === "over";
-  const canSide = book.bettor && !over && Object.keys(book.names).some((id) => id !== room.you && isPlayer(id));
+  const canSide = book.bettor && !over && Object.keys(book.names).some((id) => id !== room.you && isPlayer(room, id));
   const mine = (book.sideBets ?? []).filter((b) => b.from === room.you || b.taker === room.you);
   const sides = mine.filter((b) => b.state === "accepted" || b.state === "offered").map((b) => sideLine(b, room.you, book.names, over, label)).join("");
   const sideCount = mine.filter((b) => b.state === "accepted" || b.state === "offered").length;
@@ -67,7 +67,7 @@ export function renderBook(panel, room, view, names, { onOpenField, onError, onC
   });
 }
 
-const isPlayer = (id) => /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id);
+const isPlayer = (room, id) => /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id) && !room.members.some((m) => m.id === id && m.bot && !m.left);
 const proposition = (b, label) => b.proposition === "wins"
   ? `<b>${label(b.selections[0])}</b> wins` : `<b>${label(b.selections[0])}</b> finishes ahead of <b>${label(b.selections[1])}</b>`;
 function sideLine(b, you, names, over, label) {
@@ -83,7 +83,7 @@ function sideLine(b, you, names, over, label) {
 /// 26.1: terms are the players' own; the money is held until the finish.
 function openSideBet(room, view, names, { onError, onChange }) {
   const book = room.book;
-  const players = Object.entries(book.names).filter(([id]) => id !== room.you && isPlayer(id));
+  const players = Object.entries(book.names).filter(([id]) => id !== room.you && isPlayer(room, id));
   const chariots = view.chariots.map((c) => `<option value="${c.faction}">${esc(who(c.faction))}${names[c.owner] && names[c.owner] !== who(c.faction) ? ` (${esc(names[c.owner])})` : ""}</option>`).join("");
   const { el, close } = dialog("reveal side-bet", "Side bet", `<form id="side-bet"><h2>Side bet</h2>
     <p class="hint">A bet between players on terms you set (26.1). Your stake is held until the finish; an offer nobody takes lapses then, and a taken one can't be withdrawn. You have ${money(book.purse)}.</p>
