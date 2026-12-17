@@ -61,6 +61,7 @@ public func configure(_ app: Application) async throws {
     app.middleware.use(OriginCheckMiddleware())
     app.middleware.use(RevalidateMiddleware())
     app.middleware.use(FileMiddleware(publicDirectory: app.directory.publicDirectory, defaultFile: "index.html"))
+    app.middleware.use(RateLimitMiddleware())
     try await routes(app)
 }
 

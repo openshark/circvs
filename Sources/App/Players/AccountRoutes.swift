@@ -168,11 +168,13 @@ private func webAuthn(_ req: Request) -> WebAuthnManager {
 
 func accountRoutes(_ app: Application, directory: RaceDirectory?) {
     let api = app.grouped("api").grouped(GuestMiddleware())
+    // The first request of a sign-in counts; the second needs the challenge the first gave out.
+    let signingIn = app.grouped("api").grouped(RouteLimitMiddleware.signIns, GuestMiddleware())
     let challenges = PasskeyChallenges()
 
     api.get("me", "stats") { req in try await stats(for: try req.player.requireID(), on: req.db) }
 
-    api.post("passkeys", "register") { req -> PublicKeyCredentialCreationOptions in
+    signingIn.post("passkeys", "register") { req -> PublicKeyCredentialCreationOptions in
         let player = try req.player, id = try player.requireID()
         let options = webAuthn(req).beginRegistration(
             user: .init(id: Array(withUnsafeBytes(of: id.uuid) { Data($0) }), name: player.name, displayName: player.name),
@@ -197,7 +199,7 @@ func accountRoutes(_ app: Application, directory: RaceDirectory?) {
         return try await MeResponse(player, on: req, directory: directory)
     }
 
-    api.post("passkeys", "signin") { req -> PublicKeyCredentialRequestOptions in
+    signingIn.post("passkeys", "signin") { req -> PublicKeyCredentialRequestOptions in
         let options = webAuthn(req).beginAuthentication()
         await challenges.put(options.challenge, .signIn, for: try req.player.requireID())
         return options
@@ -223,7 +225,7 @@ func accountRoutes(_ app: Application, directory: RaceDirectory?) {
         return try await MeResponse(key.player, on: req, directory: directory)
     }
 
-    api.post("google") { req -> MeResponse in
+    signingIn.post("google") { req -> MeResponse in
         guard let google = req.application.googleSignIn else { throw Abort(.notFound, reason: "Google sign-in isn't set up here.") }
         let profile: GoogleProfile
         do {

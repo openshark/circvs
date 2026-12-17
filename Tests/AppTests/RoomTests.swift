@@ -27,9 +27,20 @@ final class Client: @unchecked Sendable {
 }
 
 extension Client {
+    /// Looking doesn't make a player; the first write does.
+    @discardableResult
+    func saved(_ name: String = "P" + UUID().uuidString.prefix(12)) async throws -> MeResponse {
+        try #require(try await call(.PATCH, "api/me", RenameRequest(name: name), as: MeResponse.self))
+    }
+
+    func withPlayer() async throws -> Client {
+        try await saved()
+        return self
+    }
+
     /// A guest with a Google login attached, as seasons and stables require.
     func signedUp() async throws -> Client {
-        let me = try #require(try await call(.GET, "api/me", as: MeResponse.self))
+        let me = try await saved()
         try await Identity(playerID: try #require(UUID(uuidString: me.id)), kind: .google, secretHash: UUID().uuidString).create(on: app.db)
         return self
     }
@@ -54,12 +65,12 @@ struct Empty: Encodable {}
     @Test func guestCookieKeepsThePlayer() async throws {
         try await withApp { app in
             let ann = Client(app)
-            let first = try await ann.call(.GET, "api/me", as: MeResponse.self)
+            let first = try await ann.saved()
             let again = try await ann.call(.GET, "api/me", as: MeResponse.self)
-            #expect(first?.id == again?.id)
+            #expect(first.id == again?.id)
             let renamed = try await ann.call(.PATCH, "api/me", RenameRequest(name: "Ann"), as: MeResponse.self)
-            #expect(renamed?.name == "Ann" && renamed?.id == first?.id)
-            #expect(try await Client(app).call(.GET, "api/me", as: MeResponse.self)?.id != first?.id)
+            #expect(renamed?.name == "Ann" && renamed?.id == first.id)
+            #expect(try await Client(app).call(.GET, "api/me", as: MeResponse.self)?.id != first.id)
         }
     }
 
@@ -437,7 +448,7 @@ struct Empty: Encodable {}
             let report = ClientErrorReport(message: "boom", kind: "uncaught", stack: "at x", page: "/r/ABC", race: "ABC", version: 3)
             for _ in 0..<20 { try await ann.call(.POST, "api/client-errors", report, as: String.self, status: .noContent) }
             try await ann.call(.POST, "api/client-errors", report, as: String.self, status: .tooManyRequests)
-            try await Client(app).call(.POST, "api/client-errors", report, as: String.self, status: .noContent)
+            try await Client(app).withPlayer().call(.POST, "api/client-errors", report, as: String.self, status: .noContent)
         }
     }
 
@@ -501,6 +512,8 @@ struct Empty: Encodable {}
             try await ann.call(.POST, "api/demo/race/orders",
                                OrdersRequest(speeds: Dictionary(uniqueKeysWithValues: a.awaitingOrders.map { ($0.rawValue, 0) })),
                                as: RaceView.self)
+            try await bo.call(.GET, "api/demo/race", as: RaceView.self, status: .notFound)
+            try await bo.saved()
             let b = try #require(try await bo.call(.GET, "api/demo/race", as: RaceView.self))
             #expect(b.stage.kind == "orders" && b.awaitingOrders.count == 8)
             let started = try #require(try await ann.call(.GET, "api/demo/race", as: RaceView.self))

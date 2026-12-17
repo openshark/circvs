@@ -11,6 +11,11 @@ extension Request {
     }
 }
 
+extension Request {
+    /// False for a visitor who has only looked so far.
+    var hasSavedPlayer: Bool { storage[PlayerKey.self]?.id != Player.visitorID }
+}
+
 private struct PlayerKey: StorageKey {
     typealias Value = Player
 }
@@ -19,24 +24,31 @@ struct GuestIdentityKey: StorageKey {
     typealias Value = Identity
 }
 
-/// Every API visitor is a player: a guest cookie is issued on first contact (plan: guest-first).
+/// Every API visitor is a player (plan: guest-first). One is saved, and its cookie issued, when a visitor first does
+/// something; until then a visitor reads as `Player.visitor`, so crawlers and link previews leave no rows behind.
 struct GuestMiddleware: AsyncMiddleware {
+    enum Saving { case onWrite, always, never }
+
     static let cookie = "circvs_guest"
+
+    var saving = Saving.onWrite
 
     func respond(to req: Request, chainingTo next: any AsyncResponder) async throws -> Response {
         if let token = req.cookies[Self.cookie]?.string, let identity = try await Self.identity(for: token, on: req.db) {
             req.storage[PlayerKey.self] = identity.player
             req.storage[GuestIdentityKey.self] = identity
+        } else if saving == .never || saving == .onWrite && [.GET, .HEAD].contains(req.method) {
+            req.storage[PlayerKey.self] = .visitor
         } else {
-            let count = try await Player.query(on: req.db).count()
-            let player = Player(name: "P\(count + 1)")
+            try req.application.limits.guests.spend(req.clientAddress, "Too many new players from your network.")
+            let player = Player(name: "P\(Int.random(in: 10_000...99_999))")
             try await player.save(on: req.db)
             try await Self.issueToken(for: player, on: req)
         }
         let response = try await next.respond(to: req)
         if let issued = req.storage[IssuedTokenKey.self] {
             response.cookies[Self.cookie] = Self.cookie(issued, maxAge: 60 * 60 * 24 * 365, on: req)
-        } else if req.storage[GuestIdentityKey.self] == nil {
+        } else if req.storage[GuestIdentityKey.self] == nil, req.cookies[Self.cookie] != nil {
             response.cookies[Self.cookie] = Self.cookie("", maxAge: 0, on: req)
         }
         return response

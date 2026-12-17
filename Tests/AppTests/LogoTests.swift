@@ -61,7 +61,7 @@ import VaporTesting
 
     @Test func anUploadReplacesTheEmblemAndBack() async throws {
         try await withApp { app in
-            let ann = Client(app), me = try #require(try await ann.call(.GET, "api/me", as: MeResponse.self))
+            let ann = Client(app), me = try await ann.saved()
             let emblem = try await served(app, me.id)
             #expect(try await ann.call(.PUT, "api/logo", LogoRequest(source: .upload, image: png()), as: LogoView.self)?.source == .upload)
             let logo = try await served(app, me.id)

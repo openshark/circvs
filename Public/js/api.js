@@ -1,9 +1,21 @@
-async function call(method, url, body) {
+const MAX_WAIT = 5;
+
+/// Why the server closed a live socket: too many open from this network. Worth a longer wait than a dropped line.
+export const SOCKETS_FULL = 1013;
+export const socketRetry = (e) => (e.code === SOCKETS_FULL ? 30000 : 2000);
+export const socketsFull = () => Object.assign(new Error("Too many circvs pages are open on your network. Close some; this one will catch up by itself."), { status: 429 });
+
+async function call(method, url, body, again = true) {
   const res = await fetch(url, {
     method,
     headers: body ? { "Content-Type": "application/json" } : {},
     body: body ? JSON.stringify(body) : undefined,
   });
+  const wait = Number(res.headers.get("Retry-After"));
+  if (res.status === 429 && method === "GET" && again && wait <= MAX_WAIT) {
+    await new Promise((done) => setTimeout(done, wait * 1000));
+    return call(method, url, body, false);
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.reason ?? `HTTP ${res.status}`), { status: res.status });
   return data;
