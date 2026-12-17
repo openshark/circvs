@@ -269,9 +269,9 @@ struct RaceDirectory: Sendable {
     func record(_ summary: RaceSummary, host: PlayerID) async throws {
         guard let hostID = UUID(uuidString: host) else { return }
         let row = try await RaceRecord.find(summary.code, on: db) ?? RaceRecord()
-        // A summary written late (queued before the race ended) must not reopen it.
         let old = row.$status.value.flatMap(Room.Status.init(rawValue:))
-        if let old, old.ended, !summary.status.ended { return }
+        // A summary written late (queued before the race ended) must not reopen it. `endedAt` is set before the status.
+        if old?.ended == true || row.endedAt != nil, !summary.status.ended { return }
         row.id = summary.code
         row.host = hostID
         row.track = summary.track

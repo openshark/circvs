@@ -51,9 +51,11 @@ final class TokenBuckets: Sendable {
 
     private let burst: Double
     private let perSecond: Double
+    private let clock: @Sendable () -> Date
     private let state = NIOLockedValueBox(State())
 
-    init(burst: Int, perSecond: Double) {
+    init(burst: Int, perSecond: Double, clock: @escaping @Sendable () -> Date = { Date() }) {
+        self.clock = clock
         self.burst = Double(burst)
         self.perSecond = perSecond
     }
@@ -61,8 +63,9 @@ final class TokenBuckets: Sendable {
     var count: Int { state.withLockedValue { $0.buckets.count } }
 
     /// nil when allowed, else the seconds until it would be. `spending: false` only looks.
-    func take(_ key: String, spending: Bool = true, now: Date = Date()) -> TimeInterval? {
+    func take(_ key: String, spending: Bool = true, now: Date? = nil) -> TimeInterval? {
         guard burst > 0, perSecond > 0 else { return nil }
+        let now = now ?? clock()
         return state.withLockedValue { state in
             if now.timeIntervalSince(state.swept) > 60 {
                 // A bucket that has refilled says nothing a new one wouldn't.
@@ -115,15 +118,15 @@ final class Limits: Sendable {
     let api, logos, creates, signIns, adminFailures, guests: TokenBuckets
     let sockets: OpenSockets
 
-    init(_ settings: LimitSettings) {
+    init(_ settings: LimitSettings, clock: @escaping @Sendable () -> Date = { Date() }) {
         self.settings = settings
-        let perMinute = { (n: Int) in TokenBuckets(burst: n, perSecond: Double(n) / 60) }
-        api = TokenBuckets(burst: settings.apiBurst, perSecond: Double(settings.apiPerSecond))
-        logos = TokenBuckets(burst: settings.logosBurst, perSecond: Double(settings.logosPerSecond))
+        let perMinute = { (n: Int) in TokenBuckets(burst: n, perSecond: Double(n) / 60, clock: clock) }
+        api = TokenBuckets(burst: settings.apiBurst, perSecond: Double(settings.apiPerSecond), clock: clock)
+        logos = TokenBuckets(burst: settings.logosBurst, perSecond: Double(settings.logosPerSecond), clock: clock)
         creates = perMinute(settings.createsPerMinute)
         signIns = perMinute(settings.signInsPerMinute)
         adminFailures = perMinute(settings.adminFailuresPerMinute)
-        guests = TokenBuckets(burst: settings.guestsPerHour, perSecond: Double(settings.guestsPerHour) / 3600)
+        guests = TokenBuckets(burst: settings.guestsPerHour, perSecond: Double(settings.guestsPerHour) / 3600, clock: clock)
         sockets = OpenSockets(limit: settings.socketsPerAddress)
     }
 }

@@ -71,6 +71,7 @@ import VaporTesting
             var saved = try JSONDecoder().decode(Room.Snapshot.self, from: try #require(try await store.load(await room.code)))
             guard case .racing(var race) = saved.phase else { Issue.record("not racing"); return }
             let bots = Dictionary(uniqueKeysWithValues: race.chariots.map { ($0.faction, BotKind.steady.driver) })
+            let running = await (try Room(saved, store: nil)).summary
             try race.play(bots: bots, dice: &saved.dice, limit: 20_000)
             #expect(race.stage == .over)
             // The first finisher keeps the win; the others leave the race in other ways.
@@ -81,6 +82,7 @@ import VaporTesting
             saved.phase = .racing(race)
             let finished = try Room(saved, store: nil)
             let summary = await finished.summary
+            try await directory.waitUntilRacing(summary.code)
             try await directory.record(summary, host: ann)
 
             let rows = try await RaceResult.query(on: app.db).filter(\.$race == summary.code).all()
@@ -104,6 +106,14 @@ import VaporTesting
             let past = try #require(try await directory.recent().first { $0.code == summary.code })
             #expect(past.players == ["Ann", "Bo", "Steady bot", "Steady bot"] && past.winner == "\(winnerRow.name) (\(winnerRow.faction))")
 
+            // A late summary can't take the win away, even while the finish is still being recorded.
+            for status in [Room.Status.finished, .racing] {
+                record.status = status.rawValue
+                try await record.save(on: app.db)
+                try await directory.record(running, host: ann)
+                #expect(try await RaceRecord.find(summary.code, on: app.db)?.winner == record.winner)
+            }
+
             let annRows = rows.filter { $0.player == players[0].id }
             let stats = try await App.stats(for: players[0].id!, on: app.db)
             #expect(stats.races == 1 && stats.wins == (annRows.contains { $0.place == 1 } ? 1 : 0))
@@ -119,5 +129,16 @@ import VaporTesting
         #expect(Member(id: id, name: "Ann", bot: .steady, left: true).entrant == id)
         #expect(Member(id: "bot-1a2b3c4d", name: "Brawler bot", bot: .brawler).entrant == "bot:brawler")
         #expect(Member(id: id, name: "Ann").entrant == id)
+    }
+}
+
+extension RaceDirectory {
+    /// The live room's own records are queued; one still on its way could land on top of a result the test records.
+    func waitUntilRacing(_ code: String) async throws {
+        for _ in 0..<1_500 {
+            if try await RaceRecord.find(code, on: db)?.status == Room.Status.racing.rawValue { return }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        throw Abort(.internalServerError, reason: "race \(code) was never recorded as racing")
     }
 }

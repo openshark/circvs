@@ -51,6 +51,7 @@ import VaporTesting
         let room = try Room(snapshot, store: nil)
         let summary = await room.summary
         let directory = RaceDirectory(db: app.db)
+        try await directory.waitUntilRacing(code)
         try await directory.record(summary, host: snapshot.host)
         try await directory.releaseAll(race: code)
         return room
