@@ -903,7 +903,13 @@ actor Room {
         let start = race.events.count
         defer { markAuto(from: start, race) }
         do {
-            if try race.play(bots: bots, dice: &dice) { undoable = [] }
+            // A step at a time, so bot rivals get every betting window.
+            for _ in 0..<5_000 {
+                book?.follow(race)
+                botsBet(&race)
+                guard try race.play(bots: bots, dice: &dice, limit: 1) else { break }
+                undoable = []
+            }
         } catch {
             Logger(label: "circvs.bots").error("Room \(code): \(error)")
         }
@@ -1005,18 +1011,81 @@ actor Room {
         return racers(race)
     }
 
-    /// 26.2: the field is known; bots stake on their own chariots at once.
+    /// 26.2: the field is known; bots bet at once.
     private func openBets(_ race: Race) {
         book?.window = .pre
         let people = racers(race)
-        for c in race.chariots where !people.contains(c.owner) {
-            let purse = book?.bettor(c.owner)?.purse ?? Book.botStake
-            let slip = BetSlip(selections: [c.faction], stake: min(Book.botStake, purse / Book.increment * Book.increment))
-            guard slip.stake > 0 else { continue }
-            let placed = PlacedBet(id: UUID(), bettor: c.owner, market: slip.market, selections: slip.selections, stake: slip.stake, timing: .pre)
-            book?.sealed[c.owner, default: []].append(placed)
+        for c in race.chariots where !people.contains(c.owner) && book?.bettor(c.owner) == nil {
+            book?.sealed[c.owner, default: []].append(
+                PlacedBet(id: UUID(), bettor: c.owner, market: WinMarket.id, selections: [c.faction], stake: Book.botStake, timing: .pre))
         }
+        for id in botRivals { botOpening(id, race) }
         if book?.waitingFor(racers: racers(race)).isEmpty == true { book?.reveal() }
+    }
+
+    private var botRivals: [PlayerID] { book?.bettors.filter { $0.bot == true }.map(\.id).sorted() ?? [] }
+
+    private func bettor(_ id: PlayerID) -> any BotBettor { (members.first { $0.id == id }?.bot ?? .steady).bettor }
+
+    private func table(_ id: PlayerID, _ race: Race) -> BetTable {
+        let book = book!, people = racers(race)
+        return BetTable(race: race, id: id, purse: (book.bettor(id)?.purse ?? 0) - book.staked(by: id),
+                        chance: WinChance.estimate(race, leaning: book.hunches?[id] ?? [:]), bets: book.bets,
+                        sideRisk: book.sideBets.reduce(0) { $0 + $1.held(by: id) },
+                        people: Dictionary(uniqueKeysWithValues: race.chariots.compactMap { c in
+                            people.contains(c.owner) && book.bettor(c.owner) != nil ? (c.faction, c.owner) : nil
+                        }))
+    }
+
+    private func botOpening(_ id: PlayerID, _ race: Race) {
+        let bettor = bettor(id), field = race.chariots.map(\.faction)
+        var hunches = book?.hunches ?? [:]
+        hunches[id] = Dictionary(uniqueKeysWithValues: field.map { ($0, bettor.hunch * Double(dice.next(below: 201) - 100) / 100) })
+        book?.hunches = hunches
+        let table = table(id, race), own = Set(table.own)
+        let (slips, plot) = bettor.opening(table, dice: &dice)
+        guard var book, (try? book.check(slips, by: id, own: own, field: Set(field))) != nil else { return }
+        if let plot, (try? book.check(plot, by: id, own: own, field: Set(field), betting: slips.reduce(0) { $0 + $1.stake })) != nil {
+            book.plots = (book.plots ?? [:]).merging([id: plot]) { $1 }
+        }
+        _ = book.place(slips, by: id)
+        self.book = book
+    }
+
+    /// Bot rivals bet only as a game turn starts: with a turn half played, the chariots still to move look worse than they are.
+    private func botsBet(_ race: inout Race) {
+        guard race.stage == .orders, book?.window != .pre, book?.botsTurn != race.turn else { return }
+        book?.botsTurn = race.turn
+        let field = Set(race.chariots.map(\.faction))
+        for id in botRivals {
+            let bettor = bettor(id)
+            if book?.window != nil {
+                let slips = bettor.raise(table(id, race))
+                if (try? book?.check(slips, by: id, own: [], field: field)) != nil { _ = book?.place(slips, by: id) }
+            }
+            if let plot = book?.plots?[id], plot.hasBribe, plot.revealed != true, bettor.reveals(plot, table(id, race)) {
+                reveal(plot, by: id, &race)
+            }
+            for bet in book?.sideBets ?? [] where bet.state == .offered {
+                if bet.from == id {
+                    if !bettor.standsBy(bet, table(id, race)) { try? book?.withdraw(bet.id, by: id) }
+                } else if bet.to == id || (bet.to == nil && bet.turn ?? 0 < race.turn) {
+                    botAnswers(bet, id, race)
+                }
+            }
+            let mayOffer = book?.sideBets.contains { bet in bet.from == id || (bet.state == .offered && botRivals.contains(bet.from)) } == false
+            if mayOffer, let offer = bettor.offer(table(id, race), dice: &dice) {
+                _ = try? book?.offer(offer, by: id, field: field, turn: race.turn)
+            }
+        }
+    }
+
+    private func botAnswers(_ bet: SideBet, _ id: PlayerID, _ race: Race) {
+        if bettor(id).takes(bet, table(id, race)) {
+            try? book?.answer(bet.id, by: id, accept: true)
+        } else if bet.to == id {
+            try? book?.answer(bet.id, by: id, accept: false)
+        }
     }
 
     private func defaultBets(_ late: Set<PlayerID>, _ race: Race) {
@@ -1056,20 +1125,23 @@ actor Room {
     func revealBribe(by player: PlayerID) throws -> RaceView {
         try requireRunning()
         present(player)
-        guard let book, let plot = book.plots?[player], plot.hasBribe, let target = plot.target, let kind = plot.bribe else {
+        guard let plot = book?.plots?[player], plot.hasBribe else {
             throw Abort(.conflict, reason: "You have no bribe to reveal")
         }
         guard plot.revealed != true else { throw Abort(.conflict, reason: "That bribe is already revealed") }
-        let guarded = book.security(of: (try race()).chariot(target).owner)
-        let view = try act { race in
+        return try act { race in
             if case .over = race.stage { throw Abort(.conflict, reason: "The race is over") }
-            let own = Set(race.chariots.filter { $0.owner == player }.map(\.faction))
-            race.bribe(target, kind, by: player, spent: plot.bribeAmount ?? 0, security: guarded.bribery, protecting: own, dice: &dice)
+            reveal(plot, by: player, &race)
             return nil
         }
+    }
+
+    private func reveal(_ plot: Plot, by player: PlayerID, _ race: inout Race) {
+        guard let book, let target = plot.target, let kind = plot.bribe else { return }
+        let own = Set(race.chariots.filter { $0.owner == player }.map(\.faction))
+        race.bribe(target, kind, by: player, spent: plot.bribeAmount ?? 0, security: book.security(of: race.chariot(target).owner).bribery,
+                   protecting: own, dice: &dice)
         self.book?.plots?[player]?.revealed = true
-        changed()
-        return view
     }
 
     func bet(_ slips: [BetSlip], plot: Plot? = nil, by player: PlayerID) throws -> RoomView {
@@ -1102,8 +1174,9 @@ actor Room {
 
     func offerSideBet(_ offer: SideBetOffer, by player: PlayerID) throws -> RoomView {
         var (book, race) = try sideBook()
-        _ = try book.offer(offer, by: player, field: Set(race.chariots.map(\.faction)))
+        let made = try book.offer(offer, by: player, field: Set(race.chariots.map(\.faction)), turn: race.turn)
         self.book = book
+        if let to = made.to, botRivals.contains(to), race.stage == .orders { botAnswers(made, to, race) }
         changed()
         return view(for: player, since: nil)
     }

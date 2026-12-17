@@ -404,6 +404,42 @@ func probe(_ name: String, ruleset: Ruleset, optionals: Set<OptionalRule>, races
     fflush(nil)
 }
 
+/// Issue 131: what each chariot looked like before the race and in its second turn and after each half lap up to lap two, and who won, for qa/odds.py to fit.
+/// Chariots vary as season ones do: experience, injuries and any build.
+func odds(races: Int, first: UInt64) throws {
+    print("race,stage,bot,won," + (0..<9).map { "x\($0)" }.joined(separator: ","))
+    for seed in first..<(first + UInt64(races)) {
+        var dice = SeededDice(seed: seed), rows: [(stage: Int, faction: Faction, bot: BotKind, x: [Double])] = []
+        var setup = try RaceSetup(track: Tracks.oval, players: (0..<8).map { "p\($0)" }, share: .oneEach, dice: &dice)
+        var bots: [Faction: BotKind] = [:]
+        for e in setup.entrants {
+            let bot = BotKind.presets[dice.next(below: BotKind.presets.count)]
+            let build = dice.next(below: 2) == 0 ? bot.build : Preparation.allValid[dice.next(below: Preparation.allValid.count)]
+            var chariot = build.roll(for: e.faction, dice: &dice)
+            if dice.next(below: 3) == 0 { chariot.trainDriver() }
+            for _ in 0..<dice.next(below: 4) { try? chariot.trainHorse(dice.next(below: 4)) }
+            if dice.next(below: 4) == 0 { chariot.team.horses[dice.next(below: 4)].damage = 1 }
+            if dice.next(below: 4) == 0 { chariot.driver.hitsTaken = dice.next(below: chariot.driver.hits) }
+            bots[e.faction] = bot
+            try setup.enter(chariot.carriedOver, for: e.faction, by: e.owner)
+        }
+        setup.revealIfComplete(dice: &dice)
+        var race = Race(setup: setup, track: Tracks.oval)
+        race.ruleset = .advanced
+        var next = 0
+        for _ in 0..<200_000 where race.stage != .over {
+            let stage = WinChance.stage(race)
+            if race.stage == .orders, stage >= next, stage < WinChance.weights.count {
+                for c in race.chariots where c.status == .racing { rows.append((stage, c.faction, bots[c.faction]!, WinChance.features(race, c.faction))) }
+                next = stage + 1
+            }
+            try race.play(bots: bots.mapValues(\.driver), dice: &dice, limit: 1)
+        }
+        guard let winner = race.outcomes.first(where: { $0.place == 1 })?.faction else { continue }
+        for r in rows { print("\(seed),\(r.stage),\(r.bot.rawValue),\(r.faction == winner ? 1 : 0)," + r.x.map { String(format: "%.3f", $0) }.joined(separator: ",")) }
+    }
+}
+
 let fields: [(key: String, name: String, ruleset: Ruleset, optionals: Set<OptionalRule>)] = [
     ("basic", "basic", .standard, []),
     ("advanced", "advanced", .advanced, []),
@@ -453,8 +489,11 @@ case "probe":
     for f in chosen {
         probe(f.name, ruleset: f.ruleset, optionals: f.optionals, races: Int(opts["races"] ?? "") ?? 200, every: Int(opts["every"] ?? "") ?? 10)
     }
+case "odds":
+    try odds(races: Int(opts["races"] ?? "") ?? 200, first: UInt64(opts["seed"] ?? "") ?? 1)
 default:
     say("usage: SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random|<bot>|chaos:<seats>,...] [--ruleset standard|advanced] [--optionals all|<rule>,...] [--track oval|figure8] [--dice fair|loaded] [--start grid|scrambled] [--timeouts <percent>] [--walkaways <percent>] [--book]")
     say("       SimRun probe [--races 200] [--field basic|advanced|detailed|optionals|all] [--every 10]")
+    say("       SimRun odds [--races 200] [--seed 1]")
     exit(2)
 }

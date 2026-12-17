@@ -25,6 +25,8 @@ struct SideBet: Content, Hashable {
     /// What the taker risks.
     var against: Int
     var state: State
+    /// The game turn it was offered in; optional so snapshots from before it still load.
+    var turn: Int?
 
     /// True when the proposer wins, false when the taker does, nil when void.
     func outcome(standings: [Faction]) -> Bool? {
@@ -70,9 +72,9 @@ extension Book {
         set { side = newValue.isEmpty ? nil : newValue }
     }
 
-    private func player(_ id: PlayerID) -> Bool { bettor(id).map { $0.bot != true && UUID(uuidString: id) != nil } ?? false }
+    private func player(_ id: PlayerID) -> Bool { bettor(id) != nil && UUID(uuidString: id) != nil }
 
-    mutating func offer(_ o: SideBetOffer, by id: PlayerID, field: Set<Faction>) throws -> SideBet {
+    mutating func offer(_ o: SideBetOffer, by id: PlayerID, field: Set<Faction>, turn: Int? = nil) throws -> SideBet {
         guard player(id) else { throw Abort(.forbidden, reason: "Only the season's players make side bets") }
         if let to = o.to {
             guard to != id else { throw Abort(.badRequest, reason: "Pick another player") }
@@ -90,7 +92,7 @@ extension Book {
         }
         guard o.stake <= (bettor(id)?.purse ?? 0) - staked(by: id) else { throw Abort(.conflict, reason: "Not enough sesterces (21.3)") }
         let bet = SideBet(id: UUID(), from: id, to: o.to, proposition: o.proposition, selections: o.selections, stake: o.stake,
-                          against: o.against, state: .offered)
+                          against: o.against, state: .offered, turn: turn)
         sideBets.append(bet)
         return bet
     }

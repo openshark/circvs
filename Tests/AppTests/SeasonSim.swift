@@ -79,6 +79,8 @@ import Vapor
     struct Record: Encodable {
         var seed: UInt64
         var races: Int
+        /// Bot rivals and their presets.
+        var bots: [String: BotKind]
         var legs: [Leg]
         var ledger: [Coin]
         var status: String
@@ -93,12 +95,12 @@ import Vapor
         let out = URL(fileURLWithPath: Self.env["SEASON_OUT"]!)
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         let count = UInt64(Self.env["SEASON_COUNT"] ?? "") ?? 4, first = UInt64(Self.env["SEASON_SEED"] ?? "") ?? 1
-        let races = Int(Self.env["SEASON_RACES"] ?? "") ?? 10
+        let races = Int(Self.env["SEASON_RACES"] ?? "") ?? 10, bots = Int(Self.env["SEASON_BOTS"] ?? "") ?? 0
         try await withThrowingTaskGroup(of: Void.self) { group in
             var next = first
             let start = { (group: inout ThrowingTaskGroup<Void, any Error>, seed: UInt64) in
                 group.addTask {
-                    let record = try await Self.season(seed: seed, races: races)
+                    let record = try await Self.season(seed: seed, races: races, bots: bots)
                     try JSONEncoder().encode(record).write(to: out.appendingPathComponent("season-\(seed).json"))
                 }
             }
@@ -110,12 +112,12 @@ import Vapor
         try JSONEncoder().encode((first..<(first + count)).map { "season-\($0).json" }).write(to: out.appendingPathComponent("index.json"))
     }
 
-    static func season(seed: UInt64, races: Int) async throws -> Record {
+    static func season(seed: UInt64, races: Int, bots: Int) async throws -> Record {
         let app = try await Application.make(.testing)
         app.logger.logLevel = .error
         do {
             try await configure(app)
-            let record = try await play(app, seed: seed, races: races)
+            let record = try await play(app, seed: seed, races: races, bots: bots)
             try await app.asyncShutdown()
             return record
         } catch {
@@ -124,36 +126,41 @@ import Vapor
         }
     }
 
-    static func play(_ app: Application, seed: UInt64, races: Int) async throws -> Record {
+    static func play(_ app: Application, seed: UInt64, races: Int, bots: Int) async throws -> Record {
         let db = app.db, directory = RaceDirectory(db: db)
         let clock = ManualClock(), registry = RoomRegistry(directory: directory, clock: clock)
         var dice = SeededDice(seed: seed), stuck: [String] = []
         var players: [Player] = []
-        for n in 0..<6 {
+        let racing = max(Int(Self.env["SEASON_PEOPLE"] ?? "") ?? 5, 1)
+        for n in 0...racing {
             let player = Player(name: "p\(n)")
             try await player.create(on: db)
             players.append(player)
         }
-        let season = try await Seasons.create(by: players[0], CreateSeasonRequest(races: races, bots: 0), on: db)
+        let season = try await Seasons.create(by: players[0], CreateSeasonRequest(races: races, bots: bots), on: db)
         let seasonID = try season.requireID()
         // The last player only bets (26.5).
-        for (n, player) in players.enumerated().dropFirst() { try await Seasons.join(season, player, bettor: n == 5, on: db) }
+        for (n, player) in players.enumerated().dropFirst() { try await Seasons.join(season, player, bettor: n == racing, on: db) }
         let kinds = Dictionary(uniqueKeysWithValues: players.map { ($0.id!.uuidString, BotKind.presets[dice.next(below: BotKind.presets.count)]) })
-        var legs: [Leg] = []
+        var legs: [Leg] = [], rivals: [Player] = []
         for number in 1...races {
             if number > 1 {
-                for player in players.prefix(5) {
+                for player in players.prefix(racing) {
                     _ = try await StableSeriesSim.manage(player, season: seasonID, dice: &dice, on: db)
                 }
             }
             try await borrow(players, season, number: number, races: races, dice: &dice, on: db)
-            let before = try await purses(players, seasonID, on: db), debtsBefore = try await debts(seasonID, on: db)
+            var before = try await purses(players, seasonID, on: db)
+            let debtsBefore = try await debts(seasonID, on: db)
             let room: Room
             do { room = try await Seasons.next(season, by: players[0], registry: registry, on: db) } catch let abort as Abort {
                 stuck.append("race \(number): \(abort.reason)")
                 break
             }
-            for player in players.prefix(5) where dice.next(below: 2) == 0 {
+            // Bot rivals join with the first race, and shop as each one opens.
+            rivals = try await Player.query(on: db).filter(\.$bot != nil).all()
+            before += try await purses(rivals, seasonID, on: db)
+            for player in players.prefix(racing) where dice.next(below: 2) == 0 {
                 let id = player.id!.uuidString
                 guard await room.isMember(id) else { continue }
                 let two = try await Stables.fittest(2, of: player.id!, season: seasonID, on: db)
@@ -161,7 +168,7 @@ import Vapor
             }
             try await room.start(by: room.host)
             var boughtDuring = 0
-            for player in players.prefix(5) {
+            for player in players.prefix(racing) {
                 for entry in try await Stables.find(of: player.id!, season: seasonID, on: db)?.entries ?? [] {
                     let requests = [BuyRequest(item: .car), BuyRequest(item: .driver, modifier: 0), BuyRequest(item: .team, spends: [500, 500, 500, 500])]
                     for request in requests where (try? await Stables.buy(entry.id!, request, of: player.id!, directory: directory, on: db)) != nil { boughtDuring += 1 }
@@ -185,13 +192,13 @@ import Vapor
                             foulPlay: race.events.compactMap { if case .foulPlay(let f) = $0 { f } else { nil } },
                             bribesOff: race.events.filter { if case .bribeOff = $0 { true } else { false } }.count,
                             bets: book.bets, odds: book.odds?[WinMarket.id] ?? [:], side: book.sideBets, plots: book.plots ?? [:],
-                            placings: placings, after: try await purses(players, seasonID, on: db), debtsAfter: try await debts(seasonID, on: db)))
+                            placings: placings, after: try await purses(players + rivals, seasonID, on: db), debtsAfter: try await debts(seasonID, on: db)))
         }
         let view = try await Seasons.view(season, for: players[0].id!, on: db)
         let ledger = try await CoinTransaction.query(on: db).filter(\.$season == seasonID).all().map {
             Coin(player: $0.player.uuidString, kind: $0.kind.rawValue, amount: $0.amount, race: $0.race, reference: $0.reference)
         }
-        return Record(seed: seed, races: races, legs: legs, ledger: ledger, status: view.status.rawValue,
+        return Record(seed: seed, races: races, bots: Dictionary(uniqueKeysWithValues: rivals.map { ($0.id!.uuidString, $0.bot!) }), legs: legs, ledger: ledger, status: view.status.rawValue,
                       standings: view.standings.map { .init(player: $0.player, coins: $0.coins, points: $0.points, wins: $0.wins, bankrupt: $0.bankrupt) },
                       stuck: stuck)
     }
@@ -238,7 +245,7 @@ import Vapor
     static func race(_ room: Room, clock: ManualClock, kinds: [String: BotKind], dice: inout SeededDice, stuck: inout [String]) async throws -> [Wager] {
         var wagers: [Wager] = []
         var rounds: Set<String> = []
-        var open = await room.snapshot.book!.bettors.map(\.id)
+        var open = await room.snapshot.book!.bettors.filter { $0.bot != true }.map(\.id)
         // Bettors without a chariot first: the reveal doesn't wait for them.
         let racing = Set(await room.snapshot.race?.chariots.map(\.owner) ?? [])
         open.sort { !racing.contains($0) && racing.contains($1) }
@@ -260,11 +267,11 @@ import Vapor
             guard let book = state.book, let kind = kinds[owner] else { break }
             if dice.next(below: 60) == 0 { await sideBet(room, book, race, dice: &dice) }
             if let window = book.window, window != .pre, rounds.insert(window.rawValue).inserted {
-                for bettor in book.bettors where dice.next(below: 2) == 0 {
+                for bettor in book.bettors where bettor.bot != true && dice.next(below: 2) == 0 {
                     wagers.append(await raise(room, bettor.id, window, dice: &dice))
                 }
             }
-            if dice.next(below: 80) == 0, let (briber, _) = (book.plots ?? [:]).sorted(by: { $0.key < $1.key }).first(where: { $1.hasBribe && $1.revealed != true }) {
+            if dice.next(below: 80) == 0, let (briber, _) = (book.plots ?? [:]).sorted(by: { $0.key < $1.key }).first(where: { $1.hasBribe && $1.revealed != true && book.bettor($0)?.bot != true }) {
                 _ = try? await room.revealBribe(by: briber)
                 continue
             }
@@ -332,13 +339,15 @@ import Vapor
     }
 
     static func sideBet(_ room: Room, _ book: Book, _ race: Race, dice: inout SeededDice) async {
-        let field = race.chariots.map(\.faction), ids = book.bettors.map(\.id)
-        let from = ids[dice.next(below: ids.count)], other = ids[dice.next(below: ids.count)]
+        let field = race.chariots.map(\.faction), ids = book.bettors.map(\.id), people = book.bettors.filter { $0.bot != true }.map(\.id)
+        let from = people[dice.next(below: people.count)], other = ids[dice.next(below: ids.count)]
         let a = dice.next(below: field.count), b = (a + 1 + dice.next(below: field.count - 1)) % field.count
         let wins = dice.next(below: 2) == 0
         let offer = SideBetOffer(to: dice.next(below: 2) == 0 ? other : nil, proposition: wins ? .wins : .beats, selections: wins ? [field[a]] : [field[a], field[b]],
                                  stake: 100 * (1 + dice.next(below: 20)), against: 100 * (1 + dice.next(below: 20)))
         guard (try? await room.offerSideBet(offer, by: from)) != nil, let made = await room.snapshot.book?.sideBets.last else { return }
+        // Bot rivals answer for themselves.
+        guard people.contains(other) else { return }
         let action: Room.SideBetAction = [.accept, .accept, .accept, .decline, .withdraw][dice.next(below: 5)]
         _ = try? await room.sideBet(made.id, action, by: action == .withdraw ? from : other)
     }

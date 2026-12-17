@@ -24,9 +24,9 @@ export function renderBook(panel, room, view, names, { onOpenField, onError, onC
       : "Your bets for this lap are in."
     : "";
   const over = view.stage.kind === "over";
-  const canSide = book.bettor && !over && Object.keys(book.names).some((id) => id !== room.you && isPlayer(room, id));
+  const canSide = book.bettor && !over && Object.keys(book.names).some((id) => id !== room.you);
   const mine = (book.sideBets ?? []).filter((b) => b.from === room.you || b.taker === room.you);
-  const sides = mine.filter((b) => b.state === "accepted" || b.state === "offered").map((b) => sideLine(b, room.you, book.names, over, label)).join("");
+  const sides = mine.filter((b) => b.state === "accepted" || b.state === "offered" || (b.state === "declined" && !over)).map((b) => sideLine(b, room.you, book.names, over, label)).join("");
   const sideCount = mine.filter((b) => b.state === "accepted" || b.state === "offered").length;
   const incoming = over ? [] : (book.sideBets ?? []).filter((b) => b.state === "offered" && b.from !== room.you && (b.to == null || b.to === room.you) && book.bettor);
   const live = !book.window || book.window !== "pre";
@@ -67,12 +67,12 @@ export function renderBook(panel, room, view, names, { onOpenField, onError, onC
   });
 }
 
-const isPlayer = (room, id) => /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id) && !room.members.some((m) => m.id === id && m.bot && !m.left);
 const proposition = (b, label) => b.proposition === "wins"
   ? `<b>${label(b.selections[0])}</b> wins` : `<b>${label(b.selections[0])}</b> finishes ahead of <b>${label(b.selections[1])}</b>`;
 function sideLine(b, you, names, over, label) {
   const backed = b.from === you;
   const other = backed ? (b.taker ? names[b.taker] : b.to ? names[b.to] : "anyone") : names[b.from];
+  if (b.state === "declined") return `<p class="hint">${esc(other ?? "They")} declined your side bet: ${proposition(b, label)}.</p>`;
   const risk = backed ? b.stake : b.against, win = backed ? b.against : b.stake;
   const state = b.state === "offered"
     ? ` <span class="hint">waiting for ${esc(other ?? "?")}</span> ${over ? "" : `<button type="button" data-side-action="withdraw">Withdraw</button>`}` : "";
@@ -83,7 +83,7 @@ function sideLine(b, you, names, over, label) {
 /// 26.1: terms are the players' own; the money is held until the finish.
 function openSideBet(room, view, names, { onError, onChange }) {
   const book = room.book;
-  const players = Object.entries(book.names).filter(([id]) => id !== room.you && isPlayer(room, id));
+  const players = Object.entries(book.names).filter(([id]) => id !== room.you);
   const chariots = view.chariots.map((c) => `<option value="${c.faction}">${esc(who(c.faction))}${names[c.owner] && names[c.owner] !== who(c.faction) ? ` (${esc(names[c.owner])})` : ""}</option>`).join("");
   const { el, close } = dialog("reveal side-bet", "Side bet", `<form id="side-bet"><h2>Side bet</h2>
     <p class="hint">A bet between players on terms you set (26.1). Your stake is held until the finish; an offer nobody takes lapses then, and a taken one can't be withdrawn. You have ${money(book.purse)}.</p>
