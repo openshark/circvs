@@ -126,7 +126,7 @@ export function renderUserMenu(header, me, { onError }) {
       <p class="hint">Other players see it beside your name.</p><div class="logo-picker"></div></details></section>
     <section class="logins"></section>
     <footer class="foot"></footer>
-    <nav class="site-links"><a href="/about" target="_blank" rel="noopener">About</a> <a href="/rules" target="_blank" rel="noopener">Rules</a> <a href="/colophon" target="_blank" rel="noopener">Colophon</a></nav></div>`;
+    <nav class="site-links"><a href="/about" target="_blank" rel="noopener">About</a> <a href="/rules" target="_blank" rel="noopener">Rules</a> <a href="/news" target="_blank" rel="noopener">News</a></nav></div>`;
   (header.querySelector("#tools") ?? header).append(menu);
   let drawn = false;
   menu.addEventListener("toggle", () => {

@@ -75,6 +75,30 @@ import VaporTesting
         }
     }
 
+    @Test func theVersionIsOnHealthAndTheApi() async throws {
+        try await withApp { app async throws in
+            let expected = SiteVersion(directory: app.directory)
+            #expect(expected.version.contains(/^\d+\.\d+\.\d+(-[a-z0-9.]+)?$/))
+            #expect(try await send(app, .GET, "health").body.string == "ok \(expected)")
+            let shown = try await send(app, .GET, "api/version").content.decode(SiteVersion.self)
+            #expect(shown.version == expected.version && shown.build == expected.build)
+            #expect(SiteVersion(directory: app.directory, build: "abc1234").build == "abc1234")
+            #expect(SiteVersion(directory: app.directory, build: "").build == "dev")
+        }
+    }
+
+    @Test func theNewestNewsEntryIsThisVersion() async throws {
+        try await withApp { app async throws in
+            let news = try await send(app, .GET, "news")
+            #expect(news.status == .ok)
+            let newest = news.body.string.firstMatch(of: /<article class="release" id="v([^"]+)">/)?.output.1
+            #expect(newest.map(String.init) == SiteVersion(directory: app.directory).version)
+            #expect(news.body.string.contains("<p class=\"teaser\">"))
+            #expect(news.body.string.contains("href=\"/colophon\""))
+            #expect(try await send(app, .GET, "colophon").status == .ok)
+        }
+    }
+
     @Test func pagesMoveToThePublicAddress() async throws {
         try await withApp(origin: "https://circvs.example.com") { app async throws in
             let old: HTTPHeaders = ["Host": "circvs.fly.dev"]

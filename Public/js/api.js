@@ -27,6 +27,7 @@ let base = "/api/demo/race";
 export const api = {
   useRoom: (code) => { base = `/api/rooms/${code}`; },
   track: (id) => call("GET", `/api/tracks/${id}`),
+  version: () => call("GET", "/api/version"),
   tracks: () => call("GET", "/api/tracks"),
   me: () => call("GET", "/api/me"),
   rename: (name) => call("PATCH", "/api/me", { name }),

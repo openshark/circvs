@@ -1,6 +1,6 @@
 # Doc improvements
 
-Running list for the player docs (`/rules`, `/rules/moving`, `/about`, `/colophon`). Add items as they turn up; strike them when done.
+Running list for the player docs (`/rules`, `/rules/moving`, `/about`, `/news`, `/colophon`). Add items as they turn up; strike them when done.
 
 ## Linking
 

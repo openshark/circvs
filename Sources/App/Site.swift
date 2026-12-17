@@ -54,6 +54,20 @@ extension Request {
     }
 }
 
+/// The release in the VERSION file, and the commit scripts/deploy.sh built.
+struct SiteVersion: Content, CustomStringConvertible {
+    var version: String
+    var build: String
+
+    var description: String { "\(version) (\(build))" }
+
+    init(directory: DirectoryConfiguration, build: String? = Environment.get("GIT_SHA")) {
+        let file = try? String(contentsOfFile: directory.workingDirectory + "VERSION", encoding: .utf8)
+        version = file?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "unknown"
+        self.build = build.flatMap { $0.isEmpty ? nil : $0 } ?? "dev"
+    }
+}
+
 struct SecurityHeadersMiddleware: AsyncMiddleware {
     private let headers: [(HTTPHeaders.Name, String)]
 
