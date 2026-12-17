@@ -1,4 +1,5 @@
 import Fluent
+import FluentSQL
 import RaceEngine
 import Vapor
 
@@ -69,6 +70,19 @@ struct CreateCoinLedger: AsyncMigration {
 }
 
 enum Ledger {
+    /// Runs `body` in a transaction that holds these players' purses, so no two requests check and spend the same one at once.
+    /// Read whatever the spend depends on inside `body`, through its `db`: another connection could wait on the pool forever.
+    static func locking<T: Sendable>(_ players: Set<UUID>, on db: any Database,
+                                     _ body: @escaping @Sendable (any Database) async throws -> T) async throws -> T {
+        try await db.transaction { db in
+            if let sql = db as? any SQLDatabase, sql.dialect.name == "postgresql" {
+                // In one order, so two requests can't deadlock. NO KEY, so inserts that reference a player don't wait.
+                try await sql.raw("SELECT id FROM players WHERE id IN (\(binds: Array(players))) ORDER BY id FOR NO KEY UPDATE").run()
+            }
+            return try await body(db)
+        }
+    }
+
     /// Each season keeps its own purse; nil is money outside any season.
     static func balance(of player: UUID, season: UUID?, on db: any Database) async throws -> Int {
         // Summed here, not with SQL SUM: Postgres returns NUMERIC for a bigint sum, which won't decode as Int.

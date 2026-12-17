@@ -270,12 +270,14 @@ struct RaceDirectory: Sendable {
         guard let hostID = UUID(uuidString: host) else { return }
         let row = try await RaceRecord.find(summary.code, on: db) ?? RaceRecord()
         // A summary written late (queued before the race ended) must not reopen it.
-        if let old = row.$status.value.flatMap(Room.Status.init(rawValue:)), old.ended, !summary.status.ended { return }
+        let old = row.$status.value.flatMap(Room.Status.init(rawValue:))
+        if let old, old.ended, !summary.status.ended { return }
         row.id = summary.code
         row.host = hostID
         row.track = summary.track
         row.seats = summary.seats
-        row.status = summary.status.rawValue
+        let settling = summary.status == .finished && old != .finished
+        row.status = (settling ? Room.Status.racing : summary.status).rawValue
         row.players = summary.entrants
         row.winner = summary.winnerEntrant
         row.lastTurn = summary.turn
@@ -295,6 +297,11 @@ struct RaceDirectory: Sendable {
             try await Plots.record(summary.plots ?? [:], race: summary.code, season: summary.rules.season, on: db)
             if let season = summary.rules.season, let number = try await SeasonRace.query(on: db).filter(\.$race == summary.code).first()?.number {
                 try await Loans.collect(season: season, upTo: number, on: db)
+            }
+            // Last: an ended race reopens purchases and loans, which must not spend stakes still to be posted.
+            if settling {
+                row.status = summary.status.rawValue
+                try await row.update(on: db)
             }
         }
     }

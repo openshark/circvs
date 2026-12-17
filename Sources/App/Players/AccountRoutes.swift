@@ -260,7 +260,7 @@ private func absorb(_ guest: Player, into account: Player, on req: Request, dire
     if let race = try await directory?.current(from.uuidString) {
         throw SignInConflict.inRace(race)
     }
-    try await req.db.transaction { db in
+    try await Ledger.locking([from, to], on: req.db) { db in
         let raceIDs = try await RaceMembership.query(on: db).filter(\.$player == from).all().map(\.race)
             + RaceResult.query(on: db).filter(\.$player == from).all().map(\.race)
         try await RaceMembership.query(on: db).filter(\.$player == from).set(\.$player, to: to).update()

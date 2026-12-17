@@ -101,10 +101,12 @@ enum Loans {
         }
     }
 
+    private static let raceOn = "Loans are made and repaid between races"
+
     /// Ruling: money changes hands between races only, since a race reads purses when it opens.
     private static func betweenRaces(_ season: Season, on db: any Database) async throws -> SeasonView {
         let view = try await Seasons.view(season, for: season.host, on: db)
-        if view.live != nil { throw Abort(.conflict, reason: "Loans are made and repaid between races") }
+        if view.live != nil { throw Abort(.conflict, reason: raceOn) }
         guard view.status != .finished else { throw Abort(.conflict, reason: "The season is over") }
         return view
     }
@@ -140,18 +142,20 @@ enum Loans {
             throw Abort(.notFound)
         }
         _ = try await betweenRaces(season, on: db)
-        switch action {
-        case .withdraw:
-            guard loan.state == .offered, loan.proposedBy == me else { throw Abort(.conflict, reason: "Only an open offer of yours can be withdrawn") }
-            loan.state = .withdrawn
-            try await loan.update(on: db)
-        case .decline:
-            guard loan.state == .offered, loan.proposedBy != me else { throw Abort(.conflict, reason: "That offer is no longer open") }
-            loan.state = .declined
-            try await loan.update(on: db)
-        case .accept:
-            guard loan.state == .offered, loan.proposedBy != me else { throw Abort(.conflict, reason: "That offer is no longer open") }
-            try await db.transaction { db in
+        try await Ledger.locking([loan.lender, loan.borrower], on: db) { db in
+            guard let loan = try await Loan.find(id, on: db) else { throw Abort(.notFound) }
+            if try await Seasons.live(seasonID, on: db) != nil { throw Abort(.conflict, reason: raceOn) }
+            switch action {
+            case .withdraw:
+                guard loan.state == .offered, loan.proposedBy == me else { throw Abort(.conflict, reason: "Only an open offer of yours can be withdrawn") }
+                loan.state = .withdrawn
+                try await loan.update(on: db)
+            case .decline:
+                guard loan.state == .offered, loan.proposedBy != me else { throw Abort(.conflict, reason: "That offer is no longer open") }
+                loan.state = .declined
+                try await loan.update(on: db)
+            case .accept:
+                guard loan.state == .offered, loan.proposedBy != me else { throw Abort(.conflict, reason: "That offer is no longer open") }
                 guard try await Ledger.balance(of: loan.lender, season: seasonID, on: db) >= loan.principal else {
                     throw Abort(.conflict, reason: "The lender hasn't the sesterces (21.3)")
                 }
@@ -159,10 +163,8 @@ enum Loans {
                 try await Ledger.post(.loan, loan.principal, to: loan.borrower, season: seasonID, reference: id.uuidString, on: db)
                 loan.state = .active
                 try await loan.update(on: db)
-            }
-        case .repay:
-            guard loan.state == .active, loan.borrower == me else { throw Abort(.conflict, reason: "No loan of yours to repay") }
-            try await db.transaction { db in
+            case .repay:
+                guard loan.state == .active, loan.borrower == me else { throw Abort(.conflict, reason: "No loan of yours to repay") }
                 guard try await Ledger.balance(of: me, season: seasonID, on: db) >= loan.repay else {
                     throw Abort(.conflict, reason: "Not enough sesterces (21.3)")
                 }
@@ -185,18 +187,22 @@ enum Loans {
     /// 21.2: due the moment its race is over. A borrower who can't pay in full hands over all they have and is bankrupt.
     /// Ruling: no auction yet, so the rest of the debt is lost to the lender and the bankrupt races no more.
     static func collect(season: UUID, upTo number: Int, on db: any Database) async throws {
-        let due = try await Loan.query(on: db).filter(\.$season == season).filter(\.$state == .active).filter(\.$dueAfter <= number)
-            .sort(\.$createdAt).all()
-        for loan in due {
-            let balance = max(try await Ledger.balance(of: loan.borrower, season: season, on: db), 0)
-            try await settle(loan, amount: min(balance, loan.repay), on: db)
-            guard loan.state == .defaulted else { continue }
-            try await SeasonEntrant.query(on: db).filter(\.$season == season).filter(\.$player == loan.borrower)
-                .set(\.$bankrupt, to: true).update()
-            // Bankrupt: every other loan to them falls due now, from nothing.
-            for other in try await Loan.query(on: db).filter(\.$season == season).filter(\.$borrower == loan.borrower)
-                .filter(\.$state == .active).all() {
-                try await settle(other, amount: 0, on: db)
+        let found = try await Loan.query(on: db).filter(\.$season == season).filter(\.$state == .active).filter(\.$dueAfter <= number).all()
+        guard !found.isEmpty else { return }
+        let ids = try found.map { try $0.requireID() }
+        try await Ledger.locking(Set(found.flatMap { [$0.lender, $0.borrower] }), on: db) { db in
+            let due = try await Loan.query(on: db).filter(\.$id ~~ ids).filter(\.$state == .active).sort(\.$createdAt).all()
+            for loan in due {
+                let balance = max(try await Ledger.balance(of: loan.borrower, season: season, on: db), 0)
+                try await settle(loan, amount: min(balance, loan.repay), on: db)
+                guard loan.state == .defaulted else { continue }
+                try await SeasonEntrant.query(on: db).filter(\.$season == season).filter(\.$player == loan.borrower)
+                    .set(\.$bankrupt, to: true).update()
+                // Bankrupt: every other loan to them falls due now, from nothing.
+                for other in try await Loan.query(on: db).filter(\.$season == season).filter(\.$borrower == loan.borrower)
+                    .filter(\.$state == .active).all() {
+                    try await settle(other, amount: 0, on: db)
+                }
             }
         }
     }

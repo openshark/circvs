@@ -232,7 +232,7 @@ enum Stables {
     static func create(for player: Player, season: UUID? = nil, _ request: CreateStableRequest, on db: any Database) async throws -> StableView {
         let id = try player.requireID()
         let (name, chariots) = try rolled(request)
-        try await db.transaction { db in
+        try await Ledger.locking([id], on: db) { db in
             guard try await Stable.query(on: db).filter(\.$player == id).filter(\.$season == season).count() == 0 else {
                 throw Abort(.conflict, reason: "You already have a stable")
             }
@@ -369,73 +369,74 @@ enum Stables {
 
     /// 23.4–23.6: spends the driver's or the team's own experience.
     static func train(_ id: UUID, _ request: TrainRequest, of player: UUID, directory: RaceDirectory?, on db: any Database) async throws -> StableView {
-        let (row, stable) = try await ownEntry(id, of: player, directory: directory, on: db)
-        guard !row.driverKilled || request.target != .driver else { throw Abort(.conflict, reason: "\(row.name)'s driver was killed") }
-        var chariot = row.chariot
-        switch request.target {
-        case .driver:
-            guard row.driverExperience >= Experience.driverCost else { throw Abort(.conflict, reason: "Needs \(Experience.driverCost) driver experience") }
-            chariot.trainDriver()
-            row.driverExperience -= Experience.driverCost
-        case .horse, .endurance:
-            guard row.teamExperience >= Experience.teamCost else { throw Abort(.conflict, reason: "Needs \(Experience.teamCost) team experience") }
-            if request.target == .horse {
-                do { try chariot.trainHorse(request.horse ?? -1) } catch {
-                    let reason = switch error {
-                    case .horseAtTen: "No horse goes above 10"
-                    case .othersBelowSix: "No horse goes above 8 until every horse is 6 or more"
-                    case .horseDead: "That horse is dead"
-                    default: "Pick a horse"
+        try await Ledger.locking([player], on: db) { db in
+            let (row, stable) = try await ownEntry(id, of: player, directory: directory.map { _ in RaceDirectory(db: db) }, on: db)
+            guard !row.driverKilled || request.target != .driver else { throw Abort(.conflict, reason: "\(row.name)'s driver was killed") }
+            var chariot = row.chariot
+            switch request.target {
+            case .driver:
+                guard row.driverExperience >= Experience.driverCost else { throw Abort(.conflict, reason: "Needs \(Experience.driverCost) driver experience") }
+                chariot.trainDriver()
+                row.driverExperience -= Experience.driverCost
+            case .horse, .endurance:
+                guard row.teamExperience >= Experience.teamCost else { throw Abort(.conflict, reason: "Needs \(Experience.teamCost) team experience") }
+                if request.target == .horse {
+                    do throws(Experience.Failure) { try chariot.trainHorse(request.horse ?? -1) } catch {
+                        let reason = switch error {
+                        case .horseAtTen: "No horse goes above 10"
+                        case .othersBelowSix: "No horse goes above 8 until every horse is 6 or more"
+                        case .horseDead: "That horse is dead"
+                        default: "Pick a horse"
+                        }
+                        throw Abort(.conflict, reason: reason + " (23.5)")
                     }
-                    throw Abort(.conflict, reason: reason + " (23.5)")
+                } else {
+                    var dice = SeededDice(seed: .random(in: 1 ... .max))
+                    chariot.trainEndurance(dice: &dice)
                 }
-            } else {
-                var dice = SeededDice(seed: .random(in: 1 ... .max))
-                chariot.trainEndurance(dice: &dice)
+                row.teamExperience -= Experience.teamCost
             }
-            row.teamExperience -= Experience.teamCost
+            row.chariot = chariot
+            try await row.update(on: db)
+            return try await view(of: player, season: stable.season, on: db)!
         }
-        row.chariot = chariot
-        try await row.update(on: db)
-        return try await view(of: player, season: stable.season, on: db)!
     }
 
     /// 21.4–21.6: replacements, paid from the stable's purse; it may never go below zero (21.3).
     static func buy(_ id: UUID, _ request: BuyRequest, of player: UUID, directory: RaceDirectory?, on db: any Database) async throws -> StableView {
-        let (row, stable) = try await ownEntry(id, of: player, directory: directory, on: db)
-        var chariot = row.chariot
-        var dice = SeededDice(seed: .random(in: 1 ... .max))
-        let cost: Int
-        switch request.item {
-        case .car:
-            guard row.carLost else { throw Abort(.conflict, reason: "Cars are bought only to replace a wrecked one (21.6)") }
-            cost = Purchase.car
-            chariot.replaceCar()
-        case .driver:
-            guard row.driverKilled || chariot.driver.hitsTaken > 0 else {
-                throw Abort(.conflict, reason: "Drivers are bought only to replace a killed or injured one (21.5)")
+        try await Ledger.locking([player], on: db) { db in
+            let (row, stable) = try await ownEntry(id, of: player, directory: directory.map { _ in RaceDirectory(db: db) }, on: db)
+            var chariot = row.chariot
+            var dice = SeededDice(seed: .random(in: 1 ... .max))
+            let cost: Int
+            switch request.item {
+            case .car:
+                guard row.carLost else { throw Abort(.conflict, reason: "Cars are bought only to replace a wrecked one (21.6)") }
+                cost = Purchase.car
+                chariot.replaceCar()
+            case .driver:
+                guard row.driverKilled || chariot.driver.hitsTaken > 0 else {
+                    throw Abort(.conflict, reason: "Drivers are bought only to replace a killed or injured one (21.5)")
+                }
+                let modifier = request.modifier ?? 0
+                guard let price = Purchase.drivers[modifier] else { throw Abort(.badRequest, reason: "Drivers come at +0, +1 or +2") }
+                cost = price
+                try? chariot.replaceDriver(modifier: modifier, dice: &dice)
+            case .horse:
+                let spend = request.spend ?? 0
+                guard Purchase.horseSpends.contains(spend) else { throw Abort(.badRequest, reason: "Spend 500 to 4,000 in steps of 500 (21.4.1)") }
+                do { try chariot.replaceHorse(request.horse ?? -1, spend: spend, dice: &dice) } catch {
+                    throw Abort(.conflict, reason: "Horses are bought only to replace a lost one (21.4)")
+                }
+                cost = spend
+            case .team:
+                let spends = request.spends ?? []
+                guard spends.count == 4, spends.allSatisfy(Purchase.horseSpends.contains) else {
+                    throw Abort(.badRequest, reason: "A team is four horses, each 500 to 4,000 in steps of 500 (21.4)")
+                }
+                try? chariot.replaceTeam(spends: spends, dice: &dice)
+                cost = spends.reduce(0, +)
             }
-            let modifier = request.modifier ?? 0
-            guard let price = Purchase.drivers[modifier] else { throw Abort(.badRequest, reason: "Drivers come at +0, +1 or +2") }
-            cost = price
-            try? chariot.replaceDriver(modifier: modifier, dice: &dice)
-        case .horse:
-            let spend = request.spend ?? 0
-            guard Purchase.horseSpends.contains(spend) else { throw Abort(.badRequest, reason: "Spend 500 to 4,000 in steps of 500 (21.4.1)") }
-            do { try chariot.replaceHorse(request.horse ?? -1, spend: spend, dice: &dice) } catch {
-                throw Abort(.conflict, reason: "Horses are bought only to replace a lost one (21.4)")
-            }
-            cost = spend
-        case .team:
-            let spends = request.spends ?? []
-            guard spends.count == 4, spends.allSatisfy(Purchase.horseSpends.contains) else {
-                throw Abort(.badRequest, reason: "A team is four horses, each 500 to 4,000 in steps of 500 (21.4)")
-            }
-            try? chariot.replaceTeam(spends: spends, dice: &dice)
-            cost = spends.reduce(0, +)
-        }
-        let bought = chariot
-        try await db.transaction { db in
             guard try await Ledger.balance(of: player, season: stable.season, on: db) >= cost else {
                 throw Abort(.conflict, reason: "Not enough sesterces (21.3)")
             }
@@ -450,10 +451,10 @@ enum Stables {
             // The experience was the old team's (23.5, 23.6).
             case .team: row.teamExperience = 0
             }
-            row.chariot = bought
+            row.chariot = chariot
             try await row.update(on: db)
+            return try await view(of: player, season: stable.season, on: db)!
         }
-        return try await view(of: player, season: stable.season, on: db)!
     }
 
     /// A guest signing in brings each stable along unless the account has one for the same season (ttt: account wins).
