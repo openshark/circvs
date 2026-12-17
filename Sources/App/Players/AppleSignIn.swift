@@ -7,6 +7,7 @@ struct AppleProfile: Sendable, Equatable {
     var subject: String
     /// May be a private relay address.
     var email: String?
+    var verifiedDomain: String?
 }
 
 struct AppleSignIn: Sendable {
@@ -83,7 +84,8 @@ struct AppleSignIn: Sendable {
         guard token.nonce == nonce else {
             throw JWTError.generic(identifier: "nonce", reason: "Token was issued for another request")
         }
-        return AppleProfile(subject: token.subject.value, email: token.email)
+        return AppleProfile(subject: token.subject.value, email: token.email,
+                            verifiedDomain: Admins.domain(of: token.email, verified: token.emailVerified?.value == true))
     }
 
     private func askApple(_ req: Request, code: String, redirectURI: String) async throws -> String {
@@ -223,7 +225,7 @@ func appleRoutes(_ app: Application, directory: RaceDirectory?) {
             do {
                 let token = try await apple.exchange(req, apple, code, attempt.redirectURI)
                 let profile = try await apple.verify(token, nonce: attempt.nonce, on: req)
-                _ = try await signIn(with: .init(kind: .apple, subject: profile.subject, email: profile.email, name: name), on: req, directory: directory)
+                _ = try await signIn(with: .init(kind: .apple, subject: profile.subject, email: profile.email, verifiedDomain: profile.verifiedDomain, name: name), on: req, directory: directory)
                 return go(attempt.returnTo)
             } catch let conflict as SignInConflict {
                 return go(attempt.returnTo, problem: conflict.code)

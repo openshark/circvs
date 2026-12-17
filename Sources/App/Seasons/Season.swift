@@ -268,6 +268,11 @@ enum Seasons {
                           standings: standings, schedule: schedule, joined: entrants.contains { $0.player == me }, live: live)
     }
 
+    static func host(ofRace code: String, on db: any Database) async throws -> UUID? {
+        guard let race = try await SeasonRace.query(on: db).filter(\.$race == code).first() else { return nil }
+        return try await Season.find(race.season, on: db)?.host
+    }
+
     static func live(_ season: UUID, on db: any Database) async throws -> String? {
         let codes = try await SeasonRace.query(on: db).filter(\.$season == season).all().map(\.race)
         let on = [Room.Status.open, .setup, .racing].map(\.rawValue)
