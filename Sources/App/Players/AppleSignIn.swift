@@ -195,7 +195,7 @@ func appleRoutes(_ app: Application, directory: RaceDirectory?) {
 
     known.get("start") { req -> Response in
         guard let apple = req.application.appleSignIn else { throw Abort(.notFound, reason: "Apple sign-in isn't set up here.") }
-        let redirectURI = "\(pageOrigin(req))/api/apple/callback"
+        let redirectURI = "\(req.siteOrigin)/api/apple/callback"
         let (state, nonce) = await attempts.start(for: try req.player.requireID(), redirectURI: redirectURI, returnTo: localPath(req.query["from"]))
         return go(apple.authorizeURL(state: state, nonce: nonce, redirectURI: redirectURI))
     }

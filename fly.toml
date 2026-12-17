@@ -5,6 +5,8 @@ primary_region = 'sjc'
   dockerfile = 'Dockerfile'
 
 [env]
+  # Passkeys, Apple's return address and the origin check use this; other hosts redirect here.
+  PUBLIC_ORIGIN = 'https://circvs.openshark.com'
   # Public OAuth client ID, not a secret.
   GOOGLE_CLIENT_ID = '875655691543-esmsa8vohkukbjbp4roefjfg235micdf.apps.googleusercontent.com'
 

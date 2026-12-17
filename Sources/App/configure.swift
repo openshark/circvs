@@ -54,6 +54,11 @@ public func configure(_ app: Application) async throws {
     }
     try await app.autoMigrate()
 
+    try app.readPublicOrigin()
+    // Outside the error middleware, so error responses carry the headers too.
+    app.middleware.use(SecurityHeadersMiddleware(origin: app.publicOrigin, production: app.environment == .production), at: .beginning)
+    app.middleware.use(PublicHostMiddleware())
+    app.middleware.use(OriginCheckMiddleware())
     app.middleware.use(RevalidateMiddleware())
     app.middleware.use(FileMiddleware(publicDirectory: app.directory.publicDirectory, defaultFile: "index.html"))
     try await routes(app)
