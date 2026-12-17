@@ -35,6 +35,7 @@ export const api = {
   setLogo: (of, body) => call("PUT", `/api/logo?${of}`, body),
   clearLogo: (of) => call("DELETE", `/api/logo?${of}`),
   stats: () => call("GET", "/api/me/stats"),
+  leaderboard: (build) => call("GET", `/api/leaderboard${build ? `?build=${encodeURIComponent(build)}` : ""}`),
   passkeyOptions: () => call("POST", "/api/passkeys/register", {}),
   addPasskey: (credential) => call("POST", "/api/passkeys/register/finish", credential),
   signInOptions: () => call("POST", "/api/passkeys/signin", {}),

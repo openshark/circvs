@@ -1,4 +1,5 @@
 import Fluent
+import FluentSQL
 import Foundation
 import RaceEngine
 
@@ -39,8 +40,30 @@ final class RaceResult: Model, @unchecked Sendable {
     @Field(key: "fate") var fate: ChariotOutcome.Fate
     @Field(key: "half_laps") var halfLaps: Int
     @Field(key: "state") var state: ChariotOutcome.State
+    /// docs/build-codes.md; nil when the chariot's build isn't known.
+    @OptionalField(key: "build_code") var buildCode: String?
+    @OptionalField(key: "build_class") var buildClass: String?
+    @OptionalField(key: "preparation") var preparation: Preparation?
+    /// The preset of a bot racing for itself, season bots included.
+    @OptionalField(key: "bot") var bot: BotKind?
+    @OptionalField(key: "track_id") var trackID: String?
+    @OptionalField(key: "ruleset") var ruleset: Ruleset?
+    @OptionalField(key: "by_the_book") var byTheBook: Bool?
+    @OptionalField(key: "season_id") var season: UUID?
+    /// The player's net from the race's bets, side bets and plots; season races only, and on one of the player's rows per race.
+    @OptionalField(key: "money") var money: Int?
+    @OptionalField(key: "ended_at") var endedAt: Date?
 
     init() {}
+
+    convenience init(_ summary: RaceSummary, placing: Placing, ended: Date?) {
+        self.init(race: summary.code, placing: placing)
+        trackID = summary.trackID
+        ruleset = summary.rules.ruleset
+        byTheBook = summary.rules.byTheBook
+        season = summary.rules.season
+        endedAt = ended
+    }
 
     init(race: String, placing: Placing) {
         self.race = race
@@ -52,6 +75,43 @@ final class RaceResult: Model, @unchecked Sendable {
         fate = placing.fate
         halfLaps = placing.halfLaps
         state = placing.state
+        preparation = placing.preparation
+        buildCode = placing.preparation?.buildCode
+        buildClass = placing.preparation?.buildClass
+        bot = placing.bot
+    }
+}
+
+/// Columns for record-keeping by build, track, rules and money (docs/build-codes.md). Old rows are filled where the data allows.
+struct AddResultRecords: AsyncMigration {
+    func prepare(on db: Database) async throws {
+        // SQLite adds one column per ALTER.
+        let fields: [(FieldKey, DatabaseSchema.DataType)] = [
+            ("build_code", .string), ("build_class", .string), ("preparation", .json), ("bot", .string), ("track_id", .string),
+            ("ruleset", .string), ("by_the_book", .bool), ("season_id", .uuid), ("money", .int), ("ended_at", .datetime),
+        ]
+        for (key, type) in fields { try await db.schema(RaceResult.schema).field(key, type).update() }
+        try await db.schema(StableEntry.schema).field("preparation", .json).update()
+        let sql = db as! any SQLDatabase
+        try await sql.raw("""
+            UPDATE race_results SET ended_at = (SELECT ended_at FROM races WHERE races.id = race_results.race_id),
+                season_id = (SELECT season_id FROM season_races WHERE season_races.race_id = race_results.race_id)
+            """).run()
+        try await sql.raw("UPDATE race_results SET bot = SUBSTR(entrant, 5) WHERE entrant LIKE 'bot:%'").run()
+        try await sql.raw("""
+            UPDATE race_results SET bot = (SELECT bot FROM players WHERE players.id = race_results.player_id)
+            WHERE player_id IN (SELECT id FROM players WHERE bot IS NOT NULL)
+            """).run()
+        for (name, column) in [("race_results_player", "player_id"), ("race_results_build", "build_code"), ("race_results_ended", "ended_at")] {
+            try await sql.raw("CREATE INDEX IF NOT EXISTS \(unsafeRaw: name) ON race_results (\(unsafeRaw: column))").run()
+        }
+    }
+
+    func revert(on db: Database) async throws {
+        for key: FieldKey in ["build_code", "build_class", "preparation", "bot", "track_id", "ruleset", "by_the_book", "season_id", "money", "ended_at"] {
+            try await db.schema(RaceResult.schema).deleteField(key).update()
+        }
+        try await db.schema(StableEntry.schema).deleteField("preparation").update()
     }
 }
 

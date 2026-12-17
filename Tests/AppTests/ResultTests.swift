@@ -116,6 +116,19 @@ import VaporTesting
                 #expect(try await RaceRecord.find(summary.code, on: app.db)?.winner == record.winner)
             }
 
+            #expect(rows.allSatisfy { $0.buildCode == "b1111" && $0.preparation == prep || $0.bot == .steady && $0.buildCode == BotKind.steady.build.buildCode })
+            #expect(rows.allSatisfy { $0.trackID == Tracks.oval.id && $0.ruleset == .standard && $0.byTheBook == false && $0.season == nil && $0.money == nil })
+            #expect(rows.filter { $0.bot == .steady }.count == 2 && rows.allSatisfy { $0.endedAt == record.endedAt })
+
+            // Ann and Bo are guests: each sees the bots and their own row only. Other tests may share a Postgres database.
+            let board = try await Leaderboard.view(build: nil, for: players[0].id!, on: app.db)
+            let annRow = try #require(board.rows.first { $0.entrant == ann })
+            #expect(annRow.you && annRow.races == 1 && annRow.wins + annRow.losses == 1 && annRow.money == nil)
+            #expect(!board.rows.contains { $0.entrant == bo } && board.rows.contains { $0.entrant == "bot:steady" && $0.bot })
+            let brawlers = try await Leaderboard.view(build: "b0220", for: players[0].id!, on: app.db).rows
+            #expect(!brawlers.contains { $0.entrant == ann || $0.entrant == "bot:steady" })
+            #expect(try await Leaderboard.view(build: "b1111", for: players[0].id!, on: app.db).rows.contains { $0.entrant == ann })
+
             let annRows = rows.filter { $0.player == players[0].id }
             let stats = try await App.stats(for: players[0].id!, on: app.db)
             #expect(stats.races == 1 && stats.wins == (annRows.contains { $0.place == 1 } ? 1 : 0))

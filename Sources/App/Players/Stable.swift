@@ -42,14 +42,17 @@ final class StableEntry: Model, @unchecked Sendable {
     /// 23.2: kept for driver and team separately; not earned yet.
     @Field(key: "driver_experience") var driverExperience: Int
     @Field(key: "team_experience") var teamExperience: Int
+    /// What it was first built from; its results carry this build through replacements and training.
+    @OptionalField(key: "preparation") var preparation: Preparation?
     @Timestamp(key: "updated_at", on: .update) var updatedAt: Date?
 
     init() {}
 
-    init(stable: UUID, name: String, chariot: Chariot) {
+    init(stable: UUID, name: String, chariot: Chariot, preparation: Preparation? = nil) {
         $stable.id = stable
         self.name = name
         self.chariot = chariot
+        self.preparation = preparation
         races = 0
         driverKilled = false
         carLost = false
@@ -220,7 +223,7 @@ enum Stables {
         })
     }
 
-    private static func rolled(_ request: CreateStableRequest) throws -> (name: String, chariots: [(String, Chariot)]) {
+    private static func rolled(_ request: CreateStableRequest) throws -> (name: String, chariots: [(String, Chariot, Preparation)]) {
         let builds = request.builds ?? []
         guard builds.count <= Stable.startingSize, builds.allSatisfy({ $0.isValid && $0.detail == nil }) else {
             throw Abort(.badRequest, reason: "Up to \(Stable.startingSize) builds of \(Preparation.totalPoints) Preparation Points")
@@ -230,7 +233,7 @@ enum Stables {
         var dice = SeededDice(seed: .random(in: 1 ... .max))
         return (name, (0..<Stable.startingSize).map { i in
             let build = i < builds.count ? builds[i] : defaultBuild
-            return (build.name ?? entryNames[i], build.roll(for: .yellow, dice: &dice))
+            return (build.name ?? entryNames[i], build.roll(for: .yellow, dice: &dice), build)
         })
     }
 
@@ -244,8 +247,8 @@ enum Stables {
             let stable = Stable(player: id, season: season, name: name.isEmpty ? "\(player.name)'s stable" : name)
             try await stable.create(on: db)
             try await Ledger.post(.starting, Stable.startingCoins, to: id, stable: stable.requireID(), season: season, on: db)
-            for (entryName, chariot) in chariots {
-                try await StableEntry(stable: try stable.requireID(), name: entryName, chariot: chariot).create(on: db)
+            for (entryName, chariot, build) in chariots {
+                try await StableEntry(stable: try stable.requireID(), name: entryName, chariot: chariot, preparation: build).create(on: db)
             }
         }
         return try await view(of: id, season: season, on: db)!
@@ -266,9 +269,10 @@ enum Stables {
                 stable.name = name
                 try await stable.update(on: db)
             }
-            for (row, (entryName, chariot)) in zip(entries, chariots) {
+            for (row, (entryName, chariot, build)) in zip(entries, chariots) {
                 row.name = entryName
                 row.chariot = chariot
+                row.preparation = build
                 try await row.update(on: db)
             }
         }
@@ -292,7 +296,8 @@ enum Stables {
             if let fitter = left.map(\.injury).min(), row.injury > fitter {
                 throw Abort(.conflict, reason: "\(row.name) is still injured; race a healthier chariot (22.4)")
             }
-            return Room.StablePick(id: id, chariot: row.racing, driverExperience: row.driverExperience, teamExperience: row.teamExperience)
+            return Room.StablePick(id: id, chariot: row.racing, driverExperience: row.driverExperience, teamExperience: row.teamExperience,
+                                   preparation: row.preparation)
         }
     }
 
@@ -301,7 +306,10 @@ enum Stables {
         guard let stable = try await find(of: player, season: season, on: db) else { return [] }
         return stable.entries.filter { !$0.outOfAction }
             .sorted { ($0.injury, $0.name) < ($1.injury, $1.name) }
-            .prefix(count).map { Room.StablePick(id: $0.id!, chariot: $0.racing, driverExperience: $0.driverExperience, teamExperience: $0.teamExperience) }
+            .prefix(count).map {
+                Room.StablePick(id: $0.id!, chariot: $0.racing, driverExperience: $0.driverExperience, teamExperience: $0.teamExperience,
+                                preparation: $0.preparation)
+            }
     }
 
     /// `stable`: the chariot as the stable entered it.

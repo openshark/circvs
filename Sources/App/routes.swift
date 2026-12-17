@@ -38,6 +38,7 @@ func routes(_ app: Application) async throws {
     stableRoutes(app, directory: registry.directory)
     seasonRoutes(app, registry: registry)
     clientErrorRoutes(app)
+    leaderboardRoutes(app)
     adminRoutes(app, registry: registry)
 
     app.get("api", "tables") { _ in

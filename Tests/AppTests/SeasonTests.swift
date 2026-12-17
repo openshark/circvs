@@ -758,6 +758,23 @@ import VaporTesting
                 #expect(bets == sealed[bot.player.uuidString]?.reduce(0) { $0 + $1.stake })
                 #expect(after.standings.first { $0.player == bot.player }?.coins == 10_000 + rows.reduce(0) { $0 + $1.amount })
             }
+            // Every result keeps the build its stable chariot was bought with, the race's rules and each racer's net once.
+            let results = try await RaceResult.query(on: app.db).filter(\.$race == lobby.code).all()
+            #expect(results.count == race.chariots.count && results.allSatisfy { $0.preparation != nil && $0.buildCode == $0.preparation?.buildCode })
+            #expect(results.allSatisfy { $0.season == season.id && $0.trackID == Tracks.oval.id && $0.ruleset == .advanced && $0.byTheBook == false && $0.endedAt != nil })
+            for bot in rivals {
+                let mine = results.filter { $0.player == bot.player }
+                let net = try await CoinTransaction.query(on: app.db).filter(\.$player == bot.player).filter(\.$race == lobby.code).all().reduce(0) { $0 + $1.amount }
+                #expect(mine.allSatisfy { $0.bot == bot.bot } && mine.compactMap(\.money) == [net])
+                #expect(mine.first?.buildCode == bot.bot.map { Preparation(driver: $0.build.driver, car: $0.build.car, teamSpeed: $0.build.teamSpeed, endurance: $0.build.endurance).buildCode })
+            }
+            let board = try #require(try await ann.call(.GET, "api/leaderboard", as: LeaderboardView.self))
+            let winnerKind = try #require(rivals.first { $0.player == first.player }?.bot)
+            let preset = try #require(board.rows.first { $0.entrant == "bot:\(winnerKind.rawValue)" })
+            #expect(preset.bot && preset.wins >= 1 && preset.money != nil)
+            let racers = board.rows.filter { people.contains($0.entrant) }
+            #expect(racers.count == 2 && racers.allSatisfy { $0.races == 1 && $0.wins == 0 && $0.losses == 1 && $0.money != nil })
+            #expect(racers.contains { $0.you } && Set(results.compactMap(\.buildCode)).isSubset(of: Set(board.builds)))
 
             let path = "api/seasons/\(season.id)"
             try await ann.call(.POST, "\(path)/host", SeasonHostRequest(to: first.player), as: SeasonView.self, status: .badRequest)
