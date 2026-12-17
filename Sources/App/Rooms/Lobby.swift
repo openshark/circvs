@@ -156,6 +156,7 @@ struct YourRace: Content, Equatable {
     enum Need: String, Codable { case build, bets, orders, move }
     var code: String
     var track: String
+    var hosting: Bool
     var status: Room.Status
     var turn: Int?
     var need: Need?

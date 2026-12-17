@@ -22,10 +22,11 @@ struct FakeApple {
     }
 
     func token(subject: String = "ann", nonce: String?, issuer: String = AppleSignIn.issuer, audience: String = servicesID,
-               expires: Date = Date().addingTimeInterval(300), email: String? = "x1@privaterelay.appleid.com",
+               expires: Date = Date().addingTimeInterval(300), email: String? = "x1@privaterelay.appleid.com", verified: Bool? = nil,
                signedBy key: P256.Signing.PrivateKey? = nil) async throws -> String {
         let payload = AppleIdentityToken(issuer: .init(value: issuer), audience: .init(value: [audience]), expires: .init(value: expires),
-                                         issuedAt: .init(value: Date()), subject: .init(value: subject), nonce: nonce, email: email)
+                                         issuedAt: .init(value: Date()), subject: .init(value: subject), nonce: nonce, email: email,
+                                         emailVerified: verified.map { .init(value: $0) })
         return try await JWTKeyCollection().add(ecdsa: ES256PrivateKey(backing: key ?? appleKey), kid: "apple-1").sign(payload, kid: "apple-1")
     }
 
@@ -171,6 +172,10 @@ private actor Codes {
             let req = Request(application: app, on: app.eventLoopGroup.any())
             #expect(try await apple.verify(fake.token(nonce: "n"), nonce: "n", on: req)
                 == AppleProfile(subject: "ann", email: "x1@privaterelay.appleid.com"))
+            for (verified, domain) in [(true, "openshark.com"), (false, nil), (nil, nil)] as [(Bool?, String?)] {
+                let token = try await fake.token(nonce: "n", email: "ann@openshark.com", verified: verified)
+                #expect(try await apple.verify(token, nonce: "n", on: req).verifiedDomain == domain)
+            }
             let bad = [
                 "nonce": try await fake.token(nonce: "other"),
                 "no nonce": try await fake.token(nonce: nil),

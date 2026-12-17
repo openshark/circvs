@@ -498,6 +498,57 @@ struct Empty: Encodable {}
         }
     }
 
+    private func admin(_ app: Application) async throws -> Client {
+        let client = Client(app), me = try await client.saved()
+        let login = Identity(playerID: try #require(UUID(uuidString: me.id)), kind: .google, secretHash: UUID().uuidString)
+        login.verifiedDomain = app.adminDomain
+        try await login.create(on: app.db)
+        return client
+    }
+
+    @Test func theHostOrAnAdminHandsOverAChariotWhichItsPlayerTakesBack() async throws {
+        try await withApp { app in
+            let ann = Client(app), bo = Client(app), cy = try await admin(app)
+            let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 2, teams: .oneEach, walkAway: .retire)))
+            let base = "api/rooms/\(room.code)", annID = room.you
+            let boID = try #require(try await bo.call(.POST, "\(base)/join", Empty())).you
+            try await ann.call(.POST, "\(base)/handover", HandOverRequest(player: boID), status: .conflict)
+            let setup = try #require(try await ann.call(.POST, "\(base)/start", Empty())?.setup)
+            for e in setup.entrants {
+                try await (e.owner == annID ? ann : bo).call(.POST, "\(base)/prepare", PrepareRequest(
+                    faction: e.faction, preparation: Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1)))
+            }
+            try await bo.call(.POST, "\(base)/handover", HandOverRequest(player: annID), status: .forbidden)
+            try await ann.call(.POST, "\(base)/handover", HandOverRequest(player: annID), status: .badRequest)
+            // An active player's chariot gets a bot even where a leaver's retires.
+            let handed = try #require(try await ann.call(.POST, "\(base)/handover", HandOverRequest(player: boID)))
+            #expect(handed.members.first { $0.id == boID }?.bot == .steady)
+            #expect(handed.race?.chariots.first { $0.owner == boID }?.status == .racing)
+            let back = try #require(try await bo.call(.POST, "\(base)/join", Empty())?.members.first { $0.id == boID })
+            #expect(back.bot == nil && back.left == nil)
+            // An admin needn't be in the race, and may hand over its host's too.
+            #expect(try await cy.call(.POST, "\(base)/handover", HandOverRequest(player: annID))?.members.first { $0.id == annID }?.bot == .steady)
+            try await cy.call(.POST, "\(base)/stop", Empty(), as: String.self, status: .noContent)
+            try await cy.call(.POST, "api/rooms/NOSUCH/stop", Empty(), as: String.self, status: .notFound)
+        }
+    }
+
+    @Test func byTheBookOnlyAnAbsentPlayersChariotIsHandedOver() async throws {
+        let host = Member(id: "ann", name: "Ann"), clock = ManualClock()
+        let room = Room(code: "BOOK", track: Tracks.oval, host: host, seats: 2, rules: RaceRules(turnTimer: 20, byTheBook: true), seed: 1, store: nil, clock: clock)
+        try await room.join(Member(id: "bo", name: "Bo"))
+        try await room.start(by: "ann")
+        for e in try #require(await room.view(for: "ann", since: nil).setup).entrants {
+            try await room.prepare(Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1), for: e.faction, by: e.owner)
+        }
+        await #expect(throws: Abort.self) { try await room.handOver("bo", by: "ann") }
+        await #expect(throws: Abort.self) { try await room.handOver("bo", by: "cy", admin: true) }
+        for _ in 0..<40 where await room.members[1].away != true { await clock.advance(by: 20) }
+        #expect(await room.members[1].away == true)
+        try await room.handOver("bo", by: "ann")
+        #expect(await room.members[1].bot == .book)
+    }
+
     @Test func theHostPicksTheRuleset() async throws {
         try await withApp { app in
             let ann = Client(app), bo = Client(app)
@@ -569,7 +620,9 @@ struct Empty: Encodable {}
             let room = try await registry.create(track: Tracks.oval, host: Member(id: ann, name: "Ann"), seats: 2)
             try await registry.join(room, Member(id: bo, name: "Bo"))
             try await room.start(by: ann)
-            try await registry.stop(room.code, by: bo)
+            await #expect(throws: Abort.self) { try await registry.stop(room.code, by: bo) }
+            try await registry.stop(room.code, by: ann)
+            await #expect(throws: Abort.self) { try await registry.stop(room.code, by: ann) }
             await store.flush()
 
             #expect(try await directory.current(ann) == nil)
@@ -747,7 +800,10 @@ struct Empty: Encodable {}
             #expect(after.running.first?.players.count == 2 && after.running.first?.status == .setup)
 
             try await ann.call(.POST, "api/rooms/\(other.code)/stop", Empty(), as: String.self, status: .forbidden)
-            try await bo.call(.POST, "api/rooms/\(other.code)/stop", Empty(), as: String.self, status: .noContent)
+            try await bo.call(.POST, "api/rooms/\(other.code)/stop", Empty(), as: String.self, status: .forbidden)
+            #expect(try await cy.call(.GET, "api/lobby", as: LobbyView.self)?.yours.first?.hosting == true)
+            #expect(try await bo.call(.GET, "api/lobby", as: LobbyView.self)?.yours.first?.hosting == false)
+            try await cy.call(.POST, "api/rooms/\(other.code)/stop", Empty(), as: String.self, status: .noContent)
             #expect(try await cy.call(.GET, "api/me", as: MeResponse.self)?.race == nil)
             let ended = try #require(try await ann.call(.GET, "api/lobby", as: LobbyView.self))
             #expect(ended.running.isEmpty)
