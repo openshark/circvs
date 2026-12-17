@@ -28,6 +28,7 @@ struct AdminMiddleware: AsyncMiddleware {
 
 func adminRoutes(_ app: Application, registry: RoomRegistry, token: String? = Environment.get("ADMIN_TOKEN")) {
     let admin = app.grouped("api", "admin").grouped(AdminMiddleware(token: token))
+    admin.get("errors") { _ in RecentErrors.shared.view }
     admin.get("races") { _ in await registry.adminList() }
     admin.post("races", ":code", "stop") { req -> HTTPStatus in
         let code = req.parameters.get("code") ?? ""

@@ -20,11 +20,23 @@ function show(err) {
   error.textContent = err ? `${err.message}${err.message === "Not Found" ? " (is ADMIN_TOKEN set on the server?)" : ""}` : "";
 }
 
+function drawErrors({ since: start, total, errors }) {
+  document.getElementById("errors-summary").textContent = total
+    ? `${total} since the server started ${since(start)}. The same one again only raises its count.` : `None since the server started ${since(start)}.`;
+  const open = new Set([...document.querySelectorAll("#errors details[open]")].map((d) => d.dataset.key));
+  document.getElementById("errors").innerHTML = errors.map((e) => {
+    const [title, ...rest] = e.text.split("\n");
+    const line = `<b>${e.count}×</b> ${esc(title)} <span class="hint">${since(e.last)}</span>`;
+    return `<li>${rest.length ? `<details data-key="${e.first}"${open.has(e.first) ? " open" : ""}><summary>${line}</summary><pre>${esc(rest.join("\n"))}</pre></details>` : line}</li>`;
+  }).join("");
+}
+
 async function draw() {
   if (!sessionStorage.getItem(KEY)) return;
   try {
-    const races = await call("GET", "/api/admin/races");
+    const [races, problems] = await Promise.all([call("GET", "/api/admin/races"), call("GET", "/api/admin/errors")]);
     show(null);
+    drawErrors(problems);
     rows.innerHTML = races.map(({ summary: r, waitingOn, version, updated }) => {
       const stale = r.status !== "finished" && Date.now() - Date.parse(updated) > STALE_MIN * 60000;
       return `<tr class="${stale ? "stale" : ""}"><td><a href="/r/${r.code}">${r.code}</a></td><td>${r.status}</td>

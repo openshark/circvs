@@ -1,3 +1,4 @@
+import ConsoleKit
 import Logging
 import Vapor
 
@@ -5,7 +6,10 @@ import Vapor
 enum Entrypoint {
     static func main() async throws {
         var env = try Environment.detect()
-        try LoggingSystem.bootstrap(from: &env)
+        try LoggingSystem.bootstrap(from: &env) { level in
+            let console = Terminal()
+            return { RecentErrorsLog(base: ConsoleLogger(label: $0, console: console, level: level)) }
+        }
 
         let app = try await Application.make(env)
         do {
