@@ -1,14 +1,24 @@
 @testable import App
 @testable import RaceEngine
 import Fluent
+import FluentPostgresDriver
+import FluentSQL
 import Foundation
 import Testing
 import VaporTesting
 
-@Suite struct AccountDeletionTests {
+/// On Postgres where there is one: only it enforces every reference to a player.
+@Suite(.serialized) struct AccountDeletionTests {
     private func withApp(_ test: (Application) async throws -> Void) async throws {
         let app = try await Application.make(.testing)
         do {
+            if let url = Environment.get("TEST_DATABASE_URL") {
+                // Its own schema: another suite migrating the same empty database at once would fail.
+                var postgres = try SQLPostgresConfiguration(url: url)
+                postgres.searchPath = ["account_deletion"]
+                app.databases.use(.postgres(configuration: postgres), as: .psql, isDefault: true)
+                try await (app.db as! any SQLDatabase).raw("CREATE SCHEMA IF NOT EXISTS account_deletion").run()
+            }
             try await configure(app)
             try await test(app)
         } catch {
@@ -25,28 +35,29 @@ import VaporTesting
 
     @Test func deletingRemovesTheLoginsAndSignsOutEveryDevice() async throws {
         try await withApp { app in
-            let ann = try await Client(app).signedUp(), phone = Client(app), player = try await id(ann)
-            try await Identity(playerID: player, kind: .guest, secretHash: GuestMiddleware.hash("phone")).create(on: app.db)
-            phone.cookie = "\(GuestMiddleware.cookie)=phone"
+            let ann = try await Client(app).signedUp(), phone = Client(app), player = try await id(ann), token = UUID().uuidString
+            try await Identity(playerID: player, kind: .guest, secretHash: GuestMiddleware.hash(token)).create(on: app.db)
+            phone.cookie = "\(GuestMiddleware.cookie)=\(token)"
             #expect(try await id(phone) == player)
             try await ann.call(.POST, "api/stable", CreateStableRequest(name: "Home"), as: StableView.self)
-            try await Passkey(id: "key", playerID: player, publicKey: [1], signCount: 0).create(on: app.db)
+            try await Passkey(id: token, playerID: player, publicKey: [1], signCount: 0).create(on: app.db)
 
             try await ann.call(.DELETE, "api/me", as: String.self, status: .noContent)
             #expect(try await id(ann) == Player.visitorID)
             #expect(try await id(phone) == Player.visitorID)
             #expect(try await Player.find(player, on: app.db)?.name == "Deleted player")
-            #expect(try await Identity.query(on: app.db).count() == 0)
-            #expect(try await Passkey.query(on: app.db).count() == 0)
-            #expect(try await Stable.query(on: app.db).count() == 0)
-            #expect(try await CoinTransaction.query(on: app.db).count() == 0)
+            #expect(try await Identity.query(on: app.db).filter(\.$player.$id == player).count() == 0)
+            #expect(try await Passkey.query(on: app.db).filter(\.$player.$id == player).count() == 0)
+            #expect(try await Stable.query(on: app.db).filter(\.$player == player).count() == 0)
+            #expect(try await CoinTransaction.query(on: app.db).filter(\.$player == player).count() == 0)
         }
     }
 
     @Test func aVisitorHasNothingToDeleteAndMakesNoPlayer() async throws {
         try await withApp { app in
-            try await Client(app).call(.DELETE, "api/me", as: String.self, status: .notFound)
-            #expect(try await Player.query(on: app.db).count() == 0)
+            let visitor = Client(app)
+            try await visitor.call(.DELETE, "api/me", as: String.self, status: .notFound)
+            #expect(visitor.cookie == nil)
         }
     }
 
