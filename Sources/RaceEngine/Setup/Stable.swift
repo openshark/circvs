@@ -106,6 +106,14 @@ public enum Purchase {
         11: [3, 4, 5, 6, 7, 7, 7, 8], 12: [4, 5, 6, 7, 8, 8, 8, 8],
     ]
 
+    /// Ruling: a sale fetches half what was paid; parts the stable started with are priced as the book sells them.
+    public static let saleShare = 2
+
+    /// The least that could buy a horse this fast (21.4.1); faster than the chart goes, the most.
+    public static func cheapest(speed: Int) -> Int {
+        horseSpends.indices.first { column in horseChart.values.contains { $0[column] >= speed } }.map { horseSpends[$0] } ?? horseSpends.last!
+    }
+
     public static func horseSpeed(roll: Int, spend: Int) -> Int? {
         guard let column = horseSpends.firstIndex(of: spend) else { return nil }
         return horseChart[roll]?[column]
@@ -127,6 +135,7 @@ extension Chariot {
         guard Purchase.drivers[modifier] != nil else { throw .badModifier }
         let hits = SetupTables.driverHits(roll: dice.d6(), modifier: modifier)
         driver = Driver(modifier: modifier, hits: hits)
+        driver.bought = Purchase.drivers[modifier]
         loseEndurance(dice.d6())
     }
 
@@ -136,10 +145,12 @@ extension Chariot {
         guard cutFree || (team.horses.indices.contains(i) && team.horses[i].isDead) else { throw .notNeeded }
         let roll = dice.d6() + dice.d6()
         guard let speed = Purchase.horseSpeed(roll: roll, spend: spend) else { throw .badSpend }
+        var horse = Horse(speed: speed)
+        horse.bought = spend
         if cutFree {
-            team.horses.append(Horse(speed: speed))
+            team.horses.append(horse)
         } else {
-            team.horses[i] = Horse(speed: speed)
+            team.horses[i] = horse
         }
         team.horsesLost = 4 - team.horses.count + team.horses.filter(\.isDead).count
         team.newHorses = true
@@ -164,7 +175,16 @@ extension Chariot {
             speeds.append(speed)
         }
         team = Team(speeds: speeds, endurance: SetupTables.endurance[1][dice.d6() - 1])
+        for i in team.horses.indices { team.horses[i].bought = spends[i] }
         team.newHorses = true
+    }
+
+    /// What selling the chariot fetches: dead horses, a killed driver and a wrecked car fetch nothing.
+    public func saleValue(driverKilled: Bool, carLost: Bool) -> Int {
+        let car = carLost ? 0 : Purchase.car
+        let driver = driverKilled ? 0 : self.driver.bought ?? Purchase.drivers[min(max(self.driver.modifier, 0), 2)]!
+        let horses = team.horses.filter { !$0.isDead }.reduce(0) { $0 + ($1.bought ?? Purchase.cheapest(speed: $1.speed)) }
+        return (car + driver + horses) / Purchase.saleShare / 100 * 100
     }
 
     /// Not in the book: endurance never drops below 1.

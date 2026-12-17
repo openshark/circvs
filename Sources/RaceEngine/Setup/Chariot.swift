@@ -34,6 +34,8 @@ public struct Driver: Codable, Sendable, Hashable {
     /// 27.2: nil is the small knife alone.
     public var arms: Arms?
     public var daze: Daze?
+    /// Sesterces paid for this driver (21.5); nil for one the stable started with.
+    public var bought: Int?
 
     public var hasKnife: Bool { arms.map { $0.knife || $0.smallKnife } ?? true }
 
@@ -45,7 +47,7 @@ public struct Driver: Codable, Sendable, Hashable {
         self.hits = hits
     }
 
-    private enum CodingKeys: String, CodingKey { case modifier, currentModifier, hits, hitsTaken, hasWhip, armWound, blindLeft, longWhip, arms, daze }
+    private enum CodingKeys: String, CodingKey { case modifier, currentModifier, hits, hitsTaken, hasWhip, armWound, blindLeft, longWhip, arms, daze, bought }
 
     // Races saved before the Advanced Game keep loading.
     public init(from decoder: Decoder) throws {
@@ -60,6 +62,7 @@ public struct Driver: Codable, Sendable, Hashable {
         longWhip = try c.decodeIfPresent(Bool.self, forKey: .longWhip)
         arms = try c.decodeIfPresent(Arms.self, forKey: .arms)
         daze = try c.decodeIfPresent(Daze.self, forKey: .daze)
+        bought = try c.decodeIfPresent(Int.self, forKey: .bought)
     }
 }
 
@@ -100,6 +103,8 @@ public struct Horse: Codable, Sendable, Hashable {
     public var damage = 0
     /// 24.4.3: drug injury, part of `damage`, gone after the race.
     public var drugged: Int?
+    /// Sesterces spent on this horse (21.4.1); nil for one the stable started with.
+    public var bought: Int?
 
     public init(speed: Int) {
         self.speed = speed

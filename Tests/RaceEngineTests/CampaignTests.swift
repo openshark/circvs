@@ -61,6 +61,25 @@ import Testing
         #expect(Purchase.horseSpeed(roll: 7, spend: 750) == nil)
     }
 
+    @Test func aChariotSellsForHalfWhatItsPartsCost() throws {
+        #expect([4, 5, 6, 7, 8, 9].map(Purchase.cheapest) == [500, 1_000, 1_500, 2_000, 2_500, 4_000])
+        var c = chariot()
+        c.driver.modifier = 1
+        c.team.horses = [5, 6, 4, 8].map(Horse.init)
+        // 500 for the car, 2,500 for a +1 driver, 1,000 + 1,500 + 500 + 2,500 for the horses.
+        #expect(c.saleValue(driverKilled: false, carLost: false) == 4_200)
+        #expect(c.saleValue(driverKilled: true, carLost: true) == 2_700)
+        c.team.horses[3].damage = 8
+        #expect(c.saleValue(driverKilled: true, carLost: true) == 1_500)
+        var dice = SeededDice(seed: 3)
+        try c.replaceHorse(3, spend: 4_000, dice: &dice)
+        try c.replaceDriver(modifier: 0, dice: &dice)
+        #expect(c.team.horses[3].bought == 4_000 && c.driver.bought == 1_500)
+        #expect(c.saleValue(driverKilled: false, carLost: false) == (500 + 1_500 + 3_000 + 4_000) / 2)
+        try c.replaceTeam(spends: [500, 500, 500, 4_000], dice: &dice)
+        #expect(c.saleValue(driverKilled: false, carLost: false) == (500 + 1_500 + 5_500) / 2 / 100 * 100)
+    }
+
     @Test func aReplacementHorseCostsEnduranceAndNeedsADeadOne() throws {
         var c = chariot()
         var dice = SeededDice(seed: 3)
