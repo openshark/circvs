@@ -44,6 +44,8 @@ final class StableEntry: Model, @unchecked Sendable {
     @Field(key: "team_experience") var teamExperience: Int
     /// What it was first built from; its results carry this build through replacements and training.
     @OptionalField(key: "preparation") var preparation: Preparation?
+    /// Kept, not deleted, so the ledger can still name it.
+    @OptionalField(key: "sold") var sold: Bool?
     @Timestamp(key: "updated_at", on: .update) var updatedAt: Date?
 
     init() {}
@@ -159,11 +161,15 @@ struct StableView: Content, Equatable {
         var recovery: Int
         var driverExperience: Int
         var teamExperience: Int
+        /// What selling it fetches; nil outside a season.
+        var saleValue: Int?
     }
 
     var id: UUID
     var name: String
     var coins: Int
+    /// Never raced, and nothing sold.
+    var rebuildable: Bool
     var entries: [Entry]
 }
 
@@ -210,16 +216,20 @@ enum Stables {
 
     /// The standalone stable when `season` is nil. A nil season_id is never equal in a unique index, so code keeps it to one.
     static func find(of player: UUID, season: UUID?, on db: any Database) async throws -> Stable? {
-        try await Stable.query(on: db).filter(\.$player == player).filter(\.$season == season).with(\.$entries).first()
+        guard let stable = try await Stable.query(on: db).filter(\.$player == player).filter(\.$season == season).with(\.$entries).first() else { return nil }
+        stable.$entries.value = stable.entries.filter { $0.sold != true }
+        return stable
     }
 
     static func view(of player: UUID, season: UUID? = nil, on db: any Database) async throws -> StableView? {
         guard let stable = try await find(of: player, season: season, on: db) else { return nil }
         let entries = stable.entries.sorted { ($0.name, $0.id?.uuidString ?? "") < ($1.name, $1.id?.uuidString ?? "") }
         let coins = try await Ledger.balance(of: player, season: season, on: db)
-        return StableView(id: try stable.requireID(), name: stable.name, coins: coins, entries: try entries.map {
+        let sold = try await StableEntry.query(on: db).filter(\.$stable.$id == stable.requireID()).filter(\.$sold == true).count()
+        return StableView(id: try stable.requireID(), name: stable.name, coins: coins, rebuildable: sold == 0 && entries.allSatisfy { $0.races == 0 }, entries: try entries.map {
             .init(id: try $0.requireID(), name: $0.name, chariot: $0.chariot, races: $0.races, driverKilled: $0.driverKilled,
-                  carLost: $0.carLost, injury: $0.injury, recovery: $0.chariot.racesToRecover, driverExperience: $0.driverExperience, teamExperience: $0.teamExperience)
+                  carLost: $0.carLost, injury: $0.injury, recovery: $0.chariot.racesToRecover, driverExperience: $0.driverExperience, teamExperience: $0.teamExperience,
+                  saleValue: season == nil ? nil : $0.chariot.saleValue(driverKilled: $0.driverKilled, carLost: $0.carLost))
         })
     }
 
@@ -258,7 +268,9 @@ enum Stables {
     static func rebuild(for player: Player, season: UUID?, _ request: CreateStableRequest, directory: RaceDirectory?, on db: any Database) async throws -> StableView {
         let id = try player.requireID()
         guard let stable = try await find(of: id, season: season, on: db) else { throw Abort(.notFound, reason: "No stable yet") }
-        guard stable.entries.allSatisfy({ $0.races == 0 }) else { throw Abort(.conflict, reason: "Only a stable that hasn't raced can be rebuilt") }
+        guard try await view(of: id, season: season, on: db)?.rebuildable == true else {
+            throw Abort(.conflict, reason: "Only a stable that hasn't raced or sold a chariot can be rebuilt")
+        }
         if let race = try await directory?.current(id.uuidString) {
             throw Abort(.conflict, reason: "Change your stable once race \(race) is over")
         }
@@ -367,7 +379,7 @@ enum Stables {
 
     /// One of `player`'s chariots, while none of theirs is in a race.
     private static func ownEntry(_ id: UUID, of player: UUID, directory: RaceDirectory?, on db: any Database) async throws -> (StableEntry, Stable) {
-        guard let row = try await StableEntry.find(id, on: db), let stable = try await Stable.find(row.$stable.id, on: db), stable.player == player else {
+        guard let row = try await StableEntry.find(id, on: db), row.sold != true, let stable = try await Stable.find(row.$stable.id, on: db), stable.player == player else {
             throw Abort(.notFound, reason: "No such chariot in your stable")
         }
         if let race = try await directory?.current(player.uuidString) {
@@ -470,6 +482,21 @@ enum Stables {
         }
     }
 
+    /// Ruling on 21.3's "sale of material": a whole chariot, since 21.7 keeps its parts together; a stable keeps at least one.
+    static func sell(_ id: UUID, of player: UUID, directory: RaceDirectory?, on db: any Database) async throws -> StableView {
+        try await Ledger.locking([player], on: db) { db in
+            let (row, stable) = try await ownEntry(id, of: player, directory: directory.map { _ in RaceDirectory(db: db) }, on: db)
+            guard let season = stable.season else { throw Abort(.conflict, reason: "Chariots are sold only in a season") }
+            let kept = try await StableEntry.query(on: db).filter(\.$stable.$id == stable.requireID()).all().filter { $0.sold != true }
+            guard kept.count > 1 else { throw Abort(.conflict, reason: "Keep at least one chariot") }
+            try await Ledger.post(.sale, row.chariot.saleValue(driverKilled: row.driverKilled, carLost: row.carLost), to: player, stable: stable.requireID(),
+                                  season: season, reference: "chariot:\(id.uuidString)", on: db)
+            row.sold = true
+            try await row.update(on: db)
+            return try await view(of: player, season: season, on: db)!
+        }
+    }
+
     /// 21.4.2: free, and after the roll, so the owner places the horse knowing its speed.
     static func arrange(_ id: UUID, _ request: ArrangeRequest, of player: UUID, directory: RaceDirectory?, on db: any Database) async throws -> StableView {
         try await Ledger.locking([player], on: db) { db in
@@ -520,6 +547,10 @@ func stableRoutes(_ app: Application, directory: RaceDirectory?) {
     entry.post("buy") { req -> StableView in
         guard let id = req.parameters.get("entry", as: UUID.self) else { throw Abort(.notFound) }
         return try await Stables.buy(id, try req.content.decode(BuyRequest.self), of: try await req.account.requireID(), directory: directory, on: req.db)
+    }
+    entry.post("sell") { req -> StableView in
+        guard let id = req.parameters.get("entry", as: UUID.self) else { throw Abort(.notFound) }
+        return try await Stables.sell(id, of: try await req.account.requireID(), directory: directory, on: req.db)
     }
     entry.post("arrange") { req -> StableView in
         guard let id = req.parameters.get("entry", as: UUID.self) else { throw Abort(.notFound) }
@@ -601,5 +632,15 @@ struct CarryOver: Content, Equatable {
         gapBonus = experience - Experience.points(place: outcome.place, margin: 0)
         driverExperience = pick.driverExperience.map { $0 + experience }
         teamExperience = pick.teamExperience.map { $0 + experience }
+    }
+}
+
+struct AddStableSales: AsyncMigration {
+    func prepare(on db: Database) async throws {
+        try await db.schema(StableEntry.schema).field("sold", .bool).update()
+    }
+
+    func revert(on db: Database) async throws {
+        try await db.schema(StableEntry.schema).deleteField("sold").update()
     }
 }

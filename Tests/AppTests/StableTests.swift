@@ -186,6 +186,38 @@ import VaporTesting
         }
     }
 
+    @Test func aSeasonChariotSellsForHalfItsPriceBetweenRaces() async throws {
+        try await withApp { app in
+            let ann = try await Client(app).signedUp()
+            let own = try #require(try await ann.call(.POST, "api/stable", CreateStableRequest(), as: StableView.self))
+            try await ann.call(.POST, "api/stable/entries/\(own.entries[0].id)/sell", Empty(), as: StableView.self, status: .conflict)
+            #expect(own.entries.allSatisfy { $0.saleValue == nil })
+
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 2, bots: 0), as: SeasonView.self))
+            let stable = try #require(try await ann.call(.GET, "api/stable?season=\(season.id)", as: StableView.self))
+            let first = stable.entries[0], value = try #require(first.saleValue)
+            #expect(value == first.chariot.saleValue(driverKilled: false, carLost: false) && value > 0)
+            let sold = try #require(try await ann.call(.POST, "api/stable/entries/\(first.id)/sell", Empty(), as: StableView.self))
+            #expect(sold.coins == 10_000 + value && sold.entries.count == 4 && !sold.entries.contains { $0.id == first.id })
+            try await ann.call(.POST, "api/stable/entries/\(first.id)/sell", Empty(), as: StableView.self, status: .notFound)
+            #expect(stable.rebuildable && !sold.rebuildable)
+            try await ann.call(.PUT, "api/stable?season=\(season.id)", CreateStableRequest(), as: StableView.self, status: .conflict)
+            try await ann.call(.POST, "api/stable/entries/\(first.id)/buy", BuyRequest(item: .car), as: StableView.self, status: .notFound)
+            let ledger = try #require(try await ann.call(.GET, "api/seasons/\(season.id)/ledger", as: LedgerView.self))
+            #expect(ledger.rows.last?.kind == "sale" && ledger.rows.last?.entry == first.name && ledger.sales == value)
+            #expect(try await ann.call(.GET, "api/seasons/\(season.id)", as: SeasonView.self)?.standings[0].ready == 4)
+
+            for entry in sold.entries.dropFirst() { try await ann.call(.POST, "api/stable/entries/\(entry.id)/sell", Empty(), as: StableView.self) }
+            try await ann.call(.POST, "api/stable/entries/\(sold.entries[0].id)/sell", Empty(), as: StableView.self, status: .conflict)
+
+            // 21.3: not while a race of the season is open.
+            let again = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 2, bots: 0), as: SeasonView.self))
+            let entries = try #require(try await ann.call(.GET, "api/stable?season=\(again.id)", as: StableView.self)).entries
+            try await ann.call(.POST, "api/seasons/\(again.id)/next", Empty())
+            try await ann.call(.POST, "api/stable/entries/\(entries[0].id)/sell", Empty(), as: StableView.self, status: .conflict)
+        }
+    }
+
     @Test func aWholeTeamIsFourHorsesBoughtTogether() async throws {
         try await withApp { app in
             let ann = try await Client(app).signedUp()

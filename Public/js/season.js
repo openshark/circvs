@@ -196,13 +196,14 @@ function ledgerRow(r) {
     loan: `${r.amount < 0 ? "Lent to" : "Borrowed from"} ${esc(r.counterparty ?? "a player")} (21.2)`,
     repayment: `${r.amount < 0 ? "Repaid" : "Repaid by"} ${esc(r.counterparty ?? "a player")}`,
     purchase: `Bought ${ITEM[r.item] ?? r.item ?? "something"}${r.entry ? ` for ${esc(r.entry)}` : ""}`,
+    sale: `Sold ${r.entry ? esc(r.entry) : "a chariot"}`,
   }[r.kind] ?? esc(r.kind);
   const race = r.race ? `<a href="/r/${r.race}/replay">${r.raceNumber ? `R${r.raceNumber}` : r.race}</a>` : "";
   return `<tr><td>${race}</td><td>${what}</td><td class="num ${r.amount < 0 ? "out" : "in"}">${signed(r.amount)}</td><td class="num">${r.balance.toLocaleString()}</td></tr>`;
 }
 
 function ledgerHTML(l, open) {
-  const totals = [`started ${money(l.starting)}`, l.staked && `bet ${money(l.staked)}`, l.won && `won ${money(l.won)}`, l.purchases && `spent ${money(l.purchases)}`, l.side && `side bets ${signed(l.side)}`, l.plotted && `plots ${money(l.plotted)}`, l.loans && `loans ${signed(l.loans)}`].filter(Boolean).join(" · ");
+  const totals = [`started ${money(l.starting)}`, l.staked && `bet ${money(l.staked)}`, l.won && `won ${money(l.won)}`, l.purchases && `spent ${money(l.purchases)}`, l.sales && `sold ${money(l.sales)}`, l.side && `side bets ${signed(l.side)}`, l.plotted && `plots ${money(l.plotted)}`, l.loans && `loans ${signed(l.loans)}`].filter(Boolean).join(" · ");
   return `<details class="ledger"${open ? " open" : ""}><summary>Ledger <span class="hint">${totals} · now <b>${money(l.balance)}</b></span></summary>
     <div class="table-scroll"><table class="season-table"><thead><tr><th>Race</th><th>What</th><th class="num">Sesterces</th><th class="num">Balance</th></tr></thead>
     <tbody>${l.rows.map(ledgerRow).join("")}</tbody></table></div></details>`;
@@ -249,6 +250,7 @@ async function renderStable(el, season, me, { bettor, onError, onChange }) {
       `<details class="new-team"><summary>New team…</summary><span class="hint">Four horses, each rolled on what you spend (21.4)</span>
         ${[0, 1, 2, 3].map((i) => `<select data-team-spend aria-label="Horse ${i + 1}">${SPENDS.map((n) => `<option value="${n}"${n === 2000 ? " selected" : ""}>${n.toLocaleString()}</option>`).join("")}</select>`).join("")}
         <button type="button" data-buy="team">Buy <span class="hint" data-team-total>8,000</span></button></details>`,
+      e.saleValue != null && stable.entries.length > 1 ? `<button type="button" data-sell>Sell <span class="hint">${e.saleValue.toLocaleString()}</span></button>` : "",
     ].join("");
     return `<tr data-entry="${e.id}"><td><strong>${esc(e.name)}</strong><div class="hint">${status(e)}</div></td>
       <td data-label="Driver">+${d.modifier} <span class="hint">${d.hits - d.hitsTaken}/${d.hits}</span></td><td data-label="Car">${e.chariot.car.type}</td>
@@ -256,7 +258,7 @@ async function renderStable(el, season, me, { bettor, onError, onChange }) {
       <td class="num" data-label="XP">${e.driverExperience}<span class="hint">/</span>${e.teamExperience}</td><td class="num" data-label="Races">${e.races}</td>
       <td>${actions ? `<div class="stable-actions">${actions}</div>` : ""}</td></tr>`;
   };
-  const unraced = stable.entries.every((e) => e.races === 0);
+  const unraced = stable.rebuildable;
   const build = () => renderStableBuilder(el, season, stable, { onError, onDone: onChange, onCancel: onChange });
   if (unraced && buildNext) { buildNext = false; return build(); }
   el.innerHTML = `<h2>Your stable${unraced ? ` <button type="button" class="primary" data-build>Build your stable</button>` : ""}</h2><p class="hint">${esc(stable.name)} · ${stable.coins.toLocaleString()} sesterces. A point of injury heals after each race (22.2).</p>
@@ -283,6 +285,12 @@ async function renderStable(el, season, me, { bettor, onError, onChange }) {
     }));
     li.querySelector(".new-team")?.addEventListener("change", (e) => {
       e.currentTarget.querySelector("[data-team-total]").textContent = [...e.currentTarget.querySelectorAll("[data-team-spend]")].reduce((n, s) => n + Number(s.value), 0).toLocaleString();
+    });
+    li.querySelector("[data-sell]")?.addEventListener("click", (b) => {
+      const name = li.querySelector("strong").textContent, price = li.querySelector("[data-sell] .hint").textContent;
+      if (!confirm(`Sell ${name} for ${price} sesterces? Its car, driver and horses all go, for good.`)) return;
+      b.currentTarget.disabled = true;
+      api.sell(entry).then(again).catch(onError);
     });
     li.querySelectorAll("[data-buy]").forEach((b) => b.addEventListener("click", () => {
       const item = b.dataset.buy;

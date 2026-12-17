@@ -48,6 +48,7 @@ public func configure(_ app: Application) async throws {
     app.migrations.add(AddVerifiedDomains())
     app.migrations.add(AddSeasonBots())
     app.migrations.add(AddResultRecords())
+    app.migrations.add(AddStableSales())
     if let clientID = Environment.get("GOOGLE_CLIENT_ID") { app.googleSignIn = GoogleSignIn(clientID: clientID) }
     do {
         app.appleSignIn = try AppleSignIn(environment: Environment.get)

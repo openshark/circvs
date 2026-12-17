@@ -83,6 +83,7 @@ export const api = {
   rebuildStable: (season, name, builds) => call("PUT", `/api/stable${season ? `?season=${season}` : ""}`, { name, builds }),
   train: (entry, target, horse) => call("POST", `/api/stable/entries/${entry}/train`, { target, horse }),
   arrangeHorses: (entry, order) => call("POST", `/api/stable/entries/${entry}/arrange`, { order }),
+  sell: (entry) => call("POST", `/api/stable/entries/${entry}/sell`, {}),
   buy: (entry, item, extra = {}) => call("POST", `/api/stable/entries/${entry}/buy`, { item, ...extra }),
   seasons: () => call("GET", "/api/seasons"),
   season: (id) => call("GET", `/api/seasons/${id}`),
