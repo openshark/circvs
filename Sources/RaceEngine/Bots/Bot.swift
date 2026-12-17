@@ -68,7 +68,7 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
                                        dust: true, knife: true))
         case .holding: StyleBot(build: .walkAway, lane: nil, speed: .hold)
         case .coasting: StyleBot(build: .walkAway, lane: nil, speed: .coast)
-        case .book: StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .repeatLast, contest: false, throwsWeapons: false)
+        case .book: StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .hold, contest: false, throwsWeapons: false)
         }
     }
 }
@@ -82,8 +82,11 @@ extension BotKind {
 
     /// Who takes a timed-out decision: 11.3 and 11.7 by the book, otherwise the player's pick.
     public static func onTimeout(_ kind: BotKind?, byTheBook: Bool) -> any BotDriver {
-        byTheBook ? BotKind.book.driver : CornerCapped(base: (kind ?? .book).driver)
+        byTheBook ? missedTurnSpeed : CornerCapped(base: kind?.driver ?? missedTurnSpeed)
     }
+
+    /// Ruling (ttt, 2026-12-17): a timeout repeats a written 0 (11.7); a book walk-away stand-in never parks at 0.
+    static let missedTurnSpeed = StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .repeatLast, contest: false, throwsWeapons: false)
 }
 
 /// Timeouts outside By the book (rulings.md, Timeouts).
@@ -171,7 +174,6 @@ public struct StyleBot: BotDriver {
             let written = race.declared.last { $0.faction == faction }?.speed ?? 0
             wanted = written > 0 ? written : top
         case .repeatLast:
-            // 11.7: a written 0 repeats as 0; only a chariot with nothing written yet takes the maximum.
             wanted = race.declared.last { $0.faction == faction }?.speed ?? top
         case .coast: wanted = max(c.lastSpeed - 2, 2)
         }

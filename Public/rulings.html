@@ -54,7 +54,7 @@
           <tr><td>Turn timer</td><td data-label="Casual">Off to 2 minutes; 20 s by default.</td><td data-label="Book">The book's 5 s, which the host may lengthen (11).</td></tr>
           <tr><td>A missed Turn Speed</td><td data-label="Casual">Your chosen stand-in decides. A chariot barred from straining in a corner is capped at the corner's safe speed.</td><td data-label="Book">The last speed written is repeated, up to the most you could write, even into a corner (11.7).</td></tr>
           <tr><td>A missed move</td><td data-label="Casual">Your chosen stand-in decides.</td><td data-label="Book">Straight ahead, no attacks, and the rest of the phase is lost (11.3, 11.6).</td></tr>
-          <tr><td>If a player leaves</td><td data-label="Casual">The host chooses: a Steady bot takes over (the default), hold speed, coast, or retire.</td><td data-label="Book">Their chariots miss every countdown, as above.</td></tr>
+          <tr><td>If a player leaves</td><td data-label="Casual">The host chooses: a Steady bot takes over (the default), hold speed, coast, or retire.</td><td data-label="Book">Their chariots miss every countdown, as above, except that a stopped chariot doesn't stay at 0.</td></tr>
           <tr><td>Handing a chariot to a bot</td><td data-label="Casual">The host or an admin may give an active player's chariot to a Steady bot. The player can take it back.</td><td data-label="Book">Only an absent player's, played the closest way to the book.</td></tr>
         </tbody>
       </table>
@@ -132,6 +132,7 @@
       <ul>
         <li><b>11.3, 11.6 Missed move.</b> It forfeits the rest of the phase. Weapons count as attacks, so none are thrown. Braking is allowed only when no step is open.</li>
         <li><b>11.7 Maximum.</b> The most a player could have written when the orders were due.</li>
+        <li><b>A written 0.</b> A missed Turn Speed repeats it (11.7). A chariot whose player has left never stays parked at 0: its stand-in writes the most it can.</li>
         <li><b>Strain on the order.</b> With 27.6, an S already written still counts. A missed Turn Speed writes none.</li>
         <li><b>Leaving a race.</b> In casual races a bot takes over an abandoned chariot by default. By the book, the closest reading of the rules applies: the chariot misses every countdown.</li>
         <li>For the casual and by-the-book differences, see <a href="#variants">Ways to play</a>.</li>
