@@ -177,6 +177,11 @@ struct TrainRequest: Content {
     var horse: Int?
 }
 
+struct ArrangeRequest: Content {
+    /// For each place from the inside, the horse's index now.
+    var order: [Int]
+}
+
 struct BuyRequest: Content {
     enum Item: String, Codable { case car, driver, horse, team }
     var item: Item
@@ -457,6 +462,21 @@ enum Stables {
         }
     }
 
+    /// 21.4.2: free, and after the roll, so the owner places the horse knowing its speed.
+    static func arrange(_ id: UUID, _ request: ArrangeRequest, of player: UUID, directory: RaceDirectory?, on db: any Database) async throws -> StableView {
+        try await Ledger.locking([player], on: db) { db in
+            let (row, stable) = try await ownEntry(id, of: player, directory: directory.map { _ in RaceDirectory(db: db) }, on: db)
+            var chariot = row.chariot
+            do throws(Purchase.Failure) { try chariot.arrangeHorses(request.order) } catch {
+                throw error == .badOrder ? Abort(.badRequest, reason: "Name each horse once")
+                    : Abort(.conflict, reason: "Horses change places only after buying a new one (21.4.2)")
+            }
+            row.chariot = chariot
+            try await row.update(on: db)
+            return try await view(of: player, season: stable.season, on: db)!
+        }
+    }
+
     /// A guest signing in brings each stable along unless the account has one for the same season (ttt: account wins).
     static func move(from guest: UUID, to account: UUID, on db: any Database) async throws {
         let taken = Set(try await Stable.query(on: db).filter(\.$player == account).all().map(\.season))
@@ -492,6 +512,10 @@ func stableRoutes(_ app: Application, directory: RaceDirectory?) {
     entry.post("buy") { req -> StableView in
         guard let id = req.parameters.get("entry", as: UUID.self) else { throw Abort(.notFound) }
         return try await Stables.buy(id, try req.content.decode(BuyRequest.self), of: try await req.account.requireID(), directory: directory, on: req.db)
+    }
+    entry.post("arrange") { req -> StableView in
+        guard let id = req.parameters.get("entry", as: UUID.self) else { throw Abort(.notFound) }
+        return try await Stables.arrange(id, try req.content.decode(ArrangeRequest.self), of: try await req.account.requireID(), directory: directory, on: req.db)
     }
 }
 

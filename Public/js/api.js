@@ -81,6 +81,7 @@ export const api = {
   stable: (season) => call("GET", `/api/stable${season ? `?season=${season}` : ""}`),
   rebuildStable: (season, name, builds) => call("PUT", `/api/stable${season ? `?season=${season}` : ""}`, { name, builds }),
   train: (entry, target, horse) => call("POST", `/api/stable/entries/${entry}/train`, { target, horse }),
+  arrangeHorses: (entry, order) => call("POST", `/api/stable/entries/${entry}/arrange`, { order }),
   buy: (entry, item, extra = {}) => call("POST", `/api/stable/entries/${entry}/buy`, { item, ...extra }),
   seasons: () => call("GET", "/api/seasons"),
   season: (id) => call("GET", `/api/seasons/${id}`),
@@ -90,5 +91,6 @@ export const api = {
   loanAction: (id, loan, action) => call("POST", `/api/seasons/${id}/loans/${loan}/${action}`, {}),
   createSeason: (name, races) => call("POST", "/api/seasons", { name, races }),
   joinSeason: (id, bettor = false) => call("POST", `/api/seasons/${id}/join`, { bettor }),
+  handOverSeason: (id, to) => call("POST", `/api/seasons/${id}/host`, { to }),
   nextSeasonRace: (id) => call("POST", `/api/seasons/${id}/next`, {}),
 };

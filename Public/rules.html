@@ -30,6 +30,9 @@
       <a href="#advanced">Advanced Game</a>
       <a href="#optional">Optional rules</a>
       <a href="#figure8">Figure 8 track</a>
+      <a href="#campaign">Campaign: seasons</a>
+      <a href="#stables">Stables and buying</a>
+      <a href="#betting">Betting and plots</a>
       <a href="/rules/rulings">Rulings and variants</a>
       <a href="#credits">The original game</a>
       <a href="/about">About circvs</a>
@@ -160,7 +163,7 @@
       <h3 id="in-charge">Ending a race and handing over a chariot</h3>
       <ul>
         <li>The host can end a race for everyone, from <b>Your races</b> on the home page. Any other player can leave it, from Race info.</li>
-        <li>A season's host can end any race in the season, from the season's page, even when another player hosts that race. A race ended early doesn't count for the season.</li>
+        <li>A season's host can end any race in the season, from the season's page, even when another player hosts that race. A race ended early doesn't count for the season. More in <a href="#season-host">The season's host</a>.</li>
         <li>The host can also hand a player's chariots over, from Race info. A bot then drives them. If the player had stopped answering, the choice the host made for players who leave applies instead.</li>
         <li>Either way, a player can open the race again and take back any chariot still racing.</li>
         <li>circvs admins can end any race and hand over chariots in it.</li>
@@ -1149,6 +1152,79 @@
         </svg>
         <figcaption>A runaway team (Advanced Game) rolls one die as it enters the crossing, once each time it passes through. On a 1 it turns left and on a 6 right, onto the other leg. Heading the wrong way, it can meet chariots head-on.</figcaption>
       </figure>
+
+      <h2 id="campaign">Campaign: seasons (20–26)</h2>
+      <p>A season is up to ten races run by the same players, each with a stable of chariots and a purse of sesterces. Injuries, experience and money carry over from race to race, and the richest player at the end wins. <a href="/seasons">See the seasons</a>, join one, or start your own. Seasons need a signed-in player.</p>
+      <h3 id="seasons">How a season runs</h3>
+      <ul>
+        <li><b>Joining</b>: everyone joins before the first race, with a stable or as a bettor. Each season starts you afresh, and you can be in several at once.</li>
+        <li><b>Bettors</b> have a purse but no chariots. They can bet, lend, borrow and plot, and they can win the season (26.5).</li>
+        <li><b>The races</b> use the Advanced Game without optional rules, on the oval, with a 20-second turn timer. Bots fill the empty lanes and drive for anyone who leaves (20.3).</li>
+        <li><b>Your chariots</b>: you're entered with your fittest one. Before the start you can change it or add a second, which gets a lane once everyone has one (20.2.2). An injured chariot races only if you have no fitter one (22.4).</li>
+        <li><b>Races that don't finish</b>, because they were ended early or stopped by a server update, don't count. No money moves and nobody is hurt.</li>
+        <li><b>Winning</b>: the richest player wins, bettors included (26.5). Ties go to points (14, 8, 4 and 1 for first to fourth), then wins. There is no prize money for winning a race: only bets, side bets and loans pay (20.4).</li>
+      </ul>
+      <h3 id="season-host">The season's host</h3>
+      <ul>
+        <li>The host starts each race from the season's page, and can end any race in the season.</li>
+        <li><b>If the host goes quiet</b>, the season goes on. Ten minutes after a race ends, anyone still in the season can start the next one. Before the first race, that takes 24 hours from when the season was created. A season race left in its lobby for ten minutes can be started by any racer in it.</li>
+        <li>The host can hand the season over to another player, from the season's page.</li>
+      </ul>
+      <h3 id="stables">Your stable</h3>
+      <p>You start with 10,000 sesterces and five chariots, each built from 4 points as in a <a href="#setup">single race</a> (20.1). Until one of them has raced you can rebuild them, from presets or with Build it for me. A driver, team and car stay together: you can't swap parts between chariots (21.7).</p>
+      <ul>
+        <li><b>Healing</b>: after each race that counts, every driver and living horse in the stable gets back one point, whether they raced or not (22.2). Endurance is restored, and any car still running is fully repaired (22.3).</li>
+        <li><b>Out of action</b>: a chariot can't race again until you replace its dead driver, wrecked car or lost horse.</li>
+        <li><b>Experience</b>: the first four places earn 14, 8, 4 and 1 points, for the driver and the team alike. Winning a place by 6 or more squares, or by 11 or more, earns extra (23.1).</li>
+        <li><b>Spending it</b>: 25 driver points buy +1 to the driver modifier. 10 team points buy +1 to one horse, or two dice of endurance. No horse goes above 8 until all four are at least 6, and none above 10 (23.4–23.6).</li>
+      </ul>
+      <h3 id="purchases">What you can buy</h3>
+      <p>You buy between races, and can't spend more than you have (21.3). A season's stables are closed while one of its races is on, even if you're sitting it out.</p>
+      <table class="keys">
+        <thead><tr><th>Buy</th><th>Price</th><th>What you get</th></tr></thead>
+        <tbody>
+          <tr><td>Car (21.6)</td><td data-label="Price">500</td><td data-label="Get">The same type as the one you wrecked.</td></tr>
+          <tr><td>Driver (21.5)</td><td data-label="Price">1,500, 2,500 or 4,000</td><td data-label="Get">A +0, +1 or +2 driver, to replace one who was killed or injured. The team loses a die of endurance, and the new driver has no experience.</td></tr>
+          <tr><td>Horse (21.4.1)</td><td data-label="Price">500 to 4,000</td><td data-label="Get">A replacement for a horse killed or cut free. Two dice and what you spend set its speed. The team loses a die of endurance.</td></tr>
+          <tr><td>Whole team (21.4)</td><td data-label="Price">Four horses, 500 to 4,000 each</td><td data-label="Get">Four new horses at any time, each rolled on its own, with one roll for the team's endurance. The old team's experience goes with it.</td></tr>
+        </tbody>
+      </table>
+      <p>Once you've bought a horse or a team, you can put that team's horses in any order until the chariot's next race (21.4.2). It matters because a ram on the team hits the nearest horse, so the two outer horses are the ones most at risk.</p>
+      <h3 id="betting">Betting (26)</h3>
+      <ul>
+        <li><b>Before the race</b>: every racer bets at least 100, in 100s, on each chariot they're racing. Your bets on other chariots can't add up to more than the bets on your own. Bettors, and anyone sitting the race out, can bet on any chariot or not at all.</li>
+        <li><b>Secret, then fixed</b>: bets stay hidden until every racer has bet. Then they're all shown and the odds are set. If you run out of time, 100 goes on each of your chariots if you can afford it.</li>
+        <li><b>Odds</b>: all the money bet, divided by the money on that chariot, rounded down. If 12,000 is bet in all and 2,000 of it is on Green, Green's odds are 6. Bots' bets count too: 1,000 on each chariot they drive.</li>
+        <li><b>Payout</b>: a bet on the winner pays the odds times your stake, so 500 on Green pays 3,000. The stake itself isn't returned. If the pool can't cover every winner, the smallest winners are paid short first (26.4.1).</li>
+        <li><b>Lap bets</b>: when the leader completes lap one, and again at lap two, you can bet once more until the end of the next turn, at the same odds. On each chariot you can bet up to what you had on it before the race (26.3).</li>
+        <li>The <b>Tote</b> in a season race shows the bets, the odds and your own slip. Money moves when the race finishes.</li>
+      </ul>
+      <h3 id="side-bets">Side bets (26.1)</h3>
+      <ul>
+        <li>Offer another player, or anyone in the race, a bet that one chariot wins, or that it finishes ahead of another. You set what each side risks, in 100s.</li>
+        <li>You can offer and take side bets from the start until the finish. The money at risk is held until then, and a bet can't be withdrawn once it's taken.</li>
+        <li>The loser pays the winner at the finish. If you bet that one chariot beats another and neither finishes, the bet is off.</li>
+      </ul>
+      <h3 id="skullduggery">Skullduggery and security (24–25)</h3>
+      <p>Along with your bets you can secretly plot against one rival chariot, and pay for protection. The money is spent whatever happens. Security is bought for each type, covers all your chariots in that race, and comes off whatever a rival spends against you.</p>
+      <table class="keys">
+        <thead><tr><th>Plot</th><th>From</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td>Bribe: don't attack (24.3.2.1)</td><td data-label="From">500</td><td data-label="Does">The driver won't attack your chariots, unless one of yours attacks first. Only racers can offer it.</td></tr>
+          <tr><td>Bribe: slow down (24.3.2.2)</td><td data-label="From">500</td><td data-label="Does">The team loses 1 speed for each 500 left after security, up to 6, for the rest of the race.</td></tr>
+          <tr><td>Drugs (24.4)</td><td data-label="From">500</td><td data-label="Does">One injury for each 500 left after security, on the horses you pick. It wears off after the race.</td></tr>
+          <tr><td>Sabotage (24.5)</td><td data-label="From">1,000</td><td data-label="Does">Two damage to the wheel you pick, and one more for each further 1,000.</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li><b>Bribes</b> do nothing until you reveal them, at any moment in the race. Then one die is rolled: the bribe takes if the roll times 500 is no more than the money left after security, so 3,000 always works.</li>
+        <li><b>Drugs and sabotage</b> happen as soon as the bets are revealed, before anyone moves. Drugs need no roll. Sabotage takes if one die times 100 is no more than the money left after security.</li>
+      </ul>
+      <h3 id="loans">Loans (21.2)</h3>
+      <ul>
+        <li>Any two players in a season can agree a loan between races: the sum, what's paid back, and the race after which it's due. You can repay early.</li>
+        <li><b>If you can't repay in full</b> when it's due, the lender takes everything you have and you're disqualified. You race and bet no more, and you rank below everyone else.</li>
+      </ul>
 
       <h2 id="credits">The original game</h2>
       <p>circvs has its own art and code. Its rules follow <i>Circus Maximus</i>, designed by Michael Matheny, first published by Battleline in 1979 and developed by Don Greenwood for Avalon Hill's 1980 edition. circvs is an independent fan project. It is not affiliated with or endorsed by the publishers or rights holders of <i>Circus Maximus</i> or its variants. Where the rules leave a gap, circvs makes its own call, listed under <a href="/rules/rulings">Rulings and variants</a>, and the results card always says which rule applied. <a href="/about">More about circvs and where it comes from</a>, and the <a href="/colophon">colophon</a> for how it was made, the code and where to send feedback.</p>

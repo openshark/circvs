@@ -215,6 +215,8 @@ struct RoomView: Content {
     var rematch: String?
     var book: BookView?
     var carryOver: [CarryOver]?
+    /// Lobby of a season race: seconds until any racer in it may start it, 0 once they may.
+    var othersStartIn: Double?
     var pause: Pause?
     var pauses: [Pause]?
     /// Pauses the viewer may still call; nil when they can't pause this race.
@@ -909,9 +911,16 @@ actor Room {
         return members.map(\.id)
     }
 
+    /// Ruling: a season race whose host goes quiet in the lobby would hold up everyone's season.
+    private func othersStartIn(now: Date = Date()) -> Double? {
+        guard rules.season != nil, case .lobby = phase else { return nil }
+        return max(created.addingTimeInterval(Seasons.hostGrace).timeIntervalSince(now), 0)
+    }
+
     /// 3.2–3.4: the host starts once at least two players are in, or alone when bots fill the empty lanes.
-    func start(by player: PlayerID) throws {
-        guard player == host else { throw Abort(.forbidden, reason: "Only the host can start the race") }
+    func start(by player: PlayerID, now: Date = Date()) throws {
+        let standsIn = isMember(player) && othersStartIn(now: now) == 0
+        guard player == host || standsIn else { throw Abort(.forbidden, reason: "Only the host can start the race") }
         guard case .lobby = phase else { throw Abort(.conflict, reason: "Already started") }
         guard members.count >= rules.fewestPlayers else { throw Abort(.conflict, reason: "Waiting for at least one more player") }
         var setup = try RaceSetup(track: track, players: members.map(\.id), share: rules.teams,
@@ -1326,7 +1335,7 @@ actor Room {
         if canPause(player) { view.pausesLeft = Pause.perPlayer - pausesUsed(by: player) }
         switch phase {
         case .lobby:
-            break
+            view.othersStartIn = othersStartIn()
         case .setup(let setup):
             view.phase = .setup
             view.setup = SetupView(
