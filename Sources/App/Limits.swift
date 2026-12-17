@@ -190,6 +190,10 @@ struct RouteLimitMiddleware: AsyncMiddleware {
 extension WebSocket {
     /// Counts the socket against its client's cap. False: over it, and the socket is closing.
     func admit(_ req: Request) async -> Bool {
+        guard req.application.liveSockets.add(self) else {
+            try? await close(code: .goingAway)
+            return false
+        }
         let sockets = req.application.limits.sockets, key = req.clientAddress
         guard sockets.add(key) else {
             try? await close(code: Limits.tooManySockets)

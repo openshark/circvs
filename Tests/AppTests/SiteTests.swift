@@ -99,6 +99,26 @@ import VaporTesting
         }
     }
 
+    @Test func stoppingClosesLiveConnectionsFirst() async throws {
+        let app = try await Application.make(.testing)
+        try await configure(app)
+        try await app.server.start(address: .hostname("127.0.0.1", port: 0))
+        let port = try #require(app.http.server.shared.localAddress?.port)
+        let closed = app.eventLoopGroup.next().makePromise(of: Bool.self)
+        try await WebSocket.connect(to: "ws://127.0.0.1:\(port)/api/lobby/live", on: app.eventLoopGroup) { ws in
+            ws.onClose.whenComplete { _ in closed.succeed(ws.closeCode == .goingAway) }
+        }.get()
+        while app.liveSockets.count == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        let took = await ContinuousClock().measure {
+            await app.liveSockets.closeAll()
+            await app.server.shutdown()
+        }
+        let saidGoodbye = try await closed.futureResult.get()
+        #expect(saidGoodbye)
+        #expect(took < .seconds(2))
+        try await app.asyncShutdown()
+    }
+
     @Test func theDatabaseCheckAnswersWithoutMakingAPlayer() async throws {
         try await withApp { app async throws in
             let res = try await send(app, .GET, "api/health")
