@@ -849,7 +849,7 @@ main.rules article a { color: var(--label); }
 }
 .bot-tag { font-size: 0.7rem; padding: 0 0.35rem; border: 1px solid var(--muted); border-radius: 3px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .remove-bot { width: var(--control); padding: 0; }
-#panel form.add-bot { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.4rem 0; }
+#panel form.add-bot, #panel form.hand-over { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.4rem 0; }
 .add-bot .bot-what { flex-basis: 100%; }
 #race-info .players button { margin-left: 0.5rem; }
 #turn-timer { display: inline-flex; gap: 0.4rem; white-space: nowrap; align-items: center; font-variant-numeric: tabular-nums; font-size: 0.9rem; }

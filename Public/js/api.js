@@ -90,5 +90,6 @@ export const api = {
   loanAction: (id, loan, action) => call("POST", `/api/seasons/${id}/loans/${loan}/${action}`, {}),
   createSeason: (name, races) => call("POST", "/api/seasons", { name, races }),
   joinSeason: (id, bettor = false) => call("POST", `/api/seasons/${id}/join`, { bettor }),
+  handOverSeason: (id, to) => call("POST", `/api/seasons/${id}/host`, { to }),
   nextSeasonRace: (id) => call("POST", `/api/seasons/${id}/next`, {}),
 };

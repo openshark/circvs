@@ -376,6 +376,100 @@ import VaporTesting
         }
     }
 
+    @Test func othersStartARaceOnceTheHostGoesQuiet() async throws {
+        try await withApp { app in
+            let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp(), cy = try await Client(app).signedUp()
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 3), as: SeasonView.self))
+            let path = "api/seasons/\(season.id)"
+            let joined = try #require(try await bo.call(.POST, "\(path)/join", Empty(), as: SeasonView.self))
+            let boID = try #require(joined.standings.first { $0.player != joined.host }).player
+            try await cy.call(.POST, "\(path)/join", JoinSeasonRequest(bettor: true), as: SeasonView.self)
+            #expect(try #require(joined.othersStartIn) > Seasons.firstRaceGrace - 60)
+            try await bo.call(.POST, "\(path)/next", Empty(), status: .forbidden)
+
+            let row = try #require(try await Season.find(season.id, on: app.db))
+            row.createdAt = Date().addingTimeInterval(-Seasons.firstRaceGrace)
+            try await row.update(on: app.db)
+            try await Client(app).signedUp().call(.POST, "\(path)/next", Empty(), status: .forbidden)
+            let first = try #require(try await bo.call(.POST, "\(path)/next", Empty()))
+            #expect(first.host == boID.uuidString && first.members.contains { $0.id == season.host.uuidString })
+            let live = try #require(try await bo.call(.GET, path, as: SeasonView.self))
+            #expect(live.host == season.host && live.othersStartIn == nil)
+            try await ann.call(.POST, "api/rooms/\(first.code)/stop", Empty(), as: String.self, status: .noContent)
+
+            // The wait starts again from the end of that race.
+            #expect(try #require(try await bo.call(.GET, path, as: SeasonView.self)?.othersStartIn) > Seasons.hostGrace - 60)
+            try await bo.call(.POST, "\(path)/next", Empty(), status: .forbidden)
+            try await RaceRecord.query(on: app.db).filter(\.$id == first.code).set(\.$endedAt, to: Date().addingTimeInterval(-Seasons.hostGrace)).update()
+            try await SeasonEntrant.query(on: app.db).filter(\.$player == boID).set(\.$bankrupt, to: true).update()
+            try await bo.call(.POST, "\(path)/next", Empty(), status: .forbidden)
+            try await SeasonEntrant.query(on: app.db).filter(\.$player == boID).set(\.$bankrupt, to: false).update()
+            // A bettor opens it, but a racer other than the quiet host runs it.
+            #expect(try await cy.call(.POST, "\(path)/next", Empty())?.host == boID.uuidString)
+        }
+    }
+
+    @Test func aRacerStartsASeasonLobbyItsHostLeftWaiting() async throws {
+        let ann = Member(id: UUID().uuidString, name: "Ann"), bo = Member(id: UUID().uuidString, name: "Bo")
+        let late = Date().addingTimeInterval(Seasons.hostGrace + 1)
+        var rules = RaceRules(teams: .oneEach, fillLanes: true)
+        let casual = Room(code: "CASUAL", track: Tracks.oval, host: ann, seats: 8, rules: rules, seed: 1, store: nil)
+        try await casual.join(bo)
+        await #expect(throws: Abort.self) { try await casual.start(by: bo.id, now: late) }
+
+        rules.season = UUID()
+        let room = Room(code: "SEASON", track: Tracks.oval, host: ann, seats: 8, rules: rules, seed: 1, store: nil)
+        try await room.openBook([ann, bo].map { .init(id: $0.id, name: $0.name, purse: 1000, bettorOnly: false) })
+        try await room.join(bo)
+        #expect(try #require(await room.view(for: bo.id, since: nil).othersStartIn) > Seasons.hostGrace - 60)
+        await #expect(throws: Abort.self) { try await room.start(by: bo.id) }
+        await #expect(throws: Abort.self) { try await room.start(by: UUID().uuidString, now: late) }
+        try await room.start(by: bo.id, now: late)
+        #expect(await room.status != .open)
+    }
+
+    @Test func twoPlayersStartingAtOnceOpenOneRace() async throws {
+        try await withApp { app in
+            let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp()
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 3), as: SeasonView.self))
+            let joined = try #require(try await bo.call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self))
+            let row = try #require(try await Season.find(season.id, on: app.db))
+            row.createdAt = .distantPast
+            try await row.update(on: app.db)
+            let start = { @Sendable (player: Client) async throws -> HTTPStatus in
+                var status = HTTPStatus.imATeapot
+                try await app.testing().test(.POST, "api/seasons/\(season.id)/next", beforeRequest: { req in
+                    req.headers.replaceOrAdd(name: .cookie, value: player.cookie ?? "")
+                }, afterResponse: { status = $0.status })
+                return status
+            }
+            async let a = start(ann)
+            async let b = start(bo)
+            let statuses = try await [a, b]
+            #expect(statuses.filter { $0 == .ok }.count == 1 && statuses.contains(.conflict))
+            let open = try await RaceRecord.query(on: app.db).filter(\.$host ~~ joined.standings.map(\.player))
+                .filter(\.$status == Room.Status.open.rawValue).count()
+            #expect(open == 1)
+        }
+    }
+
+    @Test func theHostHandsTheSeasonOver() async throws {
+        try await withApp { app in
+            let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp()
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 1), as: SeasonView.self))
+            let path = "api/seasons/\(season.id)"
+            let joined = try #require(try await bo.call(.POST, "\(path)/join", Empty(), as: SeasonView.self))
+            let boID = try #require(joined.standings.first { $0.player != joined.host }).player
+            try await bo.call(.POST, "\(path)/host", SeasonHostRequest(to: boID), as: SeasonView.self, status: .forbidden)
+            for nobody in [season.host, UUID()] {
+                try await ann.call(.POST, "\(path)/host", SeasonHostRequest(to: nobody), as: SeasonView.self, status: .badRequest)
+            }
+            #expect(try await ann.call(.POST, "\(path)/host", SeasonHostRequest(to: boID), as: SeasonView.self)?.host == boID)
+            try await ann.call(.POST, "\(path)/next", Empty(), status: .forbidden)
+            #expect(try await bo.call(.POST, "\(path)/next", Empty())?.host == boID.uuidString)
+        }
+    }
+
     @Test func entrantsBusyInAnotherRaceAreStillSeated() async throws {
         try await withApp { app in
             let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp()

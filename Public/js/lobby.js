@@ -11,7 +11,7 @@ import * as spec from "./spec.js";
 import { withDie } from "./randomnames.js";
 import * as figures from "./counters.js";
 import * as chits from "./chits.js";
-import { renderSeasonsPanel, renderStablePicker } from "./season.js";
+import { renderHostWait, renderSeasonsPanel, renderStablePicker } from "./season.js";
 import { logo, raceLogo } from "./logos.js";
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -176,6 +176,7 @@ export const canJoin = (room) => !room.rules.season || (room.book?.bettor && !ro
 
 export function renderLobby(panel, room, me, { onError, onChange }) {
   const link = `${location.origin}/r/${room.code}`;
+  const wireStart = () => panel.querySelector("#start")?.addEventListener("click", () => api.start().then(onChange).catch(onError));
   const joined = room.members.some((m) => m.id === me.id);
   const isHost = room.host === me.id;
   const quick = room.rules.quick;
@@ -199,10 +200,19 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
     ${joined ? nameForm(me) : canJoin(room) ? `<button type="button" id="join">Join this race</button>` : `<p class="hint">Only the season's racers take part. You can watch from here once it starts.</p>`}
     ${isHost ? `<button type="button" id="start" ${room.members.length >= fewest ? "" : "disabled"}>Start the race</button>
       <button type="button" id="cancel">Cancel the race</button>`
-      : joined ? `<p class="hint">Waiting for the host to start.</p><button type="button" id="leave">Leave</button>` : ""}</div>`;
+      : joined ? `<div id="host-wait"><p class="hint">Waiting for the host to start.</p></div><button type="button" id="leave">Leave</button>` : ""}</div>`;
   panel.querySelector("#copy").addEventListener("click", () => navigator.clipboard?.writeText(link));
   panel.querySelector("#join")?.addEventListener("click", () => api.join().then(onChange).catch(onError));
-  panel.querySelector("#start")?.addEventListener("click", () => api.start().then(onChange).catch(onError));
+  const wait = panel.querySelector("#host-wait");
+  if (wait && room.othersStartIn != null) {
+    renderHostWait(wait, room.othersStartIn,
+      (when) => `Waiting for the host to start. From ${when}, any racer here can.`,
+      () => {
+        wait.innerHTML = `<p class="hint">The host hasn't started the race, so any racer here can.</p><button type="button" id="start">Start the race</button>`;
+        wireStart();
+      });
+  }
+  wireStart();
   const addBot = panel.querySelector("#add-bot");
   if (addBot) {
     const what = () => { addBot.querySelector(".bot-what").textContent = BOTS[addBot.kind.value][1]; };
