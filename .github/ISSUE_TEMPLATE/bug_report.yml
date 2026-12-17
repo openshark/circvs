@@ -1,0 +1,36 @@
+name: Report a problem
+description: Something broke, looks wrong or got stuck.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Security problems go in a [private report](https://github.com/openshark/circvs/security/advisories/new) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what you got. Screenshots help.
+    validations:
+      required: true
+  - type: input
+    id: race
+    attributes:
+      label: Race code
+      description: The six characters at the top of the race, also in its address after /r/.
+      placeholder: ABC123
+  - type: input
+    id: turn
+    attributes:
+      label: Turn
+      placeholder: "7"
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: At the bottom of the home page.
+      placeholder: v0.1.0-alpha
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Safari on an iPhone 15
