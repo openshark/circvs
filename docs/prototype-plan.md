@@ -177,7 +177,7 @@ Modeled on guts2's working setup (`openshark/guts2`: `fly.toml`, `Dockerfile`, `
 - **fly.toml**: one always-on machine (`auto_stop_machines = 'off'`, `min_machines_running = 1`), because live races and WebSockets are held in one process. `/health` check. At least 512 MB: guts2 was OOM-killed at 256 MB.
 - **Deploy**: `scripts/deploy.sh` wrapping `fly deploy --remote-only` with the same sanity checks and a live probe. Builds run on Fly's builders, so no local Docker images fill the main drive.
 - **State**: races run in memory and are written behind to the `saved_races` table after every change (room or demo snapshot: race, dice and lobby state). Startup restores them, so a deploy or restart resumes races in progress.
-- **CI**: GitHub Actions `swift test` on push to `main` plus a manual button, like guts2, to keep Actions minutes down.
+- **CI**: GitHub Actions `swift test` on every PR to `main`, on push to `main`, and with a manual button. A new push to a PR cancels its earlier run.
 - **Account**: flyctl is installed on this Mac but not logged in. The Fly account needs a card on file, or trial mode stops machines after 5 minutes (guts2 hit this).
 - App `circvs` in region `sjc`. First deploy happens at milestone 7 (online play).
 - **Database**: Fly Postgres (ttt, 2026-12-09), attached as the `DATABASE_URL` secret. Without it the app uses SQLite at `SQLITE_PATH`, or `circvs.sqlite` in the working directory locally. Tests use in-memory SQLite. `SpendLockTests` needs Postgres: CI starts one, and locally they are skipped unless `TEST_DATABASE_URL` names one.
