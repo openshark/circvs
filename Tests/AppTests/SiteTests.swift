@@ -99,6 +99,14 @@ import VaporTesting
         }
     }
 
+    @Test func theDatabaseCheckAnswersWithoutMakingAPlayer() async throws {
+        try await withApp { app async throws in
+            let res = try await send(app, .GET, "api/health")
+            #expect(res.status == .ok && res.body.string.hasPrefix("ok "))
+            #expect(res.headers.setCookie == nil)
+        }
+    }
+
     @Test func pagesMoveToThePublicAddress() async throws {
         try await withApp(origin: "https://circvs.example.com") { app async throws in
             let old: HTTPHeaders = ["Host": "circvs.fly.dev"]
