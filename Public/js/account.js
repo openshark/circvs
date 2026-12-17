@@ -1,6 +1,7 @@
 import { api } from "./api.js";
 import { esc } from "./lobby.js";
 import { logo, renderLogoPicker } from "./logos.js";
+import { otherWays, reportLink } from "./problem.js";
 
 const bytes = (b64url) => Uint8Array.from(atob(b64url.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");

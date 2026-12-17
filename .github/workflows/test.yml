@@ -1,16 +1,14 @@
 name: test
+run-name: test ${{ inputs.commit || github.sha }}
+# Started by scripts/deploy.sh. Pull requests are tested locally until the alpha is out (docs/prototype-plan.md: CI).
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      commit:
+        description: Full SHA to test; empty for the branch's newest
+        required: false
 permissions:
   contents: read
-# A new push to a PR replaces its running tests; runs on main always finish.
-concurrency:
-  group: test-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -25,4 +23,6 @@ jobs:
       TEST_DATABASE_URL: postgres://postgres:test@postgres:5432/postgres?sslmode=disable
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit || github.sha }}
       - run: swift test
