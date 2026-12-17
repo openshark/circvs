@@ -71,7 +71,7 @@ class Season:
             self.race(leg)
         self.leg = 0
         started = {c["player"]: c["amount"] for c in s["ledger"] if c["kind"] == "starting"}
-        self.ok("20.1", all(v == 10000 for v in started.values()) and len(started) == 6, "starting money %s" % started)
+        self.ok("20.1", all(v == 10000 for v in started.values()) and len(started) == len(s["standings"]), "starting money %s" % started)
         self.ok("20.2", (s["status"] == "finished") == (len(s["legs"]) == s["races"]), "%s after %d of %d" % (s["status"], len(s["legs"]), s["races"]))
         self.standings(s)
 

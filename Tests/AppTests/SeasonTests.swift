@@ -726,9 +726,19 @@ import VaporTesting
             let people = Set(room.members.filter { $0.bot == nil }.map(\.id))
             let botChariots = race.chariots.filter { !people.contains($0.owner) }.map(\.stats.name)
             #expect(Set(botChariots).count == 6 && !botChariots.contains(nil))
-            #expect(room.members.count == 8 && Set(book.waitingFor) == people && book.sealedPool == 6 * Book.botStake)
-            try await ann.call(.POST, "api/rooms/\(lobby.code)/sidebets",
-                               SideBetOffer(to: bots[0].id, proposition: .wins, selections: [.red], stake: 100, against: 100), status: .badRequest)
+            #expect(room.members.count == 8 && Set(book.waitingFor) == people)
+            let sealed = try #require(try await saved(app, lobby.code).book).sealed
+            #expect(sealed.count == 6 && book.sealedPool == sealed.values.joined().reduce(0) { $0 + $1.stake })
+            #expect(sealed.allSatisfy { id, bets in bets.contains { bet in race.chariots.contains { $0.faction == bet.selections[0] && $0.owner == id } } })
+            // A bot answers between turns: no to backing what it would never bet against, yes to a gift.
+            let itsOwn = try #require(race.chariots.first { $0.owner == bots[0].id }).faction
+            let rival = try #require(race.chariots.first { $0.owner == bots[1].id }).faction
+            for (on, stake, against) in [(itsOwn, 5_000, 100), (rival, 4_000, 100)] {
+                try await ann.call(.POST, "api/rooms/\(lobby.code)/sidebets",
+                                   SideBetOffer(to: bots[0].id, proposition: .wins, selections: [on], stake: stake, against: against))
+            }
+            let answered = try #require(try await ann.call(.GET, "api/rooms/\(lobby.code)")?.book).sideBets
+            #expect(answered.map(\.state) == [.declined, .accepted])
 
             for (client, id) in [(ann, room.host), (bo, try #require(people.first { $0 != room.host }))] {
                 let own = try #require(race.chariots.first { $0.owner == id }).faction
@@ -740,7 +750,14 @@ import VaporTesting
             let first = try #require(after.standings.first { $0.player.uuidString == bots[0].id })
             #expect(first.wins == 1 && first.starts == 1 && first.points == 14 && first.ready == 5)
             let losers = after.standings.filter { $0.bot != nil && $0.player != first.player }
-            #expect(losers.allSatisfy { $0.coins == 9_000 && $0.starts == 1 && $0.ready == 4 })
+            #expect(losers.allSatisfy { $0.starts == 1 && $0.ready == 4 })
+            // Each purse moved by its own bets, side bets and plans alone.
+            for bot in rivals {
+                let rows = try await CoinTransaction.query(on: app.db).filter(\.$player == bot.player).filter(\.$race == lobby.code).all()
+                let bets = -rows.filter { $0.kind == .bet }.reduce(0) { $0 + $1.amount }
+                #expect(bets == sealed[bot.player.uuidString]?.reduce(0) { $0 + $1.stake })
+                #expect(after.standings.first { $0.player == bot.player }?.coins == 10_000 + rows.reduce(0) { $0 + $1.amount })
+            }
 
             let path = "api/seasons/\(season.id)"
             try await ann.call(.POST, "\(path)/host", SeasonHostRequest(to: first.player), as: SeasonView.self, status: .badRequest)
@@ -817,7 +834,8 @@ import VaporTesting
             let next = try #require(try await ann.call(.POST, "api/seasons/\(view.id)/next", Empty()))
             try await ann.call(.POST, "api/rooms/\(next.code)/start", Empty())
             let book = try #require(try await saved(app, next.code).book)
-            #expect(book.sealed[bot.uuidString]?.map(\.stake) == [600])
+            let staked = try #require(book.sealed[bot.uuidString]).reduce(0) { $0 + $1.stake }
+            #expect((100...600).contains(staked) && staked % 100 == 0)
         }
     }
 }

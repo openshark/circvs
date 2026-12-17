@@ -46,8 +46,9 @@ series:
 		SERIES_OPTIONALS=$${OPTIONALS:-} SERIES_TRACK=$${TRACK:-oval} swift test $(SWIFT_FLAGS) --filter StableSeriesSim
 	python3 -I qa/series.py qa/series-runs qa/series-report.md
 
-# Whole seasons with betting, loans and skullduggery (Tests/AppTests/SeasonSim.swift), then qa/season.py.
+# Whole seasons with betting, loans and skullduggery (Tests/AppTests/SeasonSim.swift), then qa/season.py. PEOPLE=1 BOTS=7 is one player against bot rivals.
 seasons:
-	FAST_ENGINE=1 SEASON_OUT="$(CURDIR)/qa/season-runs" SEASON_COUNT=$${SEASONS:-4} SEASON_RACES=$${RACES:-10} SEASON_SEED=$${SEED:-1} \
+	FAST_ENGINE=1 SEASON_OUT="$(CURDIR)/qa/season-runs" SEASON_COUNT=$${SEASONS:-4} SEASON_RACES=$${RACES:-10} SEASON_SEED=$${SEED:-1} SEASON_BOTS=$${BOTS:-0} \
+		SEASON_PEOPLE=$${PEOPLE:-5} \
 		swift test $(SWIFT_FLAGS) --filter SeasonSim
 	python3 -I qa/season.py qa/season-runs qa/season-report.md

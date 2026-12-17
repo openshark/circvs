@@ -72,7 +72,7 @@ struct Book: Codable, Sendable {
     enum Window: String, Codable, Sendable { case pre, lap1, lap2 }
 
     static let increment = 100
-    /// Ruling: a bot stakes this on each chariot it drives, or what its season purse still holds.
+    /// Ruling: a bot from outside the season stakes this, from no purse; a bot rival keeps as much back when it shops.
     static let botStake = 1_000
     /// Ruling: a racer who lets the timer run out stakes this on each of their chariots, if they can.
     static let defaultStake = 100
@@ -103,6 +103,10 @@ struct Book: Codable, Sendable {
     var side: [SideBet]?
     /// 24, 25: each player's secret plan; optional so snapshots from before it still load.
     var plots: [PlayerID: Plot]?
+    /// Each bot rival's own opinion of the field, in log odds.
+    var hunches: [PlayerID: [Faction: Double]]?
+    /// The last game turn bot rivals looked at the betting.
+    var botsTurn: Int?
 
     func bettor(_ id: PlayerID) -> Bettor? { bettors.first { $0.id == id } }
 
