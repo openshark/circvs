@@ -261,6 +261,7 @@ actor Room {
         var book: Book?
         var pause: Pause?
         var pauses: [Pause]?
+        var builds: [Faction: Preparation]?
     }
 
     struct StablePick: Codable, Sendable, Hashable {
@@ -269,6 +270,7 @@ actor Room {
         var chariot: Chariot
         var driverExperience: Int? = nil
         var teamExperience: Int? = nil
+        var preparation: Preparation? = nil
     }
 
     let code: String
@@ -287,6 +289,8 @@ actor Room {
     private var stablePicks: [PlayerID: [StablePick]] = [:]
     /// Set at the start: the stable chariot each faction races.
     private(set) var stableFactions: [Faction: UUID] = [:]
+    /// Set at the reveal: each faction's preparation, for its result.
+    private var builds: [Faction: Preparation] = [:]
     /// Season races only (26).
     private var book: Book?
     let created: Date
@@ -353,6 +357,7 @@ actor Room {
         book = saved.book
         pause = saved.pause
         pauses = saved.pauses ?? []
+        builds = saved.builds ?? [:]
         self.store = store
     }
 
@@ -360,7 +365,7 @@ actor Room {
         Snapshot(code: code, trackID: track.id, host: host, seats: seats, members: members, phase: phase, dice: dice,
                  version: version, created: created, rules: rules, rematch: rematch, updated: updated,
                  stablePicks: stablePicks.isEmpty ? nil : stablePicks, stableFactions: stableFactions.isEmpty ? nil : stableFactions,
-                 book: book, pause: pause, pauses: pauses.isEmpty ? nil : pauses)
+                 book: book, pause: pause, pauses: pauses.isEmpty ? nil : pauses, builds: builds.isEmpty ? nil : builds)
     }
 
     var status: Status {
@@ -381,7 +386,8 @@ actor Room {
                     let m = byID[o.owner]
                     return Placing(entrant: stableFactions[o.faction].map { "stable:\($0.uuidString)" } ?? m?.entrant ?? o.owner, player: UUID(uuidString: o.owner) == nil ? nil : o.owner,
                                    name: m?.name ?? o.owner, faction: o.faction, place: o.place, fate: o.fate,
-                                   halfLaps: o.halfLaps, state: o.state, margin: o.margin)
+                                   halfLaps: o.halfLaps, state: o.state, margin: o.margin, preparation: builds[o.faction],
+                                   bot: m?.isBot == true ? m?.bot : nil)
                 }
                 if let first = race.outcomes.first(where: { $0.place == 1 }) {
                     winner = "\(byID[first.owner]?.name ?? first.owner) (\(first.faction.rawValue))"
@@ -389,7 +395,7 @@ actor Room {
                 }
             }
         }
-        return RaceSummary(code: code, host: members.first { $0.id == host }?.name ?? "", track: track.name, seats: seats,
+        return RaceSummary(code: code, host: members.first { $0.id == host }?.name ?? "", track: track.name, trackID: track.id, seats: seats,
                            players: members.map(\.name), entrants: members.map(\.entrant), status: status, turn: turn,
                            created: created, winner: winner, winnerEntrant: winnerEntrant, rules: rules, results: results,
                            bets: results == nil ? nil : book?.bets, sideBets: results == nil ? nil : book?.acceptedSideBets,
@@ -883,6 +889,8 @@ actor Room {
         prepareBots(&setup)
         setup.revealIfComplete(dice: &dice)
         guard setup.phase == .ready else { phase = .setup(setup); return }
+        let picks = Dictionary(stablePicks.values.joined().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        builds = setup.preparations.merging(stableFactions.compactMapValues { picks[$0]?.preparation }) { a, _ in a }
         var race = race(from: setup)
         if book != nil { openBets(race) }
         playBots(&race)

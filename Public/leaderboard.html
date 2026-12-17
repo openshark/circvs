@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Leaderboard · circvs</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="rules-page about-page">
+  <header>
+    <h1><a href="/lobby">circvs</a></h1>
+    <p id="status">Leaderboard</p>
+    <a class="button" href="/lobby">Home</a>
+  </header>
+  <main class="about leaderboard">
+    <section class="lede">
+      <h2>Leaderboard</h2>
+      <p>Every finished race, casual and season. A race counts once per player and is a win if any of their chariots won. Bots count as their preset. Signed-in players are listed; a guest sees their own row. Money is the net from bets, side bets and plots in season races.</p>
+      <label class="build-filter">Team build <select id="build"><option value="">All builds</option></select></label>
+      <p class="build-legend" id="build-legend" hidden></p>
+    </section>
+    <section>
+      <div class="table-scroll">
+        <table class="board">
+          <thead><tr><th>#</th><th>Player</th><th class="num">Races</th><th class="num">Wins</th><th class="num losses">Losses</th><th class="num">Win %</th><th class="num">Money</th></tr></thead>
+          <tbody id="rows"><tr><td colspan="7">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="/js/leaderboard.js"></script>
+</body>
+</html>

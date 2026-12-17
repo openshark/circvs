@@ -221,3 +221,51 @@ import Testing
         #expect(race.chariots.count == 3 && moved == 3)
     }
 }
+
+@Suite struct BuildCodeTests {
+    @Test func everyBasicBuildHasItsOwnCodeAndRoundTrips() {
+        #expect(Preparation.allValid.count == 19)
+        let codes = Preparation.allValid.map(\.buildCode)
+        #expect(Set(codes).count == 19)
+        for prep in Preparation.allValid {
+            #expect(Preparation(buildCode: prep.buildCode) == prep)
+            #expect(prep.buildClass == prep.buildCode)
+        }
+        #expect(Preparation(driver: 2, car: .normal, teamSpeed: 1, endurance: 0).buildCode == "b2110")
+        #expect(Preparation(driver: 0, car: .heavy, teamSpeed: 2, endurance: 0).buildCode == "b0220")
+    }
+
+    @Test(arguments: ["", "b", "b211", "b21100", "b1111x", "b3010", "b0300", "b2220", "b0000", "B2110", "b٢110", "x2110", "s2110"])
+    func invalidBasicCodesAreRejected(code: String) {
+        #expect(Preparation(buildCode: code) == nil)
+    }
+
+    @Test func specCodesRoundTripEveryField() throws {
+        let specs = [
+            Spec(horses: [6, 5, 5, 6], driver: 1, hits: 8, whip: .none, leftWheel: 8, rightWheel: 8, endurance: 20),
+            Spec(horses: [3, 2, 2, 2], driver: 1, hits: 4, whip: .long, leftWheel: 8, rightWheel: 6, endurance: 25,
+                 leftBlades: .long, rightBlades: .regular),
+            Spec.armed(Spec(horses: [6, 4, 4, 5], driver: 0, hits: 4, whip: .regular, leftWheel: 6, rightWheel: 6, endurance: 20),
+                       dust: true, spear: true),
+            Spec(horses: [1, 1, 1, 1], driver: 0, hits: 12, whip: .none, leftWheel: 10, rightWheel: 10, endurance: 80),
+        ]
+        for spec in specs {
+            #expect(spec.isValid)
+            let code = spec.buildCode
+            #expect(code.count == 15 && code.hasPrefix("s1"))
+            #expect(Spec(buildCode: code) == spec)
+            #expect(Preparation(buildCode: code) == Preparation(detail: spec))
+            #expect(Preparation(detail: spec).buildCode == code)
+        }
+        #expect(specs[0].buildCode == "s16556140440000")
+        #expect(specs[2].buildCode == "s16445021330005")
+        #expect(specs[0].buildClass == "s-h20-d1" && specs[2].buildClass == "s-h16-d0-armed")
+    }
+
+    @Test(arguments: ["s1", "s0655614044000", "s26556140440000", "s1655614044000", "s165561404400000", "s16556140440008",
+                      "s19556140440000", "s16556143440000", "s15665140440000", "s1655614044d000", "s1655614044000Z", "s18888340440000"])
+    func invalidSpecCodesAreRejected(code: String) {
+        #expect(Spec(buildCode: code) == nil)
+        #expect(Preparation(buildCode: code) == nil)
+    }
+}

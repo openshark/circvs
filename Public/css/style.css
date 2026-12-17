@@ -1423,3 +1423,17 @@ body.coached #board { max-height: 56vh; }
   .tote-rows .odds { font-size: 0.9rem; }
   #charts details.chart summary { font-size: 0.875rem; }
 }
+main.leaderboard .build-filter { display: flex; flex-wrap: wrap; gap: 0.3rem 0.5rem; align-items: center; }
+main.leaderboard .build-filter select { flex: 1 1 14rem; min-width: 0; max-width: 34rem; }
+main.leaderboard .build-legend { color: var(--muted); font-size: 0.85rem; }
+main.leaderboard .table-scroll { overflow-x: auto; }
+main.leaderboard table.board { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+main.leaderboard table.board th, main.leaderboard table.board td { padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--line); text-align: left; }
+main.leaderboard table.board th { color: var(--muted); font-weight: 600; }
+main.leaderboard table.board .num { text-align: right; font-variant-numeric: tabular-nums; }
+main.leaderboard table.board tr.you td { font-weight: 600; color: var(--label); }
+main.leaderboard table.board .who { white-space: nowrap; }
+@media (max-width: 520px) {
+  main.leaderboard table.board .losses { display: none; }
+  main.leaderboard table.board :is(th, td) { padding: 0.35rem 0.25rem; }
+}

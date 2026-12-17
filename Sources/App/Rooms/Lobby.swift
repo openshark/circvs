@@ -111,6 +111,7 @@ struct RaceSummary: Content, Equatable {
     var code: String
     var host: String
     var track: String
+    var trackID: String? = nil
     var seats: Int
     var players: [String]
     var entrants: [String]
@@ -139,6 +140,10 @@ struct Placing: Content, Equatable {
     var halfLaps: Int
     var state: ChariotOutcome.State
     var margin: Int?
+    /// What the chariot was built from: its own preparation, or the one its stable entry was bought with.
+    var preparation: Preparation? = nil
+    /// A bot driving for itself, not one standing in for a player who left.
+    var bot: BotKind? = nil
 }
 
 struct PastRace: Content {
@@ -267,6 +272,18 @@ struct RaceDirectory: Sendable {
         try await RaceRecord.find(code, on: db)?.endReason == .serverUpdate
     }
 
+    /// Each player's net from the race's ledger, on their first row only, so a sum over rows counts it once.
+    private func recordMoney(_ rows: [RaceResult], race code: String) async throws {
+        var net: [UUID: Int] = [:]
+        for t in try await CoinTransaction.query(on: db).filter(\.$race == code).all() { net[t.player, default: 0] += t.amount }
+        var done: Set<UUID> = []
+        for row in rows {
+            guard let player = row.player, done.insert(player).inserted else { continue }
+            row.money = net[player] ?? 0
+            try await row.update(on: db)
+        }
+    }
+
     func record(_ summary: RaceSummary, host: PlayerID) async throws {
         guard let hostID = UUID(uuidString: host) else { return }
         let row = try await RaceRecord.find(summary.code, on: db) ?? RaceRecord()
@@ -291,11 +308,13 @@ struct RaceDirectory: Sendable {
                 try await Stables.writeBack(results, on: db)
             }
             try await RaceResult.query(on: db).filter(\.$race == summary.code).delete()
-            for placing in results { try await RaceResult(race: summary.code, placing: placing).create(on: db) }
+            let rows = results.map { RaceResult(summary, placing: $0, ended: row.endedAt) }
+            for result in rows { try await result.create(on: db) }
             let standings = results.filter { $0.place != nil }.sorted { $0.place! < $1.place! }.map(\.faction)
             try await Bookmaker.record(summary.bets ?? [], race: summary.code, season: summary.rules.season, standings: standings, on: db)
             try await SideBook.record(summary.sideBets ?? [], race: summary.code, season: summary.rules.season, standings: standings, on: db)
             try await Plots.record(summary.plots ?? [:], race: summary.code, season: summary.rules.season, on: db)
+            if summary.rules.season != nil { try await recordMoney(rows, race: summary.code) }
             if let season = summary.rules.season, let number = try await SeasonRace.query(on: db).filter(\.$race == summary.code).first()?.number {
                 try await Loans.collect(season: season, upTo: number, on: db)
             }
