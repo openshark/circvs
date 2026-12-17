@@ -176,7 +176,7 @@ Modeled on guts2's working setup (`openshark/guts2`: `fly.toml`, `Dockerfile`, `
 - **Image**: Vapor's two-stage Dockerfile. Build on `swift:6.3-noble`, release build with `--static-swift-stdlib` and jemalloc, run on `ubuntu:noble` as a non-root user, port 8080, `Public/` copied read-only.
 - **fly.toml**: one always-on machine (`auto_stop_machines = 'off'`, `min_machines_running = 1`), because live races and WebSockets are held in one process. `/health` check. At least 512 MB: guts2 was OOM-killed at 256 MB.
 - **Deploy**: `scripts/deploy.sh` wrapping `fly deploy --remote-only` with the same sanity checks and a live probe. Builds run on Fly's builders, so no local Docker images fill the main drive.
-- **State**: races run in memory and are written behind to the `saved_races` table after every change (room or demo snapshot: race, dice and lobby state). Startup restores them, so a deploy or restart resumes races in progress.
+- **State**: races run in memory and are written behind to the `saved_races` table after every change (room or demo snapshot: race, dice and lobby state). Startup restores them, so a deploy or restart resumes races in progress. On a stop, `CleanStop` first closes the live connections, which pages reopen by themselves, and writes the last saves; `kill_timeout` in `fly.toml` leaves room for that.
 - **CI**: GitHub Actions `swift test` on every PR to `main`, on push to `main`, and with a manual button. A new push to a PR cancels its earlier run.
 - **Account**: flyctl is installed on this Mac but not logged in. The Fly account needs a card on file, or trial mode stops machines after 5 minutes (guts2 hit this).
 - App `circvs` in region `sjc`. First deploy happens at milestone 7 (online play).
