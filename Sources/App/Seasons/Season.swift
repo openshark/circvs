@@ -186,12 +186,14 @@ enum Seasons {
         return season
     }
 
+    static func defaultName(host: String) -> String { "\(host)'s season" }
+
     static func create(by player: Player, _ request: CreateSeasonRequest, on db: any Database) async throws -> Season {
         let name = request.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard name.fits(40) else { throw Abort(.badRequest, reason: "Season names are up to 40 characters") }
         let races = request.races ?? Season.bookLength
         guard (1...Season.bookLength).contains(races) else { throw Abort(.badRequest, reason: "1 to \(Season.bookLength) races") }
-        let season = Season(host: try player.requireID(), name: name.isEmpty ? "\(player.name)'s season" : name, racesPlanned: races)
+        let season = Season(host: try player.requireID(), name: name.isEmpty ? defaultName(host: player.name) : name, racesPlanned: races)
         try await season.create(on: db)
         try await join(season, player, on: db)
         return season
@@ -266,6 +268,11 @@ enum Seasons {
         return SeasonView(id: seasonID, name: season.name, host: season.host, hostName: names[season.host] ?? "?",
                           status: season.status, racesPlanned: season.racesPlanned, racesRun: counted.count,
                           standings: standings, schedule: schedule, joined: entrants.contains { $0.player == me }, live: live)
+    }
+
+    static func host(ofRace code: String, on db: any Database) async throws -> UUID? {
+        guard let race = try await SeasonRace.query(on: db).filter(\.$race == code).first() else { return nil }
+        return try await Season.find(race.season, on: db)?.host
     }
 
     static func live(_ season: UUID, on db: any Database) async throws -> String? {

@@ -313,6 +313,11 @@ actor DemoRaces {
         races[player] = race
         return race
     }
+
+    func drop(_ player: PlayerID) {
+        races[player] = nil
+        store?.delete(player)
+    }
 }
 
 func demoRaceRoutes(_ app: Application, demos: DemoRaces) {
