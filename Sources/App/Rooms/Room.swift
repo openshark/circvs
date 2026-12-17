@@ -1561,7 +1561,7 @@ actor RoomRegistry {
         try await directory?.releaseAll(race: code)
     }
 
-    /// The host or an admin stops the race and frees everyone. The save is kept for inspection but never reloaded.
+    /// The host, the host of its season or an admin stops the race and frees everyone. The save is kept for inspection but never reloaded.
     /// A nil player is the operator, who may end any race the server holds.
     func stop(_ code: String, by player: PlayerID?, admin: Bool = false) async throws {
         let code = code.uppercased()
@@ -1570,9 +1570,9 @@ actor RoomRegistry {
             // A race this server couldn't load is known only by its record.
             var record: RaceRecord?
             if room == nil, let directory { record = try await RaceRecord.find(code, on: directory.db) }
-            guard admin || (hosts[code] ?? record?.host.uuidString) == player else {
-                throw Abort(.forbidden, reason: "Only the host or an admin can end race \(code)")
-            }
+            var allowed = admin || (hosts[code] ?? record?.host.uuidString) == player
+            if !allowed, let directory { allowed = try await Seasons.host(ofRace: code, on: directory.db)?.uuidString == player }
+            guard allowed else { throw Abort(.forbidden, reason: "Only the host or an admin can end race \(code)") }
             guard room != nil || record != nil else { throw Abort(.notFound, reason: "No race with code \(code)") }
             if let record, Room.Status(rawValue: record.status)?.ended == true { throw Abort(.conflict, reason: "Race \(code) is already over") }
         } else if room == nil {
