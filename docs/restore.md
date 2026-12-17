@@ -2,7 +2,7 @@
 
 The live database is `circvs-db`, one unmanaged Fly Postgres machine with a 1 GB volume. Fly takes a snapshot of the volume every day and keeps five days of them, so a restore can lose up to a day of races. Fly's support doesn't cover unmanaged Postgres.
 
-Not rehearsed yet. Note the date and how long it took here when it has been.
+Rehearsed on 2026-12-17 from a snapshot 24 hours old. The copy was up in 41 seconds, and finding, checking and removing it took about five minutes in all. Every player, login, race and result from before the snapshot matched the live database. The emergency steps at the end haven't been tried.
 
 A restore never touches `circvs-db`: it makes a second Postgres app from a snapshot.
 
@@ -24,19 +24,24 @@ A restore never touches `circvs-db`: it makes a second Postgres app from a snaps
      --initial-cluster-size 1 --vm-size shared-cpu-1x --vm-memory 256 --volume-size 1
    ```
 
-3. Check that the data is there. `\l` lists the databases; a restore that shows only `postgres` and the templates has failed.
+3. Check that the data is there. A restore whose list of databases has no `circvs` has failed. Each command opens a prompt; piping SQL into it hangs.
 
    ```bash
-   fly postgres connect -a circvs-db-restored
+   fly postgres connect -a circvs-db-restored -d circvs
    ```
 
    ```sql
-   \l
-   \c circvs
-   SELECT (SELECT count(*) FROM players) AS players, (SELECT count(*) FROM races) AS races, (SELECT max(created_at) FROM races) AS newest;
+   SET default_transaction_read_only = on;
+   SELECT (SELECT count(*) FROM players) AS players, (SELECT count(*) FROM races) AS races, (SELECT count(*) FROM race_results) AS results;
+   SELECT kind, count(*) FROM identities GROUP BY kind;
+   SELECT max(created_at) FROM players;
    ```
 
-   Compare with the same query on `circvs-db` if that still answers. The copy should be behind by no more than the snapshot's age.
+   If `circvs-db` still answers, count its players up to the copy's newest one. The two numbers should match, less any accounts deleted since:
+
+   ```sql
+   SELECT count(*) FROM players WHERE created_at <= '<newest in the copy>';
+   ```
 
 ## In a rehearsal
 
