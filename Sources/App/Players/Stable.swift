@@ -221,7 +221,7 @@ enum Stables {
             throw Abort(.badRequest, reason: "Up to \(Stable.startingSize) builds of \(Preparation.totalPoints) Preparation Points")
         }
         let name = request.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard name.count <= 24 else { throw Abort(.badRequest, reason: "Stable names are up to 24 characters") }
+        guard name.fits(24) else { throw Abort(.badRequest, reason: "Stable names are up to 24 characters") }
         var dice = SeededDice(seed: .random(in: 1 ... .max))
         return (name, (0..<Stable.startingSize).map { i in
             let build = i < builds.count ? builds[i] : defaultBuild

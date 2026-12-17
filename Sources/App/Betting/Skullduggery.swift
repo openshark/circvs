@@ -25,6 +25,10 @@ struct Plot: Content, Hashable {
     /// 24.3.2: a bribe does nothing until its briber reveals it.
     var revealed: Bool?
 
+    var amounts: [Int] {
+        let s = security ?? .init()
+        return [bribeAmount, drug, sabotage, s.bribery, s.drugs, s.sabotage].compactMap { $0 }
+    }
     var devices: Int { (bribeAmount ?? 0) + (drug ?? 0) + (sabotage ?? 0) }
     var cost: Int { devices + (security?.total ?? 0) }
     var hasBribe: Bool { bribe != nil && (bribeAmount ?? 0) > 0 }
@@ -35,9 +39,9 @@ extension Book {
     func check(_ plot: Plot, by id: PlayerID, own: Set<Faction>, field: Set<Faction>, betting: Int) throws {
         guard window == .pre else { throw Abort(.conflict, reason: "Skullduggery and security are planned before the race (25.1)") }
         guard UUID(uuidString: id) != nil else { throw Abort(.forbidden, reason: "Only the season's players plot") }
-        let s = plot.security ?? .init()
-        let amounts = [plot.bribeAmount, plot.drug, plot.sabotage, s.bribery, s.drugs, s.sabotage].compactMap { $0 }
-        guard amounts.allSatisfy({ $0 >= 0 && $0 % Self.increment == 0 }) else { throw Abort(.badRequest, reason: "Sums are in 100s") }
+        guard plot.amounts.allSatisfy({ $0 >= 0 && $0 % Self.increment == 0 }) else { throw Abort(.badRequest, reason: "Sums are in 100s") }
+        // Each alone first: their total must stay within Int.
+        guard plot.amounts.allSatisfy({ $0 <= bettor(id)?.purse ?? 0 }) else { throw Abort(.conflict, reason: "Not enough sesterces (21.3)") }
         if plot.devices > 0 {
             guard let target = plot.target, field.contains(target), !own.contains(target) else {
                 throw Abort(.badRequest, reason: "Pick one rival chariot (24.1)")

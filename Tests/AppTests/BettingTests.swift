@@ -80,6 +80,28 @@ import Vapor
         #expect(throws: Abort.self) { try book.check([.init(selections: [.red], stake: 100)], by: "a", own: own, field: field) }
     }
 
+    @Test func hugeSumsAreRefusedNotAddedUp() throws {
+        let a = UUID().uuidString, huge = Int.max / 100 * 100
+        var book = Book(bettors: [.init(id: a, name: "A", purse: 1_000, bettorOnly: false)])
+        book.window = .pre
+        let field: Set<Faction> = [.red, .blue]
+        #expect(throws: Abort.self) {
+            try book.check([.init(selections: [.red], stake: huge), .init(selections: [.red], stake: huge)], by: a, own: [.red], field: field)
+        }
+        for plot in [Plot(target: .blue, drug: huge, drugHorses: [0], sabotage: huge, sabotageLeft: true),
+                     Plot(security: .init(bribery: huge, drugs: huge, sabotage: huge))] {
+            #expect(throws: Abort.self) { try book.check(plot, by: a, own: [.red], field: field, betting: 100) }
+        }
+    }
+
+    @Test func sideBetOffersAreCapped() throws {
+        let a = UUID().uuidString
+        var book = Book(bettors: [.init(id: a, name: "A", purse: 1_000, bettorOnly: false)])
+        let offer = SideBetOffer(proposition: .wins, selections: [.red], stake: 100, against: 100)
+        for _ in 0..<Book.sideOffers { try book.withdraw(book.offer(offer, by: a, field: [.red]).id, by: a) }
+        #expect(throws: Abort.self) { try book.offer(offer, by: a, field: [.red]) }
+    }
+
     @Test func lapWindowsOpenAfterLapsOneAndTwoForAGameTurn() {
         var book = Book(bettors: [])
         book.follow(laps: 0, turn: 3, over: false)

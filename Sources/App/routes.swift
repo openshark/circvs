@@ -1,3 +1,4 @@
+import FluentSQL
 import RaceEngine
 import Vapor
 
@@ -8,6 +9,16 @@ func routes(_ app: Application) async throws {
     app.logger.notice("circvs \(version)")
     app.get("health") { _ in "ok \(version)" }
     app.get("api", "version") { _ in version }
+    // Not part of /health: Fly takes a machine that fails that out of service, and a database hiccup would end every live connection.
+    app.get("api", "health") { req -> String in
+        do {
+            try await (req.db as! any SQLDatabase).raw("SELECT 1").run()
+        } catch {
+            req.logger.error("The database doesn't answer: \(error)")
+            throw Abort(.serviceUnavailable, reason: "The database doesn't answer")
+        }
+        return "ok \(version)"
+    }
 
     demoRoutes(app)
     let store = RaceStore(db: app.db)

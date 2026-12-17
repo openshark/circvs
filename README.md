@@ -31,6 +31,8 @@ Then open <http://localhost:8080>. The tests run with:
 swift test
 ```
 
+Run them before you open a pull request, and say in it that they passed. For now GitHub runs the tests before each deploy, not on pull requests.
+
 The server is Swift and Vapor, with the rules in their own module, `Sources/RaceEngine`. The browser side, in `Public`, is plain JavaScript modules and SVG, with no build step. The `Makefile` is set up for the maintainer's machine.
 
 ## Docs
