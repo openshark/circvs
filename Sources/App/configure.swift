@@ -57,6 +57,7 @@ public func configure(_ app: Application) async throws {
     try app.readPublicOrigin()
     // Outside the error middleware, so error responses carry the headers too.
     app.middleware.use(SecurityHeadersMiddleware(origin: app.publicOrigin, production: app.environment == .production), at: .beginning)
+    app.middleware.use(ServerErrorMiddleware())
     app.middleware.use(PublicHostMiddleware())
     app.middleware.use(OriginCheckMiddleware())
     app.middleware.use(RevalidateMiddleware())

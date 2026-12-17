@@ -176,6 +176,7 @@ Modeled on guts2's working setup (`openshark/guts2`: `fly.toml`, `Dockerfile`, `
 - **Image**: Vapor's two-stage Dockerfile. Build on `swift:6.3-noble`, release build with `--static-swift-stdlib` and jemalloc, run on `ubuntu:noble` as a non-root user, port 8080, `Public/` copied read-only.
 - **fly.toml**: one always-on machine (`auto_stop_machines = 'off'`, `min_machines_running = 1`), because live races and WebSockets are held in one process. `/health` check. At least 512 MB: guts2 was OOM-killed at 256 MB.
 - **Deploy**: `scripts/deploy.sh` wrapping `fly deploy --remote-only` with the same sanity checks and a live probe. Builds run on Fly's builders, so no local Docker images fill the main drive.
+- **Errors**: `/admin` lists what was logged as an error since the last start: failed requests, failed saves and errors from players' browsers (`RecentErrors`). It is in memory, so a deploy clears it; `fly logs` has the full text. An outside check on `/health` tells when the site can't be reached at all.
 - **State**: races run in memory and are written behind to the `saved_races` table after every change (room or demo snapshot: race, dice and lobby state). Startup restores them, so a deploy or restart resumes races in progress.
 - **CI**: GitHub Actions `swift test` on every PR to `main`, on push to `main`, and with a manual button. A new push to a PR cancels its earlier run.
 - **Account**: flyctl is installed on this Mac but not logged in. The Fly account needs a card on file, or trial mode stops machines after 5 minutes (guts2 hit this).
