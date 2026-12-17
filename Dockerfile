@@ -25,7 +25,7 @@ RUN --mount=type=cache,id=circvs-swift-build,target=/build/.build,sharing=locked
 
 WORKDIR /staging
 
-RUN cp "/usr/libexec/swift/linux/swift-backtrace-static" ./
+RUN cp "/usr/libexec/swift/linux/swift-backtrace-static" /build/VERSION ./
 
 RUN [ -d /build/Public ] && { mv /build/Public ./Public && chmod -R a-w ./Public; } || true
 RUN [ -d /build/Resources ] && { mv /build/Resources ./Resources && chmod -R a-w ./Resources; } || true
@@ -46,6 +46,10 @@ RUN useradd --user-group --create-home --system --skel /dev/null --home-dir /app
 WORKDIR /app
 
 COPY --from=build --chown=vapor:vapor /staging /app
+
+# Late in the file: .git isn't in the build context, and a new commit mustn't rebuild the layers above.
+ARG GIT_SHA=dev
+ENV GIT_SHA=$GIT_SHA
 
 ENV SWIFT_BACKTRACE=enable=yes,sanitize=yes,threads=all,images=all,interactive=no,swift-backtrace=./swift-backtrace-static
 

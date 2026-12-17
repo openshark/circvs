@@ -183,6 +183,21 @@ Modeled on guts2's working setup (`openshark/guts2`: `fly.toml`, `Dockerfile`, `
 - **Database**: Fly Postgres (ttt, 2026-12-09), attached as the `DATABASE_URL` secret. Without it the app uses SQLite at `SQLITE_PATH`, or `circvs.sqlite` in the working directory locally. Tests use in-memory SQLite. `SpendLockTests` needs Postgres: CI starts one, and locally they are skipped unless `TEST_DATABASE_URL` names one.
 - **Spending**: whatever checks a purse and then spends it runs inside `Ledger.locking`, which holds the players' rows, so two requests at once can't overdraw a purse or buy the same thing twice.
 
+### Releases
+
+`VERSION` holds the release (semver, `-alpha` until the beta). `scripts/deploy.sh` adds the commit it builds, `-dirty` with uncommitted changes. Both show in `/health`, `/api/version`, the home page footer and the News page. A plain `fly deploy` reports the commit as `dev`.
+
+To cut a release:
+
+1. Set the new number in `VERSION`: the last part for fixes, the middle one for new features.
+2. Add an entry at the top of the list in `Public/news.html`, with the same number, the release date and a one-sentence `teaser`, which the home page's What's new strip shows. A test fails if the newest entry and `VERSION` differ.
+3. Merge to `main`, then deploy with `scripts/deploy.sh`.
+4. Check `https://circvs.openshark.com/health`, then tag the deployed commit: `git tag "v$(cat VERSION)" && git push origin "v$(cat VERSION)"`.
+
+The What's new strip is a general slot (`Public/js/slot.js`): its height is fixed for each layout, so it can carry something else, such as a featured race, without moving the cards below.
+
+Not every deploy is a release: the commit tells deploys of the same version apart.
+
 ### Abuse limits
 
 Issue found in the 2026-12-16 security pass. `Sources/App/Limits.swift` keeps token buckets in memory per client address (`Fly-Client-IP`; an IPv6 /64 counts as one). A refused request gets a 429 with a reason the page shows and `Retry-After`. Set an environment variable to change a limit; 0 turns it off.

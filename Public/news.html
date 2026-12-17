@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>News · circvs</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="rules-page about-page">
+  <header>
+    <h1><a href="/lobby">circvs</a></h1>
+    <p id="status">News</p>
+    <a class="button" href="/lobby">Home</a>
+  </header>
+  <main class="about news">
+    <section class="lede">
+      <h2>News</h2>
+      <p>What's new on the site, newest first. circvs is in alpha: expect rough edges, and tell me about them at <a href="mailto:ttt@openshark.com">ttt@openshark.com</a>.</p>
+      <p class="running" id="running-version" hidden></p>
+    </section>
+
+    <section>
+      <h2>Releases</h2>
+      <!-- Newest first; the top entry's number must match VERSION. The home page shows its teaser (two short lines on a phone). How to release: docs/prototype-plan.md#releases -->
+      <article class="release" id="v0.1.0-alpha">
+        <h3>0.1.0-alpha <time datetime="2026-12-17">17 December 2026</time></h3>
+        <p class="teaser">circvs is now in alpha. Race friends or bots, or run a ten-race season.</p>
+        <ul class="features">
+          <li><b>Races by the rules.</b> The Basic and Advanced Games, optional rules, and the oval and Figure 8 tracks. Results name the rule behind each roll.</li>
+          <li><b>Online races.</b> Host a race or join one from the home page, be in several at once, or watch and replay other people's.</li>
+          <li><b>Bots.</b> Steady, Brawler, Veteran and Daredevil fill empty seats.</li>
+          <li><b>Turn timers.</b> Set by the host, with a pause. You choose who decides for you when your time runs out.</li>
+          <li><b>Seasons.</b> Ten races with one stable of chariots. Injuries and money carry over, and there are bets, loans and skullduggery.</li>
+          <li><b>Sign-in.</b> Play as a guest, or keep your player with a passkey, Google or Apple.</li>
+          <li><b>Your look.</b> Choose the counters, arena and dice, and a team logo.</li>
+        </ul>
+      </article>
+    </section>
+
+    <section class="closer">
+      <h2>About this site</h2>
+      <ul class="links">
+        <li><a href="/about">About the game</a>: what circvs is and where it comes from.</li>
+        <li><a href="/rules">Rules</a>: the full reference, with <a href="/rules/moving">mouse and key examples</a> and a <a href="/rules/setup">chariot setup preview</a>.</li>
+        <li><a href="/colophon">Colophon</a>: how it was made and tested, rights, the code and feedback.</li>
+      </ul>
+    </section>
+  </main>
+  <script type="module" src="/js/news.js"></script>
+</body>
+</html>

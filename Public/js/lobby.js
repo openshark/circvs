@@ -1,6 +1,8 @@
 import { BOTS, PRESET_BOTS, WALK_AWAY } from "./bots.js";
 import { api, SOCKETS_FULL, socketRetry, socketsFull } from "./api.js";
 import { heroArt } from "./home.js";
+import { showVersion } from "./version.js";
+import { fillSlot, latestNews, slotHTML } from "./slot.js";
 import { renderHostSetup, TEAMS, TIMERS } from "./hostsetup.js";
 import { setupCharts, setupRanges } from "./events.js";
 import { settings } from "./settings.js";
@@ -34,6 +36,7 @@ export function renderHome(panel, me, { onError }) {
     <section class="first-race" hidden><div><h2>New here? Learn by racing</h2>
       <p>You against three bots, with no clock. Each part of the game is explained the moment you reach it.</p></div>
       <button type="button" data-first-race>Start your first race</button></section>
+    ${slotHTML("lobby-top", { kind: "news", label: "What's new", href: "/news", more: "More news" })}
     <div class="home-grid">
       <div class="home-col col-play">
         <section class="home-card"><h2>Enter a race</h2>
@@ -67,8 +70,10 @@ export function renderHome(panel, me, { onError }) {
             <button type="button" id="open-charts">Open the charts</button></p></section>
       </div>
     </div>
-    <footer class="site-foot"><span>circvs is an independent fan project.</span>
-      <nav><a href="/about">About</a> <a href="/rules">Rules</a> <a href="/colophon">Colophon</a> <a href="https://github.com/openshark/circvs" rel="noopener">GitHub</a> <a href="mailto:ttt@openshark.com">Feedback</a></nav></footer></div>`;
+    <footer class="site-foot"><span>circvs is an independent fan project. <a class="version" href="/news"></a></span>
+      <nav><a href="/about">About</a> <a href="/rules">Rules</a> <a href="/news">News</a> <a href="https://github.com/openshark/circvs" rel="noopener">GitHub</a> <a href="mailto:ttt@openshark.com">Feedback</a></nav></footer></div>`;
+  latestNews().then((news) => fillSlot(panel.querySelector('[data-slot="lobby-top"]'), news)).catch(() => {});
+  showVersion(panel.querySelector(".site-foot .version"));
   panel.querySelector("#open-charts").addEventListener("click", () => document.querySelector("#charts-button")?.click());
   const guided = [...panel.querySelectorAll("[data-first-race]")];
   for (const b of guided) {

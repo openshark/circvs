@@ -4,7 +4,10 @@ import Vapor
 extension Track: Content {}
 
 func routes(_ app: Application) async throws {
-    app.get("health") { _ in "ok" }
+    let version = SiteVersion(directory: app.directory)
+    app.logger.notice("circvs \(version)")
+    app.get("health") { _ in "ok \(version)" }
+    app.get("api", "version") { _ in version }
 
     demoRoutes(app)
     let store = RaceStore(db: app.db)

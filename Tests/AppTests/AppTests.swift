@@ -20,7 +20,7 @@ import VaporTesting
         try await withApp { app in
             try await app.testing().test(.GET, "health") { res async in
                 #expect(res.status == .ok)
-                #expect(res.body.string == "ok")
+                #expect(res.body.string.hasPrefix("ok "))
             }
         }
     }
