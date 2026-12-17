@@ -130,6 +130,21 @@ import VaporTesting
         }
     }
 
+    @Test func anotherSiteCantOpenTheLiveSockets() async throws {
+        try await withApp(origin: "https://circvs.example.com") { app async throws in
+            let room = try #require(try await Client(app).call(.POST, "api/rooms", CreateRoomRequest(seats: 2)))
+            for path in ["api/lobby/live", "api/rooms/\(room.code)/live"] {
+                let upgrade: HTTPHeaders = ["Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ=="]
+                var other = upgrade, own = upgrade
+                other.add(name: .origin, value: "https://other.example.com")
+                own.add(name: .origin, value: "https://circvs.example.com")
+                #expect(try await send(app, .GET, path, other).status == .forbidden, "\(path)")
+                #expect(try await send(app, .GET, path, own).status == .switchingProtocols, "\(path)")
+                #expect(try await send(app, .GET, path, upgrade).status == .switchingProtocols, "\(path)")
+            }
+        }
+    }
+
     @Test func withoutAPublicAddressTheRequestsOwnHostCounts() async throws {
         try await withApp { app async throws in
             #expect(try await send(app, .DELETE, "api/logo", ["Host": "localhost:8095", "Origin": "http://localhost:8095"]).status == .ok)

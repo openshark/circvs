@@ -62,6 +62,9 @@ struct SideBetOffer: Content {
 }
 
 extension Book {
+    /// Ruling: per player and race, withdrawn ones included.
+    static let sideOffers = 50
+
     var sideBets: [SideBet] {
         get { side ?? [] }
         set { side = newValue.isEmpty ? nil : newValue }
@@ -74,6 +77,9 @@ extension Book {
         if let to = o.to {
             guard to != id else { throw Abort(.badRequest, reason: "Pick another player") }
             guard player(to) else { throw Abort(.badRequest, reason: "Side bets are between the season's players (26.1)") }
+        }
+        guard sideBets.filter({ $0.from == id }).count < Self.sideOffers else {
+            throw Abort(.conflict, reason: "You've made your \(Self.sideOffers) side bet offers for this race")
         }
         let count = o.proposition == .wins ? 1 : 2
         guard o.selections.count == count, Set(o.selections).count == count, o.selections.allSatisfy(field.contains) else {

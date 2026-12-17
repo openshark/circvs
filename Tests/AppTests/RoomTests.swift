@@ -471,6 +471,33 @@ struct Empty: Encodable {}
         }
     }
 
+    @Test func requestsForWhatIsntThereAreRefused() async throws {
+        try await withApp { app in
+            let ann = Client(app)
+            let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 2, teams: .oneEach)))
+            let base = "api/rooms/\(room.code)"
+            try await ann.call(.POST, "\(base)/bots", BotRequest(kind: .steady))
+            let setup = try #require(try await ann.call(.POST, "\(base)/start", Empty())?.setup)
+            let mine = try #require(setup.entrants.first { $0.owner == room.you }).faction
+            let race = try #require(try await ann.call(.POST, "\(base)/prepare", PrepareRequest(
+                faction: mine, preparation: Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1)))?.race)
+            let absent = try #require(Faction.allCases.first { f in !race.chariots.contains { $0.faction == f } })
+            try await ann.call(.POST, "\(base)/orders", OrdersRequest(speeds: [absent.rawValue: 1]), as: RaceView.self, status: .unprocessableEntity)
+            #expect(try await ann.call(.GET, "\(base)?since=-1")?.race?.events.count == race.eventCount)
+            #expect(try await ann.call(.GET, "\(base)?since=\(Int.max)")?.race?.events.isEmpty == true)
+        }
+    }
+
+    @Test func aNameIsShortInBytesToo() async throws {
+        try await withApp { app in
+            let stacked = "A" + String(repeating: "\u{301}", count: 2_000)
+            #expect(stacked.count == 1)
+            try await Client(app).call(.PATCH, "api/me", RenameRequest(name: stacked), as: MeResponse.self, status: .badRequest)
+            try await Client(app).call(.PATCH, "api/me", RenameRequest(name: "Gaius Appuleius Diocles"), as: MeResponse.self)
+            #expect(Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1, name: stacked).name == nil)
+        }
+    }
+
     @Test func theHostPicksTheRuleset() async throws {
         try await withApp { app in
             let ann = Client(app), bo = Client(app)

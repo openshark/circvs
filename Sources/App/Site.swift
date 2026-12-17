@@ -123,7 +123,9 @@ struct OriginCheckMiddleware: AsyncMiddleware {
     func respond(to req: Request, chainingTo next: any AsyncResponder) async throws -> Response {
         // The matched route, not the path: "//api/x" reaches the same handler.
         let path = (req.route?.path ?? []).map(\.description)
-        if path.first == "api", path != Self.crossSite, ![.GET, .HEAD, .OPTIONS].contains(req.method),
+        // Browsers let any site open a WebSocket, and its handshake is a GET.
+        let acts = ![.GET, .HEAD, .OPTIONS].contains(req.method) || req.headers.contains(name: .upgrade)
+        if path.first == "api", path != Self.crossSite, acts,
            let origin = req.headers.first(name: .origin), origin.lowercased() != req.siteOrigin.description {
             throw Abort(.forbidden, reason: "This page isn't at circvs's own address. Open \(req.siteOrigin) and try again.")
         }

@@ -35,6 +35,8 @@ import VaporTesting
             let registry = RoomRegistry(store: store, directory: directory)
             #expect(try await registry.restore() == 0)
             #expect(await (try registry.room(code)).status == .finished)
+            // Over is over: a loser can't void the result.
+            await #expect(throws: Abort.self) { try await registry.stop(code, by: id) }
             await registry.prune(now: Date().addingTimeInterval(RoomRegistry.finishedKeep - 60))
             #expect(await registry.adminList().count == 1)
             await registry.prune(now: Date().addingTimeInterval(RoomRegistry.finishedKeep + 60))

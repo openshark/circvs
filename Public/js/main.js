@@ -5,7 +5,7 @@ import { MovePlotter } from "./plotter.js";
 import { resultCard, attackLine, loadTables, allCharts } from "./events.js";
 import { raceLog } from "./racelog.js";
 import { playDice, initDicePreview, markPlayed } from "./dice.js";
-import { renderHome, renderLobby, renderSetup, esc } from "./lobby.js";
+import { canJoin, renderHome, renderLobby, renderSetup, esc } from "./lobby.js";
 import { renderUserMenu } from "./account.js";
 import { raceLogo, setRaceLogos } from "./logos.js";
 import { replaySteps, replay, PLACED } from "./rewind.js";
@@ -1043,7 +1043,7 @@ try {
       api.useRoom(code);
       room = await api.room();
       let refused = null;
-      if (room.phase === "lobby" && !room.members.some((m) => m.id === me.id)) {
+      if (room.phase === "lobby" && canJoin(room) && !room.members.some((m) => m.id === me.id)) {
         await api.join().catch((err) => { if (err.status === 429) refused = err; });
       }
       listen(code);
