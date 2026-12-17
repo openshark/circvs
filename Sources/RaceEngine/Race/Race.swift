@@ -574,8 +574,8 @@ public struct Race: Codable, Sendable {
 
     public mutating func submitTurnSpeed(_ speed: Int, for faction: Faction, by player: PlayerID, strain: Bool = false) throws {
         guard stage == .orders else { throw Failure.wrongStage }
-        let c = chariot(faction)
-        guard c.owner == player else { throw Failure.notYourFaction(faction) }
+        // The faction comes from the player and may not be in this race.
+        guard chariots.contains(where: { $0.faction == faction && $0.owner == player }) else { throw Failure.notYourFaction(faction) }
         guard orders[faction] == nil else { throw Failure.alreadyOrdered(faction) }
         advanceTurnIfDue()
         let max = chariot(faction).stats.maximumTurnSpeed

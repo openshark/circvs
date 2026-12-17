@@ -75,7 +75,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     api.patch("me") { req -> MeResponse in
         let p = try req.player
         let name = try req.content.decode(RenameRequest.self).name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard (1...24).contains(name.count) else { throw Abort(.badRequest, reason: "Names are 1 to 24 characters") }
+        guard !name.isEmpty, name.fits(24) else { throw Abort(.badRequest, reason: "Names are 1 to 24 characters") }
         p.name = name
         try await p.save(on: req.db)
         return try await MeResponse(p, on: req, directory: registry.directory)
@@ -130,6 +130,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     }
     room.post("join") { req in
         try await handle(req) { room, me in
+            guard await room.welcomes(me) else { throw Abort(.forbidden, reason: "Only the season's racers can join this race. You can still watch it.") }
             try await registry.join(room, try req.player.member)
             return await room.view(for: me, since: nil)
         }

@@ -188,7 +188,7 @@ enum Seasons {
 
     static func create(by player: Player, _ request: CreateSeasonRequest, on db: any Database) async throws -> Season {
         let name = request.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard name.count <= 40 else { throw Abort(.badRequest, reason: "Season names are up to 40 characters") }
+        guard name.fits(40) else { throw Abort(.badRequest, reason: "Season names are up to 40 characters") }
         let races = request.races ?? Season.bookLength
         guard (1...Season.bookLength).contains(races) else { throw Abort(.badRequest, reason: "1 to \(Season.bookLength) races") }
         let season = Season(host: try player.requireID(), name: name.isEmpty ? "\(player.name)'s season" : name, racesPlanned: races)
@@ -381,7 +381,7 @@ enum Seasons {
 func seasonRoutes(_ app: Application, registry: RoomRegistry) {
     let api = app.grouped("api", "seasons").grouped(GuestMiddleware())
     api.get { req in try await Seasons.list(for: try req.player.requireID(), on: req.db) }
-    api.post { req -> SeasonView in
+    app.grouped("api", "seasons").grouped(RouteLimitMiddleware.creates, GuestMiddleware()).post { req -> SeasonView in
         let me = try await req.account
         let season = try await Seasons.create(by: me, try req.content.decode(CreateSeasonRequest.self), on: req.db)
         return try await Seasons.view(season, for: try me.requireID(), on: req.db)

@@ -395,6 +395,11 @@ actor Room {
         members.contains { $0.id == player }
     }
 
+    /// A season race seats its own entrants; those sitting it out only bet.
+    func welcomes(_ player: PlayerID) -> Bool {
+        rules.season == nil || isMember(player) || book?.bettor(player)?.bettorOnly == false
+    }
+
     func stableEntries(of player: PlayerID) -> Set<UUID> {
         Set(members.first { $0.id == player }?.stableEntries ?? [])
     }
@@ -1040,7 +1045,7 @@ actor Room {
         let own = Set(race.chariots.filter { $0.owner == player }.map(\.faction))
         let field = Set(race.chariots.map(\.faction))
         try book.check(slips, by: player, own: book.bettor(player)!.bettorOnly ? [] : own, field: field)
-        if let plot, plot.cost > 0 {
+        if let plot, plot.amounts.contains(where: { $0 != 0 }) {
             try book.check(plot, by: player, own: own, field: field, betting: slips.reduce(0) { $0 + $1.stake })
             book.plots = (book.plots ?? [:]).merging([player: plot]) { _, new in new }
         }
@@ -1563,6 +1568,8 @@ actor RoomRegistry {
         } else if room == nil {
             throw Abort(.notFound, reason: "No race with code \(code)")
         }
+        // Its result stands, and its bets have been paid.
+        if await room?.status == .finished { throw Abort(.conflict, reason: "Race \(code) is already over") }
         rooms[code] = nil
         let host = hosts.removeValue(forKey: code)
         bumpLobby()

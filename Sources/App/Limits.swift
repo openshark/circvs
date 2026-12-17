@@ -178,7 +178,7 @@ struct RouteLimitMiddleware: AsyncMiddleware {
     let buckets: KeyPath<Limits, TokenBuckets> & Sendable
     let message: String
 
-    static var creates: Self { .init(buckets: \.creates, message: "That's a lot of new races from your network.") }
+    static var creates: Self { .init(buckets: \.creates, message: "That's a lot of new races and seasons from your network.") }
     static var signIns: Self { .init(buckets: \.signIns, message: "Too many sign-ins from your network.") }
 
     func respond(to req: Request, chainingTo next: any AsyncResponder) async throws -> Response {

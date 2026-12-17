@@ -123,8 +123,9 @@ struct Book: Codable, Sendable {
             guard market.validate(slip.selections, field: field) else { throw Abort(.badRequest, reason: "Pick a chariot in the race") }
             guard slip.stake > 0, slip.stake % Self.increment == 0 else { throw Abort(.badRequest, reason: "Bets are in 100s (26.1)") }
         }
-        let total = slips.reduce(0) { $0 + $1.stake }
-        guard let purse = bettor(id)?.purse, total <= purse - staked(by: id) else {
+        // Each alone first: the total must stay within Int.
+        guard let purse = bettor(id)?.purse, slips.allSatisfy({ $0.stake <= purse }),
+              slips.reduce(0, { $0 + $1.stake }) <= purse - staked(by: id) else {
             throw Abort(.conflict, reason: "Not enough sesterces (21.3)")
         }
         let on = Dictionary(grouping: slips) { $0.selections.first! }.mapValues { $0.reduce(0) { $0 + $1.stake } }
