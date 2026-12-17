@@ -395,6 +395,11 @@ actor Room {
         members.contains { $0.id == player }
     }
 
+    /// A season race seats its own entrants; those sitting it out only bet.
+    func welcomes(_ player: PlayerID) -> Bool {
+        rules.season == nil || isMember(player) || book?.bettor(player)?.bettorOnly == false
+    }
+
     func stableEntries(of player: PlayerID) -> Set<UUID> {
         Set(members.first { $0.id == player }?.stableEntries ?? [])
     }
@@ -406,7 +411,7 @@ actor Room {
 
     func entry(for player: PlayerID) -> YourRace {
         let s = summary
-        return YourRace(code: code, track: track.name, status: s.status, turn: s.turn, need: need(of: player), paused: s.paused)
+        return YourRace(code: code, track: track.name, hosting: player == host, status: s.status, turn: s.turn, need: need(of: player), paused: s.paused)
     }
 
     /// What the race waits on from `player` right now.
@@ -517,19 +522,24 @@ actor Room {
         changed()
     }
 
-    /// The host hands an absent player's chariots to the race's walk-away choice.
-    func handOver(_ player: PlayerID, by caller: PlayerID) throws {
-        guard caller == host else { throw Abort(.forbidden, reason: "Only the host can hand over a chariot") }
-        guard player != host else { throw Abort(.badRequest, reason: "The host can't hand over their own chariots") }
-        try walkAway(player)
+    /// An absent player's chariots go to the race's walk-away choice, an active player's to a bot, never out of the race.
+    /// Either takes them back by joining again.
+    func handOver(_ player: PlayerID, by caller: PlayerID, admin: Bool = false) throws {
+        guard caller == host || admin else { throw Abort(.forbidden, reason: "Only the host or an admin can hand over a chariot") }
+        guard player != caller else { throw Abort(.badRequest, reason: "You can't hand over your own chariots") }
+        if case .lobby = phase { throw Abort(.conflict, reason: "This race hasn't started") }
+        // ttt: by the book, only for someone who has stopped answering.
+        let absent = members.first { $0.id == player }?.away == true
+        if rules.byTheBook, !absent { throw Abort(.conflict, reason: "By the book, only an absent player's chariots can be handed over") }
+        try walkAway(player, to: absent ? rules.walkAway.stand : .steady)
     }
 
-    private func walkAway(_ player: PlayerID) throws {
+    private func walkAway(_ player: PlayerID, to stand: BotKind? = nil) throws {
         guard let i = members.firstIndex(where: { $0.id == player && $0.bot == nil }) else {
             throw Abort(.notFound, reason: "Not a player in this race")
         }
         members[i].left = true
-        members[i].bot = rules.walkAway.stand
+        members[i].bot = stand ?? rules.walkAway.stand
         members[i].idle = nil
         handOverChariots()
         changed()
@@ -862,7 +872,7 @@ actor Room {
 
     private func playBots(_ race: inout Race) {
         if rules.walkAway == .retire {
-            for m in members where m.left == true {
+            for m in members where m.left == true && (m.abandoned == true || m.bot == rules.walkAway.stand) {
                 for c in race.chariots where c.owner == m.id { race.withdraw(c.faction) }
             }
         }
@@ -1040,7 +1050,7 @@ actor Room {
         let own = Set(race.chariots.filter { $0.owner == player }.map(\.faction))
         let field = Set(race.chariots.map(\.faction))
         try book.check(slips, by: player, own: book.bettor(player)!.bettorOnly ? [] : own, field: field)
-        if let plot, plot.cost > 0 {
+        if let plot, plot.amounts.contains(where: { $0 != 0 }) {
             try book.check(plot, by: player, own: own, field: field, betting: slips.reduce(0) { $0 + $1.stake })
             book.plots = (book.plots ?? [:]).merging([player: plot]) { _, new in new }
         }
@@ -1551,18 +1561,25 @@ actor RoomRegistry {
         try await directory?.releaseAll(race: code)
     }
 
-    /// Any member stops the race and frees everyone. The save is kept for inspection but never reloaded.
+    /// The host, the host of its season or an admin stops the race and frees everyone. The save is kept for inspection but never reloaded.
     /// A nil player is the operator, who may end any race the server holds.
-    func stop(_ code: String, by player: PlayerID?) async throws {
+    func stop(_ code: String, by player: PlayerID?, admin: Bool = false) async throws {
         let code = code.uppercased()
         let room = rooms[code]
         if let player {
-            let inRoom = await room?.isMember(player) ?? false
-            let inRecord = try await directory?.isIn(player, race: code) ?? false
-            guard inRoom || inRecord else { throw Abort(.forbidden, reason: "Only someone in race \(code) can end it") }
+            // A race this server couldn't load is known only by its record.
+            var record: RaceRecord?
+            if room == nil, let directory { record = try await RaceRecord.find(code, on: directory.db) }
+            var allowed = admin || (hosts[code] ?? record?.host.uuidString) == player
+            if !allowed, let directory { allowed = try await Seasons.host(ofRace: code, on: directory.db)?.uuidString == player }
+            guard allowed else { throw Abort(.forbidden, reason: "Only the host or an admin can end race \(code)") }
+            guard room != nil || record != nil else { throw Abort(.notFound, reason: "No race with code \(code)") }
+            if let record, Room.Status(rawValue: record.status)?.ended == true { throw Abort(.conflict, reason: "Race \(code) is already over") }
         } else if room == nil {
             throw Abort(.notFound, reason: "No race with code \(code)")
         }
+        // Its result stands, and its bets have been paid.
+        if await room?.status == .finished { throw Abort(.conflict, reason: "Race \(code) is already over") }
         rooms[code] = nil
         let host = hosts.removeValue(forKey: code)
         bumpLobby()

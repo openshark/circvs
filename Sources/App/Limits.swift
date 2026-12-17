@@ -178,7 +178,7 @@ struct RouteLimitMiddleware: AsyncMiddleware {
     let buckets: KeyPath<Limits, TokenBuckets> & Sendable
     let message: String
 
-    static var creates: Self { .init(buckets: \.creates, message: "That's a lot of new races from your network.") }
+    static var creates: Self { .init(buckets: \.creates, message: "That's a lot of new races and seasons from your network.") }
     static var signIns: Self { .init(buckets: \.signIns, message: "Too many sign-ins from your network.") }
 
     func respond(to req: Request, chainingTo next: any AsyncResponder) async throws -> Response {
@@ -190,6 +190,10 @@ struct RouteLimitMiddleware: AsyncMiddleware {
 extension WebSocket {
     /// Counts the socket against its client's cap. False: over it, and the socket is closing.
     func admit(_ req: Request) async -> Bool {
+        guard req.application.liveSockets.add(self) else {
+            try? await close(code: .goingAway)
+            return false
+        }
         let sockets = req.application.limits.sockets, key = req.clientAddress
         guard sockets.add(key) else {
             try? await close(code: Limits.tooManySockets)

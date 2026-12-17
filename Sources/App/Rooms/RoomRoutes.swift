@@ -58,6 +58,8 @@ struct MeResponse: Content {
     var apple: Bool
     /// false: Apple sign-in is not configured on this server.
     var appleSignIn: Bool
+    /// May end any race and hand over its chariots.
+    var admin: Bool
 }
 
 struct RenameRequest: Content {
@@ -75,14 +77,16 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     api.patch("me") { req -> MeResponse in
         let p = try req.player
         let name = try req.content.decode(RenameRequest.self).name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard (1...24).contains(name.count) else { throw Abort(.badRequest, reason: "Names are 1 to 24 characters") }
+        guard !name.isEmpty, name.fits(24) else { throw Abort(.badRequest, reason: "Names are 1 to 24 characters") }
         p.name = name
         try await p.save(on: req.db)
         return try await MeResponse(p, on: req, directory: registry.directory)
     }
 
     api.post("rooms", ":code", "stop") { req in
-        try await registry.stop(try req.parameters.require("code"), by: try req.player.member.id)
+        let code = try req.parameters.require("code"), me = try req.player.member.id, admin = try await req.isAdmin
+        try await registry.stop(code, by: me, admin: admin)
+        if admin { req.logger.notice("Admin \(me) ended race \(code.uppercased())") }
         return HTTPStatus.noContent
     }
     api.get("lobby") { req in try await registry.lobby(for: try req.player.member.id) }
@@ -130,6 +134,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     }
     room.post("join") { req in
         try await handle(req) { room, me in
+            guard await room.welcomes(me) else { throw Abort(.forbidden, reason: "Only the season's racers can join this race. You can still watch it.") }
             try await registry.join(room, try req.player.member)
             return await room.view(for: me, since: nil)
         }
@@ -191,7 +196,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     }
     room.post("handover") { req in
         try await handle(req) { room, me in
-            try await room.handOver(try req.content.decode(HandOverRequest.self).player, by: me)
+            try await room.handOver(try req.content.decode(HandOverRequest.self).player, by: me, admin: try await req.isAdmin)
             return await room.view(for: me, since: nil)
         }
     }

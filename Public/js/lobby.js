@@ -106,6 +106,14 @@ export function renderHome(panel, me, { onError }) {
     const code = String(new FormData(e.target).get("code")).trim().toUpperCase();
     if (code) location.href = `/r/${code}`;
   });
+  const endButton = (r, hosting) => hosting || me?.admin
+    ? `<button type="button" class="danger" data-stop="${r.code}" title="End this race for everyone in it">End</button>` : "";
+  panel.addEventListener("click", (e) => {
+    const code = e.target.closest("[data-stop]")?.dataset.stop;
+    if (code && confirm(`End race ${code} for everyone in it? It stops where it is and can't be resumed.`)) {
+      api.stopRace(code).then(draw).catch(onError);
+    }
+  });
   const draw = async () => {
     const [lobby, seasons] = await Promise.all([api.lobby(), api.seasons().catch(() => [])]);
     renderSeasonsPanel(panel.querySelector("#seasons-panel"), me, seasons, lobby.yours);
@@ -116,24 +124,17 @@ export function renderHome(panel, me, { onError }) {
     panel.querySelector("#yours").innerHTML = yours.length ? `<h3>Your races</h3><ul class="races yours">${yours.map((r) => `<li>
       <span><span class="code">${r.code}</span> ${r.need ? `<span class="pill need">${NEEDS[r.need]}</span>` : ""}<span class="where">${esc(r.track)} · ${r.status === "open" ? "waiting to start" : r.turn ? `turn ${r.turn}` : "building chariots"}${r.paused ? " · <strong>paused</strong>" : ""}</span></span>
       <span><a class="button${r.need ? " go" : ""}" href="/r/${r.code}" target="${tabName(r.code)}">Open</a>
-        <button type="button" class="danger" data-stop="${r.code}" title="End this race for everyone in it">End</button></span></li>`).join("")}</ul>
+        ${endButton(r, r.hosting)}</span></li>`).join("")}</ul>
       ${yours.length > 1 ? `<p class="hint">Each race opens in its own tab. Turn on Your-turn notifications in Settings to hear when a background race waits on you.</p>` : ""}` : "";
-    for (const b of panel.querySelectorAll("[data-stop]")) {
-      b.addEventListener("click", () => {
-        const code = b.dataset.stop;
-        if (confirm(`End race ${code} for everyone in it? It stops where it is and can't be resumed.`)) {
-          api.stopRace(code).then(draw).catch(onError);
-        }
-      });
-    }
     panel.querySelector("#open").innerHTML = lobby.open.map((r) => `<li>
       <span>${logos(r)}<strong>${esc(r.host)}</strong> · ${r.rules?.quick ? `quick race · ${r.players.length} in` : `${r.players.length} of ${r.seats} players`} · ${esc(r.track)}${r.rules?.teams && r.rules.teams !== "byTheBook" && !r.rules.quick ? ` · ${TEAMS[r.rules.teams][0].toLowerCase()}` : ""}${r.rules?.ruleset === "advanced" ? " · advanced" : ""}${r.rules?.byTheBook ? " · by the book" : r.rules?.undo === false ? " · no undo" : ""} · ${ago(r.created)}</span>
       ${mine.has(r.code) ? `<a class="button" href="/r/${r.code}" target="${tabName(r.code)}">Open</a>`
-        : r.players.length >= r.seats ? "" : `<a class="button" href="/r/${r.code}">Join</a>`}</li>`).join("")
+        : `<span>${r.rules?.season ? `<a class="button" href="/r/${r.code}">Watch</a>`
+          : r.players.length >= r.seats ? "" : `<a class="button" href="/r/${r.code}">Join</a>`} ${endButton(r)}</span>`}</li>`).join("")
       || `<li class="hint">None yet.</li>`;
     panel.querySelector("#running").innerHTML = lobby.running.map((r) => `<li>
       <span>${logos(r)}${r.players.map(esc).join(", ")} · ${r.turn ? `turn ${r.turn}` : "preparing chariots"}${r.paused ? " · <strong>paused</strong>" : ""}</span>
-      <a class="button" href="/r/${r.code}"${mine.has(r.code) ? ` target="${tabName(r.code)}">Open` : ">Watch"}</a></li>`).join("")
+      <span><a class="button" href="/r/${r.code}"${mine.has(r.code) ? ` target="${tabName(r.code)}">Open` : ">Watch"}</a>${mine.has(r.code) ? "" : ` ${endButton(r)}`}</span></li>`).join("")
       || `<li class="hint">None right now.</li>`;
     panel.querySelector("#recent").innerHTML = lobby.recent.map((r) => `<li>
       <span>${logos(r)}${r.players.map(esc).join(", ")} · ${r.status === "finished"
@@ -170,6 +171,9 @@ function wireName(panel, onError, after) {
   });
 }
 
+// A season race seats its own racers; everyone else watches, and its bettors bet.
+export const canJoin = (room) => !room.rules.season || (room.book?.bettor && !room.book.bettorOnly);
+
 export function renderLobby(panel, room, me, { onError, onChange }) {
   const link = `${location.origin}/r/${room.code}`;
   const joined = room.members.some((m) => m.id === me.id);
@@ -192,7 +196,7 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
     <p class="hint">${quick ? `${room.members.length} in, room for ${room.seats - room.members.length} more.` : `${room.members.length} of ${room.seats} players.`} ${room.rules.byTheBook ? "By the book. " : ""}${room.rules.ruleset === "advanced" ? `Advanced game${room.rules.optionals?.length ? ` with ${room.rules.optionals.length} optional rule${room.rules.optionals.length === 1 ? "" : "s"}` : ""}` : "Standard game"}. ${teams}Undo is ${room.rules.undo ? "allowed" : "off"}. ${room.rules.fillLanes && !quick ? "Empty lanes fill with bots. " : ""}${room.rules.turnTimer ? `Turn timer: ${TIMERS[room.rules.turnTimer] ?? `${room.rules.turnTimer} s`}. ` : ""}If a player leaves: ${(WALK_AWAY[room.rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[0].toLowerCase()}.</p>
     ${room.rules.season ? `<p class="hint">A <a href="/s/${room.rules.season}">season</a> race.</p>` : ""}
     ${joined && room.rules.stableEntries ? `<div id="stable-picks"></div>` : ""}
-    ${joined ? nameForm(me) : `<button type="button" id="join">Join this race</button>`}
+    ${joined ? nameForm(me) : canJoin(room) ? `<button type="button" id="join">Join this race</button>` : `<p class="hint">Only the season's racers take part. You can watch from here once it starts.</p>`}
     ${isHost ? `<button type="button" id="start" ${room.members.length >= fewest ? "" : "disabled"}>Start the race</button>
       <button type="button" id="cancel">Cancel the race</button>`
       : joined ? `<p class="hint">Waiting for the host to start.</p><button type="button" id="leave">Leave</button>` : ""}</div>`;

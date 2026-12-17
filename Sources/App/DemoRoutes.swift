@@ -102,7 +102,7 @@ struct RaceView: Content {
         standings = race.standings
         if race.stage == .over { recap = race.recap }
         // An undo can leave a client's `since` past the end.
-        let from = since.map { min($0, race.events.count) } ?? max(race.events.count - 12, 0)
+        let from = since.map { min(max($0, 0), race.events.count) } ?? max(race.events.count - 12, 0)
         events = race.events[from...].map { event in
             guard case .turnStarted(let turn, _) = event else { return event }
             return .turnStarted(turn: turn, order: [])
@@ -229,7 +229,8 @@ actor DemoRace {
         var next = race
         for (name, speed) in speeds {
             guard let faction = Faction(rawValue: name) else { throw Abort(.badRequest, reason: "Unknown faction \(name)") }
-            try next.submitTurnSpeed(speed, for: faction, by: next.chariot(faction).owner, strain: strain.contains(name))
+            guard let owner = next.chariots.first(where: { $0.faction == faction })?.owner else { throw Race.Failure.notYourFaction(faction) }
+            try next.submitTurnSpeed(speed, for: faction, by: owner, strain: strain.contains(name))
         }
         next.startTurnIfReady(dice: &dice)
         race = next

@@ -78,7 +78,7 @@ export async function renderSeason(panel, id, me, { onError }) {
   panel.innerHTML = `<div class="home"><div class="home-grid season">
     <section class="home-card"><h2>${esc(s.name)}</h2>
       <p class="hint">Hosted by ${esc(s.hostName)} · ${STATUS[s.status]} · ${s.racesRun} of ${s.racesPlanned} races run</p>
-      ${s.live ? `<p>Race ${s.schedule.length} is on: <a class="button" href="/r/${s.live}">${s.joined ? "Go to it" : "Watch"}</a> <a class="button" href="/r/${s.live}?tote">Tote</a></p>` : ""}
+      ${s.live ? `<p>Race ${s.schedule.length} is on: <a class="button" href="/r/${s.live}">${s.joined ? "Go to it" : "Watch"}</a> <a class="button" href="/r/${s.live}?tote">Tote</a>${isHost || me.admin ? ` <button type="button" class="danger" id="end-race" title="End this race for everyone in it">End</button>` : ""}</p>` : ""}
       ${!s.joined && s.status === "forming" && !claimed(me) ? signInPrompt("join this season") : ""}
       ${!s.joined && s.status === "forming" && claimed(me) ? `<button type="button" id="join-season">Join with a stable</button> <button type="button" id="join-bettor" title="No chariots: a 10,000 s purse to bet with (26.5)">Join as a bettor</button>` : ""}
       ${isHost && !s.live && s.status !== "finished" ? `<button type="button" id="next-race">Start race ${s.schedule.length + 1}</button>` : ""}
@@ -110,6 +110,10 @@ export async function renderSeason(panel, id, me, { onError }) {
   wireSignIn(panel);
   panel.querySelector("#join-season")?.addEventListener("click", () => api.joinSeason(id).then(() => { buildNext = true; return renderSeason(panel, id, me, { onError }); }).catch(onError));
   panel.querySelector("#join-bettor")?.addEventListener("click", () => api.joinSeason(id, true).then(() => renderSeason(panel, id, me, { onError })).catch(onError));
+  panel.querySelector("#end-race")?.addEventListener("click", () => {
+    if (!confirm(`End race ${s.schedule.length} for everyone in it? It stops where it is and won't count for the season.`)) return;
+    api.stopRace(s.live).then(() => renderSeason(panel, id, me, { onError })).catch(onError);
+  });
   panel.querySelector("#next-race")?.addEventListener("click", () => api.nextSeasonRace(id).then((room) => { location.href = `/r/${room.code}`; }).catch(onError));
 }
 
