@@ -114,6 +114,16 @@ private let oval = Tracks.oval
         #expect(race.currentPhase?.pendingCheck == nil)
     }
 
+    @Test func anEvadeIntoTheCornerDoesNotStandForTheLanesCheck() throws {
+        var race = try moving([chariot(.red, on: oval, lane: 2)], speed: 12)
+        var dice = ScriptedDice(Array(repeating: 1, count: 12))
+        race.evade(race.chariots.firstIndex { $0.faction == .red }!, side: .inside, dice: &dice)
+        #expect(oval.square(race.chariot(.red).team).safeSpeed != nil)
+        #expect(race.chariot(.red).stats.team.endurance < 40)
+        try race.perform(.forward)
+        #expect(race.currentPhase?.pendingCheck != nil)
+    }
+
     @Test func noMoveWhileACheckIsWaiting() throws {
         var race = try moving([chariot(.red, on: oval, lane: 1)], speed: 11)
         try race.perform(.forward)

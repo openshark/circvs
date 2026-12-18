@@ -500,6 +500,32 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         #expect(race.footDrivers.map(\.faction) == [.blue])
     }
 
+    @Test func aRunawayDownedByAWreckAsItsMoveStartsLosesTheMove() throws {
+        let chariots = [chariot(.red, lane: 4, at: 10), chariot(.blue, lane: 5, at: 4), chariot(.green, lane: 2, at: 2)]
+        var race = Race(track: oval, chariots: chariots, turn: 2)
+        race.ruleset = .advanced
+        for c in chariots { try race.submitTurnSpeed(c.faction == .red ? 10 : 0, for: c.faction, by: "p") }
+        var order = ScriptedDice(Array(repeating: 1, count: 20))
+        race.startTurnIfReady(dice: &order)
+        var none = ScriptedDice([])
+        while race.stage != .awaitingStart(.red) { try race.beginMove(strain: false, dice: &none) }
+        let r = race.chariots.firstIndex { $0.faction == .red }!
+        race.chariots[r].status = .runaway
+        race.chariots[r].dragging = true
+        for h in race.chariots[r].stats.team.horses.indices { race.chariots[r].stats.team.horses[h].damage = race.chariots[r].stats.team.horses[h].speed - 1 }
+        // Lands where it fell (2+2), then the horse injury roll kills.
+        race.chariots[race.chariots.firstIndex { $0.faction == .green }!].status = .flipped
+        race.fallingWrecks = [Wreck(faction: .green, square: race.chariot(.red).team)]
+        var dice = ScriptedDice([2, 2, 6, 6] + Array(repeating: 3, count: 20))
+        try race.beginMove(strain: false, dice: &dice)
+        try race.defendWreck(.hold, horse: 0, dice: &dice)
+        #expect(race.events.contains(.teamDown(.red)))
+        let before = race.events.count
+        try race.beginMove(strain: false, dice: &dice)
+        #expect(!race.events[before...].contains { if case .cutFree(.red, _, _) = $0 { true } else { false } })
+        #expect(race.currentPhase?.faction != .red && race.stage != .awaitingStart(.red))
+    }
+
     @Test func aRunawayFelledByASpearmansRamStopsBeforeHisSlipEndsHisMove() throws {
         var race = try alongside()
         let r = race.chariots.firstIndex { $0.faction == .red }!

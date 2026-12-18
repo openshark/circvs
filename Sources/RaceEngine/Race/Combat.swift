@@ -255,7 +255,8 @@ extension Race {
         events.append(.evaded(chariots[i].faction, team: team, car: car))
         if passedMarker(i) { return }
         // 15.2.4: a runaway has no car to strain.
-        if side == .inside, chariots[i].status == .racing { forcedInsideStrain(i, dice: &dice) }
+        // Ruling 7.2.1 (ttt, 2026-12-18): an evade's check doesn't stand for the lane's own check.
+        if side == .inside, chariots[i].status == .racing { forcedInsideStrain(i, marksLane: false, dice: &dice) }
     }
 
     // MARK: Resolving
@@ -504,7 +505,7 @@ extension Race {
 
     /// 9.4.3 S, 9.3.1.2: a forced or defensive move to the inside of a corner over its safe
     /// speed strains at once.
-    mutating func forcedInsideStrain(_ i: Int, dice: inout some Dice) {
+    mutating func forcedInsideStrain(_ i: Int, marksLane: Bool = true, dice: inout some Dice) {
         let c = chariots[i]
         let corner = [c.team, c.car].map(track.square).filter { $0.safeSpeed != nil }
         let speed = movingSpeed(c)
@@ -512,8 +513,10 @@ extension Race {
         if var phase = currentPhase, phase.faction == c.faction {
             // 7.2.2: only a safe speed below any checked this phase is checked again.
             guard safe < (phase.checkedSafeSpeed ?? .max) else { return }
-            phase.checkedSafeSpeed = safe
-            stage = .moving(phase)
+            if marksLane {
+                phase.checkedSafeSpeed = safe
+                stage = .moving(phase)
+            }
         }
         if c.stats.team.endurance <= 0 {
             flip(i, .exhaustedInCorner)
