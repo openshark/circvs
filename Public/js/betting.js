@@ -7,6 +7,26 @@ const WINDOW = { pre: "Bets before the race", lap1: "Bets after lap one", lap2: 
 const money = (n) => `${n.toLocaleString()} s`;
 let summaryOpen = false;
 
+/// Sends a betting form and keeps the answer in the form itself: the dialog covers the status line, so a
+/// refused bet would otherwise look like nothing happened.
+function submitIn(form, send, { onError, onDone }) {
+  const button = form.querySelector("button[type=submit]");
+  const problem = form.querySelector("[data-problem]");
+  const label = button.textContent;
+  button.disabled = true;
+  button.textContent = "Sending…";
+  problem.hidden = true;
+  send().then(onDone).catch((err) => {
+    button.disabled = false;
+    button.textContent = label;
+    problem.textContent = err?.message || "That didn't go through. Try again.";
+    problem.hidden = false;
+    problem.scrollIntoView({ block: "nearest" });
+    onError(err);
+  });
+}
+const problemLine = `<p class="problem" role="alert" data-problem hidden></p>`;
+
 /// Rule 26 betting for a season race. Stakes go on the field's cards (`openFieldBets`); the side panel
 /// says where things stand and reopens the field.
 export function renderBook(panel, room, view, names, { onOpenField, onError, onChange }) {
@@ -85,7 +105,7 @@ function openSideBet(room, view, names, { onError, onChange }) {
   const book = room.book;
   const players = Object.entries(book.names).filter(([id]) => id !== room.you);
   const chariots = view.chariots.map((c) => `<option value="${c.faction}">${esc(who(c.faction))}${names[c.owner] && names[c.owner] !== who(c.faction) ? ` (${esc(names[c.owner])})` : ""}</option>`).join("");
-  const { el, close } = dialog("reveal side-bet", "Side bet", `<form id="side-bet"><h2>Side bet</h2>
+  const { el, close } = dialog("reveal side-bet", "Side bet", `<form id="side-bet" novalidate><h2>Side bet</h2>
     <p class="hint">A bet between players on terms you set (26.1). Your stake is held until the finish; an offer nobody takes lapses then, and a taken one can't be withdrawn. You have ${money(book.purse)}.</p>
     <div class="side-form">
       <label>With <select name="to"><option value="">Anyone</option>${players.map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join("")}</select></label>
@@ -95,6 +115,7 @@ function openSideBet(room, view, names, { onError, onChange }) {
       <label>You risk <input type="number" name="stake" min="100" step="100" value="500"></label>
       <label>They risk <input type="number" name="against" min="100" step="100" value="500"></label>
     </div>
+    ${problemLine}
     <p class="scene-close"><button type="submit" class="primary">Offer</button><button type="button" data-close-scene>Cancel</button></p></form>`);
   const form = el.querySelector("form");
   const sync = () => {
@@ -107,11 +128,11 @@ function openSideBet(room, view, names, { onError, onChange }) {
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const beats = form.proposition.value === "beats";
-    api.offerSideBet({
+    submitIn(form, () => api.offerSideBet({
       to: form.to.value || null, proposition: form.proposition.value,
       selections: beats ? [form.a.value, form.b.value] : [form.a.value],
       stake: Number(form.stake.value), against: Number(form.against.value),
-    }).then(() => { close(); onChange(); }).catch(onError);
+    }), { onError, onDone: () => { close(); onChange(); } });
   });
 }
 
@@ -141,17 +162,24 @@ export function openFieldBets(room, view, names, laneOf, { onError, onChange }) 
   const rule = book.window === "pre"
     ? (book.bettorOnly ? "Bet on any chariot, in 100s (26.5)." : "In 100s, on each of your chariots; bets on the others can't exceed those (26.1). Secret until every racer has bet.")
     : book.window ? "Up to your pre-race bet on each chariot, at the same odds (26.3)." : "";
-  const { el, close } = dialog("reveal field-bets", "The field", `<form id="field-bets"><h2>The field</h2>
+  const { el, close } = dialog("reveal field-bets", "The field", `<form id="field-bets" novalidate><h2>The field</h2>
     <p class="hint">Every chariot as prepared, by starting lane.${book.odds ? " Odds are fixed (26.2)." : ""} ${open ? `You have ${money(book.purse)} to bet. ${rule}` : ""}</p>
     <div class="builds">${cards}</div>
     ${open && book.window === "pre" ? plotHTML(room, view, names, own) : ""}
+    ${problemLine}
     <p class="scene-close">${open ? `<button type="submit">Place bets</button>` : ""}<button type="button" data-close-scene>${open ? "Later" : "Close"}</button></p></form>`);
   el.querySelector("form").addEventListener("submit", (e) => {
     e.preventDefault();
     const factions = new Set(view.chariots.map((c) => c.faction));
     const bets = [...new FormData(e.target)].filter(([f]) => factions.has(f))
       .map(([f, v]) => ({ market: "win", selections: [f], stake: Number(v) })).filter((b) => b.stake > 0);
-    api.bet(bets, readPlot(e.target)).then(() => { close(); onChange(); }).catch(onError);
+    if (!bets.length) {
+      const problem = e.target.querySelector("[data-problem]");
+      problem.textContent = "Put a stake on at least one chariot first.";
+      problem.hidden = false;
+      return;
+    }
+    submitIn(e.target, () => api.bet(bets, readPlot(e.target)), { onError, onDone: () => { close(); onChange(); } });
   });
   const form = el.querySelector("form");
   const total = () => {
