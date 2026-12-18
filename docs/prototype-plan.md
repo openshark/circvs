@@ -217,6 +217,8 @@ A new ruling, or a new or changed house option, also goes in two places (ttt, 20
 
 Rule numbers (ttt, 2026-12-18) appear only on the rulings page. Everywhere else players look, including the rules page, results cards, charts, Race info, host setup, News and server error messages, describe the rule in words. Code comments, tests and these docs keep their rule numbers.
 
+The rules are split into pages (ttt, 2026-12-18): `/rules` (the race), `/rules/controls`, `/rules/combat`, `/rules/advanced`, `/rules/figure8` and `/rules/seasons`, served from `Public/rules*.html`. Each page carries the same contents list and a previous/next pager, so a new page goes in every page's list. A section that moves to another page also goes in `Public/js/rules-anchors.js`, which sends old `/rules#id` links on. Link straight to the page that has the section.
+
 ### Problem reports
 
 "Report a problem" (`problem.js`: lobby footer, player menu, Race info, News) opens the GitHub form in `.github/ISSUE_TEMPLATE/bug_report.yml`. It fills the form's `race`, `turn`, `version` and `browser` fields by their ids, so keep the two in step. Reports are public: send a short browser name, never the full user agent, and nothing about the player.

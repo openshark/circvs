@@ -315,6 +315,9 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     app.get("r", ":code", "results") { req in try await req.fileio.asyncStreamFile(at: index) }
     app.get("lobby") { req in try await req.fileio.asyncStreamFile(at: index) }
     app.get("rules") { req in try await req.fileio.asyncStreamFile(at: app.directory.publicDirectory + "rules.html") }
+    for page in ["controls", "combat", "advanced", "figure8", "seasons"] {
+        app.get("rules", .constant(page)) { req in try await req.fileio.asyncStreamFile(at: app.directory.publicDirectory + "rules-\(page).html") }
+    }
     app.get("rules", "moving") { req in try await req.fileio.asyncStreamFile(at: app.directory.publicDirectory + "moving.html") }
     app.get("rules", "setup") { req in try await req.fileio.asyncStreamFile(at: app.directory.publicDirectory + "setup-preview.html") }
     app.get("rules", "rulings") { req in try await req.fileio.asyncStreamFile(at: app.directory.publicDirectory + "rulings.html") }

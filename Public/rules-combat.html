@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Combat · Rules · circvs</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="rules-page arena-real">
+  <header>
+    <h1><a href="/lobby">circvs</a></h1>
+    <p id="status">Rules reference</p>
+    <a class="button" href="/lobby">Home</a>
+  </header>
+  <main class="rules">
+    <nav class="toc" aria-label="Contents">
+      <a href="/rules">The race</a>
+      <a href="/rules/controls">Controls and undo</a>
+      <a href="/rules/combat" aria-current="page">Combat</a>
+      <a class="sub" href="#combat-examples">Examples</a>
+      <a href="/rules/advanced">Advanced Game and optional rules</a>
+      <a href="/rules/figure8">Figure 8 track</a>
+      <a href="/rules/seasons">Seasons</a>
+      <a href="/rules/rulings">Rulings and variants</a>
+      <a href="/about">About circvs</a>
+      <a href="/news">News</a>
+    </nav>
+    <article>
+      <h2 id="combat">Combat</h2>
+      <div class="tldr" aria-label="Attacking in short">
+        <p class="tldr-title">Attacking, in short</p>
+        <ol>
+          <li><b>Move</b> until your <b>car</b> is beside a rival in the next lane.</li>
+          <li><b>Press an attack button</b> in the Move panel, ram or lash. It costs 1 MF.</li>
+          <li><b>Keep moving</b> if you have MF left. You get one attack from each square your car is on.</li>
+        </ol>
+        <p class="tldr-note">Attacks come from your car's square, not your team's. The buttons only appear when an attack is possible.</p>
+      </div>
+      <ul>
+        <li>Attacks cost 1 MF and are made from your car's square, at a team or car in the next lane. Your car must be level with the target, or overlap it while sitting a little ahead. No attacks from the starting grid.</li>
+        <li><b>Ram</b> the car to damage a wheel, or the team to injure a horse (<a href="/lobby#chart-horse" target="_blank" rel="noopener">horse injury</a>, <a href="/lobby#chart-car" target="_blank" rel="noopener">car</a> and <a href="/lobby#chart-wheel" target="_blank" rel="noopener">wheel damage</a> charts). <b>Lash</b> the horses to tire them and speed them up, or the driver to wound, slow or swerve him.</li>
+        <li>The defender answers first: hold, brake back, or evade a lane sideways. <a href="#combat-examples">Examples</a></li>
+        <li>Wounds lower the <a href="/rules#setup">driver modifier</a>. A driver with no hits left is out, and so is the chariot.</li>
+        <li>A dead horse stops the chariot until it is cut free at the start of its next move. The team also loses endurance: a quarter of what it has left for the first horse, a third for the second, half for the third, and all of it for the last. Until it is cut free, the dead horse shields the team from attacks on its side, even from a chariot forced into it.</li>
+      </ul>
+      <h3 id="combat-examples">Examples</h3>
+      <p><b>On a straight</b>, squares sit side by side, so "beside" is simple: whatever is in the square next to your car.</p>
+      <figure class="corner-figure combat-figure">
+        <svg viewBox="0 0 600 214" role="img" aria-labelledby="combat-straight-title">
+          <title id="combat-straight-title">On a straight: your car in Lane 3 is level with chariot B's team in Lane 2 and with chariot C's car in Lane 4, so it can attack either</title>
+          <defs><marker id="cb-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="context-stroke"/></marker></defs>
+<rect x="40" y="20" width="80" height="56" class="sq a"/>
+<rect x="120" y="20" width="80" height="56" class="sq b"/>
+<rect x="200" y="20" width="80" height="56" class="sq a"/>
+<rect x="280" y="20" width="80" height="56" class="sq b"/>
+<rect x="360" y="20" width="80" height="56" class="sq a"/>
+<rect x="440" y="20" width="80" height="56" class="sq b"/>
+<rect x="40" y="76" width="80" height="56" class="sq b"/>
+<rect x="120" y="76" width="80" height="56" class="sq a"/>
+<rect x="200" y="76" width="80" height="56" class="sq b"/>
+<rect x="280" y="76" width="80" height="56" class="sq a"/>
+<rect x="360" y="76" width="80" height="56" class="sq b"/>
+<rect x="440" y="76" width="80" height="56" class="sq a"/>
+<rect x="40" y="132" width="80" height="56" class="sq a"/>
+<rect x="120" y="132" width="80" height="56" class="sq b"/>
+<rect x="200" y="132" width="80" height="56" class="sq a"/>
+<rect x="280" y="132" width="80" height="56" class="sq b"/>
+<rect x="360" y="132" width="80" height="56" class="sq a"/>
+<rect x="440" y="132" width="80" height="56" class="sq b"/>
+<rect x="200" y="76" width="80" height="56" class="tint faction-red own"/><g class="chariot faction-red" data-counter="team" transform="translate(240 98) rotate(180) scale(34)"></g><text x="240" y="127" class="ctag">your team</text>
+<rect x="280" y="76" width="80" height="56" class="tint faction-red own"/><g class="chariot faction-red" data-counter="car" transform="translate(320 98) rotate(180) scale(34)"></g><text x="320" y="127" class="ctag">your car</text>
+<rect x="280" y="132" width="80" height="56" class="tint faction-blue target"/><g class="chariot faction-blue" data-counter="team" transform="translate(320 154) rotate(180) scale(34)"></g><text x="320" y="183" class="ctag">B team</text>
+<rect x="360" y="132" width="80" height="56" class="tint faction-blue "/><g class="chariot faction-blue" data-counter="car" transform="translate(400 154) rotate(180) scale(34)"></g><text x="400" y="183" class="ctag">B car</text>
+<rect x="200" y="20" width="80" height="56" class="tint faction-yellow "/><g class="chariot faction-yellow" data-counter="team" transform="translate(240 42) rotate(180) scale(34)"></g><text x="240" y="71" class="ctag">C team</text>
+<rect x="280" y="20" width="80" height="56" class="tint faction-yellow target"/><g class="chariot faction-yellow" data-counter="car" transform="translate(320 42) rotate(180) scale(34)"></g><text x="320" y="71" class="ctag">C car</text>
+<line x1="342" y1="118" x2="342" y2="144" class="arr in" marker-end="url(#cb-head)"/>
+<line x1="342" y1="90" x2="342" y2="64" class="arr in" marker-end="url(#cb-head)"/>
+<text x="528" y="52" class="lane">Lane 4</text>
+<text x="528" y="108" class="lane">Lane 3</text>
+<text x="528" y="164" class="lane">Lane 2</text>
+<text x="280" y="204" class="note" text-anchor="middle">← travel</text>
+        </svg>
+        <figcaption>Your car (Lane 3, red) is level with B's team on the inside and C's car on the outside. It can ram or lash B's horses, or ram C's car or lash C's driver.</figcaption>
+      </figure>
+      <ul>
+        <li>Beside a <b>team</b>: <i>Ram B's horses</i> to injure a horse, or <i>Lash B's horses</i> to tire them and speed them up.</li>
+        <li>Beside a <b>car</b>: <i>Ram C's car</i> to damage a wheel, or <i>Lash C's driver</i> to wound, slow or swerve him.</li>
+        <li>Your team's square doesn't count. If only your team is beside a rival, move on until your car is.</li>
+      </ul>
+      <p><b>In a corner</b> squares don't line up (see <a href="/rules#corner-lanes">Inside and outside in corners</a>), so your car often overlaps two squares in the next lane. You can attack the one you are level with or a little ahead of, but not the one you are a little behind.</p>
+      <figure class="corner-figure combat-figure">
+        <svg viewBox="0 0 470 240" role="img" aria-labelledby="combat-corner-title">
+          <title id="combat-corner-title">In a corner, turning left: your car in Lane 3 overlaps B's car and team in Lane 2 and C's car and team in Lane 4. It sits a little ahead of each car, so it can attack them, and a little behind each team, so it can't.</title>
+          <defs><clipPath id="clip-combat-corner"><path d="M299.1,226.9L420.9,68.2A330 330 0 0 0 19.1,68.2L140.9,226.9A130 130 0 0 1 299.1,226.9Z"/></clipPath></defs>
+<g clip-path="url(#clip-combat-corner)">
+<path d="M330.6,228.7L361.6,200.3A192 192 0 0 0 277.7,146.9L265.1,186.9A150 150 0 0 1 330.6,228.7Z" class="sq b"/>
+<path d="M265.1,186.9L277.7,146.9A192 192 0 0 0 178.4,142.6L187.5,183.6A150 150 0 0 1 265.1,186.9Z" class="sq a"/>
+<path d="M187.5,183.6L178.4,142.6A192 192 0 0 0 90.3,188.4L118.7,219.4A150 150 0 0 1 187.5,183.6Z" class="sq b"/>
+<path d="M381.9,226.8L417.4,204.3A234 234 0 0 0 362.5,144.4L336.9,177.7A192 192 0 0 1 381.9,226.8Z" class="sq a"/>
+<path d="M336.9,177.7L362.5,144.4A234 234 0 0 0 290.4,106.8L277.7,146.9A192 192 0 0 1 336.9,177.7Z" class="sq b"/>
+<path d="M277.7,146.9L290.4,106.8A234 234 0 0 0 209.8,96.2L211.6,138.2A192 192 0 0 1 277.7,146.9Z" class="sq a"/>
+<path d="M211.6,138.2L209.8,96.2A234 234 0 0 0 130.5,113.8L146.5,152.6A192 192 0 0 1 211.6,138.2Z" class="sq b"/>
+<path d="M146.5,152.6L130.5,113.8A234 234 0 0 0 61.9,157.5L90.3,188.4A192 192 0 0 1 146.5,152.6Z" class="sq a"/>
+<path d="M392.5,171.9L423.5,143.5A276 276 0 0 0 368.3,97.2L345.7,132.6A234 234 0 0 1 392.5,171.9Z" class="sq a"/>
+<path d="M345.7,132.6L368.3,97.2A276 276 0 0 0 303.0,66.8L290.4,106.8A234 234 0 0 1 345.7,132.6Z" class="sq b"/>
+<path d="M290.4,106.8L303.0,66.8A276 276 0 0 0 232.0,54.3L230.2,96.2A234 234 0 0 1 290.4,106.8Z" class="sq a"/>
+<path d="M230.2,96.2L232.0,54.3A276 276 0 0 0 160.3,60.5L169.4,101.5A234 234 0 0 1 230.2,96.2Z" class="sq b"/>
+<path d="M169.4,101.5L160.3,60.5A276 276 0 0 0 92.6,85.2L112.0,122.4A234 234 0 0 1 169.4,101.5Z" class="sq a"/>
+<path d="M112.0,122.4L92.6,85.2A276 276 0 0 0 33.5,126.5L61.9,157.5A234 234 0 0 1 112.0,122.4Z" class="sq b"/>
+<path d="M402.9,123.3L430.7,91.8A318 318 0 0 0 376.6,53.2L355.9,89.8A276 276 0 0 1 402.9,123.3Z" class="sq a"/>
+<path d="M355.9,89.8L376.6,53.2A318 318 0 0 0 315.6,26.7L303.0,66.8A276 276 0 0 1 355.9,89.8Z" class="sq b"/>
+<path d="M303.0,66.8L315.6,26.7A318 318 0 0 0 250.5,13.5L246.5,55.3A276 276 0 0 1 303.0,66.8Z" class="sq a"/>
+<path d="M246.5,55.3L250.5,13.5A318 318 0 0 0 184.0,14.0L188.8,55.8A276 276 0 0 1 246.5,55.3Z" class="sq b"/>
+<path d="M188.8,55.8L184.0,14.0A318 318 0 0 0 119.1,28.4L132.4,68.3A276 276 0 0 1 188.8,55.8Z" class="sq a"/>
+<path d="M132.4,68.3L119.1,28.4A318 318 0 0 0 58.6,56.0L79.9,92.2A276 276 0 0 1 132.4,68.3Z" class="sq b"/>
+<path d="M79.9,92.2L58.6,56.0A318 318 0 0 0 5.2,95.5L33.5,126.5A276 276 0 0 1 79.9,92.2Z" class="sq a"/>
+<path d="M320.3,238.1A136 136 0 0 0 128.1,229.7L118.7,219.4A150 150 0 0 1 330.6,228.7Z" class="spina"/>
+<path d="M230.2,96.2L232.0,54.3A276 276 0 0 0 160.3,60.5L169.4,101.5A234 234 0 0 1 230.2,96.2Z" class="tint faction-red"/>
+<path d="M169.4,101.5L160.3,60.5A276 276 0 0 0 92.6,85.2L112.0,122.4A234 234 0 0 1 169.4,101.5Z" class="tint faction-red"/>
+<path d="M277.7,146.9L290.4,106.8A234 234 0 0 0 209.8,96.2L211.6,138.2A192 192 0 0 1 277.7,146.9Z" class="tint faction-blue target"/>
+<path d="M211.6,138.2L209.8,96.2A234 234 0 0 0 130.5,113.8L146.5,152.6A192 192 0 0 1 211.6,138.2Z" class="tint faction-blue"/>
+<path d="M246.5,55.3L250.5,13.5A318 318 0 0 0 184.0,14.0L188.8,55.8A276 276 0 0 1 246.5,55.3Z" class="tint faction-yellow target"/>
+<path d="M188.8,55.8L184.0,14.0A318 318 0 0 0 119.1,28.4L132.4,68.3A276 276 0 0 1 188.8,55.8Z" class="tint faction-yellow"/>
+</g>
+<g class="chariot faction-red" data-counter="car" transform="translate(197.3 70.0) rotate(175.0) scale(24)"></g><text x="199.2" y="94.9" class="ctag">your car</text>
+<g class="chariot faction-red" data-counter="team" transform="translate(130.7 84.7) rotate(160.0) scale(24)"></g><text x="138.3" y="108.4" class="ctag">your team</text>
+<g class="chariot faction-blue" data-counter="car" transform="translate(248.6 112.9) rotate(-172.5) scale(24)"></g><text x="245.7" y="137.7" class="ctag">B car</text>
+<text x="271.8" y="141.9" class="mark ok">✓</text>
+<g class="chariot faction-blue" data-counter="team" transform="translate(172.6 116.2) rotate(167.5) scale(24)"></g><text x="177.4" y="140.7" class="ctag">B team</text>
+<text x="203.0" y="135.7" class="mark no">✗</text>
+<g class="chariot faction-yellow" data-counter="car" transform="translate(217.4 27.0) rotate(179.5) scale(24)"></g><text x="217.5" y="52.0" class="ctag">C car</text>
+<text x="240.0" y="51.7" class="mark ok">✓</text>
+<g class="chariot faction-yellow" data-counter="team" transform="translate(154.4 34.2) rotate(167.5) scale(24)"></g><text x="159.2" y="58.7" class="ctag">C team</text>
+<text x="180.9" y="53.7" class="mark no">✗</text>
+<text x="328.8" y="202.1" class="lane" text-anchor="start">Lane 1</text>
+<text x="355.5" y="169.6" class="lane" text-anchor="start">Lane 2</text>
+<text x="382.2" y="137.2" class="lane" text-anchor="start">Lane 3</text>
+<text x="408.9" y="104.8" class="lane" text-anchor="start">Lane 4</text>
+<text x="220.0" y="209.0" class="note" text-anchor="middle">spina</text>
+        </svg>
+        <figcaption>Travel runs right to left. Your car overlaps both halves of B (Lane 2) and of C (Lane 4). It sits a little ahead of their cars, so it can ram or lash them (✓), but a little behind their horses, so it can't attack those (✗).</figcaption>
+      </figure>
+      <p><b>Attacking horses in a corner</b> works the same way: your car has to sit level with the rival's team or a little ahead of it. Drop back a square, or catch them a square further back, and the horses come into reach.</p>
+      <figure class="corner-figure combat-figure">
+        <svg viewBox="0 0 470 240" role="img" aria-labelledby="combat-corner-horses-title">
+          <title id="combat-corner-horses-title">In a corner, turning left: B and C are a square further back. Your car overlaps their teams while sitting a little ahead of them, so it can attack their horses.</title>
+          <defs><clipPath id="clip-combat-corner-horses"><path d="M299.1,226.9L420.9,68.2A330 330 0 0 0 19.1,68.2L140.9,226.9A130 130 0 0 1 299.1,226.9Z"/></clipPath></defs>
+<g clip-path="url(#clip-combat-corner-horses)">
+<path d="M330.6,228.7L361.6,200.3A192 192 0 0 0 277.7,146.9L265.1,186.9A150 150 0 0 1 330.6,228.7Z" class="sq b"/>
+<path d="M265.1,186.9L277.7,146.9A192 192 0 0 0 178.4,142.6L187.5,183.6A150 150 0 0 1 265.1,186.9Z" class="sq a"/>
+<path d="M187.5,183.6L178.4,142.6A192 192 0 0 0 90.3,188.4L118.7,219.4A150 150 0 0 1 187.5,183.6Z" class="sq b"/>
+<path d="M381.9,226.8L417.4,204.3A234 234 0 0 0 362.5,144.4L336.9,177.7A192 192 0 0 1 381.9,226.8Z" class="sq a"/>
+<path d="M336.9,177.7L362.5,144.4A234 234 0 0 0 290.4,106.8L277.7,146.9A192 192 0 0 1 336.9,177.7Z" class="sq b"/>
+<path d="M277.7,146.9L290.4,106.8A234 234 0 0 0 209.8,96.2L211.6,138.2A192 192 0 0 1 277.7,146.9Z" class="sq a"/>
+<path d="M211.6,138.2L209.8,96.2A234 234 0 0 0 130.5,113.8L146.5,152.6A192 192 0 0 1 211.6,138.2Z" class="sq b"/>
+<path d="M146.5,152.6L130.5,113.8A234 234 0 0 0 61.9,157.5L90.3,188.4A192 192 0 0 1 146.5,152.6Z" class="sq a"/>
+<path d="M392.5,171.9L423.5,143.5A276 276 0 0 0 368.3,97.2L345.7,132.6A234 234 0 0 1 392.5,171.9Z" class="sq a"/>
+<path d="M345.7,132.6L368.3,97.2A276 276 0 0 0 303.0,66.8L290.4,106.8A234 234 0 0 1 345.7,132.6Z" class="sq b"/>
+<path d="M290.4,106.8L303.0,66.8A276 276 0 0 0 232.0,54.3L230.2,96.2A234 234 0 0 1 290.4,106.8Z" class="sq a"/>
+<path d="M230.2,96.2L232.0,54.3A276 276 0 0 0 160.3,60.5L169.4,101.5A234 234 0 0 1 230.2,96.2Z" class="sq b"/>
+<path d="M169.4,101.5L160.3,60.5A276 276 0 0 0 92.6,85.2L112.0,122.4A234 234 0 0 1 169.4,101.5Z" class="sq a"/>
+<path d="M112.0,122.4L92.6,85.2A276 276 0 0 0 33.5,126.5L61.9,157.5A234 234 0 0 1 112.0,122.4Z" class="sq b"/>
+<path d="M402.9,123.3L430.7,91.8A318 318 0 0 0 376.6,53.2L355.9,89.8A276 276 0 0 1 402.9,123.3Z" class="sq a"/>
+<path d="M355.9,89.8L376.6,53.2A318 318 0 0 0 315.6,26.7L303.0,66.8A276 276 0 0 1 355.9,89.8Z" class="sq b"/>
+<path d="M303.0,66.8L315.6,26.7A318 318 0 0 0 250.5,13.5L246.5,55.3A276 276 0 0 1 303.0,66.8Z" class="sq a"/>
+<path d="M246.5,55.3L250.5,13.5A318 318 0 0 0 184.0,14.0L188.8,55.8A276 276 0 0 1 246.5,55.3Z" class="sq b"/>
+<path d="M188.8,55.8L184.0,14.0A318 318 0 0 0 119.1,28.4L132.4,68.3A276 276 0 0 1 188.8,55.8Z" class="sq a"/>
+<path d="M132.4,68.3L119.1,28.4A318 318 0 0 0 58.6,56.0L79.9,92.2A276 276 0 0 1 132.4,68.3Z" class="sq b"/>
+<path d="M79.9,92.2L58.6,56.0A318 318 0 0 0 5.2,95.5L33.5,126.5A276 276 0 0 1 79.9,92.2Z" class="sq a"/>
+<path d="M320.3,238.1A136 136 0 0 0 128.1,229.7L118.7,219.4A150 150 0 0 1 330.6,228.7Z" class="spina"/>
+<path d="M230.2,96.2L232.0,54.3A276 276 0 0 0 160.3,60.5L169.4,101.5A234 234 0 0 1 230.2,96.2Z" class="tint faction-red"/>
+<path d="M169.4,101.5L160.3,60.5A276 276 0 0 0 92.6,85.2L112.0,122.4A234 234 0 0 1 169.4,101.5Z" class="tint faction-red"/>
+<path d="M336.9,177.7L362.5,144.4A234 234 0 0 0 290.4,106.8L277.7,146.9A192 192 0 0 1 336.9,177.7Z" class="tint faction-blue"/>
+<path d="M277.7,146.9L290.4,106.8A234 234 0 0 0 209.8,96.2L211.6,138.2A192 192 0 0 1 277.7,146.9Z" class="tint faction-blue target"/>
+<path d="M303.0,66.8L315.6,26.7A318 318 0 0 0 250.5,13.5L246.5,55.3A276 276 0 0 1 303.0,66.8Z" class="tint faction-yellow"/>
+<path d="M246.5,55.3L250.5,13.5A318 318 0 0 0 184.0,14.0L188.8,55.8A276 276 0 0 1 246.5,55.3Z" class="tint faction-yellow target"/>
+</g>
+<g class="chariot faction-red" data-counter="car" transform="translate(197.3 70.0) rotate(175.0) scale(24)"></g><text x="199.2" y="94.9" class="ctag">your car</text>
+<g class="chariot faction-red" data-counter="team" transform="translate(130.7 84.7) rotate(160.0) scale(24)"></g><text x="138.3" y="108.4" class="ctag">your team</text>
+<g class="chariot faction-blue" data-counter="car" transform="translate(321.1 135.7) rotate(-152.5) scale(24)"></g><text x="311.0" y="158.3" class="ctag">B car</text>
+<g class="chariot faction-blue" data-counter="team" transform="translate(248.6 112.9) rotate(-172.5) scale(24)"></g><text x="245.7" y="137.7" class="ctag">B team</text>
+<text x="271.8" y="141.9" class="mark ok">✓</text>
+<g class="chariot faction-yellow" data-counter="car" transform="translate(280.4 33.1) rotate(-168.5) scale(24)"></g><text x="276.0" y="57.6" class="ctag">C car</text>
+<g class="chariot faction-yellow" data-counter="team" transform="translate(217.4 27.0) rotate(179.5) scale(24)"></g><text x="217.5" y="52.0" class="ctag">C team</text>
+<text x="240.0" y="51.7" class="mark ok">✓</text>
+<text x="328.8" y="202.1" class="lane" text-anchor="start">Lane 1</text>
+<text x="355.5" y="169.6" class="lane" text-anchor="start">Lane 2</text>
+<text x="382.2" y="137.2" class="lane" text-anchor="start">Lane 3</text>
+<text x="408.9" y="104.8" class="lane" text-anchor="start">Lane 4</text>
+<text x="220.0" y="209.0" class="note" text-anchor="middle">spina</text>
+        </svg>
+        <figcaption>B and C one square further back. Now your car overlaps their teams and sits a little ahead of them, so you can ram or lash B's and C's horses (✓). Their cars are out of reach: your car doesn't overlap them.</figcaption>
+      </figure>
+      <p><b>On the <a href="/rules/figure8">Figure 8</a></b>, where the two legs cross you can also ram a car from directly behind it, or attack a team head-on from in front.</p>
+
+      <nav class="pager" aria-label="Rules pages">
+        <a href="/rules/controls" rel="prev">‹ Controls and undo</a>
+        <a href="/rules/advanced" rel="next">Advanced Game and optional rules ›</a>
+      </nav>
+    </article>
+  <script type="module" src="/js/figures.js"></script>
+  </main>
+</body>
+</html>

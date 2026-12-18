@@ -1,6 +1,6 @@
 # Doc improvements
 
-Running list for the player docs (`/rules`, `/rules/moving`, `/about`, `/news`, `/colophon`). Add items as they turn up; strike them when done.
+Running list for the player docs (`/rules` and its pages, `/rules/moving`, `/about`, `/news`, `/colophon`). Add items as they turn up; strike them when done.
 
 ## Linking
 
@@ -14,7 +14,7 @@ Done: chariot setup (`/rules/setup`, and `?detailed` for 27.1), hot-seat demo fr
 - Race setup (host options: game, by the book, teams, undo, bots, timers): a preview like `/rules/setup` built on `renderHostSetup`, linked from By the book and the Advanced/optional sections.
 - Race info drawer ("Rules in force") and the results card, from the overview's rule-number promise.
 - A sample replay of a race with wrecks and runaways, from the Advanced Game section.
-- Tote board, bets, side bets and loans, from the campaign section (`/rules#campaign`).
+- Tote board, bets, side bets and loans, from the campaign section (`/rules/seasons`).
 
 ## Rules gaps
 
