@@ -67,6 +67,7 @@ extension Race {
         if case .moving = stage { return }
         if pendingWreckRam != nil { return }
         for i in chariots.indices where chariots[i].pendingDrag != nil { settleDrag(i, dice: &dice) }
+        for i in chariots.indices where chariots[i].pendingCarCheck != nil { settleCarCheck(i, dice: &dice) }
         if let due = footMovesDue {
             footMovesDue = nil
             runForCover(endOfTurn: due, dice: &dice)
@@ -155,12 +156,13 @@ extension Race {
 
 extension Race {
     /// 15.1, 16.1. A team held by a dead horse stays where it is, out of the race.
-    mutating func becomeRunaway(_ i: Int) {
+    mutating func becomeRunaway(_ i: Int, emptyCar: Bool = false) {
         guard !chariots[i].stats.team.hasDeadHorse else { return }
         let dragging = chariots[i].stats.driver.hitsLeft > 0
         chariots[i].status = .runaway
         chariots[i].dragging = dragging
-        if !dragging { chariots[i].car = chariots[i].team }
+        chariots[i].emptyCar = emptyCar ? true : nil
+        if !dragging, !emptyCar { chariots[i].car = chariots[i].team }
         chariots[i].pendingDrag = DragCheck(cutLoose: dragging, moved: false, turn: turn, trail: [], flippedAt: chariots[i].car)
     }
 
@@ -174,6 +176,7 @@ extension Race {
         var bolt = Optional(dice)
         let moved = runaway(i, mfs: runawaySpeed(faction), dice: &bolt)
         dice = bolt!
+        settleCarCheck(i, dice: &dice)
         if moved > 0, chariots[i].dragging == true { dragDamage(i, dice: &dice) }
         if chariots[i].status == .finished, chariots[i].dragging != true {
             chariots[i].status = .flipped
@@ -185,29 +188,34 @@ extension Race {
     /// 15.2.1: straight on, swerving only round what is in the way. Ruling: with no swerve, a team
     /// runs over a wreck (there is no car to flip) but stops behind a chariot. Returns the MFs used.
     @discardableResult
-    mutating func runaway(_ i: Int, mfs: Int) -> Int {
+    mutating func runaway(_ i: Int, mfs: Int, speed: Int? = nil) -> Int {
         var none: SeededDice? = nil
-        return runaway(i, mfs: mfs, dice: &none)
+        return runaway(i, mfs: mfs, speed: speed, dice: &none)
     }
 
+    /// `speed`: the phase's whole speed, for the empty car's corner checks (16.7).
     @discardableResult
-    mutating func runaway<D: Dice>(_ i: Int, mfs: Int, dice: inout D?) -> Int {
+    mutating func runaway<D: Dice>(_ i: Int, mfs: Int, speed: Int? = nil, dice: inout D?) -> Int {
         let faction = chariots[i].faction
         var left = mfs
+        var checked: Int?
         bolt(i, dice: &dice)
         while left > 0, chariots[i].status == .runaway {
             guard let (action, team) = runawayStep(chariots[i], budget: left) else { break }
             left -= action.cost
-            let car = chariots[i].dragging == true ? (runawayCar(behind: track.square(team), from: chariots[i]) ?? chariots[i].team) : team
+            let car = chariots[i].trailing ? (runawayCar(behind: track.square(team), from: chariots[i]) ?? chariots[i].team) : team
             chariots[i].team = team
             chariots[i].car = car
             chariots[i].pendingDrag?.trail?.append(car)
             events.append(.moved(faction, action, team: team, car: car))
             _ = runDown(at: team, by: faction)
+            // Ruling (16.6, 16.7): with no driver at the reins, the empty car is wrecked on it.
+            if chariots[i].emptyCar == true, wreck(at: car) != nil { wreckEmptyCar(i) }
             if chariots[i].dragging == true, wreck(at: car) != nil {
                 // 16.6
                 killDriver(i, overWreck: true)
             }
+            if chariots[i].emptyCar == true { noteCarStrain(i, speed: speed ?? mfs, checked: &checked) }
             if chariots[i].wrongWay != true { passedMarker(i, remaining: left) }
             bolt(i, dice: &dice)
         }
@@ -228,7 +236,7 @@ extension Race {
                 ? track.beside(chariotAhead ? c.team : ahead, side: side).first
                 : chariotAhead ? sideslipTarget(from: c.team, side: side) : track.laneChangeTarget(from: c.team, side: side)
             guard let target, clear(target.id) else { continue }
-            if c.dragging == true, let car = runawayCar(behind: target, from: c), isOccupied(car, ignoring: c.faction) { continue }
+            if c.trailing, let car = runawayCar(behind: target, from: c), isOccupied(car, ignoring: c.faction) { continue }
             return (action, target.id)
         }
         return chariotAhead ? nil : (.forward, ahead)
@@ -268,7 +276,7 @@ extension Race {
             let wrongWay = (along.x - twinHere.x) * turn.x + (along.y - twinHere.y) * turn.y < 0
             chariots[i].team = twin
             chariots[i].wrongWay = wrongWay ? true : nil
-            if c.dragging != true { chariots[i].car = twin }
+            if !c.trailing { chariots[i].car = twin }
         }
         events.append(.bolted(c.faction, roll: roll, left: left, team: chariots[i].team, car: chariots[i].car))
     }
@@ -327,7 +335,45 @@ extension Race {
 
     private mutating func release(_ i: Int) {
         chariots[i].dragging = false
-        chariots[i].car = chariots[i].team
+        if chariots[i].emptyCar != true { chariots[i].car = chariots[i].team }
+    }
+
+    /// 16.7, 7.2: as for a chariot, against the lowest safe speed entered and not yet checked.
+    mutating func noteCarStrain(_ i: Int, speed: Int, checked: inout Int?) {
+        let c = chariots[i]
+        let corner = [c.team, c.car].map(track.square).filter { $0.safeSpeed != nil }
+        guard let square = corner.min(by: { $0.safeSpeed! < $1.safeSpeed! }), let safe = safeSpeed(square),
+              speed > safe, safe < (checked ?? .max) else { return }
+        checked = safe
+        let points = speed - safe
+        if (c.pendingCarCheck?.points ?? 0) < points {
+            chariots[i].pendingCarCheck = StrainCheck(square: square.id, points: points, enduranceLost: 0)
+        }
+    }
+
+    /// 16.7: three dice at CDM 0 on the Corner Strain Chart. Ruling: only a flip counts, as
+    /// there is no driver to jostle or car to slide; the roll waits for the move to end.
+    mutating func settleCarCheck(_ i: Int, dice: inout some Dice) {
+        guard let check = chariots[i].pendingCarCheck else { return }
+        chariots[i].pendingCarCheck = nil
+        // A team that finished or left the track took the car with it.
+        guard chariots[i].emptyCar == true, chariots[i].status == .runaway else { return }
+        let roll = roll(3, &dice)
+        let row = CornerStrainChart.row(roll: roll, modifier: 0)
+        let flipped = CornerStrainChart.result(row: row, points: check.points) == .flip
+        events.append(.cornerStrain(chariots[i].faction, square: check.square, points: check.points, enduranceLost: 0,
+                                    roll: roll, result: flipped ? .flip : CornerStrainResult.none, row: row))
+        if flipped { wreckEmptyCar(i) }
+    }
+
+    /// The car falls as a wreck (12); a driver still dragged stays where it was, behind the team.
+    mutating func wreckEmptyCar(_ i: Int) {
+        guard chariots[i].emptyCar == true else { return }
+        chariots[i].emptyCar = nil
+        chariots[i].pendingCarCheck = nil
+        events.append(.carWrecked(chariots[i].faction))
+        fallingWrecks.append(Wreck(faction: chariots[i].faction, square: chariots[i].car))
+        if chariots[i].dragging != true { chariots[i].car = chariots[i].team }
     }
 }
 
@@ -424,6 +470,12 @@ extension Race {
         chariots[i].status = .flipped
         wrecks.append(Wreck(faction: faction, square: chariots[i].team, jumpModifier: 3))
         events.append(.teamDown(faction))
+        if chariots[i].emptyCar == true {
+            // Ruling (16.7): the empty car stops with its team, a wreck like any other.
+            chariots[i].emptyCar = nil
+            chariots[i].pendingCarCheck = nil
+            wrecks.append(Wreck(faction: faction, square: chariots[i].car))
+        }
         if chariots[i].dragging == true {
             let square = chariots[i].car
             chariots[i].dragging = false

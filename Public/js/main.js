@@ -395,8 +395,9 @@ function renderAwaitingStart(view) {
 function renderRunawayStart(view, c) {
   const f = c.faction;
   const speed = c.stats.team.horses.reduce((t, h) => t + Math.max(h.speed - h.damage, 0), 0) - (c.stats.team.fatigue ?? 0);
-  const driver = c.dragging ? "Your driver is dragged behind it and takes half a die of hits for the move (16.3)."
-    : "No driver is with it, so it cannot place.";
+  const car = c.emptyCar ? " The empty car follows it and flips if the team takes a corner over the safe speed and the roll goes badly (16.7)." : "";
+  const driver = (c.dragging ? "Your driver is dragged behind it and takes half a die of hits for the move (16.3)."
+    : "No driver is with it, so it cannot place.") + car;
   panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span><span class="cap">${who(f)}</span> runaway team</h2>
     <p class="hint">Turn ${view.turn} · drawn ${ordinal(view.order.length)} of ${view.chariots.filter((x) => ["racing", "runaway"].includes(x.status)).length}</p>
     <p class="hint">The team runs at its full speed of ${Math.max(speed, 0)} MF, swerving only round chariots and wrecks (15.2). ${driver}</p>

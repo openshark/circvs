@@ -291,8 +291,8 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
         return None
 
     def counters(self, c):
-        # Ruling 16.5: a dragged driver doesn't hold his square, so a runaway holds only its team's.
-        return (c.team,) if c.status == "runaway" else (c.team, c.car)
+        # Ruling 16.5: a dragged driver doesn't hold his square, so a runaway holds only its team's; 16.7: an empty car holds its own.
+        return (c.team,) if c.status == "runaway" and not getattr(c, "empty_car", False) else (c.team, c.car)
 
     def no_moves(self, c, rest):
         """No forward step or lane change: occupied, or (ruling 7.3.3) refused while barred from straining."""
@@ -311,6 +311,34 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
                 return False
             return not (self.strain_banned(c) and self.strain_trigger(c, [x for x in m if x is not None], speed, p["checked"]))
         return not any(possible(m) for m in moves)
+
+    def boxed_in(self, c, rest):
+        """6.7.3 ruling (ttt, 2026-12-17): no forward or lane-change route spends every MF left; braking doesn't count."""
+        p = self.phase
+        speed = (p["cap"] if p["cap"] is not None else self.avail()) + p["evasion"]
+        dead = set()
+
+        def spends(team, car, left):
+            if (team, car, left) in dead:
+                return False
+            nxt = self.t.sq[team]["next"]
+            moves = [] if self.occupied(nxt, c.f) is not None else [(nxt, team, 1)] + [
+                (t, self.t.car_behind(t, car), 2 if side == "inside" else 1)
+                for side in ("outside", "inside") if side == "outside" or c.no_inside_through < self.turn
+                for t in [self.t.lane_change_target(team, side)] if t is not None]
+            for t, ncar, cost in moves:
+                if cost > left or ncar is None or self.occupied(t, c.f) or self.occupied(ncar, c.f):
+                    continue
+                done = self.finishing(c, team, t)
+                # 8.4.1: an exhausted team over a corner's safe speed flips, so that is no way either.
+                if not done and (self.strain_banned(c) or c.endurance <= 0) and self.strain_trigger(c, [t, ncar], speed, p["checked"]):
+                    continue
+                # 14.2: stopping on a wreck flips the chariot, so it is no way to spend them.
+                if done or (cost == left and t not in getattr(self, "wrecks", {})) or spends(t, ncar, left - cost):
+                    return True
+            dead.add((team, car, left))
+            return False
+        return not spends(c.team, c.car, rest)
 
     def slip_barred(self, c, side, rest):
         if side == "inside" and c.no_inside_through >= self.turn:
@@ -752,6 +780,9 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
         if kind == "wheelCheck" and self.phase and self.phase["prelude"] and self.phase["f"] == f:
             self.wheel_check(b)
             return
+        if kind == "cornerStrain" and self.adv and f and getattr(self.c[f], "empty_car", False):
+            self.empty_car_check(self.c[f], b)
+            return
         involuntary = kind == "attacked" and b["_0"]["involuntary"]
         if kind not in CONSEQUENCES or (kind == "attacked" and not involuntary):
             getattr(self, "on_" + kind, self.on_other)(kind, b)
@@ -940,7 +971,8 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
                 self.expect_skid(c, side)
         elif t == "sideslip":
             side = a["side"]
-            self.ok("6.7", self.blocked(c), "%s sideslipped while not blocked" % c.f)
+            rest = (p["cap"] if p["cap"] is not None else self.avail()) - p["used"]
+            self.ok("6.7", self.blocked(c) or self.boxed_in(c, rest), "%s sideslipped while not blocked or boxed in" % c.f)
             if side == "inside":
                 self.ok("7.3.3", c.no_inside_through < self.turn, "%s slipped inside after a sideslip result" % c.f)
             tgt = self.t.sideslip_target(old_team, side)
@@ -1012,8 +1044,9 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
         if self.adv:
             self.ok("15.2.3", att.status == "racing", "runaway %s attacked" % att.f)
             if dfn.status == "runaway" and a["target"] == "car":
-                # 16.5: the attacking team rams the dragged driver from his own square.
-                self.ok("16.5", dfn.dragged and a["kind"] == "ram" and self.t.cell(att.team) == self.t.cell(dfn.car),
+                # 16.5: the attacking team rams the dragged driver from his own square; 16.7: from behind his empty car.
+                at = self.t.sq[dfn.car].get("previous") if getattr(dfn, "empty_car", False) else dfn.car
+                self.ok("16.5", dfn.dragged and a["kind"] == "ram" and at is not None and self.t.cell(att.team) == self.t.cell(at),
                         "%s rammed %s's dragged driver from %s, driver at %s" % (att.f, dfn.f, att.team, dfn.car))
                 if p:
                     p["used"] += 1
@@ -1090,7 +1123,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
             away = self.approach_away(dfn) if a.get("approach") else "outside" if a["side"] == "inside" else "inside"
             tgt = self.t.lane_change_target(dfn.team, away)
             ncar = self.t.car_behind(tgt, dfn.car) if tgt is not None else None
-            if dfn.status == "runaway" and not dfn.dragged:
+            if dfn.status == "runaway" and not dfn.dragged and not getattr(dfn, "empty_car", False):
                 ncar = tgt
             free = (not self.lane_change_wall(dfn.team, away) and tgt is not None and ncar is not None and not self.blocked(dfn)
                     and not self.occupied(tgt, dfn.f) and not self.occupied(ncar, dfn.f))
@@ -1102,7 +1135,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
                         away = "inside" if away == "outside" else "outside"
                         tgt = self.t.lane_change_target(dfn.team, away)
                         ncar = self.t.car_behind(tgt, dfn.car) if tgt is not None else None
-                        if dfn.status == "runaway" and not dfn.dragged:
+                        if dfn.status == "runaway" and not dfn.dragged and not getattr(dfn, "empty_car", False):
                             ncar = tgt
                     if away == "inside":
                         self.ok("7.3.3", dfn.no_inside_through < self.turn, "%s evaded inside after a sideslip result" % dfn.f)
@@ -1144,7 +1177,9 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
         acdm = 0 if a.get("fromWreck") else att.cdm + (a.get("modifierPenalty") or 0)
         dcdm = self.defence_cdm(dfn)
         if dfn.status == "runaway" and a["target"] == "car":
-            self.expect("draggedRam", dfn.f, "16.5", lambda e: self.dragged_ram(dfn, e))
+            # Ruling (16.7): a wreck falling on an empty car with no driver on it does nothing.
+            if dfn.dragged:
+                self.expect("draggedRam", dfn.f, "16.5", lambda e: self.dragged_ram(dfn, e))
         elif a.get("approach") == "front" and a["kind"] == "lash":
             self.expect("lashedTeam", dfn.f, "28.3", lambda e: self.lash_front(att, dfn, e, acdm, dcdm))
         elif a.get("approach") == "rear":

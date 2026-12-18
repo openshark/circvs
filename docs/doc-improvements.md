@@ -20,7 +20,7 @@ Done: chariot setup (`/rules/setup`, and `?detailed` for 27.1), hot-seat demo fr
 ## Rules gaps
 
 - **Defences** (hold, brake back, evade): no costs, no conditions for evading, no example.
-- **Braking and sideslip**: endurance cost and when sideslip is allowed aren't stated.
+- **Braking and sideslip**: endurance cost isn't stated. When sideslip is allowed is now on `/rules/rulings` (6.7.3).
 - **Corner strain**: no worked example from strain points to the chart roll and its results.
 - **Wheel checks** "before very fast moves": the threshold isn't stated.
 - **Tired teams**: how much the driver modifier and team speed drop isn't stated.
