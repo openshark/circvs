@@ -456,7 +456,8 @@ class AdvancedMixin:
         if driven:
             if self.finishing(c, old, c.team):
                 self.ok("16.4", True)
-                self.finish(c, self.avail() - p["used"])
+                # Ruling 7.3.5.3: a jostle earlier in the phase still cuts the runaway's MFs.
+                self.finish(c, (p["cap"] if p["cap"] is not None else self.avail()) - p["used"])
 
     def end_runaway_phase(self, c):
         p = self.phase

@@ -318,8 +318,8 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
         speed = (p["cap"] if p["cap"] is not None else self.avail()) + p["evasion"]
         dead = set()
 
-        def spends(team, car, left):
-            if (team, car, left) in dead:
+        def spends(team, car, left, end, checked, loss):
+            if (team, car, left, end, checked, loss) in dead:
                 return False
             nxt = self.t.sq[team]["next"]
             moves = [] if self.occupied(nxt, c.f) is not None else [(nxt, team, 1)] + [
@@ -330,15 +330,22 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
                 if cost > left or ncar is None or self.occupied(t, c.f) or self.occupied(ncar, c.f):
                     continue
                 done = self.finishing(c, team, t)
-                # 8.4.1: an exhausted team over a corner's safe speed flips, so that is no way either.
-                if not done and (self.strain_banned(c) or c.endurance <= 0) and self.strain_trigger(c, [t, ncar], speed, p["checked"]):
-                    continue
+                trig = None if done else self.strain_trigger(c, [t, ncar], speed, checked)
+                nend, nchecked, nloss = end, checked, loss
+                if trig:
+                    # 8.4.1: an exhausted team over a corner's safe speed flips, so that is no way either,
+                    # counting the endurance the route's own earlier checks cost.
+                    if self.strain_banned(c) or end <= 0:
+                        continue
+                    lost = max(speed - trig[0] - loss, 0)
+                    nend, nchecked, nloss = end - lost, trig[0], loss + lost
                 # 14.2: stopping on a wreck flips the chariot, so it is no way to spend them.
-                if done or (cost == left and t not in getattr(self, "wrecks", {})) or spends(t, ncar, left - cost):
+                if done or (cost == left and t not in getattr(self, "wrecks", {})) \
+                        or spends(t, ncar, left - cost, nend, nchecked, nloss):
                     return True
-            dead.add((team, car, left))
+            dead.add((team, car, left, end, checked, loss))
             return False
-        return not spends(c.team, c.car, rest)
+        return not spends(c.team, c.car, rest, c.endurance, p["checked"], p["strain_loss"])
 
     def slip_barred(self, c, side, rest):
         if side == "inside" and c.no_inside_through >= self.turn:
@@ -788,7 +795,8 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
             getattr(self, "on_" + kind, self.on_other)(kind, b)
             return
         who = (b["_0"]["attacker"], b["_0"]["defender"]) if involuntary else (f,)
-        match = next((p for p in self.pending if p["kind"] == kind and p["f"] in who), None)
+        match = next((p for p in self.pending if p["kind"] == kind and p["f"] in who
+                      and (kind != "wheelCheck" or p["check"](b))), None)
         if match is None and kind in ("forcedSideslip", "attacked", "flipped") and self.resume_push():
             match = next((p for p in self.pending if p["kind"] == kind and p["f"] in who), None)
         if match is None and kind == "flipped" and self.adv and b["_1"] == "wreck" and self.c[f].team in self.wrecks:

@@ -82,7 +82,7 @@
         <li><b>6.4.5 The car.</b> It always ends directly behind its team. A lane change whose car square doesn't exist, such as from the rearmost start box, isn't possible.</li>
         <li><b>6.4.2 Corner lane changes.</b> Step forward first, then sideways: straight across where the squares line up, back to the inside, or forward to the outside.</li>
         <li><b>6.7.1 Blocked.</b> A team or car in the square ahead also rules out both lane changes, since each starts with that step.</li>
-        <li><b>6.7.3 Sideslip.</b> Allowed while blocked, and also before that when every way ahead runs into a chariot before your MFs are spent. A way that only works by braking doesn't count, so having to brake means you're boxed in. Crossing the finish line spends the rest. In a corner it goes to the square beside the team if there is one, else the furthest-forward square partly behind it.</li>
+        <li><b>6.7.3 Sideslip.</b> Allowed while blocked, and also before that when every way ahead runs into a chariot before your MFs are spent. A way that only works by braking doesn't count, so having to brake means you're boxed in. Nor does a way that would take an exhausted team into a corner too fast, counting the endurance its own strain checks cost. Crossing the finish line spends the rest. In a corner it goes to the square beside the team if there is one, else the furthest-forward square partly behind it.</li>
         <li><b>6.7.4 Stuck.</b> A chariot that can't spend its MFs loses all its remaining endurance, then is rammed on its horses by the chariot ahead. That ram carries no penalty, and the stuck chariot picks the horse.</li>
         <li><b>6.4.4 Walls.</b> A lane change into the spina or the outer wall flips the chariot.</li>
       </ul>
@@ -93,6 +93,7 @@
         <li><b>7.2 When a check is due.</b> Entering a corner square whose safe speed is below your speed for the phase, counting MFs used and still to come, and below any safe speed already checked this phase. Strain and endurance use the lowest safe speed entered (6.5.1.1).</li>
         <li><b>Braked MFs count.</b> MFs you brake away still count toward the phase speed for corner strain.</li>
         <li><b>7.2.1 Single jeopardy.</b> Once a check is made, carrying on in that corner lane is legal until another check is due, even after a jostle or while straining is otherwise barred.</li>
+        <li><b>Evading into a corner.</b> An evade into a corner lane during your own move is checked at once, but that check doesn't count for the lane: carrying on in it is checked again.</li>
         <li><b>Barred from straining.</b> While a jostle, a negative driver modifier or similar bars straining, moves that would need a new check are refused. A chariot that starts in a corner over the safe speed brakes its MFs at 1 endurance each (6.6.1). It is only stuck (6.7.4) if it can't afford to brake.</li>
         <li><b>8.4.1 Exhausted.</b> With a driver modifier of 0 or more, an exhausted chariot may still take a corner too fast, and flips. With a negative modifier the move is refused.</li>
         <li><b>A committed path</b> runs until a check gives anything but "no effect". Then you plot the rest from where you are.</li>
@@ -149,6 +150,7 @@
         <li><b>12.1, 12.2 Wrecks</b> land just before the next roll that needs them: the next mover's start or the next turn's draw. On the wreck chart, squares forward are counted first, then the lane shift. Left and right are the driver's.</li>
         <li><b>12.4 A wreck landing on a chariot</b> rams it first. The wreck rolls two dice with no modifier against a brake or evasion, and the defender picks the horse.</li>
         <li><b>14.2, 14.3 Running over a wreck.</b> The endurance die is paid as far as the team can; the rest is added to the jump roll. Rolls of 12 to 16 count as car damaged. A team that ends its move on a wreck flips; one forced off it jumps it at once. Wrecks and carcasses in one square are jumped at the worst modifier among them.</li>
+        <li><b>Jostled by a wreck.</b> A jostle from running over a wreck cuts your MFs like any jostle (7.3.5.3): those over the new maximum are lost, even for a team that runs on after a later flip.</li>
         <li><b>15 Runaway teams</b> move by themselves at team speed, go straight on, and swerve outside first, then inside, only round something directly ahead. They run over wrecks but stop behind a chariot. A runaway defends at modifier 0 and may hold or evade, never brake.</li>
         <li><b>Runaways at the finish.</b> With no driver, a runaway takes no lap marker and can't start the final turn. A dragged driver killed on the step that takes his team over the line, or into a corner, doesn't finish.</li>
         <li><b>16.2 Cutting loose</b> uses the driver's current modifier, once, after the phase his chariot flipped.</li>

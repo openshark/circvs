@@ -627,6 +627,11 @@ public struct Race: Codable, Sendable {
         landFallingWrecks(dice: &dice)
         if pendingWreckRam != nil { return }
         let i = index(of: faction)
+        // A wreck landing as its move starts can put it out (15.2.5): its turn passes untaken.
+        guard [.racing, .runaway].contains(chariots[i].status) else {
+            passTurn(after: faction)
+            return
+        }
         if chariots[i].status == .runaway {
             runawayPhase(i, dice: &dice)
             return
@@ -1420,6 +1425,10 @@ public struct Race: Codable, Sendable {
         if let phase = currentPhase, phase.faction == faction { chariots[index(of: faction)].lastSpeed = phase.used }
         events.append(.phaseEnded(faction))
         snapshot()
+        passTurn(after: faction)
+    }
+
+    private mutating func passTurn(after faction: Faction) {
         let next = (order.firstIndex(of: faction) ?? order.count) + 1
         if let mover = order.dropFirst(next).first(where: { [.racing, .runaway].contains(chariot($0).status) }) {
             stage = .awaitingStart(mover)
