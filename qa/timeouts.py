@@ -95,9 +95,9 @@ class TimeoutMixin:
         elif kind == "strained" and from_start:
             self.ok("11.3", b["_0"] != f, "%s whipped in a forfeited phase" % f)
         elif kind == "moved" and b["_0"] == f and self.c[f].status == "racing":
-            self.forfeit_step(self.c[f], b["_1"])
+            self.forfeit_step(self.c[f], b["_1"], b["team"])
 
-    def forfeit_step(self, c, a):
+    def forfeit_step(self, c, a, to):
         t = a["type"]
         if t == "forward":
             self.ok("11.3", True)
@@ -108,9 +108,15 @@ class TimeoutMixin:
             return
         self.ok("11.3", not self.step_open(c, [self.t.sq[c.team]["next"], c.team]),
                 "%s went %s in a forfeited phase with the way ahead open" % (c.f, a))
+        # Ruling (ttt, 2026-12-18): outside if it can, else inside, never back onto a square this phase.
+        been = {self.t.cell(x) for x in self.phase.get("path", []) + [c.team]} if self.phase else set()
+        if t == "sideslip":
+            # Too tired to brake, a slide back may be all that is left.
+            self.ok("11.3", self.t.cell(to) not in been or c.endurance <= 0, "%s went %s back onto %s in a forfeited phase" % (c.f, a, to))
         if a.get("side") == "inside":
             out = self.t.lane_change_target(c.team, "outside") if t == "laneChange" else self.t.sideslip_target(c.team, "outside")
-            self.ok("11.3", out is None or not self.step_open(c, [out, self.t.car_behind(out, c.car)]),
+            self.ok("11.3", out is None or not self.step_open(c, [out, self.t.car_behind(out, c.car)])
+                    or t == "sideslip" and self.t.cell(out) in been,
                     "%s went %s in a forfeited phase with the outside open" % (c.f, a))
 
     def step_open(self, c, m):

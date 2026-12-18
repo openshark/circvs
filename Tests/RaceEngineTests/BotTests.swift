@@ -199,6 +199,30 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         #expect(!BotKind.steady.driver.turnSpeed(race, for: .green).strain)
     }
 
+    @Test func aTimedOutChariotNeverSlidesBackOntoASquareThisPhase() throws {
+        var race = boxedIn(endurance: 30)
+        race.chariots[0].stats.team.horses = [Horse(speed: 7), Horse(speed: 7)]
+        var black = RaceChariot(faction: .black, owner: "black", stats: stats(.black, speeds: [2], endurance: 0, fatigue: 40), team: 782, car: 781)
+        black.exhausted = true
+        race.chariots.append(black)
+        var dice = SeededDice(seed: 1)
+        let stand = BotKind.onTimeout(nil, byTheBook: true)
+        try race.play(bots: [.green: stand, .purple: BotKind.steady.driver, .white: BotKind.steady.driver, .black: BotKind.steady.driver],
+                      dice: &dice, limit: 40)
+        var here: SquareID = 1054, been: [SquareID] = [], slides = 0
+        for event in race.events {
+            switch event {
+            case .turnStarted: been = [here]
+            case .moved(.green, let action, let team, _):
+                if case .sideslip = action { slides += 1; #expect(!been.contains(team), "back onto \(team)") }
+                been.append(team)
+                here = team
+            default: continue
+            }
+        }
+        #expect(slides > 0)
+    }
+
     @Test func slidingBackAndForthForTwoTurnsIsNotARut() throws {
         var race = boxedIn()
         let slides: [RaceEvent] = [.moved(.green, .sideslip(.outside), team: 918, car: 917), .moved(.green, .sideslip(.inside), team: 1054, car: 1053)]

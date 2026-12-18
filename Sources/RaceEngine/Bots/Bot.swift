@@ -68,7 +68,7 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
                                        dust: true, knife: true))
         case .holding: StyleBot(build: .walkAway, lane: nil, speed: .hold)
         case .coasting: StyleBot(build: .walkAway, lane: nil, speed: .coast)
-        case .book: StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .hold, contest: false, throwsWeapons: false)
+        case .book: StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .hold, contest: false, throwsWeapons: false, byTheBook: true)
         }
     }
 }
@@ -86,7 +86,8 @@ extension BotKind {
     }
 
     /// Ruling (ttt, 2026-12-17): a timeout repeats a written 0 (11.7); a book walk-away stand-in never parks at 0.
-    static let missedTurnSpeed = StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .repeatLast, contest: false, throwsWeapons: false)
+    static let missedTurnSpeed = StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .repeatLast, contest: false, throwsWeapons: false,
+                                          byTheBook: true)
 }
 
 /// Timeouts outside By the book (rulings.md, Timeouts).
@@ -133,6 +134,8 @@ public struct StyleBot: BotDriver {
     /// False holds against every attack (no contest).
     var contest = true
     var throwsWeapons = true
+    /// 11.3, ruling (ttt, 2026-12-18): blocked ahead, it sideslips outside if it can, else inside, never back onto a square this phase.
+    var byTheBook = false
     /// The 27.1 build when the race uses detailed specifications. Measured: faster, flimsier builds wrecked more whipping bots.
     var spec = Spec(horses: [6, 5, 4, 5], driver: 1, hits: 6, whip: .regular, leftWheel: 8, rightWheel: 8, endurance: 25)
 
@@ -207,6 +210,15 @@ public struct StyleBot: BotDriver {
     }
 
     public func move(_ race: Race, for faction: Faction) -> BotMove {
+        let chosen = choose(race, for: faction)
+        guard byTheBook, case .steps(let steps) = chosen, let path = race.currentPhase?.path else { return chosen }
+        let back = Set(race.options().filter { if case .sideslip = $0.action { path.contains($0.team) } else { false } }.map(\.action))
+        let onward = steps.filter { !back.contains($0) && race.check($0) == nil }
+        // Too tired to brake, a slide back is all that is left.
+        return .steps(onward.isEmpty ? steps : onward)
+    }
+
+    private func choose(_ race: Race, for faction: Faction) -> BotMove {
         if throwsWeapons, let weapon = pickWeapon(race) { return weapon }
         if let attack = pickAttack(race, faction) { return attack }
         let c = race.chariot(faction)
