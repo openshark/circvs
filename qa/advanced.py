@@ -159,9 +159,11 @@ class AdvancedMixin:
         path = p.get("path", []) if p and p["f"] == c.f else []
         jumped = p.setdefault("jumped", set()) if p and p["f"] == c.f else set()
         # The last wreck the team left this phase, even sideways, not yet jumped.
-        # Ruling 27.3: the cutting chariot doesn't jump its carcass as it drives off; a later lap does.
-        jumped |= {s for s, (f, t) in self.carcass_of.items() if f == c.f and t == self.turn}
-        hit = next((s for s in reversed(path) if s in self.wrecks and s not in jumped), None)
+        # Ruling 27.3: the cutting chariot doesn't jump its carcass as it first drives off; back on it and off again, it does.
+        cell = self.t.cell
+        excused = {s for s, (f, t) in self.carcass_of.items()
+                   if f == c.f and t == self.turn and sum(cell(x) == cell(s) for x in path) < 2}
+        hit = next((s for s in reversed(path) if s in self.wrecks and s not in jumped and s not in excused), None)
         if hit is None:
             # 12.4: a carcass just cut loose there is not what fell on it.
             own = {self.t.cell(s) for s, (f, t) in self.carcass_of.items() if f == c.f and t == self.turn}
