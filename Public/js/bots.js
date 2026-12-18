@@ -11,7 +11,7 @@ export const BOTS = {
 export const PRESET_BOTS = ["steady", "brawler", "veteran", "daredevil"];
 
 export const WALK_AWAY = {
-  bot: ["A bot takes over", "a Steady bot drives their chariots"],
+  bot: ["A bot takes over", "a Steady bot drives their chariots, or their own pick if they stopped answering"],
   hold: ["Hold speed", "their chariots repeat their last Turn Speed in lane"],
   coast: ["Coast", "their chariots slow each turn and keep their lane"],
   retire: ["Retire", "their chariots leave the race where they stand"],
