@@ -849,10 +849,16 @@ import VaporTesting
             #expect(left < 5 && after >= Book.botStake)
 
             // 21.3: it stakes what its purse holds, in 100s.
+            // Sell what it still can't race first: opening the next race manages the bot again, and a purse under a stake
+            // would sell another chariot there, topping it up by a value that depends on its random preset and names.
+            for row in try await rows() where row.outOfAction {
+                _ = try await Stables.sell(row.requireID(), of: bot, directory: nil, on: app.db)
+            }
             try await Ledger.post(.bet, 650 - balance(), to: bot, season: view.id, on: app.db)
             let next = try #require(try await ann.call(.POST, "api/seasons/\(view.id)/next", Empty()))
             try await ann.call(.POST, "api/rooms/\(next.code)/start", Empty())
             let book = try #require(try await saved(app, next.code).book)
+            #expect(book.bettor(bot.uuidString)?.purse == 650)
             let staked = try #require(book.sealed[bot.uuidString]).reduce(0) { $0 + $1.stake }
             #expect((100...600).contains(staked) && staked % 100 == 0)
         }
