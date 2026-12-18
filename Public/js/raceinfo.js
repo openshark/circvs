@@ -63,8 +63,8 @@ function players(room, me) {
   const live = room.phase !== "lobby";
   const line = (m) => {
     const what = m.away ? "away" : m.left ? `${m.abandoned ? "abandoned" : "left"} · ${(BOTS[m.bot]?.[0] ?? "").toLowerCase()}` : m.bot ? "" : m.id === room.host ? "host" : "";
-    // By the book, only an absent player's chariots change hands.
-    const hand = live && inCharge && !m.bot && m.id !== me.id && (m.away || !room.rules.byTheBook)
+    // By the book, and in a season race unless an admin does it, only an absent player's chariots change hands.
+    const hand = live && inCharge && !m.bot && m.id !== me.id && (m.away || (!room.rules.byTheBook && (!room.rules.season || me?.admin)))
       ? ` <button type="button" data-hand-over="${esc(m.id)}" title="${esc(m.away ? walkAway : WALK_AWAY.bot[1])}">Hand over</button>` : "";
     return `<li>${raceLogo(m.id)}${esc(m.name)}${what ? ` <span class="hint">${esc(what)}</span>` : ""}${m.id === me?.id ? " · you" : ""}${hand}</li>`;
   };

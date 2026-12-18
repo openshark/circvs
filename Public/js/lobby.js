@@ -106,7 +106,7 @@ export function renderHome(panel, me, { onError }) {
     const code = String(new FormData(e.target).get("code")).trim().toUpperCase();
     if (code) location.href = `/r/${code}`;
   });
-  const endButton = (r, hosting) => hosting || me?.admin
+  const endButton = (r, hosting) => (hosting && !r.season) || me?.admin
     ? `<button type="button" class="danger" data-stop="${r.code}" title="End this race for everyone in it">End</button>` : "";
   panel.addEventListener("click", (e) => {
     const code = e.target.closest("[data-stop]")?.dataset.stop;

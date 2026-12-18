@@ -205,13 +205,16 @@ enum Seasons {
 
     static func defaultName(host: String) -> String { "\(host)'s season" }
 
-    static func create(by player: Player, _ request: CreateSeasonRequest, on db: any Database) async throws -> Season {
+    static func create(by player: Player, _ request: CreateSeasonRequest, forming: Int = 0, on db: any Database) async throws -> Season {
         let name = request.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard name.fits(40) else { throw Abort(.badRequest, reason: "Season names are up to 40 characters") }
         let races = request.races ?? Season.bookLength
         guard (1...Season.bookLength).contains(races) else { throw Abort(.badRequest, reason: "1 to \(Season.bookLength) races") }
         let bots = request.bots ?? SeasonBots.most
         guard (0...SeasonBots.most).contains(bots) else { throw Abort(.badRequest, reason: "Up to \(SeasonBots.most) bots") }
+        if forming > 0, try await Season.query(on: db).filter(\.$host == player.requireID()).filter(\.$status == .forming).count() >= forming {
+            throw Abort(.conflict, reason: "You already host \(forming) seasons that haven't started. Start one first.")
+        }
         let season = Season(host: try player.requireID(), name: name.isEmpty ? defaultName(host: player.name) : name, racesPlanned: races, bots: bots)
         try await season.create(on: db)
         try await join(season, player, on: db)
@@ -462,7 +465,8 @@ func seasonRoutes(_ app: Application, registry: RoomRegistry) {
     api.get { req in try await Seasons.list(for: try req.player.requireID(), on: req.db) }
     app.grouped("api", "seasons").grouped(RouteLimitMiddleware.creates, GuestMiddleware()).post { req -> SeasonView in
         let me = try await req.account
-        let season = try await Seasons.create(by: me, try req.content.decode(CreateSeasonRequest.self), on: req.db)
+        let season = try await Seasons.create(by: me, try req.content.decode(CreateSeasonRequest.self),
+                                              forming: req.application.limits.settings.hostedSeasons, on: req.db)
         return try await Seasons.view(season, for: try me.requireID(), on: req.db)
     }
     let one = api.grouped(":id")

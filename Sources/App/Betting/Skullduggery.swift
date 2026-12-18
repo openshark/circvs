@@ -56,7 +56,8 @@ extension Book {
         }
         if let drug = plot.drug, drug > 0 {
             guard drug >= 500 else { throw Abort(.badRequest, reason: "Drugs cost 500 or more") }
-            guard let horses = plot.drugHorses, !horses.isEmpty, horses.allSatisfy((0..<4).contains) else {
+            guard let horses = plot.drugHorses, !horses.isEmpty, horses.allSatisfy((0..<4).contains),
+                  Set(horses).count == horses.count else {
                 throw Abort(.badRequest, reason: "Pick the horses to drug")
             }
         }

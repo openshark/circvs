@@ -142,8 +142,10 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     room.post("entry") { req in
         try await handle(req) { room, me in
             let player = try req.player.requireID()
-            let season = await room.rules.season
-            let picks = try await Stables.pick(try req.content.decode(EntryRequest.self).entries ?? [], of: player, season: season, on: req.db)
+            let rules = await room.rules
+            let ids = try req.content.decode(EntryRequest.self).entries ?? []
+            guard ids.count <= rules.chariotsEach ?? 1 else { throw Abort(.badRequest, reason: "Up to \(rules.chariotsEach ?? 1) chariots each") }
+            let picks = try await Stables.pick(ids, of: player, season: rules.season, on: req.db)
             try await registry.requireFree(picks.map(\.id), of: me, except: room.code)
             try await room.enter(picks, by: me)
             return await room.view(for: me, since: nil)

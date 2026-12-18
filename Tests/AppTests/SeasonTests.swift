@@ -301,11 +301,29 @@ import VaporTesting
             #expect(race.host != season.host.uuidString)
 
             try await cy.call(.POST, "api/rooms/\(race.code)/stop", Empty(), as: String.self, status: .forbidden)
+            // The player who opened it hosts it, but the season's host ends it.
+            let boID = try #require(try await bo.call(.GET, "api/me", as: MeResponse.self)).id
+            let opener = race.host == boID ? bo : cy
+            try await opener.call(.POST, "api/rooms/\(race.code)/stop", Empty(), as: String.self, status: .forbidden)
+            #expect(try #require(try await opener.call(.GET, "api/lobby", as: LobbyView.self)).yours.first?.season == true)
             let casual = try #require(try await Client(app).call(.POST, "api/rooms", CreateRoomRequest(seats: 2)))
             try await ann.call(.POST, "api/rooms/\(casual.code)/stop", Empty(), as: String.self, status: .forbidden)
             try await ann.call(.POST, "api/rooms/\(race.code)/stop", Empty(), as: String.self, status: .noContent)
             let after = try #require(try await ann.call(.GET, "api/seasons/\(season.id)", as: SeasonView.self))
             #expect(after.live == nil && after.racesRun == 0 && after.schedule.map(\.status) == [.void])
+        }
+    }
+
+    @Test func aSeasonRacersChariotsAreHandedOverOnlyOnceTheyreAway() async throws {
+        try await withApp { app in
+            let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp()
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 1, bots: 0), as: SeasonView.self))
+            try await bo.call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self)
+            let lobby = try #require(try await ann.call(.POST, "api/seasons/\(season.id)/next", Empty()))
+            try await ann.call(.POST, "api/rooms/\(lobby.code)/start", Empty())
+            let boID = try #require(lobby.members.first { $0.id != lobby.host }).id
+            try await ann.call(.POST, "api/rooms/\(lobby.code)/handover", HandOverRequest(player: boID), status: .conflict)
+            #expect(try #require(try await ann.call(.GET, "api/rooms/\(lobby.code)")).members.allSatisfy { $0.left != true })
         }
     }
 
@@ -573,6 +591,7 @@ import VaporTesting
             let two = Array(stable.entries.prefix(2).map(\.id))
             let three = Array(stable.entries.prefix(3).map(\.id))
             try await bo.call(.POST, "api/rooms/\(room.code)/entry", EntryRequest(entries: three), status: .badRequest)
+            try await bo.call(.POST, "api/rooms/\(room.code)/entry", EntryRequest(entries: (0..<3).map { _ in UUID() }), status: .badRequest)
             try await bo.call(.POST, "api/rooms/\(room.code)/entry", EntryRequest(entries: two))
             try await ann.call(.POST, "api/rooms/\(room.code)/start", Empty())
 

@@ -164,6 +164,18 @@ import VaporTesting
         }
     }
 
+    @Test func aPlayerHostsAFewSeasonsThatHaventStarted() async throws {
+        try await withApp(settings { $0.hostedSeasons = 2 }) { app in
+            let ann = try await Client(app).signedUp()
+            let first = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 1, bots: 0), as: SeasonView.self))
+            try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 1, bots: 0), as: SeasonView.self)
+            try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 1, bots: 0), as: SeasonView.self, status: .conflict)
+            try await Client(app).signedUp().call(.POST, "api/seasons", CreateSeasonRequest(races: 1, bots: 0), as: SeasonView.self)
+            try await Season.query(on: app.db).filter(\.$id == first.id).set(\.$status, to: .running).update()
+            try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 1, bots: 0), as: SeasonView.self)
+        }
+    }
+
     @Test func racesCreatedAtOnceDontSlipPastTheCaps() async throws {
         for limits in [settings { $0.hostedRaces = 3 }, settings { $0.activeRaces = 3 }] {
             let registry = RoomRegistry(limits: limits)

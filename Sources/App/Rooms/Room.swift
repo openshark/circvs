@@ -422,7 +422,8 @@ actor Room {
 
     func entry(for player: PlayerID) -> YourRace {
         let s = summary
-        return YourRace(code: code, track: track.name, hosting: player == host, status: s.status, turn: s.turn, need: need(of: player), paused: s.paused)
+        return YourRace(code: code, track: track.name, hosting: player == host, status: s.status, turn: s.turn, need: need(of: player), paused: s.paused,
+                        season: rules.season == nil ? nil : true)
     }
 
     /// What the race waits on from `player` right now.
@@ -556,6 +557,10 @@ actor Room {
         // ttt: by the book, only for someone who has stopped answering.
         let absent = members.first { $0.id == player }?.away == true
         if rules.byTheBook, !absent { throw Abort(.conflict, reason: "By the book, only an absent player's chariots can be handed over") }
+        // Season races are played for money: a racer's chariots go to a bot only once they stop answering.
+        if rules.season != nil, !absent, !admin {
+            throw Abort(.conflict, reason: "In a season race, only an absent player's chariots can be handed over")
+        }
         try walkAway(player, to: absent ? rules.walkAway.stand : .steady)
     }
 
@@ -1690,8 +1695,8 @@ actor RoomRegistry {
         try await directory?.releaseAll(race: code)
     }
 
-    /// The host, the host of its season or an admin stops the race and frees everyone. The save is kept for inspection but never reloaded.
-    /// A nil player is the operator, who may end any race the server holds.
+    /// The host, or for a season race the season's host, or an admin stops the race and frees everyone.
+    /// The save is kept for inspection but never reloaded. A nil player is the operator, who may end any race the server holds.
     func stop(_ code: String, by player: PlayerID?, admin: Bool = false) async throws {
         let code = code.uppercased()
         let room = rooms[code]
@@ -1699,9 +1704,15 @@ actor RoomRegistry {
             // A race this server couldn't load is known only by its record.
             var record: RaceRecord?
             if room == nil, let directory { record = try await RaceRecord.find(code, on: directory.db) }
-            var allowed = admin || (hosts[code] ?? record?.host.uuidString) == player
-            if !allowed, let directory { allowed = try await Seasons.host(ofRace: code, on: directory.db)?.uuidString == player }
-            guard allowed else { throw Abort(.forbidden, reason: "Only the host or an admin can end race \(code)") }
+            var seasonHost: UUID?
+            if let directory { seasonHost = try await Seasons.host(ofRace: code, on: directory.db) }
+            let roomSeason = await room?.rules.season
+            let inSeason = seasonHost != nil || roomSeason != nil
+            // A season race's own host is whoever opened it; voiding it is the season host's call.
+            let allowed = admin || (inSeason ? seasonHost?.uuidString == player : (hosts[code] ?? record?.host.uuidString) == player)
+            guard allowed else {
+                throw Abort(.forbidden, reason: "Only the \(inSeason ? "season's host" : "host") or an admin can end race \(code)")
+            }
             guard room != nil || record != nil else { throw Abort(.notFound, reason: "No race with code \(code)") }
             if let record, Room.Status(rawValue: record.status)?.ended == true { throw Abort(.conflict, reason: "Race \(code) is already over") }
         } else if room == nil {
