@@ -156,7 +156,7 @@ export function initCoach({ panel, zoom, state }) {
     const rules = `<a href="/rules" target="_blank" rel="noopener">the rules</a>`;
     if (s.view?.stage.kind === "over") {
       return draw({ title: "That's your first race", button: close,
-        text: left.length ? `These didn't come up this time: ${left.map((l) => l.title.toLowerCase()).join(", ")}. They're in ${rules}.` : "You've seen every lesson. Start a race from the lobby when you want another." });
+        text: "Full results shows how the whole race went. " + (left.length ? `These didn't come up this time: ${left.map((l) => l.title.toLowerCase()).join(", ")}. They're in ${rules}.` : "You've seen every lesson. Start a race from the lobby when you want another.") });
     }
     if (s.view && s.mine?.status !== "racing") return draw({ title: "Your chariot is out", text: "The others race on without you. Watch the finish, or go back to the lobby and start another.", button: close });
     if (!left.length) return draw({ title: "That's every lesson", text: `Finish the race, and good luck. The rest is in ${rules}.`, button: close });

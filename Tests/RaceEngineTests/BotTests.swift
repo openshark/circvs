@@ -61,6 +61,13 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         #expect(recap.hits.count <= 3)
         #expect(zip(recap.hits, recap.hits.dropFirst()).allSatisfy { $0.score >= $1.score })
         #expect(recap.fastest.map { $0.mfs > 0 } ?? false)
+        // The results page's position chart: every turn, every chariot once, the winner first at the end.
+        #expect(recap.order.map(\.turn) == Array(1...race.turn))
+        #expect(recap.order.allSatisfy { Set($0.running + $0.out) == Set(race.lineUp.keys) && $0.running.count + $0.out.count == race.lineUp.count })
+        #expect(Array(recap.order.last!.running.prefix(race.standings.count)) == race.standings)
+        #expect(recap.tallies.map(\.faction) == race.lineUp.keys.sorted())
+        #expect(recap.tallies.map(\.landed).reduce(0, +) >= recap.hits.count)
+        #expect(recap.tallies.allSatisfy { $0.landed <= $0.attacks })
         let saved = try JSONEncoder().encode(recap)
         #expect(try JSONDecoder().decode(RaceRecap.self, from: saved) == recap)
     }

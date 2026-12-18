@@ -107,7 +107,7 @@ export async function renderSeason(panel, id, me, { onError }) {
       <p class="hint">The richest player wins (26.5). Ties go to points (14, 8, 4 and 1 for first to fourth), then wins. <a href="/rules#campaign" target="_blank" rel="noopener">Season rules</a></p></section>
     <section class="home-card"><h2>Schedule</h2><ol class="races schedule">${races.map((r, i) => r
       ? `<li><span>Race ${r.number} · ${RACE[r.status]}${r.winner ? ` · won by <strong>${esc(r.winner)}</strong>` : ""}</span>
-        <a class="button" href="/r/${r.code}${r.status === "finished" ? "/replay" : ""}">${r.status === "live" ? "Open" : r.status === "finished" ? "Replay" : r.code}</a></li>`
+        <a class="button" href="/r/${r.code}${r.status === "finished" ? "/results" : ""}">${r.status === "live" ? "Open" : r.status === "finished" ? "Results" : r.code}</a></li>`
       : `<li class="hint">Race ${i + 1}</li>`).join("")}</ol>
       <p class="home-links"><a class="button" href="/seasons">All seasons</a> <a class="button" href="/lobby">Lobby</a></p></section>
   </div></div>`;
@@ -198,7 +198,7 @@ function ledgerRow(r) {
     purchase: `Bought ${ITEM[r.item] ?? r.item ?? "something"}${r.entry ? ` for ${esc(r.entry)}` : ""}`,
     sale: `Sold ${r.entry ? esc(r.entry) : "a chariot"}`,
   }[r.kind] ?? esc(r.kind);
-  const race = r.race ? `<a href="/r/${r.race}/replay">${r.raceNumber ? `R${r.raceNumber}` : r.race}</a>` : "";
+  const race = r.race ? `<a href="/r/${r.race}/results">${r.raceNumber ? `R${r.raceNumber}` : r.race}</a>` : "";
   return `<tr><td>${race}</td><td>${what}</td><td class="num ${r.amount < 0 ? "out" : "in"}">${signed(r.amount)}</td><td class="num">${r.balance.toLocaleString()}</td></tr>`;
 }
 

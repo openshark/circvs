@@ -139,7 +139,7 @@ export function renderHome(panel, me, { onError }) {
     panel.querySelector("#recent").innerHTML = lobby.recent.map((r) => `<li>
       <span>${logos(r)}${r.players.map(esc).join(", ")} · ${r.status === "finished"
         ? `won by <strong>${esc(r.winner ?? "nobody")}</strong>` : r.turn ? `ended on turn ${r.turn}` : "ended before the start"}${r.turn && r.status === "finished" ? `, ${r.turn} turns` : ""}</span>
-      <span class="hint">${r.ended ? ago(r.ended) : ""}</span>${r.status === "finished" ? ` <a class="button" href="/r/${r.code}/replay">Replay</a>` : ""}</li>`).join("")
+      <span class="hint">${r.ended ? ago(r.ended) : ""}</span>${r.status === "finished" ? ` <a class="button" href="/r/${r.code}/results">Results</a>` : ""}</li>`).join("")
       || `<li class="hint">None yet.</li>`;
   };
   const listen = () => {
