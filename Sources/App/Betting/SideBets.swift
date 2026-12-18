@@ -78,7 +78,7 @@ extension Book {
         guard player(id) else { throw Abort(.forbidden, reason: "Only the season's players make side bets") }
         if let to = o.to {
             guard to != id else { throw Abort(.badRequest, reason: "Pick another player") }
-            guard player(to) else { throw Abort(.badRequest, reason: "Side bets are between the season's players (26.1)") }
+            guard player(to) else { throw Abort(.badRequest, reason: "Side bets are between the season's players") }
         }
         guard sideBets.filter({ $0.from == id }).count < Self.sideOffers else {
             throw Abort(.conflict, reason: "You've made your \(Self.sideOffers) side bet offers for this race")
@@ -88,9 +88,9 @@ extension Book {
             throw Abort(.badRequest, reason: "Pick chariots in the race")
         }
         guard [o.stake, o.against].allSatisfy({ $0 > 0 && $0 % Self.increment == 0 }) else {
-            throw Abort(.badRequest, reason: "Bets are in 100s (26.1)")
+            throw Abort(.badRequest, reason: "Bets are in 100s")
         }
-        guard o.stake <= (bettor(id)?.purse ?? 0) - staked(by: id) else { throw Abort(.conflict, reason: "Not enough sesterces (21.3)") }
+        guard o.stake <= (bettor(id)?.purse ?? 0) - staked(by: id) else { throw Abort(.conflict, reason: "Not enough sesterces") }
         let bet = SideBet(id: UUID(), from: id, to: o.to, proposition: o.proposition, selections: o.selections, stake: o.stake,
                           against: o.against, state: .offered, turn: turn)
         sideBets.append(bet)
@@ -105,7 +105,7 @@ extension Book {
         let bet = sideBets[i]
         guard bet.from != id, bet.to == nil || bet.to == id, player(id) else { throw Abort(.forbidden, reason: "That offer isn't yours to answer") }
         if accept {
-            guard bet.against <= (bettor(id)?.purse ?? 0) - staked(by: id) else { throw Abort(.conflict, reason: "Not enough sesterces (21.3)") }
+            guard bet.against <= (bettor(id)?.purse ?? 0) - staked(by: id) else { throw Abort(.conflict, reason: "Not enough sesterces") }
             sideBets[i].taker = id
             sideBets[i].state = .accepted
         } else {
@@ -118,7 +118,7 @@ extension Book {
         guard let i = sideBets.firstIndex(where: { $0.id == betID }), sideBets[i].from == id else {
             throw Abort(.notFound, reason: "No such offer")
         }
-        guard sideBets[i].state == .offered else { throw Abort(.conflict, reason: "Accepted side bets can't be taken back (26.1)") }
+        guard sideBets[i].state == .offered else { throw Abort(.conflict, reason: "Accepted side bets can't be taken back") }
         sideBets[i].state = .withdrawn
     }
 

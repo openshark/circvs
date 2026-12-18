@@ -46,7 +46,7 @@ export async function renderStableBuilder(card, season, stable, { onError, onDon
   const draw = () => {
     const ok = slots.every((p) => spent(p) === 4);
     el.innerHTML = `<h2>Build your stable</h2>
-      <p class="hint">Five chariots, four Preparation Points each (20.1, 3.6). Dice are rolled when you confirm; you can rebuild until your first race.</p>
+      <p class="hint">Five chariots, four Preparation Points each. Dice are rolled when you confirm; you can rebuild until your first race.</p>
       <div class="builder-bar"><label>Stable ${withDie(`<input name="stable" maxlength="24" value="${esc(stableName)}">`)}</label>
         <span class="teams">${Object.keys(TEAMS).map((t) => `<button type="button" data-team="${t}">${t}</button>`).join("")}</span>
         <button type="button" class="primary" data-auto>Build it for me</button></div>

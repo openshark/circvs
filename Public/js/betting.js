@@ -39,8 +39,8 @@ export function renderBook(panel, room, view, names, { onOpenField, onError, onC
   const starting = !book.window && book.odds && view.turn === 1 && view.stage.kind === "orders";
   const next = book.window === "pre"
     ? open ? `Put your stakes on the chariots' cards and press <b>Place bets</b>. You have ${money(book.purse)}.`
-      : `${book.placed ? "Your bets are in. " : ""}${waiting ? `Waiting for ${waiting}. ` : ""}Then every bet is revealed and the odds are fixed (26.2).`
-    : book.window ? open ? `Up to your pre-race stake on each chariot, at the same odds (26.3). Open until the end of this game turn; you have ${money(book.purse)}.`
+      : `${book.placed ? "Your bets are in. " : ""}${waiting ? `Waiting for ${waiting}. ` : ""}Then every bet is revealed and the odds are fixed.`
+    : book.window ? open ? `Up to your pre-race stake on each chariot, at the same odds. Open until the end of this game turn; you have ${money(book.purse)}.`
       : "Your bets for this lap are in."
     : "";
   const over = view.stage.kind === "over";
@@ -68,7 +68,7 @@ export function renderBook(panel, room, view, names, { onOpenField, onError, onC
   }
   if (incoming.length) {
     const host = panel.querySelector(".controls:not(.book)") ?? panel;
-    host.insertAdjacentHTML("afterbegin", `<div class="bet-banner side-offers"><p class="bet-next"><b>Side bet offered</b> (26.1)</p>
+    host.insertAdjacentHTML("afterbegin", `<div class="bet-banner side-offers"><p class="bet-next"><b>Side bet offered</b></p>
       ${incoming.map((b) => `<div class="side-offer" data-side="${b.id}"><p>${esc(book.names[b.from] ?? "A player")}${b.to ? "" : ` <span class="hint">to anyone</span>`}: ${proposition(b, label)}.
         They risk ${money(b.stake)} against your ${money(b.against)}.</p>
         <p><button type="button" class="primary" data-side-action="accept"${b.against > book.purse ? ` disabled title="You have ${money(book.purse)}"` : ""}>Take it</button>
@@ -106,7 +106,7 @@ function openSideBet(room, view, names, { onError, onChange }) {
   const players = Object.entries(book.names).filter(([id]) => id !== room.you);
   const chariots = view.chariots.map((c) => `<option value="${c.faction}">${esc(who(c.faction))}${names[c.owner] && names[c.owner] !== who(c.faction) ? ` (${esc(names[c.owner])})` : ""}</option>`).join("");
   const { el, close } = dialog("reveal side-bet", "Side bet", `<form id="side-bet" novalidate><h2>Side bet</h2>
-    <p class="hint">A bet between players on terms you set (26.1). Your stake is held until the finish; an offer nobody takes lapses then, and a taken one can't be withdrawn. You have ${money(book.purse)}.</p>
+    <p class="hint">A bet between players on terms you set. Your stake is held until the finish; an offer nobody takes lapses then, and a taken one can't be withdrawn. You have ${money(book.purse)}.</p>
     <div class="side-form">
       <label>With <select name="to"><option value="">Anyone</option>${players.map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join("")}</select></label>
       <label>Bet <select name="a">${chariots}</select></label>
@@ -160,10 +160,10 @@ export function openFieldBets(room, view, names, laneOf, { onError, onChange }) 
     return build({ ...c, ownerName: names[c.owner] ?? c.owner }, laneOf(c), `<footer class="bet">${line ? `<p>${line}</p>` : ""}${box}</footer>`);
   }).join("");
   const rule = book.window === "pre"
-    ? (book.bettorOnly ? "Bet on any chariot, in 100s (26.5)." : "In 100s, on each of your chariots; bets on the others can't exceed those (26.1). Secret until every racer has bet.")
-    : book.window ? "Up to your pre-race bet on each chariot, at the same odds (26.3)." : "";
+    ? (book.bettorOnly ? "Bet on any chariot, in 100s." : "In 100s, on each of your chariots; bets on the others can't exceed those. Secret until every racer has bet.")
+    : book.window ? "Up to your pre-race bet on each chariot, at the same odds." : "";
   const { el, close } = dialog("reveal field-bets", "The field", `<form id="field-bets" novalidate><h2>The field</h2>
-    <p class="hint">Every chariot as prepared, by starting lane.${book.odds ? " Odds are fixed (26.2)." : ""} ${open ? `You have ${money(book.purse)} to bet. ${rule}` : ""}</p>
+    <p class="hint">Every chariot as prepared, by starting lane.${book.odds ? " Odds are fixed." : ""} ${open ? `You have ${money(book.purse)} to bet. ${rule}` : ""}</p>
     <div class="builds">${cards}</div>
     ${open && book.window === "pre" ? plotHTML(room, view, names, own) : ""}
     ${problemLine}
@@ -201,10 +201,10 @@ function plotHTML(room, view, names, own) {
   const rivals = view.chariots.filter((c) => !own.has(c.faction)).map((c) => `<option value="${c.faction}">${label(c.faction).replace(/<[^>]+>/g, "")}</option>`).join("");
   const num = (name, min) => `<input type="number" name="${name}" min="0" step="100" value="0"${min ? ` placeholder="${min}+"` : ""}>`;
   return `<details class="plot"><summary>Skullduggery and security <span class="hint">(24, 25) · secret · optional</span></summary>
-    <p class="hint">Everything here is spent whatever happens (24.3.1, 25.4). Drugs and sabotage are revealed before the first move; a bribe works only when you reveal it during the race.</p>
+    <p class="hint">Everything here is spent whatever happens. Drugs and sabotage are revealed before the first move; a bribe works only when you reveal it during the race.</p>
     <fieldset><legend>Security for your chariots</legend>
       <label>Bribery ${num("secBribery")}</label><label>Drugs ${num("secDrugs")}</label><label>Sabotage ${num("secSabotage")}</label></fieldset>
-    <fieldset><legend>Against one rival (24.1)</legend>
+    <fieldset><legend>Against one rival</legend>
       <label>Target <select name="target"><option value="">None</option>${rivals}</select></label>
       <label>Bribe <select name="bribe"><option value="">—</option>${own.size ? `<option value="noAttack">not to attack you</option>` : ""}<option value="slow">to slow down</option></select> ${num("bribeAmount", 500)}</label>
       <label>Drugs ${num("drug", 500)} <select name="drugHorses"><option value="0,1,2,3">spread</option>${[1, 2, 3, 4].map((h) => `<option value="${h - 1}">horse ${h}</option>`).join("")}</select></label>
@@ -268,7 +268,7 @@ export function toteBoard(room, view, names, laneOf, timerEnds) {
   const pool = revealed ? book.pool : book.sealedPool;
   const status = over ? "Official"
     : book.window === "pre" ? `Betting open · ${book.betsIn} in · closes in <span class="tote-clock" data-ends="${timerEnds ?? ""}">${timerEnds ? clock(timerEnds - Date.now()) : "—"}</span>`
-    : book.window ? `${book.window === "lap1" ? "Lap 1" : "Lap 2"} window open · odds fixed (26.3)`
+    : book.window ? `${book.window === "lap1" ? "Lap 1" : "Lap 2"} window open · odds fixed`
     : "Odds fixed · betting closed";
   const winnerOdds = book.winner ? book.odds?.win?.[book.winner] : null;
   const result = !over ? "" : book.winner
@@ -278,7 +278,7 @@ export function toteBoard(room, view, names, laneOf, timerEnds) {
     <div class="tote-status${book.window ? " open" : ""}">${status}</div>
     <table class="tote-rows"><thead><tr><th class="num">#</th><th>Chariot</th><th class="num">Odds</th><th class="num">Win pool</th></tr></thead><tbody>${rows}</tbody></table>
     <div class="tote-total"><span>Total pool</span><b>${pool.toLocaleString()}</b></div>${result}</div>
-    <p class="hint">Odds are the pool over the money on each chariot, rounded down (26.2). Only the winner pays (26.4).</p>`;
+    <p class="hint">Odds are the pool over the money on each chariot, rounded down. Only the winner pays.</p>`;
 }
 
 /// Keeps the tote's closing clock running between refreshes.

@@ -332,7 +332,7 @@ export function renderSetup(panel, room, me, names, { onError, onChange }) {
   const others = setup.entrants.filter((e) => e.owner !== me.id);
   const waiting = [...new Set(others.filter((e) => !e.submitted).map((e) => esc(names[e.owner] ?? e.owner)))];
   panel.innerHTML = `<div class="controls wide setup"><h2>Prepare your chariots</h2>
-    <p class="hint">${detailed ? `Spend up to 32 points on each chariot off the ${spec.chart("spec", "Specification Chart")} (27.1). Nothing is rolled: you race what you buy.` : "Spend exactly 4 points on each chariot (3.6)."} Others see your choices only once everyone is ready.
+    <p class="hint">${detailed ? `Spend up to 32 points on each chariot off the ${spec.chart("spec", "Specification Chart")}. Nothing is rolled: you race what you buy.` : "Spend exactly 4 points on each chariot."} Others see your choices only once everyone is ready.
       ${others.length ? (waiting.length ? `Still choosing: ${waiting.join(", ")}.` : "Everyone else is ready.") : ""}</p>
     <div class="prep-tabs" role="tablist">${tabs}</div>
     <div class="setup-cards">${cards}</div>

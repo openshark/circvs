@@ -104,9 +104,9 @@ export function revealBuilds(view, race, laneOf) {
 function tieLine(first, second) {
   if (!second) return "";
   if (first.finishRemaining > second.finishRemaining) {
-    return `Ahead of ${who(second.faction)} on MFs left at the line, ${first.finishRemaining} to ${second.finishRemaining} (10.4).`;
+    return `Ahead of ${who(second.faction)} on MFs left at the line, ${first.finishRemaining} to ${second.finishRemaining}.`;
   }
-  return `Level with ${who(second.faction)} on ${first.finishRemaining} MF left; drawn earlier in the final turn, so wins (10.5).`;
+  return `Level with ${who(second.faction)} on ${first.finishRemaining} MF left; drawn earlier in the final turn, so wins.`;
 }
 
 const flatStage = () => `

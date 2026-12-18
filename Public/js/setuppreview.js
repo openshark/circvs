@@ -2,8 +2,8 @@ import { renderSetup } from "./lobby.js";
 import { loadTables } from "./events.js";
 const detailed = new URLSearchParams(location.search).has("detailed");
 document.getElementById("preview-mode").innerHTML = detailed
-  ? `Showing detailed chariots (27.1). <a href="/rules/setup">Show the standard setup</a>.`
-  : `Showing the standard setup (3). <a href="/rules/setup?detailed">Show detailed chariots</a>.`;
+  ? `Showing detailed chariots. <a href="/rules/setup">Show the standard setup</a>.`
+  : `Showing the standard setup. <a href="/rules/setup?detailed">Show detailed chariots</a>.`;
 const panel = document.getElementById("panel");
 const said = document.getElementById("preview-said");
 panel.addEventListener("submit", (e) => {

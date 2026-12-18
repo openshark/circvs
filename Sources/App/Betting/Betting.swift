@@ -127,22 +127,22 @@ struct Book: Codable, Sendable {
         for slip in slips {
             guard let market = Markets.all[slip.market] else { throw Abort(.badRequest, reason: "Unknown bet \(slip.market)") }
             guard market.validate(slip.selections, field: field) else { throw Abort(.badRequest, reason: "Pick a chariot in the race") }
-            guard slip.stake > 0, slip.stake % Self.increment == 0 else { throw Abort(.badRequest, reason: "Bets are in 100s (26.1)") }
+            guard slip.stake > 0, slip.stake % Self.increment == 0 else { throw Abort(.badRequest, reason: "Bets are in 100s") }
         }
         // Each alone first: the total must stay within Int.
         guard let purse = bettor(id)?.purse, slips.allSatisfy({ $0.stake <= purse }),
               slips.reduce(0, { $0 + $1.stake }) <= purse - staked(by: id) else {
-            throw Abort(.conflict, reason: "Not enough sesterces (21.3)")
+            throw Abort(.conflict, reason: "Not enough sesterces")
         }
         let on = Dictionary(grouping: slips) { $0.selections.first! }.mapValues { $0.reduce(0) { $0 + $1.stake } }
         switch window {
         case .pre:
-            guard sealed[id] == nil else { throw Abort(.conflict, reason: "Bets can't be changed once placed (26.1)") }
+            guard sealed[id] == nil else { throw Abort(.conflict, reason: "Bets can't be changed once placed") }
             if !own.isEmpty {
-                guard own.allSatisfy({ (on[$0] ?? 0) > 0 }) else { throw Abort(.badRequest, reason: "Bet on your own chariot (26.1)") }
+                guard own.allSatisfy({ (on[$0] ?? 0) > 0 }) else { throw Abort(.badRequest, reason: "Bet on your own chariot") }
                 let others = on.filter { !own.contains($0.key) }.values.reduce(0, +)
                 guard others <= own.map({ on[$0] ?? 0 }).reduce(0, +) else {
-                    throw Abort(.badRequest, reason: "Bets on other chariots can't exceed your bets on your own (26.1)")
+                    throw Abort(.badRequest, reason: "Bets on other chariots can't exceed your bets on your own")
                 }
             }
         case .lap1, .lap2:
@@ -153,7 +153,7 @@ struct Book: Codable, Sendable {
             let before = Dictionary(grouping: bets.filter { $0.bettor == id && $0.timing == .pre }) { $0.selections.first! }
                 .mapValues { $0.reduce(0) { $0 + $1.stake } }
             guard on.allSatisfy({ $0.value <= before[$0.key] ?? 0 }) else {
-                throw Abort(.badRequest, reason: "A bet during the race can't exceed your bet before it on that chariot (26.3)")
+                throw Abort(.badRequest, reason: "A bet during the race can't exceed your bet before it on that chariot")
             }
         }
     }

@@ -9,7 +9,7 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const WHEN = { pre: "Before", lap1: "Lap 1", lap2: "Lap 2" };
 const FATE = { finished: "", retired: "retired", driverKilled: "driver killed", flipped: "flipped", wrecked: "wrecked", running: "still running" };
 const BENCH = {
-  driverKilled: "buy a driver (21.5)", carLost: "buy a car (21.6)", horseKilled: "buy a horse (21.4)",
+  driverKilled: "buy a driver", carLost: "buy a car", horseKilled: "buy a horse",
 };
 
 export function moneyHTML(s, you, label = named) {
@@ -19,8 +19,8 @@ export function moneyHTML(s, you, label = named) {
     <td class="num">${l.odds ? `${l.odds}-1` : "—"}</td><td class="num">${l.staked ? money(l.staked) : ""}</td></tr>`).join("");
   const winOdds = s.field.find((l) => l.faction === s.winner)?.odds;
   const bet = (b) => {
-    const result = b.paid ? `→ <b>${money(b.paid)}</b>${b.paid < b.owed ? ` <span class="hint">cut from ${money(b.owed)} (26.4.1)</span>` : ""}`
-      : b.owed ? `<span class="hint">→ cut from ${money(b.owed)} (26.4.1)</span>` : "";
+    const result = b.paid ? `→ <b>${money(b.paid)}</b>${b.paid < b.owed ? ` <span class="hint">cut from ${money(b.owed)}</span>` : ""}`
+      : b.owed ? `<span class="hint">→ cut from ${money(b.owed)}</span>` : "";
     return `<div>${b.timing === "pre" ? "" : `<span class="hint">${WHEN[b.timing]}:</span> `}${money(b.stake)} on ${label(b.faction)}${b.odds ? ` <span class="hint">at ${b.odds}-1</span>` : ""} ${result}</div>`;
   };
   const row = (name, bets, staked, won, after, cls = "") => `<tr class="${cls}"><td>${name}</td><td>${bets}</td>
@@ -36,11 +36,11 @@ export function moneyHTML(s, you, label = named) {
     rows.push(row(`Bots <span class="hint">(${bots.length})</span>`, `<span class="hint">${what}</span>${botBets.filter((b) => b.paid).map(bet).join("")}`, sum("staked"), sum("won"), null));
   }
   const headline = s.winner
-    ? `${label(s.winner)} won${winOdds ? ` at ${winOdds}-1: ${money(winOdds * 100)} per 100 staked, stake not returned (26.4)` : ", with nothing staked on it"}.`
+    ? `${label(s.winner)} won${winOdds ? ` at ${winOdds}-1: ${money(winOdds * 100)} per 100 staked, stake not returned` : ", with nothing staked on it"}.`
     : "Nobody finished, so no bet pays.";
   return `<section class="recap money" aria-label="The book">
     <h3>The book</h3>
-    <p class="headline">${headline}<br><span class="hint">Pool ${money(s.pool)}${s.moneyChangers ? ` · ${money(s.moneyChangers)} left to the money-changers (26.4.2)` : ""}</span></p>
+    <p class="headline">${headline}<br><span class="hint">Pool ${money(s.pool)}${s.moneyChangers ? ` · ${money(s.moneyChangers)} left to the money-changers` : ""}</span></p>
     <div class="table-scroll"><table class="season-table"><thead><tr><th>Chariot</th><th class="num">Odds</th><th class="num">Staked</th></tr></thead><tbody>${field}</tbody></table></div>
     <div class="table-scroll"><table class="season-table bettors"><thead><tr><th>Bettor</th><th>Bets</th><th class="num">Net</th><th class="num">Purse</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>
     ${sideHTML(s.sideBets, label)}
@@ -59,7 +59,7 @@ function sideHTML(list, label) {
   const what = (b) => b.proposition === "wins" ? `${label(b.selections[0])} wins` : `${label(b.selections[0])} ahead of ${label(b.selections[1])}`;
   const items = list.map((b) => `<li>${esc(b.proposer)} v ${esc(b.taker)}: ${what(b)} <span class="hint">(${money(b.stake)} against ${money(b.against)})</span> →
     ${b.winner ? `<b>${esc(b.winner)}</b> wins ${money(b.amount)}` : `void, neither finished`}</li>`).join("");
-  return `<h4>Side bets <span class="hint">(26.1)</span></h4><ul class="side-results">${items}</ul>`;
+  return `<h4>Side bets</h4><ul class="side-results">${items}</ul>`;
 }
 
 function injuries(c) {
@@ -71,14 +71,14 @@ function injuries(c) {
     if (h.dead) out.push(`horse ${i + 1} dead`);
     else if (h.hurt) out.push(`horse ${i + 1} hurt ${h.hurt}`);
   });
-  out.push(c.carLost ? "car lost (22.3)" : "car repaired (22.3)");
+  out.push(c.carLost ? "car lost" : "car repaired");
   return out.join(" · ");
 }
 
 function status(c) {
   const buy = c.bench.filter((b) => BENCH[b]).map((b) => BENCH[b]);
   if (buy.length) return `<b>Out until you ${buy.join(", ")}</b>`;
-  if (c.bench.includes("injured")) return `Injured: ${plural(c.racesToRecover, "race")} to recover; races only if no fitter chariot is left (22.4)`;
+  if (c.bench.includes("injured")) return `Injured: ${plural(c.racesToRecover, "race")} to recover; races only if no fitter chariot is left`;
   return "Fit to race";
 }
 
@@ -93,7 +93,7 @@ export function carryOverHTML(list, you, label = named) {
   const rows = list.map((c) => {
     const xp = c.experience ? `+${c.experience} XP${c.gapBonus ? ` <span class="hint">(${c.gapBonus} gap bonus)</span>` : ""}` : "No XP";
     const totals = c.driverExperience == null ? "" : ` · now driver ${c.driverExperience}, team ${c.teamExperience}`;
-    const heal = c.healed ? ` · ${plural(c.healed, "point")} healed after the race (22.2)` : "";
+    const heal = c.healed ? ` · ${plural(c.healed, "point")} healed after the race` : "";
     return `<li class="${c.owner === you ? "you" : ""}">
       <p>${label(c.faction)}${FATE[c.fate] ? ` · ${FATE[c.fate]}` : ""} · ${status(c)}</p>
       <p class="hint">${injuries(c)}${heal}</p>

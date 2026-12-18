@@ -24,7 +24,7 @@ export const COSTS = [
   ["Blades, one wheel", `regular ${BLADE.regular}, long ${BLADE.long}`],
   ["Blades, both wheels alike", `regular ${BOTH.regular}, long ${BOTH.long}`],
   ["Endurance 20–80", "1 for each 5 over 20"],
-  ["Weapons (27.2)", `dust ${ARMS.dust}, knife ${ARMS.knife}, spear ${ARMS.spear}`],
+  ["Weapons", `dust ${ARMS.dust}, knife ${ARMS.knife}, spear ${ARMS.spear}`],
 ];
 
 /// 27.1.2a: horse one fastest, then four, two, three.
@@ -46,7 +46,7 @@ export function fields(s = DEFAULT, weapons = false) {
   return `<fieldset class="spec team"><legend>Team</legend>${[0, 1, 2, 3].map(horse).join("")}
       <div class="horse-bars" aria-hidden="true"></div>
       ${select("endurance", range(20, 80, 5), "Endurance", (v) => (v - 20) / 5, s.endurance)}
-      <p class="means">Fastest to slowest: horse 1, 4, 2, 3 (27.1.2a). Going over a lane's ${chart("safe-speed", "safe corner speed")} costs endurance and rolls on the ${chart("strain", "corner strain chart")}.</p></fieldset>
+      <p class="means">Fastest to slowest: horse 1, 4, 2, 3. Going over a lane's ${chart("safe-speed", "safe corner speed")} costs endurance and rolls on the ${chart("strain", "corner strain chart")}.</p></fieldset>
     <fieldset class="spec"><legend>Driver</legend>
       ${select("driver", range(0, 3), "Modifier", (v) => 5 * v, s.driver)}
       ${select("hits", range(2, 12, 2), "Hit boxes", (v) => v / 2 - 1, s.hits)}
@@ -60,7 +60,7 @@ export function fields(s = DEFAULT, weapons = false) {
       ${select("rightBlades", ["", "regular", "long"], "Right blades", (v) => BLADE[v], s.rightBlades ?? "")}
       <p class="means">Rams roll on the ${chart("horse", "horse injury")} and ${chart("wheel", "wheel damage")} charts. Blades add 2 (long 4) to ram damage with that wheel. Both wheels alike cost 7 (long 11).
         Mismatched blades: +2 on ${chart("strain", "corner strain")} rolls, −1 on wheel checks.</p></fieldset>
-    ${weapons ? `<fieldset class="spec arms"><legend>Weapons (27.2)</legend>
+    ${weapons ? `<fieldset class="spec arms"><legend>Weapons</legend>
       ${[["dust", "Pouch of dust"], ["knife", "Throwing knife"], ["spear", "Spear"]].map(([k, label]) =>
         `<label class="spec-check"><input type="checkbox" name="${k}"${s[k] ? " checked" : ""}> ${label} · ${pts(ARMS[k])}</label>`).join("")}
       <p class="means">${chart("dust", "Dust")}: once, at an adjacent driver, not in rain. ${chart("knife", "Knife")}: once, at any range. ${chart("spear", "Spear")}: an adjacent driver or team each turn, but it can hurt you when you strain or ram.</p></fieldset>` : ""}`;

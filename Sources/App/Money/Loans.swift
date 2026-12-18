@@ -124,7 +124,7 @@ enum Loans {
         let view = try await betweenRaces(season, on: db)
         guard request.with != me else { throw Abort(.badRequest, reason: "Pick another player") }
         guard try await solvent(me, season: id, on: db), try await solvent(request.with, season: id, on: db) else {
-            throw Abort(.forbidden, reason: "Loans are between the season's players (21.2)")
+            throw Abort(.forbidden, reason: "Loans are between the season's players")
         }
         guard view.standings.first(where: { $0.player == request.with })?.bot == nil else { throw Abort(.forbidden, reason: "Bots neither lend nor borrow") }
         guard request.principal > 0, request.principal % Book.increment == 0, request.repay % Book.increment == 0 else {
@@ -169,7 +169,7 @@ enum Loans {
                     throw Abort(.conflict, reason: "That offer is out of date")
                 }
                 guard try await Ledger.balance(of: loan.lender, season: seasonID, on: db) >= loan.principal else {
-                    throw Abort(.conflict, reason: "The lender hasn't the sesterces (21.3)")
+                    throw Abort(.conflict, reason: "The lender hasn't the sesterces")
                 }
                 try await Ledger.post(.loan, -loan.principal, to: loan.lender, season: seasonID, reference: id.uuidString, on: db)
                 try await Ledger.post(.loan, loan.principal, to: loan.borrower, season: seasonID, reference: id.uuidString, on: db)
@@ -178,7 +178,7 @@ enum Loans {
             case .repay:
                 guard loan.state == .active, loan.borrower == me else { throw Abort(.conflict, reason: "No loan of yours to repay") }
                 guard try await Ledger.balance(of: me, season: seasonID, on: db) >= loan.repay else {
-                    throw Abort(.conflict, reason: "Not enough sesterces (21.3)")
+                    throw Abort(.conflict, reason: "Not enough sesterces")
                 }
                 try await settle(loan, amount: loan.repay, on: db)
             }

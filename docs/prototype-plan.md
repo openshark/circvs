@@ -215,6 +215,8 @@ A new ruling, or a new or changed house option, also goes in two places (ttt, 20
 - `docs/rulings.md`, the full record for developers, with its rule number and who decided it.
 - `Public/rulings.html` (`/rules/rulings`), the players' version: plain words, rule numbers only, never the rulebook's text. Put it in the matching section, and move the page's "Updated" date. Something built that was listed under "Not built yet" comes off that list.
 
+Rule numbers (ttt, 2026-12-18) appear only on the rulings page. Everywhere else players look, including the rules page, results cards, charts, Race info, host setup, News and server error messages, describe the rule in words. Code comments, tests and these docs keep their rule numbers.
+
 ### Problem reports
 
 "Report a problem" (`problem.js`: lobby footer, player menu, Race info, News) opens the GitHub form in `.github/ISSUE_TEMPLATE/bug_report.yml`. It fills the form's `race`, `turn`, `version` and `browser` fields by their ids, so keep the two in step. Reports are public: send a short browser name, never the full user agent, and nothing about the player.

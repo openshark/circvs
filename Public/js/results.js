@@ -126,7 +126,7 @@ function fieldHTML({ view, recap, ordered, owner, name, me, settlement }) {
     <th class="num" title="Harm done to rivals / taken from them: a flip 100, a killed driver 80, a killed horse 40, a critical 25, each wound 10…">Harm</th>
     <th class="num" title="Movement factors used over the race">MFs</th>${showMoney ? `<th class="num" title="The owner's net on bets, side bets and skullduggery">Purse</th>` : ""}</tr></thead>
     <tbody>${rows}</tbody></table></div>
-    <p class="hint">Finishers by MFs left at the line, then draw order (10.4, 10.5); the rest by distance covered.</p>`;
+    <p class="hint">Finishers by MFs left at the line, then draw order; the rest by distance covered.</p>`;
 }
 
 /// Place after each turn, from 0; null once out of the race.
@@ -238,5 +238,5 @@ function seasonHTML({ season, room, me }) {
   return `<section class="results-card" aria-label="Season standings"><h2>Season standings${latest ? "" : " now"}</h2>
     <div class="table-scroll"><table class="season-table"><thead><tr><th>#</th><th>Stable</th><th class="num">Sesterces</th><th class="num">Points</th><th class="num">Wins</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
-    <p class="hint">${season.racesRun} of ${season.racesPlanned} races run. The richest player wins (26.5). <a href="/s/${season.id}">Full season</a></p></section>`;
+    <p class="hint">${season.racesRun} of ${season.racesPlanned} races run. The richest player wins. <a href="/s/${season.id}">Full season</a></p></section>`;
 }

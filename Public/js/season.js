@@ -96,15 +96,15 @@ export async function renderSeason(panel, id, me, { onError }) {
       <p class="hint">Hosted by ${esc(s.hostName)} · ${STATUS[s.status]} · ${s.racesRun} of ${s.racesPlanned} races run</p>
       ${s.live ? `<p>Race ${s.schedule.length} is on: <a class="button" href="/r/${s.live}">${s.joined ? "Go to it" : "Watch"}</a> <a class="button" href="/r/${s.live}?tote">Tote</a>${isHost || me.admin ? ` <button type="button" class="danger" id="end-race" title="End this race for everyone in it">End</button>` : ""}</p>` : ""}
       ${!s.joined && s.status === "forming" && !claimed(me) ? signInPrompt("join this season") : ""}
-      ${!s.joined && s.status === "forming" && claimed(me) ? `<button type="button" id="join-season">Join with a stable</button> <button type="button" id="join-bettor" title="No chariots: a 10,000 s purse to bet with (26.5)">Join as a bettor</button>` : ""}
+      ${!s.joined && s.status === "forming" && claimed(me) ? `<button type="button" id="join-season">Join with a stable</button> <button type="button" id="join-bettor" title="No chariots: a 10,000 s purse to bet with">Join as a bettor</button>` : ""}
       ${joining > 0 ? `<p class="hint">${joining === 1 ? "A bot joins" : `${joining} bots join`} with the first race, ${joining === 1 ? "with its own stable and purse" : "each with a stable and purse"}.</p>` : ""}
       <div id="next-race"></div>
       ${heirs.length ? `<form id="hand-over" class="hand-over"><label>Hand the season to <select name="to">${heirs.map((r) => `<option value="${r.player}">${esc(r.name)}</option>`).join("")}</select></label>
         <button type="submit">Hand over</button></form>` : ""}
       <h3>Standings</h3>
-      <div class="table-scroll"><table class="season-table season-standings"><thead><tr><th>#</th><th>Stable</th><th class="num">Sesterces</th><th class="num" title="14, 8, 4 and 1 for first to fourth (23.1)">Points</th><th class="num">Wins</th><th class="num" title="Second to fourth">Placed</th><th class="num">Starts</th></tr></thead>
+      <div class="table-scroll"><table class="season-table season-standings"><thead><tr><th>#</th><th>Stable</th><th class="num">Sesterces</th><th class="num" title="14, 8, 4 and 1 for first to fourth">Points</th><th class="num">Wins</th><th class="num" title="Second to fourth">Placed</th><th class="num">Starts</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
-      <p class="hint">The richest player wins (26.5). Ties go to points (14, 8, 4 and 1 for first to fourth), then wins. <a href="/rules#campaign" target="_blank" rel="noopener">Season rules</a></p></section>
+      <p class="hint">The richest player wins. Ties go to points (14, 8, 4 and 1 for first to fourth), then wins. <a href="/rules#campaign" target="_blank" rel="noopener">Season rules</a></p></section>
     <section class="home-card"><h2>Schedule</h2><ol class="races schedule">${races.map((r, i) => r
       ? `<li><span>Race ${r.number} · ${RACE[r.status]}${r.winner ? ` · won by <strong>${esc(r.winner)}</strong>` : ""}</span>
         <a class="button" href="/r/${r.code}${r.status === "finished" ? "/results" : ""}">${r.status === "live" ? "Open" : r.status === "finished" ? "Results" : r.code}</a></li>`
@@ -186,14 +186,14 @@ const sideWhat = (r) => !r.selections ? "" : ` with ${r.counterparty ? esc(r.cou
 
 function ledgerRow(r) {
   const what = {
-    starting: "Starting purse (20.1)",
+    starting: "Starting purse",
     bet: `Bet on ${r.faction ? faction(r.faction) : "a chariot"}${r.odds ? ` at ${r.odds}-1` : ""}${WHEN[r.timing] ?? ""}`,
     payout: `Won on ${r.faction ? faction(r.faction) : "a chariot"}${r.odds ? ` at ${r.odds}-1` : ""}`,
     sideBet: `Lost a side bet${sideWhat(r)}`,
     sideBetWon: `Won a side bet${sideWhat(r)}`,
-    skullduggery: `Skullduggery${r.faction ? ` against ${faction(r.faction)}` : ""} (24)`,
-    security: "Security (25)",
-    loan: `${r.amount < 0 ? "Lent to" : "Borrowed from"} ${esc(r.counterparty ?? "a player")} (21.2)`,
+    skullduggery: `Skullduggery${r.faction ? ` against ${faction(r.faction)}` : ""}`,
+    security: "Security",
+    loan: `${r.amount < 0 ? "Lent to" : "Borrowed from"} ${esc(r.counterparty ?? "a player")}`,
     repayment: `${r.amount < 0 ? "Repaid" : "Repaid by"} ${esc(r.counterparty ?? "a player")}`,
     purchase: `Bought ${ITEM[r.item] ?? r.item ?? "something"}${r.entry ? ` for ${esc(r.entry)}` : ""}`,
     sale: `Sold ${r.entry ? esc(r.entry) : "a chariot"}`,
@@ -235,7 +235,7 @@ async function renderStable(el, season, me, { bettor, onError, onChange }) {
     const shown = (h) => h.damage >= h.speed ? "dead" : h.damage ? `${h.speed - h.damage}/${h.speed}` : h.speed;
     const places = team.map((h, i) => `${i ? `<button type="button" data-swap="${i}" title="Swap these two" aria-label="Swap horse ${i} and horse ${i + 1}">⇄</button>` : ""}<b>${shown(h)}</b>`).join("");
     const actions = [
-      e.chariot.team.newHorses && team.length > 1 ? `<div class="place-horses" role="group" aria-label="Place ${esc(e.name)}'s horses"><span class="hint">Place the horses until its next race (21.4.2)</span>
+      e.chariot.team.newHorses && team.length > 1 ? `<div class="place-horses" role="group" aria-label="Place ${esc(e.name)}'s horses"><span class="hint">Place the horses until its next race</span>
         <span class="places"><span class="hint">inside</span>${places}<span class="hint">outside</span></span></div>` : "",
       e.driverExperience >= 25 && !e.driverKilled ? `<button type="button" data-train="driver">Driver +1 <span class="hint">25</span></button>` : "",
       e.teamExperience >= 10 ? `<select data-horse>${living.map(([h, i]) => `<option value="${i}">Horse ${i + 1} (${h.speed})</option>`).join("")}</select>
@@ -247,7 +247,7 @@ async function renderStable(el, season, me, { bettor, onError, onChange }) {
       dead.length ? `<select data-dead>${dead.map(([i, name]) => `<option value="${i}">${name}</option>`).join("")}</select>
         <select data-spend>${SPENDS.map((n) => `<option value="${n}">${n.toLocaleString()}</option>`).join("")}</select>
         <button type="button" data-buy="horse">Buy a horse</button>` : "",
-      `<details class="new-team"><summary>New team…</summary><span class="hint">Four horses, each rolled on what you spend (21.4)</span>
+      `<details class="new-team"><summary>New team…</summary><span class="hint">Four horses, each rolled on what you spend</span>
         ${[0, 1, 2, 3].map((i) => `<select data-team-spend aria-label="Horse ${i + 1}">${SPENDS.map((n) => `<option value="${n}"${n === 2000 ? " selected" : ""}>${n.toLocaleString()}</option>`).join("")}</select>`).join("")}
         <button type="button" data-buy="team">Buy <span class="hint" data-team-total>8,000</span></button></details>`,
       e.saleValue != null && stable.entries.length > 1 ? `<button type="button" data-sell>Sell <span class="hint">${e.saleValue.toLocaleString()}</span></button>` : "",
@@ -261,10 +261,10 @@ async function renderStable(el, season, me, { bettor, onError, onChange }) {
   const unraced = stable.rebuildable;
   const build = () => renderStableBuilder(el, season, stable, { onError, onDone: onChange, onCancel: onChange });
   if (unraced && buildNext) { buildNext = false; return build(); }
-  el.innerHTML = `<h2>Your stable${unraced ? ` <button type="button" class="primary" data-build>Build your stable</button>` : ""}</h2><p class="hint">${esc(stable.name)} · ${stable.coins.toLocaleString()} sesterces. A point of injury heals after each race (22.2).</p>
+  el.innerHTML = `<h2>Your stable${unraced ? ` <button type="button" class="primary" data-build>Build your stable</button>` : ""}</h2><p class="hint">${esc(stable.name)} · ${stable.coins.toLocaleString()} sesterces. A point of injury heals after each race.</p>
     <details class="logo-menu"><summary>${logo(me.id, { season, size: "md" })}Stable logo</summary><div class="logo-picker"></div></details>
     <div class="table-scroll"><table class="season-table stable-table"><thead><tr><th>Chariot</th><th title="Driver Modifier, then hits left of hits">Driver</th><th>Car</th>
-      <th title="Speed; injured horses show what's left">Horses</th><th class="num" title="Starting endurance">End.</th><th class="num" title="Driver / team experience (23)">XP</th><th class="num">Races</th><th></th></tr></thead>
+      <th title="Speed; injured horses show what's left">Horses</th><th class="num" title="Starting endurance">End.</th><th class="num" title="Driver / team experience">XP</th><th class="num">Races</th><th></th></tr></thead>
     <tbody>${stable.entries.map(row).join("")}</tbody></table></div>${book}`;
   el.querySelector(".ledger")?.addEventListener("toggle", (e) => { ledgerOpen = e.target.open; });
   el.querySelector("[data-build]")?.addEventListener("click", build);
@@ -325,7 +325,7 @@ async function renderLoans(el, s, me, { onError, onChange }) {
     return `<li data-loan="${l.id}">${lending ? "Lend" : "Borrow"} ${money(l.principal)} ${lending ? "to" : "from"} <b>${esc(other)}</b>,
       ${money(l.repay)} back after race ${l.dueAfter} <span class="hint">· ${mineToAnswer ? "waiting for you" : LOAN_STATE[l.state]}${paid}</span> ${actions}</li>`;
   };
-  el.innerHTML = `<h2>Loans <span class="hint">(21.2)</span></h2>
+  el.innerHTML = `<h2>Loans</h2>
     ${shown.length ? `<ul class="loans">${shown.map(line).join("")}</ul>` : ""}
     ${open ? `<form id="loan-offer" class="loan-form">
       <label><select name="lend"><option value="true">Lend</option><option value="false">Borrow</option></select>
