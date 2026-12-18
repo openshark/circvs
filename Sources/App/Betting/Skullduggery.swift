@@ -37,35 +37,35 @@ struct Plot: Content, Hashable {
 extension Book {
     /// 24, 25: checked against the purse with the bets written alongside it.
     func check(_ plot: Plot, by id: PlayerID, own: Set<Faction>, field: Set<Faction>, betting: Int) throws {
-        guard window == .pre else { throw Abort(.conflict, reason: "Skullduggery and security are planned before the race (25.1)") }
+        guard window == .pre else { throw Abort(.conflict, reason: "Skullduggery and security are planned before the race") }
         guard UUID(uuidString: id) != nil else { throw Abort(.forbidden, reason: "Only the season's players plot") }
         guard plot.amounts.allSatisfy({ $0 >= 0 && $0 % Self.increment == 0 }) else { throw Abort(.badRequest, reason: "Sums are in 100s") }
         // Each alone first: their total must stay within Int.
-        guard plot.amounts.allSatisfy({ $0 <= bettor(id)?.purse ?? 0 }) else { throw Abort(.conflict, reason: "Not enough sesterces (21.3)") }
+        guard plot.amounts.allSatisfy({ $0 <= bettor(id)?.purse ?? 0 }) else { throw Abort(.conflict, reason: "Not enough sesterces") }
         if plot.devices > 0 {
             guard let target = plot.target, field.contains(target), !own.contains(target) else {
-                throw Abort(.badRequest, reason: "Pick one rival chariot (24.1)")
+                throw Abort(.badRequest, reason: "Pick one rival chariot")
             }
         }
         if let amount = plot.bribeAmount, amount > 0 {
             guard let kind = plot.bribe, kind == .noAttack || kind == .slow else {
-                throw Abort(.badRequest, reason: "A bribe is to not attack you or to slow down, not both (24.3)")
+                throw Abort(.badRequest, reason: "A bribe is to not attack you or to slow down, not both")
             }
-            guard amount >= 500 else { throw Abort(.badRequest, reason: "A bribe under 500 can't take (24.3.2)") }
-            guard kind == .slow || !own.isEmpty else { throw Abort(.badRequest, reason: "Only a racer can buy a driver's peace (24.3.2.1)") }
+            guard amount >= 500 else { throw Abort(.badRequest, reason: "A bribe under 500 can't take") }
+            guard kind == .slow || !own.isEmpty else { throw Abort(.badRequest, reason: "Only a racer can buy a driver's peace") }
         }
         if let drug = plot.drug, drug > 0 {
-            guard drug >= 500 else { throw Abort(.badRequest, reason: "Drugs cost 500 or more (24.4)") }
+            guard drug >= 500 else { throw Abort(.badRequest, reason: "Drugs cost 500 or more") }
             guard let horses = plot.drugHorses, !horses.isEmpty, horses.allSatisfy((0..<4).contains) else {
-                throw Abort(.badRequest, reason: "Pick the horses to drug (24.4.2)")
+                throw Abort(.badRequest, reason: "Pick the horses to drug")
             }
         }
         if let sabotage = plot.sabotage, sabotage > 0 {
-            guard sabotage >= 1_000 else { throw Abort(.badRequest, reason: "Sabotage costs 1,000 or more (24.5)") }
-            guard plot.sabotageLeft != nil else { throw Abort(.badRequest, reason: "Pick the wheel to sabotage (24.5.2)") }
+            guard sabotage >= 1_000 else { throw Abort(.badRequest, reason: "Sabotage costs 1,000 or more") }
+            guard plot.sabotageLeft != nil else { throw Abort(.badRequest, reason: "Pick the wheel to sabotage") }
         }
         guard plot.cost + betting <= (bettor(id)?.purse ?? 0) - staked(by: id) else {
-            throw Abort(.conflict, reason: "Not enough sesterces (21.3)")
+            throw Abort(.conflict, reason: "Not enough sesterces")
         }
     }
 

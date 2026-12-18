@@ -6,7 +6,7 @@ import { otherWays, reportLink } from "./problem.js";
 
 const row = (name, value, what) => `<tr><th scope="row">${name}</th><td><strong>${value}</strong>${what ? `<span class="what">${what}</span>` : ""}</td></tr>`;
 
-const cited = ([, what = "", section] = []) => section ? `${what} (${section})` : what;
+const cited = ([, what = ""] = []) => what;
 
 /// Rules in force for this race; room is null in the hot-seat demo.
 export function raceInfo(track, room, names, me) {
@@ -16,15 +16,15 @@ export function raceInfo(track, room, names, me) {
   return `<table class="info">
     ${room ? row("Race", room.code, `hosted by ${esc(host)} · ${field(room)}`) : row("Race", "Hot-seat demo")}
     ${row("Track", esc(track.name))}
-    ${rules.ruleset === "advanced" ? row("Ruleset", "Advanced Game", "rules 1–10, plus wrecks (12, 14), critical injuries (13), runaway teams, dragged drivers and drivers on foot (15–17)")
-      : row("Ruleset", "Standard Game", "rules 1–10")}
+    ${rules.ruleset === "advanced" ? row("Ruleset", "Advanced Game", "the Standard Game, plus wrecks, critical injuries, runaway teams, dragged drivers and drivers on foot")
+      : row("Ruleset", "Standard Game", "the core rules: moving, corners, endurance, combat and the finish")}
     ${(rules.optionals ?? []).length ? row("Optional rules", rules.optionals.map((k) => OPTIONALS[k]?.[0] ?? k).join(", "),
       rules.optionals.map((k) => cited(OPTIONALS[k])).filter(Boolean).join("; ")) : ""}
-    ${rules.byTheBook ? row("Play", "By the book", "countdowns (the turn timer below; the book says 5 s) with the book's penalties (11.3, 11.6, 11.7), no limit on defences (11.5); steps are final (11.2) and moves can't be plotted ahead (11.4)") : ""}
+    ${rules.byTheBook ? row("Play", "By the book", "countdowns (the turn timer below; the book says 5 s) with the book's penalties, no limit on defences; steps are final and moves can't be plotted ahead") : ""}
     ${row("Teams", teams, cited(TEAMS[rules.teams]))}
     ${room && rules.fillLanes ? row("Empty lanes", "Filled with bots", "a random preset in each lane the teams left empty") : ""}
-    ${room ? row("Turn timer (11)", rules.turnTimer ? (TIMERS[rules.turnTimer] ?? `${rules.turnTimer} s`) : "Off", rules.turnTimer
-      ? rules.byTheBook ? "for each Turn Speed, start and step; a missed Turn Speed repeats the last one (11.7), a missed move runs straight ahead with no attacks (11.3). Two in a row marks the player away"
+    ${room ? row("Turn timer", rules.turnTimer ? (TIMERS[rules.turnTimer] ?? `${rules.turnTimer} s`) : "Off", rules.turnTimer
+      ? rules.byTheBook ? "for each Turn Speed, start and step; a missed Turn Speed repeats the last one, a missed move runs straight ahead with no attacks. Two in a row marks the player away"
         : "for each Turn Speed, start, step and defence, starting once replays are over; then the player's chosen behaviour decides (Settings). Two in a row marks the player away, and their decisions are made at once" : "") : ""}
     ${room ? row("End-of-turn pause", rules.roundPause ? (PAUSES[rules.roundPause] ?? `${rules.roundPause} s`) : "Off",
       rules.roundPause ? "replays hold on each finished turn before the next, counting down; no one's timer runs until their replay and this pause are over" : "") : ""}
@@ -36,10 +36,10 @@ export function raceInfo(track, room, names, me) {
   ${room ? players(room, me) : ""}
   <h3>Not in play</h3>
   <ul class="off">
-    ${rules.ruleset === "advanced" ? `<li>Advanced Game rules not built yet: enlarged field (18)</li>`
-      : `<li>Advanced Game (rules 11–18): turn timers, wrecks, injuries, runaways</li>`}
-    ${(rules.optionals ?? []).length ? "" : "<li>Optional rules (27)</li>"}
-    <li>Wreckus Maximus (28)</li>
+    ${rules.ruleset === "advanced" ? `<li>Advanced Game rules not built yet: enlarged field</li>`
+      : `<li>Advanced Game: turn timers, wrecks, injuries, runaways</li>`}
+    ${(rules.optionals ?? []).length ? "" : "<li>Optional rules</li>"}
+    <li>Wreckus Maximus</li>
   </ul>
   ${room ? `<p class="hint">The host fixed these when creating the race; they cannot change mid-race. Your own Settings menu only changes how this browser shows the race.</p>` : ""}
   <p class="hint">Something wrong? ${reportLink()} on GitHub: the race code, turn and version are filled in for you. No GitHub account? There are ${otherWays}.</p>`;

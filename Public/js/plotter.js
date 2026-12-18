@@ -350,17 +350,17 @@ export class MovePlotter {
       <ol class="steps">${runs(this.path).map(({ action, n }) =>
         `<li>${LABEL[action.type](action)}${n > 1 ? ` ×${n}` : ""} <span class="cost">${cost(action) * n}</span></li>`).join("")}</ol>
       ${risk ? `<ul class="risk">${risk}</ul>` : ""}
-      ${this.strict ? `<p class="hint">By the book: each step is final (11.2) and there is no plotting ahead (11.4). Out of time, the team runs straight ahead at its Turn Speed (11.3).</p>` : ""}
+      ${this.strict ? `<p class="hint">By the book: each step is final and there is no plotting ahead. Out of time, the team runs straight ahead at its Turn Speed.</p>` : ""}
       ${final ? `<p class="hint">All movement factors plotted. ${coarse.matches ? "Tap End move" : "Press End move or Enter"} to make the move, or undo a step.</p>` : ""}
-      ${slipEarly ? `<p class="hint">Every way ahead runs into a chariot before your MFs are spent, so you may sideslip now (6.7.3).</p>` : ""}
-      ${boxedIn ? `<p class="warn">Boxed in: no free square ahead or beside you. Every MF must be spent (6.2.2), so brake the rest at 1 endurance each${attacks.length ? ", or attack" : ""}.</p>`
+      ${slipEarly ? `<p class="hint">Every way ahead runs into a chariot before your MFs are spent, so you may sideslip now.</p>` : ""}
+      ${boxedIn ? `<p class="warn">Boxed in: no free square ahead or beside you. Every MF must be spent, so brake the rest at 1 endurance each${attacks.length ? ", or attack" : ""}.</p>`
         : this.strict ? `<p class="hint how">${coarse.matches ? "Tap a highlighted square." : "Click a highlighted square, or ↑ forward, ← inside, → outside."} <a href="/rules#controls" target="_blank" rel="noopener">Controls</a></p>`
         : coarse.matches ? `<p class="hint how">Tap a highlighted square. Tap your team to undo. <a href="/rules#controls" target="_blank" rel="noopener">Controls</a></p>`
           : `<p class="hint">${this.showReach
             ? "Click any shaded square for the cheapest route there (outlined: spends every MF; red: strain check on the way), or step with ↑ forward, ← inside, → outside. Click your team or Backspace to undo. Enter moves. R hides the map."
             : `Click a highlighted square or one further ahead, or ↑ forward, ← inside, → outside. Click your team or Backspace to undo. Enter moves.${this.reachable ? " R shows the reachability map." : ""}`} <a href="/rules#controls" target="_blank" rel="noopener">Controls</a></p>`}
       ${attackButtons ? `<div class="actions attacks"><span class="hint">Attack (1 MF):</span> ${attackButtons}</div>` : ""}
-      ${weaponButtons ? `<div class="actions attacks"><span class="hint">Weapons (27.2):</span> ${weaponButtons}</div>` : ""}
+      ${weaponButtons ? `<div class="actions attacks"><span class="hint">Weapons:</span> ${weaponButtons}</div>` : ""}
       <div class="actions">
         ${extras.map((o, i) => `<button type="button" data-extra="${i}">${LABEL[o.action.type](o.action)} (${cost(o.action)})</button>`).join("")}
         <button type="button" id="undo" ${this.canUndo ? "" : "disabled"}${this.strict ? " hidden" : ""}>Undo</button>

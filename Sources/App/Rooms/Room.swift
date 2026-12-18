@@ -1212,7 +1212,7 @@ actor Room {
 
     private func race() throws -> Race {
         guard case .racing(let race) = phase else { throw Abort(.conflict, reason: "The race has not started") }
-        guard book?.window != .pre else { throw Abort(.conflict, reason: "Bets first (26.2)") }
+        guard book?.window != .pre else { throw Abort(.conflict, reason: "Bets first") }
         return race
     }
 
@@ -1303,12 +1303,12 @@ actor Room {
 
     /// 11.4: no counting squares ahead of the move.
     private func forbidPlotting() throws {
-        if rules.byTheBook { throw Abort(.forbidden, reason: "By the book: no plotting ahead (11.4)") }
+        if rules.byTheBook { throw Abort(.forbidden, reason: "By the book: no plotting ahead") }
     }
 
     func commit(_ path: [MoveAction], by player: PlayerID) throws -> RaceView {
         try requireRunning()
-        if rules.byTheBook, path.count > 1 { throw Abort(.forbidden, reason: "By the book: one step at a time (11.2)") }
+        if rules.byTheBook, path.count > 1 { throw Abort(.forbidden, reason: "By the book: one step at a time") }
         present(player)
         let before = try race()
         let faction = mover

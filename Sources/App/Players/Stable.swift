@@ -306,7 +306,7 @@ enum Stables {
             guard !row.chariot.team.needsHorse else { throw Abort(.conflict, reason: "\(row.name)'s team lost a horse") }
             // 22.4: an injured chariot races only when no fitter one is left out.
             if let fitter = left.map(\.injury).min(), row.injury > fitter {
-                throw Abort(.conflict, reason: "\(row.name) is still injured; race a healthier chariot (22.4)")
+                throw Abort(.conflict, reason: "\(row.name) is still injured; race a healthier chariot")
             }
             return Room.StablePick(id: id, chariot: row.racing, driverExperience: row.driverExperience, teamExperience: row.teamExperience,
                                    preparation: row.preparation)
@@ -413,7 +413,7 @@ enum Stables {
                         case .horseDead: "That horse is dead"
                         default: "Pick a horse"
                         }
-                        throw Abort(.conflict, reason: reason + " (23.5)")
+                        throw Abort(.conflict, reason: reason)
                     }
                 } else {
                     var dice = SeededDice(seed: .random(in: 1 ... .max))
@@ -436,12 +436,12 @@ enum Stables {
             let cost: Int
             switch request.item {
             case .car:
-                guard row.carLost else { throw Abort(.conflict, reason: "Cars are bought only to replace a wrecked one (21.6)") }
+                guard row.carLost else { throw Abort(.conflict, reason: "Cars are bought only to replace a wrecked one") }
                 cost = Purchase.car
                 chariot.replaceCar()
             case .driver:
                 guard row.driverKilled || chariot.driver.hitsTaken > 0 else {
-                    throw Abort(.conflict, reason: "Drivers are bought only to replace a killed or injured one (21.5)")
+                    throw Abort(.conflict, reason: "Drivers are bought only to replace a killed or injured one")
                 }
                 let modifier = request.modifier ?? 0
                 guard let price = Purchase.drivers[modifier] else { throw Abort(.badRequest, reason: "Drivers come at +0, +1 or +2") }
@@ -449,21 +449,21 @@ enum Stables {
                 try? chariot.replaceDriver(modifier: modifier, dice: &dice)
             case .horse:
                 let spend = request.spend ?? 0
-                guard Purchase.horseSpends.contains(spend) else { throw Abort(.badRequest, reason: "Spend 500 to 4,000 in steps of 500 (21.4.1)") }
+                guard Purchase.horseSpends.contains(spend) else { throw Abort(.badRequest, reason: "Spend 500 to 4,000 in steps of 500") }
                 do { try chariot.replaceHorse(request.horse ?? -1, spend: spend, dice: &dice) } catch {
-                    throw Abort(.conflict, reason: "Horses are bought only to replace a lost one (21.4)")
+                    throw Abort(.conflict, reason: "Horses are bought only to replace a lost one")
                 }
                 cost = spend
             case .team:
                 let spends = request.spends ?? []
                 guard spends.count == 4, spends.allSatisfy(Purchase.horseSpends.contains) else {
-                    throw Abort(.badRequest, reason: "A team is four horses, each 500 to 4,000 in steps of 500 (21.4)")
+                    throw Abort(.badRequest, reason: "A team is four horses, each 500 to 4,000 in steps of 500")
                 }
                 try? chariot.replaceTeam(spends: spends, dice: &dice)
                 cost = spends.reduce(0, +)
             }
             guard try await Ledger.balance(of: player, season: stable.season, on: db) >= cost else {
-                throw Abort(.conflict, reason: "Not enough sesterces (21.3)")
+                throw Abort(.conflict, reason: "Not enough sesterces")
             }
             try await Ledger.post(.purchase, -cost, to: player, stable: stable.requireID(), season: stable.season,
                                   reference: "\(request.item.rawValue):\(id.uuidString)", on: db)
@@ -504,7 +504,7 @@ enum Stables {
             var chariot = row.chariot
             do throws(Purchase.Failure) { try chariot.arrangeHorses(request.order) } catch {
                 throw error == .badOrder ? Abort(.badRequest, reason: "Name each horse once")
-                    : Abort(.conflict, reason: "Horses change places only after buying a new one (21.4.2)")
+                    : Abort(.conflict, reason: "Horses change places only after buying a new one")
             }
             row.chariot = chariot
             try await row.update(on: db)

@@ -343,11 +343,11 @@ function renderOrders(view) {
   }
   const writeS = view.optionals?.includes("voluntaryStraining");
   panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Turn ${view.turn}: Lock in Speed</h2>
-    <p class="hint">${online() ? "Secret until everyone has locked theirs in" : "Hot seat: each faction's speed"}: 0 up to team speed plus driver modifier (6.1.2).</p>
+    <p class="hint">${online() ? "Secret until everyone has locked theirs in" : "Hot seat: each faction's speed"}: 0 up to team speed plus driver modifier.</p>
     <form id="orders">${due.map((c) => {
       const { max, title } = speedBreakdown(c.stats);
       const tags = nextTags(c.next).map((t) => `<span class="next-tag ${t.cls}" title="${t.title}">${t.text}</span>`).join(" ");
-      const s = writeS ? `<label class="strain-s" title="Tick for an S: strain at the start of this move. Without it, no voluntary strain this turn (27.6)">
+      const s = writeS ? `<label class="strain-s" title="Tick for an S: strain at the start of this move. Without it, no voluntary strain this turn">
         <input type="checkbox" data-strain="${c.faction}"> Strain (S)</label>` : "";
       return `<label class="speed faction-${c.faction}"><span class="swatch"></span><span class="name" title="${who(c.faction)}">${who(c.faction)}</span>
         <input type="number" name="${c.faction}" min="0" max="${max}" value="${max}"><span class="max calc" title="${title}">/ ${max}</span>${s}<span class="tags">${tags}</span></label>`;
@@ -383,8 +383,8 @@ function renderAwaitingStart(view) {
     <p class="hint">Turn ${view.turn} · drawn ${ordinal(view.order.length)} of ${view.chariots.filter((x) => ["racing", "runaway"].includes(x.status)).length}</p>
     ${notes.map((x) => `<p class="hint">${x}</p>`).join("")}
     <p class="written">Turn Speed locked in: <strong>${view.written[f] ?? "?"}${writtenS ? "S" : ""}</strong>${n.forcedBoost ? ` + ${n.forcedBoost} forced` : ""}${n.speedLoss ? `, −${n.speedLoss} from combat` : ""}</p>
-    ${n.optionalBoost ? `<label class="hint"><input type="checkbox" id="boost"> Optional: take +${n.optionalBoost} MF (held-off lash, 9.4.1)</label>` : ""}
-    ${writeS ? `<p class="hint">${writtenS ? "The S was locked in: the team strains as the move starts (27.6)." : "No S was locked in: no voluntary strain this turn (27.6)."}</p>
+    ${n.optionalBoost ? `<label class="hint"><input type="checkbox" id="boost"> Optional: take +${n.optionalBoost} MF (held-off lash)</label>` : ""}
+    ${writeS ? `<p class="hint">${writtenS ? "The S was locked in: the team strains as the move starts." : "No S was locked in: no voluntary strain this turn."}</p>
     <button id="go" type="button">Move</button></div>`
     : `<button id="go" type="button">Move</button>
     <button id="whip" type="button" ${view.canStrain && !dead ? "" : "disabled"}>Whip and move</button></div>`}`;
@@ -397,12 +397,12 @@ function renderAwaitingStart(view) {
 function renderRunawayStart(view, c) {
   const f = c.faction;
   const speed = c.stats.team.horses.reduce((t, h) => t + Math.max(h.speed - h.damage, 0), 0) - (c.stats.team.fatigue ?? 0);
-  const car = c.emptyCar ? " The empty car follows it and flips if the team takes a corner over the safe speed and the roll goes badly (16.7)." : "";
-  const driver = (c.dragging ? "Your driver is dragged behind it and takes half a die of hits for the move (16.3)."
+  const car = c.emptyCar ? " The empty car follows it and flips if the team takes a corner over the safe speed and the roll goes badly." : "";
+  const driver = (c.dragging ? "Your driver is dragged behind it and takes half a die of hits for the move."
     : "No driver is with it, so it cannot place.") + car;
   panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span><span class="cap">${who(f)}</span> runaway team</h2>
     <p class="hint">Turn ${view.turn} · drawn ${ordinal(view.order.length)} of ${view.chariots.filter((x) => ["racing", "runaway"].includes(x.status)).length}</p>
-    <p class="hint">The team runs at its full speed of ${Math.max(speed, 0)} MF, swerving only round chariots and wrecks (15.2). ${driver}</p>
+    <p class="hint">The team runs at its full speed of ${Math.max(speed, 0)} MF, swerving only round chariots and wrecks. ${driver}</p>
     <button id="go" type="button">Let it run</button></div>`;
   panel.querySelector("#go").addEventListener("click", () => api.begin(false, false).then(refresh).catch(fail));
 }
@@ -423,8 +423,8 @@ function renderDefence(view, a) {
   };
   panel.innerHTML = top(view, a.defender) + `<div class="controls"><h2 class="faction-${a.defender}"><span class="swatch"></span><span class="cap">${who(a.defender)}</span> defends</h2>
     <p>${attackLine(a)}.</p>
-    <p class="hint">${a.fromWreck ? "Brake or evade needs 2 dice + CDM at least equal to the wreck's 2 dice, which have no driver modifier (12.4). Staying on the wreck means jumping it at the start of your move."
-      : `Brake or evade needs 2 dice + CDM at least equal to the attacker's (9.3.2).${a.approach === "rear" ? " From behind: no braking, and evading rolls at −2 (28.1)." : ""}`}</p>
+    <p class="hint">${a.fromWreck ? "Brake or evade needs 2 dice + CDM at least equal to the wreck's 2 dice, which have no driver modifier. Staying on the wreck means jumping it at the start of your move."
+      : `Brake or evade needs 2 dice + CDM at least equal to the attacker's.${a.approach === "rear" ? " From behind: no braking, and evading rolls at −2." : ""}`}</p>
     ${pick}
     <div class="actions">${view.defenceOptions.map((o) =>
       `<button type="button" data-defence="${o}" title="${help[o]}">${o[0].toUpperCase() + o.slice(1)}</button>`).join("")}</div></div>`;
@@ -469,7 +469,7 @@ function renderOver(view) {
   }).join("");
   panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Race over</h2>
     <ol class="standings">${rows}</ol>
-    <p class="hint">Finishers by MFs left at the line, then draw order (10.4, 10.5); the rest by distance covered.</p>
+    <p class="hint">Finishers by MFs left at the line, then draw order; the rest by distance covered.</p>
     ${recapHTML(view.recap, view.standings[0], { replay: online() })}
     ${moneyHTML(room?.book?.settlement, me?.id, chariotLabel(view))}
     ${carryOverHTML(room?.carryOver, me?.id, chariotLabel(view))}

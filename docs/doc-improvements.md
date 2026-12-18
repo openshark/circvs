@@ -6,7 +6,6 @@ Running list for the player docs (`/rules`, `/rules/moving`, `/about`, `/news`, 
 
 - "Draw" wording for turn order is gone from the player pages (it's set at random each turn).
 
-- Rule numbers in the text (6.4, 9.5…) aren't links. Anchors per numbered rule would make the "trace any roll back to its rule" promise clickable from results cards too.
 
 ## Screens to link from the rules
 
