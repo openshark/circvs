@@ -94,6 +94,26 @@ import Vapor
         }
     }
 
+    @Test func eachChariotTakesOneBetARound() throws {
+        let a = UUID().uuidString
+        var book = Book(bettors: [.init(id: a, name: "A", purse: 10_000, bettorOnly: true)])
+        book.window = .pre
+        let slip = BetSlip(selections: [.red], stake: 100)
+        #expect(throws: Abort.self) { try book.check([slip, slip], by: a, own: [], field: [.red, .blue]) }
+        try book.check([slip, .init(selections: [.blue], stake: 100)], by: a, own: [], field: [.red, .blue])
+    }
+
+    @Test func drugsGoToEachHorseOnce() throws {
+        let a = UUID().uuidString
+        var book = Book(bettors: [.init(id: a, name: "A", purse: 10_000, bettorOnly: false)])
+        book.window = .pre
+        let field: Set<Faction> = [.red, .blue]
+        for horses in [[0, 0], [0, 1, 2, 3, 0], Array(repeating: 1, count: 1_000)] {
+            #expect(throws: Abort.self) { try book.check(Plot(target: .blue, drug: 500, drugHorses: horses), by: a, own: [.red], field: field, betting: 100) }
+        }
+        try book.check(Plot(target: .blue, drug: 500, drugHorses: [3, 1]), by: a, own: [.red], field: field, betting: 100)
+    }
+
     @Test func sideBetOffersAreCapped() throws {
         let a = UUID().uuidString
         var book = Book(bettors: [.init(id: a, name: "A", purse: 1_000, bettorOnly: false)])

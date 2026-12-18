@@ -237,6 +237,7 @@ Issue found in the 2026-12-16 security pass. `Sources/App/Limits.swift` keeps to
 | `LIMIT_GUESTS_PER_HOUR` | 30 | New guest players per address |
 | `LIMIT_SOCKETS_PER_ADDRESS` | 40 | Open live connections, race and lobby together |
 | `MAX_HOSTED_RACES` | 3 | Unfinished races one player hosts |
+| `MAX_HOSTED_SEASONS` | 3 | Seasons one player hosts that haven't started |
 | `MAX_ACTIVE_RACES` | 300 | Unfinished races on the site, not counting those untouched for a day |
 
 Raise the per-address ones before an event where many players share one network, such as a convention.

@@ -166,6 +166,8 @@ struct YourRace: Content, Equatable {
     var turn: Int?
     var need: Need?
     var paused: Bool?
+    /// Ended from the season's page, not by the race's own host.
+    var season: Bool?
 }
 
 struct LobbyView: Content {

@@ -16,6 +16,7 @@ struct LimitSettings: Sendable {
     var guestsPerHour = 30
     var socketsPerAddress = 40
     var hostedRaces = 3
+    var hostedSeasons = 3
     var activeRaces = 300
 
     static let variables: [(String, WritableKeyPath<LimitSettings, Int> & Sendable)] = [
@@ -24,7 +25,7 @@ struct LimitSettings: Sendable {
         ("LIMIT_CREATES_PER_MINUTE", \.createsPerMinute), ("LIMIT_SIGNINS_PER_MINUTE", \.signInsPerMinute),
         ("LIMIT_ADMIN_FAILURES_PER_MINUTE", \.adminFailuresPerMinute), ("LIMIT_GUESTS_PER_HOUR", \.guestsPerHour),
         ("LIMIT_SOCKETS_PER_ADDRESS", \.socketsPerAddress),
-        ("MAX_HOSTED_RACES", \.hostedRaces), ("MAX_ACTIVE_RACES", \.activeRaces),
+        ("MAX_HOSTED_RACES", \.hostedRaces), ("MAX_HOSTED_SEASONS", \.hostedSeasons), ("MAX_ACTIVE_RACES", \.activeRaces),
     ]
 
     init() {}
