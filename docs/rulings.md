@@ -116,7 +116,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
   - its highest possible Turn Speed is 0, it is owed no lash MFs, and it can't strain.
   A jostle wears off and rain can stop, so neither counts; mud does. A driver dragged behind a runaway team is out of it once the team has no speed left, or is shut in behind others that can never move. Runaway teams that block only each other, such as two meeting head-on, can never move either (ttt, 2026-12-18).
   A chariot that can still move keeps the race going, even if it isn't getting anywhere.
-- A missed move forfeits the rest of that movement phase (11.3, 11.6). Weapons count as attacks, so none are thrown. Braking is allowed only when no step is open. With voluntary straining (27.6), an S already written still counts; a missed Turn Speed writes none.
+- A missed move forfeits the rest of that movement phase (11.3, 11.6). Weapons count as attacks, so none are thrown. Braking is allowed only when no step is open. With the way ahead blocked, it sideslips outside if it can, otherwise inside, and never back onto a square it has been on this phase (ttt, 2026-12-18). With voluntary straining (27.6), an S already written still counts; a missed Turn Speed writes none.
 - The maximum for 11.7 is the most the player could have written when the orders were due.
 - A missed Turn Speed after a written 0 repeats the 0 (11.7). A player who has left can't restart a stopped chariot, so a walk-away stand-in (Hold speed, or By the book) never stays at 0: it writes the most it can instead (ttt, 2026-12-17).
 
@@ -148,7 +148,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Running over a wreck (14.2): the endurance die is paid as far as the team can; the rest is added to the jump roll. 14.3 lists 11 as car damaged and 17 as a flip, so 12–16 are read as car damaged too.
 - A wreck landing on a chariot rams its team or car (12.4) before anything else happens. The wreck rolls 2 dice with no modifier against a brake or evade. A chariot still on the wreck at the start of its move jumps it, not an older wreck or carcass under its other counter. If it dodged onto another wreck or carcass, it jumps that one, at its own modifier. If that flips it, no wheel check follows (7.4.1). On the team, the defender picks the horse, as the wreck falls from above.
 - A jostle from running over a wreck (14.3) cuts the phase like a strain jostle: MFs over the new maximum are lost (7.3.5.3), also for a team that runs on after a flip later in the same move (ttt, 2026-12-18).
-- A team that ends its move on a wreck square flips (14.2). One that skids or is forced sideways off the wreck jumps it at once instead. A car passing over a wreck behind its team is not checked.
+- A team that ends its move on a wreck square flips (14.2). One that skids or is forced sideways off the wreck jumps it at once instead, before any strain check for the square it moves into (ttt, 2026-12-18). A car passing over a wreck behind its team is not checked.
 - Runaway teams (15) move by themselves when drawn; the owner only starts them. They run at team speed with no driver modifier. They go straight on and swerve to the outside first, then the inside, only round a chariot or wreck directly ahead.
 - A runaway that can't swerve runs over a wreck (there is no car to flip), but stops behind a chariot.
 - A team held by a dead horse doesn't run away; it leaves the race where it flipped.

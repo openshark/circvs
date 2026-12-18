@@ -430,7 +430,10 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
         points = speed - safe
         lost = max(points - loss_so_far, 0)
         if c.endurance <= 0:
-            self.expect("flipped", c.f, "8.4.1", lambda b: b["_1"] == "exhaustedInCorner")
+            # Ruling (ttt, 2026-12-18): a wreck left on the way in is jumped first, and its wheel loss may flip the chariot.
+            i0 = self.i
+            self.expect("flipped", c.f, "8.4.1", lambda b, i0=i0, f=c.f: b["_1"] == "exhaustedInCorner" or b["_1"] == "wheel"
+                        and any(self.ev[k].get("wreckJump", {}).get("_0") == f for k in range(i0, self.i)))
             return points, 0
         for w in ("left", "right"):
             if c.wheels[w] > 0:

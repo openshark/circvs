@@ -68,7 +68,7 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
                                        dust: true, knife: true))
         case .holding: StyleBot(build: .walkAway, lane: nil, speed: .hold)
         case .coasting: StyleBot(build: .walkAway, lane: nil, speed: .coast)
-        case .book: StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .hold, contest: false, throwsWeapons: false)
+        case .book: StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .hold, contest: false, throwsWeapons: false, byTheBook: true)
         }
     }
 }
@@ -86,7 +86,8 @@ extension BotKind {
     }
 
     /// Ruling (ttt, 2026-12-17): a timeout repeats a written 0 (11.7); a book walk-away stand-in never parks at 0.
-    static let missedTurnSpeed = StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .repeatLast, contest: false, throwsWeapons: false)
+    static let missedTurnSpeed = StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .repeatLast, contest: false, throwsWeapons: false,
+                                          byTheBook: true)
 }
 
 /// Timeouts outside By the book (rulings.md, Timeouts).
@@ -133,6 +134,8 @@ public struct StyleBot: BotDriver {
     /// False holds against every attack (no contest).
     var contest = true
     var throwsWeapons = true
+    /// 11.3, ruling (ttt, 2026-12-18): blocked ahead, it sideslips outside if it can, else inside, never back onto a square this phase.
+    var byTheBook = false
     /// The 27.1 build when the race uses detailed specifications. Measured: faster, flimsier builds wrecked more whipping bots.
     var spec = Spec(horses: [6, 5, 4, 5], driver: 1, hits: 6, whip: .regular, leftWheel: 8, rightWheel: 8, endurance: 25)
 
@@ -227,7 +230,11 @@ public struct StyleBot: BotDriver {
         prefer += [.forward, .laneChange(.outside), .laneChange(.inside), .sideslip(.outside), .sideslip(.inside)]
         let remaining = race.currentPhase?.remaining ?? 0
         let brakes = (0..<max(remaining, 0)).map { MoveAction.brake($0 + 1) }
-        let legal = (prefer + brakes).filter { race.check($0) == nil }
+        var legal = (prefer + brakes).filter { race.check($0) == nil }
+        if byTheBook, let path = race.currentPhase?.path {
+            let back = Set(race.options().filter { if case .sideslip = $0.action { path.contains($0.team) } else { false } }.map(\.action))
+            legal.removeAll(where: back.contains)
+        }
         if case .sideslip = legal.first, let been = race.circled(by: faction) {
             if let out = race.sideslipOut(avoiding: been) { return .steps([out] + legal) }
             // Sliding is free and never ends; braking wears the team out, which does (10.2).
