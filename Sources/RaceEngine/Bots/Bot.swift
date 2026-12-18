@@ -210,6 +210,15 @@ public struct StyleBot: BotDriver {
     }
 
     public func move(_ race: Race, for faction: Faction) -> BotMove {
+        let chosen = choose(race, for: faction)
+        guard byTheBook, case .steps(let steps) = chosen, let path = race.currentPhase?.path else { return chosen }
+        let back = Set(race.options().filter { if case .sideslip = $0.action { path.contains($0.team) } else { false } }.map(\.action))
+        let onward = steps.filter { !back.contains($0) && race.check($0) == nil }
+        // Too tired to brake, a slide back is all that is left.
+        return .steps(onward.isEmpty ? steps : onward)
+    }
+
+    private func choose(_ race: Race, for faction: Faction) -> BotMove {
         if throwsWeapons, let weapon = pickWeapon(race) { return weapon }
         if let attack = pickAttack(race, faction) { return attack }
         let c = race.chariot(faction)
@@ -230,11 +239,7 @@ public struct StyleBot: BotDriver {
         prefer += [.forward, .laneChange(.outside), .laneChange(.inside), .sideslip(.outside), .sideslip(.inside)]
         let remaining = race.currentPhase?.remaining ?? 0
         let brakes = (0..<max(remaining, 0)).map { MoveAction.brake($0 + 1) }
-        var legal = (prefer + brakes).filter { race.check($0) == nil }
-        if byTheBook, let path = race.currentPhase?.path {
-            let back = Set(race.options().filter { if case .sideslip = $0.action { path.contains($0.team) } else { false } }.map(\.action))
-            legal.removeAll(where: back.contains)
-        }
+        let legal = (prefer + brakes).filter { race.check($0) == nil }
         if case .sideslip = legal.first, let been = race.circled(by: faction) {
             if let out = race.sideslipOut(avoiding: been) { return .steps([out] + legal) }
             // Sliding is free and never ends; braking wears the team out, which does (10.2).

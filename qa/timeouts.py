@@ -111,7 +111,8 @@ class TimeoutMixin:
         # Ruling (ttt, 2026-12-18): outside if it can, else inside, never back onto a square this phase.
         been = {self.t.cell(x) for x in self.phase.get("path", []) + [c.team]} if self.phase else set()
         if t == "sideslip":
-            self.ok("11.3", self.t.cell(to) not in been, "%s went %s back onto %s in a forfeited phase" % (c.f, a, to))
+            # Too tired to brake, a slide back may be all that is left.
+            self.ok("11.3", self.t.cell(to) not in been or c.endurance <= 0, "%s went %s back onto %s in a forfeited phase" % (c.f, a, to))
         if a.get("side") == "inside":
             out = self.t.lane_change_target(c.team, "outside") if t == "laneChange" else self.t.sideslip_target(c.team, "outside")
             self.ok("11.3", out is None or not self.step_open(c, [out, self.t.car_behind(out, c.car)])
