@@ -826,9 +826,10 @@ actor Room {
 
     // MARK: Abandon timer
 
-    /// ttt: a bot takes over, the player's own timeout pick first; by the book the leaver misses every countdown.
+    /// ttt (2026-12-18): the host's walk-away choice; with "bot", the player's own timeout pick drives.
     private func abandonStand(_ m: Member) -> BotKind {
-        rules.byTheBook ? .book : m.onTimeout.flatMap { BotKind.presets.contains($0) ? $0 : nil } ?? .steady
+        guard rules.walkAway == .bot else { return rules.walkAway.stand }
+        return m.onTimeout.flatMap { BotKind.presets.contains($0) ? $0 : nil } ?? .steady
     }
 
     /// Players a timed race is waiting on, and players away.

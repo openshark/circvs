@@ -63,7 +63,7 @@ export function fields(s = DEFAULT, weapons = false) {
     ${weapons ? `<fieldset class="spec arms"><legend>Weapons</legend>
       ${[["dust", "Pouch of dust"], ["knife", "Throwing knife"], ["spear", "Spear"]].map(([k, label]) =>
         `<label class="spec-check"><input type="checkbox" name="${k}"${s[k] ? " checked" : ""}> ${label} · ${pts(ARMS[k])}</label>`).join("")}
-      <p class="means">${chart("dust", "Dust")}: once, at an adjacent driver, not in rain. ${chart("knife", "Knife")}: once, at any range. ${chart("spear", "Spear")}: an adjacent driver or team each turn, but it can hurt you when you strain or ram.</p></fieldset>` : ""}`;
+      <p class="means">${chart("dust", "Dust")}: once, at an adjacent driver, not in rain. ${chart("knife", "Knife")}: once, up to 3 squares away plus your modifier. ${chart("spear", "Spear")}: an adjacent driver or team each turn, but it can hurt you when you strain or ram.</p></fieldset>` : ""}`;
 }
 
 /// Bar height is the horse's speed, which is also the injury points that kill it.

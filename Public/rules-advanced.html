@@ -21,7 +21,13 @@
       <a href="/rules/combat">Combat</a>
       <a href="/rules/advanced" aria-current="page">Advanced Game and optional rules</a>
       <a class="sub" href="#advanced">Advanced Game</a>
+      <a class="sub" href="#critical-hits">Critical hits</a>
+      <a class="sub" href="#wrecks">Wrecks</a>
+      <a class="sub" href="#runaways">Runaways and dragged drivers</a>
+      <a class="sub" href="#on-foot">Drivers on foot</a>
       <a class="sub" href="#optional">Optional rules</a>
+      <a class="sub" href="#detailed">Detailed chariots</a>
+      <a class="sub" href="#weapons">Special weapons</a>
       <a href="/rules/figure8">Figure 8 track</a>
       <a href="/rules/seasons">Seasons</a>
       <a href="/rules/rulings">Rulings and variants</a>
@@ -30,12 +36,55 @@
     </nav>
     <article>
       <h2 id="advanced">Advanced Game</h2>
-      <p>Chosen by the host. Everything above still applies, plus:</p>
+      <p>Chosen by the host. Everything on the other rules pages still applies, plus:</p>
       <ul>
-        <li><b>Critical hits</b>: a wounding lash can pull the driver out, blind an eye, wound an arm or tangle the whips. A driver pulled out is tangled on his empty car, which the team runs on with; the car can still flip in a corner.</li>
-        <li><b>Wrecks</b>: flipped cars fall somewhere nearby and stay there. Running over one risks your own car, and so does skidding off one.</li>
-        <li><b>Runaway teams</b>: a flipped chariot's horses keep running, maybe dragging their driver, who tries to cut himself loose. A dragged driver can still finish, but not if the last step kills him.</li>
+        <li><b>Critical hits</b>: a wounding lash can pull the driver out, blind an eye, wound an arm or tangle the whips.</li>
+        <li><b>Wrecks</b>: flipped cars fall somewhere nearby and stay there. Running over one risks your own car.</li>
+        <li><b>Runaway teams</b>: a flipped chariot's horses keep running, maybe dragging their driver, who tries to cut himself loose.</li>
         <li><b>Drivers on foot</b> run for the wall, and anyone who runs one down loses speed.</li>
+      </ul>
+
+      <h3 id="critical-hits">Critical hits</h3>
+      <p>Every wound from a lash on the driver, a forced brake that couldn't be taken included, also rolls two dice on the <a href="/lobby#charts" target="_blank" rel="noopener">critical hit table</a>:</p>
+      <table class="keys">
+        <thead><tr><th>Two dice</th><th>What happens</th></tr></thead>
+        <tbody>
+          <tr><td>2</td><td data-label="Effect">Pulled out. The attacker loses the whip, and the driver hangs tangled on his empty car, which the team runs on with. The car can still flip in a corner, and is wrecked on any wreck it runs over.</td></tr>
+          <tr><td>3</td><td data-label="Effect">Severe wound: the driver modifier drops by 1 for the rest of the race.</td></tr>
+          <tr><td>4</td><td data-label="Effect">Arm wound: whipping the team adds half a die, rounded up, instead of a die.</td></tr>
+          <tr><td>5</td><td data-label="Effect">Eye wound on the side the lash came from. The driver can't evade an attack from that side for the rest of the race.</td></tr>
+          <tr><td>6</td><td data-label="Effect">Surprise: the lash strikes again at once, one column to the left, for no MF. It can crit again.</td></tr>
+          <tr><td>7</td><td data-label="Effect">Deep wound: one more hit.</td></tr>
+          <tr><td>8 to 11</td><td data-label="Effect">Nothing more.</td></tr>
+          <tr><td>12</td><td data-label="Effect">Whips tangled: each driver rolls two dice plus the hits he has left, and the lower is pulled out. On a tie nobody is. The attacker loses the whip either way.</td></tr>
+        </tbody>
+      </table>
+
+      <h3 id="wrecks">Wrecks</h3>
+      <ul>
+        <li>A flipped car falls just before the next roll that needs it. Two dice on the wreck chart say where: count the squares forward first, then the lanes to the driver's left or right. A lane shift past a wall stops at the edge lane.</li>
+        <li>A wreck that lands on a chariot rams it. The wreck rolls two dice with no modifier against a brake or an evade, and the chariot it hits picks the horse. A chariot still on the wreck when its move starts jumps it first.</li>
+        <li><b>Running over a wreck</b>: driving through a wreck's square is a jump, rolled as your team leaves it. First a die comes off endurance; whatever you can't pay is added to the next roll. Then three dice, minus your driver modifier: 8 or less, clear; 9 or 10, a jostle; 11 to 16, car damaged (each wheel takes a die less 3 in damage); 17 or more, a flip. A team that ends its move on a wreck flips.</li>
+        <li>A jostle there cuts your MFs like any jostle: those over the new top speed are lost.</li>
+        <li>A team that went down with a dead horse is jumped at +3, and a dead horse left on the track (optional) at −1. Several in one square use the worst of them.</li>
+      </ul>
+      <p><b>Example.</b> Your driver is +1 with 10 endurance, and a wreck lies in your lane. Jumping it, the endurance die shows 4, leaving 6. Three dice make 12, less 1 is 11: car damaged. Each wheel then rolls a die, so a 5 adds 2 damage and a 3 or less adds none. Had you had only 2 endurance, the 4 would take both, the other 2 would go on the roll, and running out of endurance would cost a point of modifier before the roll as well. Going round costs a lane change; going through, a +1 driver is jostled or worse 5 times in 8.</p>
+
+      <h3 id="runaways">Runaways and dragged drivers</h3>
+      <ul>
+        <li>When a chariot flips, its team runs away: it finishes the flipped move, then runs each turn at full team speed, with no driver modifier. It goes straight on and swerves, outside first, only round something directly ahead. It runs over wrecks but stops behind a chariot.</li>
+        <li>A runaway can be lashed or rammed on its horses. It defends at modifier 0 and may hold or evade, never brake. A runaway with a dead horse stops for good and is a wreck from then on.</li>
+        <li>A runaway takes no lap markers and can't finish on its own.</li>
+        <li><b>Dragged driver</b>: a driver with hits left when his chariot flips is dragged behind the team. Once, after the move he flipped in, he tries to cut himself loose: two dice minus his driver modifier as it is then. If that is no more than his hits left, he's free, dropped that many squares along the team's path (no further than it went), and is on foot. He needs a knife to try.</li>
+        <li>Still tied, he takes half a die of hits, rounded up, each time the team moves. A team on his square can ram him, and he takes double the wheel damage chart in hits. Dragged over a wreck, he dies. He doesn't block his square, and he can finish if he's still alive at the end of that turn.</li>
+      </ul>
+      <p><b>Example.</b> Blue flips in a corner with 4 hits left and a +1 driver. The team runs on 6 squares. Blue rolls 4, less 1 is 3: no more than 4, so he's free 3 squares along the team's path, on foot. Had he rolled 9 (8 after the modifier), he'd stay tied, take half a die of hits for the 6 squares just run, and more every turn the team moves.</p>
+
+      <h3 id="on-foot">Drivers on foot</h3>
+      <ul>
+        <li>From the turn after he gets free, at the end of every turn, a driver on foot runs half his hits left in squares, rounded up: sideways to the nearer wall, then on along it.</li>
+        <li>At each wall square he rolls a die: on an even number he climbs out and is safe.</li>
+        <li>A chariot whose team enters his square kills him, and loses a die of MFs, from this move and, if it hasn't that many left, from its next. A runaway loses nothing.</li>
       </ul>
 
       <h2 id="optional">Optional rules</h2>
@@ -43,12 +92,49 @@
       <ul>
         <li><b>Detailed chariots</b>: buy every stat off a 32-point chart instead of <a href="/rules#setup">rolling</a>, including long whips and scythe blades. <a href="/rules/setup?detailed">Try the detailed setup screen</a>.</li>
         <li><b>Special weapons</b>: dust, a throwing knife and a spear. Everyone also carries a small knife, but without a knife you can't cut a dead horse free, and your chariot stays where it is for the rest of the race.</li>
-        <li><b>Horse carcasses</b>: a dead horse left on the track is an obstacle.</li>
-        <li><b>Critical horse hits</b>: rams on a team can do extra damage or kill a horse outright.</li>
-        <li><b>First-turn acceleration</b>: a harder <a href="/rules#turn">standing start</a>.</li>
-        <li><b>Strain on the order</b>: decide to whip (<a href="/rules#turn">voluntary straining</a>) when you lock in your speed, not when you move.</li>
+        <li><b>Horse carcasses</b>: a dead horse cut free stays on the track, jumped like a wreck at −1. The chariot that cut it free never jumps it.</li>
+        <li><b>Critical horse hits</b>: after a ram on the team, two dice: 9, 10 or 11 add 1, 2 or 3 more injury points to that horse, and 12 kills it.</li>
+        <li><b>First-turn acceleration</b>: on turn 1, two dice less the driver modifier come off the Turn Speed, instead of the one die of the <a href="/rules#turn">standing start</a>.</li>
+        <li><b>Strain on the order</b>: decide to whip (<a href="/rules#turn">voluntary straining</a>) when you lock in your speed, not when you move. If the whip, endurance or a dead horse rules it out by the time you move, it lapses.</li>
         <li><b>Weather</b>: rain slows teams and makes corners and lane changes slippery; long rain turns the track to mud.</li>
       </ul>
+
+      <h3 id="detailed">Detailed chariots</h3>
+      <p>Each chariot spends up to 32 points, and nothing is rolled; points left over are lost. Every car is a normal car. The same chart is in the <a href="/lobby#chart-spec" target="_blank" rel="noopener">charts</a>.</p>
+      <table class="keys">
+        <thead><tr><th>Choice</th><th>Points</th></tr></thead>
+        <tbody>
+          <tr><td>Each horse, speed 1 to 8</td><td data-label="Points">speed − 1</td></tr>
+          <tr><td>Driver modifier +0 to +3</td><td data-label="Points">5 for each +1</td></tr>
+          <tr><td>Driver hit boxes, 2 to 12</td><td data-label="Points">hits ÷ 2 − 1</td></tr>
+          <tr><td>Whip</td><td data-label="Points">none 0, regular 2, long 4</td></tr>
+          <tr><td>Each wheel, 2 to 10 boxes</td><td data-label="Points">boxes ÷ 2 − 1</td></tr>
+          <tr><td>Blades on one wheel</td><td data-label="Points">regular 4, long 6</td></tr>
+          <tr><td>Blades on both wheels alike</td><td data-label="Points">regular 7, long 11</td></tr>
+          <tr><td>Endurance, 20 to 80</td><td data-label="Points">1 for each 5 over 20</td></tr>
+          <tr><td>Weapons (with special weapons)</td><td data-label="Points">dust 1, knife 2, spear 4</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li>Horse 1 must be the fastest, then horse 4, horse 2 and horse 3.</li>
+        <li><b>Long whip</b>: lashes on a driver read two columns further right on the lash chart. The two columns are added after the lash factor is held to −4 to +5, and the result still stops at +5, so a badly lost lash reads −2, not −4. A grabbed long whip stays long.</li>
+        <li><b>Scythe blades</b> add 2, or 4 for long blades, to the damage of a ram made side-on with that wheel, including the head-on ram on a team on the <a href="/rules/figure8">Figure 8</a>. Not in a ram from behind, a ram from the chariot ahead, or a falling wreck. Blades on one wheel only, or different on each, unbalance the car: +2 on corner strain rolls and −1 on wheel checks.</li>
+      </ul>
+      <p><b>Example.</b> Horses of 7, 5, 4 and 6 cost 18. A +1 driver is 5 more, 8 hit boxes 3, a regular whip 2, and two 6-box wheels 4: 32, with endurance at 20 and nothing for weapons.</p>
+
+      <h3 id="weapons">Special weapons</h3>
+      <p>Each weapon is bought off the detailed chart, used during your move from your car's square, and costs MFs like an attack. Each roll on a weapon's effect table is kept within 2 to 12.</p>
+      <table class="keys">
+        <thead><tr><th>Weapon</th><th>Use</th><th>To hit</th><th>If it hits: two dice</th></tr></thead>
+        <tbody>
+          <tr><td>Dust</td><td data-label="Use">1 MF, once, at a driver beside you. Not in rain.</td><td data-label="To hit">Two dice plus your modifier: 10 or more.</td><td data-label="Hit">Plus the target's modifier. 2 or less: thrown out of the car. 3–5: swerves into you, and both cars take wheel damage. 6–8: eye wound, and he can only go straight on, unless avoiding a chariot, until the end of the turn after next. 9–10: sideslips two lanes away. 11: blinded, two wounds, and his Turn Speed is half the team speed with no whipping, until he rolls 5 or 6 at the start of a later move. 12: it blows back, and you take the eye wound and the straight-on driving.</td></tr>
+          <tr><td>Throwing knife</td><td data-label="Use">1 MF, once, at a driver or team up to 3 squares away plus your modifier, counting steps forward, back or sideways.</td><td data-label="To hit">One die for each square, minus your modifier: 3 or less.</td><td data-label="Hit">Plus the target's modifier. 2 or less: the driver is killed. 3–6: a die of wounds. 7–9: one wound. 10: the nearest horse takes 1 injury. 11: it takes a die of injuries. 12: it is killed.</td></tr>
+          <tr><td>Small knife</td><td data-label="Use">Everyone carries one. Thrown like the knife, once.</td><td data-label="To hit">As the knife, plus the range: it isn't made for throwing.</td><td data-label="Hit">As the knife. Without any knife you can't cut a dead horse free or cut yourself loose when dragged.</td></tr>
+          <tr><td>Spear</td><td data-label="Use">2 MF, at a driver or team beside you, once a turn. You keep it.</td><td data-label="To hit">Two dice plus your modifier: 10 or more.</td><td data-label="Hit">6 or less: a die of wounds. 7–9: one wound. 10 or more: the driver is killed.</td></tr>
+        </tbody>
+      </table>
+      <p>The spear is a risk to its owner too: whenever he strains in a corner, rams or is rammed, he rolls two dice less his modifier, and on 10 or more he is hurt by his own spear, rolled on its table.</p>
+      <p><b>Example.</b> A +1 driver can throw a knife up to 4 squares. At a driver 2 squares away, he rolls two dice and takes off 1, so a total of 4 or less hits: 1 throw in 6. With the small knife, the 2 squares go back on, so only a pair of 1s hits.</p>
 
       <nav class="pager" aria-label="Rules pages">
         <a href="/rules/combat" rel="prev">‹ Combat</a>
