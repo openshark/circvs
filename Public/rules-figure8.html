@@ -25,6 +25,7 @@
       <a class="sub" href="#figure8-crossing">The crossing</a>
       <a class="sub" href="#figure8-attacks">Attacks in the crossing</a>
       <a class="sub" href="#figure8-bolting">Bolting</a>
+      <a class="sub" href="#figure8-example">A crossing, step by step</a>
       <a href="/rules/seasons">Seasons</a>
       <a href="/rules/rulings">Rulings and variants</a>
       <a href="/about">About circvs</a>
@@ -161,7 +162,7 @@
         <figcaption>One lap: along the home straight, a bend, across the middle, a bend, right turns round the far spina, a bend, back across the middle the other way, a bend, and left turns home. Each lap crosses the middle twice, once on each leg. The grid (boxes, lower left) overlaps the end turn, as on the oval, with Lane 1 furthest back, and leads only onto the home straight. As on the board, the start line is gold and the finish, at the end of the back straight, is white.</figcaption>
       </figure>
       <h3 id="figure8-bends">Bends</h3>
-      <p>Four bends lead in and out of the crossing. Each is an eighth of a turn with its own <a href="/rules#corners">safe speeds</a>.</p>
+      <p>Four bends lead in and out of the crossing. Each is an eighth of a turn with its own <a href="/rules#corners">safe speeds</a>: each lane's end-turn safe speed + 3, so 11, 12, 15, 18, 20, 23, 27 and 31 from Lane 1 out. Over them, a bend strains the team just like an end turn, but bends drop no lap markers.</p>
       <figure class="corner-figure combat-figure f8-figure narrow">
         <svg viewBox="0 0 316 242" role="img" aria-labelledby="f8-bend-title">
           <title id="f8-bend-title">One of the four bends: an eighth of a turn, with 2 squares in lane 1 rising to 7 in lane 8, and safe speeds from 11 to 31</title>
@@ -550,7 +551,12 @@
         <figcaption>Your car (red, leg 1) sits directly behind B's car and directly in front of C's horses, both on leg 2. You can ram B's car from behind (✓), or ram or lash C's horses head-on (✓), as well as the usual attacks to either side.</figcaption>
       </figure>
       <h3 id="figure8-bolting">Bolting</h3>
-      <p>In the <a href="/rules/advanced">Advanced Game</a> a runaway team may bolt as it enters the crossing.</p>
+      <p>In the <a href="/rules/advanced#runaways">Advanced Game</a> a runaway team may bolt as it enters the crossing.</p>
+      <ul>
+        <li>It rolls one die each time it enters the crossing: on a 1 it turns left onto the other leg, on a 6 right, and otherwise it runs straight on.</li>
+        <li>One of the two turns takes it along the other leg against the race. Heading the wrong way, it can meet chariots head-on, and it takes no lap markers.</li>
+        <li>A team that reaches the crossing while finishing its chariot's flipped move rolls at the start of its own next move.</li>
+      </ul>
       <figure class="corner-figure combat-figure f8-figure">
         <svg viewBox="0 0 568 568" role="img" aria-labelledby="f8-bolt-title">
           <title id="f8-bolt-title">Bolting: a runaway team entering the crossing on leg 1 rolls one die. On a 1 it turns left onto leg 2 with the traffic, on a 6 right onto leg 2 against it, otherwise it runs straight on</title>
@@ -696,6 +702,14 @@
         </svg>
         <figcaption>A runaway team (Advanced Game) rolls one die as it enters the crossing, once each time it passes through. On a 1 it turns left and on a 6 right, onto the other leg. Heading the wrong way, it can meet chariots head-on.</figcaption>
       </figure>
+
+      <h3 id="figure8-example">A crossing, step by step</h3>
+      <p>Red, with a +1 driver, comes into the crossing on leg 1 with 5 MF left. Blue and Green are crossing on leg 2.</p>
+      <ol>
+        <li><b>From behind.</b> Red's car is directly behind Blue's car. Red rams it for 1 MF. Blue can't brake back, and evading would cost Blue 2 on its roll, so Blue holds. Red rolls three dice plus 1, less Blue's modifier, on the <a href="/lobby#chart-car" target="_blank" rel="noopener">car damage table</a>: 13 or more and Blue picks where the damage lands, on either wheel or on the driver; 7 to 9 and both cars take it.</li>
+        <li><b>Head-on.</b> Red steps forward for 1 MF. Its car is now directly in front of Green's horses, coming the other way. Red lashes them for 1 MF; Green tries to evade, outside first, and fails. One die each plus the modifiers, and Red is higher, so Green's horses rear: Green, a +0 driver, rolls five dice and needs more than its speed this turn. At 14 MF that holds about 4 times in 5; at 18, only 2 in 5. Otherwise Green flips, and in the Advanced Game its team runs away.</li>
+        <li><b>Bolting.</b> Green's team is still in the crossing, so it rolls when it next moves: on a 1 or a 6 it turns onto leg 1, maybe against the traffic, and can meet Red head-on. Red has 2 MF left, enough for a lane change out of its path.</li>
+      </ol>
 
       <nav class="pager" aria-label="Rules pages">
         <a href="/rules/advanced" rel="prev">‹ Advanced Game and optional rules</a>

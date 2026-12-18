@@ -181,6 +181,20 @@ private func attacked(_ race: Race, _ kind: AttackKind, _ target: AttackTarget =
         #expect(race.chariot(.blue).stats.driver.hasWhip)
     }
 
+    /// Ruling (ttt, 2026-12-18): the factor is capped first, then the long whip adds 2, capped again at +5.
+    @Test(arguments: [(true, [1, 1, 6, 6], -2), (true, [6, 6, 1, 1], 5), (false, [1, 1, 6, 6], -4)])
+    func longWhipAddsTwoAfterTheCap(long: Bool, totals: [Int], factor: Int) throws {
+        var red = chariot(.red, lane: 4, at: 10)
+        red.stats.driver.longWhip = long ? true : nil
+        let race = try attacked(try sideBySide(red: red, blue: chariot(.blue, lane: 5, at: 10)), .lash, .car,
+                                dice: totals + [4, 4] + Array(repeating: 1, count: 10))
+        let lashed = race.events.compactMap { event -> Int? in
+            if case .lashedDriver(_, _, _, let factor, _, _) = event { return factor }
+            return nil
+        }
+        #expect(lashed == [factor])
+    }
+
     @Test func swerveMovesAwayFromTheAttacker() throws {
         let race = try attacked(try sideBySide(blue: chariot(.blue, lane: 5, at: 10)), .lash, .car, dice: [6, 6, 1, 1, 1, 2])
         #expect(oval.square(race.chariot(.blue).team).lane == 6)

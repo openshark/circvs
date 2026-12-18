@@ -73,6 +73,7 @@ export function renderHostSetup(host, { onError }) {
       <label class="lockable">If a player leaves <select name="walkAway">${Object.entries(WALK_AWAY).map(([k, [name, what]]) =>
         `<option value="${k}" title="${what}"${k === "book" ? " hidden" : ""}>${name}</option>`).join("")}</select></label>
       <p class="hint teams-hint"></p>
+      <p class="hint"><a href="/rules/controls#by-the-book" target="_blank" rel="noopener">By the book and casual, compared</a></p>
     </div></details>
     <div class="actions"><button type="submit">Host a race</button>
       <button type="button" class="save-preset">Save as preset</button></div>
