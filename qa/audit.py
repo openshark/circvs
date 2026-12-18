@@ -222,13 +222,34 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
         self.i = len(self.ev)
         self.ok("10.2", rec["completed"], "race did not finish: %s" % rec.get("error"))
 
+    @staticmethod
+    def roll_off(players, dice):
+        """3.4: three dice each, highest first; tied players roll again among themselves."""
+        it = iter(dice)
+
+        def order(group):
+            if len(group) < 2:
+                return group
+            totals = {p: sum(next(it)[1] + 1 for _ in range(3)) for p in group}
+            return [q for t in sorted(set(totals.values()), reverse=True) for q in order([p for p in group if totals[p] == t])]
+        return order(list(players))
+
     def setup_checks(self, rec, setup):
         ents = setup["entrants"]
         players = setup["players"]
         self.ok("3.1", 2 <= len(players) <= 8)
         owners = collections.Counter(e["owner"] for e in ents)
-        if len(players) in (2, 4, 8):
-            self.ok("3.3", len(ents) == 8 and all(owners[p] == 8 // len(players) for p in players), "draw shares %s" % dict(owners))
+        n, share = len(players), rec.get("share", "byTheBook")
+        self.ok("3.3", len({e["faction"] for e in ents}) == len(ents) and all(owners[p] >= 1 for p in players), "draw shares %s" % dict(owners))
+        if share == "oneEach":
+            self.ok("3.3", len(ents) == n, "one each: draw shares %s" % dict(owners))
+        elif share == "equal" or n in (2, 4, 8):
+            self.ok("3.3", all(owners[p] == 8 // n for p in players), "draw shares %s" % dict(owners))
+        else:
+            # 3.4: the colours left after one each go round in roll-off order, so the highest rollers get one more.
+            want = set(self.roll_off(players, rec["dice"][n:])[:8 % n])
+            self.ok("3.4", len(ents) == 8 and {p for p in players if owners[p] == 8 // n + 1} == want,
+                    "draw shares %s, roll-off order wants the extra for %s" % (dict(owners), sorted(want)))
         lanes = collections.Counter(e["lane"] for e in ents)
         starts = {s["lane"]: s for s in self.t.starts}
         for e in ents:

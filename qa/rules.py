@@ -9,7 +9,7 @@ RULES = {
     "3.1": ("Two to eight players", True, "player count of the field"),
     "3.2": ("Chariot placement", True, "car on a lane's rearmost gray box, team ahead, one chariot per lane"),
     "3.3": ("Faction selection", True, "with 2, 4 or 8 players each player draws until all eight are taken"),
-    "3.4": ("Extra factions by roll-off", True, "only with 3, 5, 6 or 7 players; the 8-bot field never uses it"),
+    "3.4": ("Extra factions by roll-off", True, "only with 3, 5, 6 or 7 players sharing out all eight colours (--players)"),
     "3.5": ("Filling out the race log", False, "record-keeping; the log is the engine's state, reconciled under the rules that change it"),
     "3.6": ("Four Preparation Points", True, "one column per category, costs sum to 4"),
     "3.6.1": ("Driver hits chart", True, "die + driver modifier, at most 10"),
