@@ -40,7 +40,7 @@
       <h2 id="about">About this page</h2>
       <p>circvs follows the second edition of the rules, and the numbers in brackets, such as (7.2.1), are that book's. In some places the book is unclear, leaves a case out, or assumes players sitting round one table. This page lists every call circvs makes in those places, and every house option it adds. The <a href="/rules">rules page</a> explains the game itself.</p>
       <p>Most calls come from play and from automated test races. When a ruling surprises you in a race, look for it here. <a href="https://github.com/openshark/circvs/issues/new?template=rules_question.yml" target="_blank" rel="noopener">Ask a rules question on GitHub</a> and say what you expected.</p>
-      <p class="updated">Updated <time datetime="2026-12-17">17 December 2026</time>.</p>
+      <p class="updated">Updated <time datetime="2026-12-18">18 December 2026</time>.</p>
 
       <h2 id="variants">Ways to play</h2>
       <p>The host picks these when setting up a race. <b>By the book</b> switches every house option off and plays the rules as written. Without it, the race is <b>casual</b> and the host's options apply.</p>
@@ -48,13 +48,14 @@
         <thead><tr><th>Option</th><th>Casual</th><th>By the book</th></tr></thead>
         <tbody>
           <tr><td>Teams per player</td><td data-label="Casual">One team each, or equal teams (8 ÷ players, rounded down). Spare lanes stay empty or get bots.</td><td data-label="Book">Every lane filled. A roll-off decides who gets the extra teams (3.3, 3.4).</td></tr>
-          <tr><td>Bots in empty lanes</td><td data-label="Casual">On by default.</td><td data-label="Book">No empty lanes.</td></tr>
+          <tr><td>Bots in empty lanes</td><td data-label="Casual">If the host ticks Fill empty lanes with bots; off by default. A Quick race always fills them.</td><td data-label="Book">No empty lanes.</td></tr>
           <tr><td>Undo and reachability map</td><td data-label="Casual">If the host allows it: take back steps that only moved your own chariot, and see every square your move can reach with its cheapest route. Any roll or attack ends what can be undone. The two always come together.</td><td data-label="Book">Off. Steps are final (11.2, 11.4).</td></tr>
           <tr><td>Plotting ahead</td><td data-label="Casual">Click ahead and the cheapest path fills in. Previews show the strain odds.</td><td data-label="Book">One square at a time.</td></tr>
           <tr><td>Turn timer</td><td data-label="Casual">Off to 2 minutes; 20 s by default.</td><td data-label="Book">The book's 5 s, which the host may lengthen (11).</td></tr>
           <tr><td>A missed Turn Speed</td><td data-label="Casual">Your chosen stand-in decides. A chariot barred from straining in a corner is capped at the corner's safe speed.</td><td data-label="Book">The last speed written is repeated, up to the most you could write, even into a corner (11.7).</td></tr>
           <tr><td>A missed move</td><td data-label="Casual">Your chosen stand-in decides.</td><td data-label="Book">Straight ahead, no attacks, and the rest of the phase is lost (11.3, 11.6).</td></tr>
           <tr><td>If a player leaves</td><td data-label="Casual">The host chooses: a Steady bot takes over (the default), hold speed, coast, or retire.</td><td data-label="Book">Their chariots miss every countdown, as above, except that a stopped chariot doesn't stay at 0.</td></tr>
+          <tr><td>A player who stops answering</td><td data-label="Casual">In a timed race, after 5 minutes of waiting on them, a bot takes over: their own pick in Settings, or Steady. If the host chose Retire, their chariots retire.</td><td data-label="Book">After the same 5 minutes, their chariots miss every countdown.</td></tr>
           <tr><td>Handing a chariot to a bot</td><td data-label="Casual">The host or an admin may give an active player's chariot to a Steady bot. The player can take it back.</td><td data-label="Book">Only an absent player's, played the closest way to the book.</td></tr>
         </tbody>
       </table>
@@ -136,7 +137,7 @@
         <li><b>A written 0.</b> A missed Turn Speed repeats it (11.7). A chariot whose player has left never stays parked at 0: its stand-in writes the most it can.</li>
         <li><b>Strain on the order.</b> With 27.6, an S already written still counts. A missed Turn Speed writes none.</li>
         <li><b>Leaving a race.</b> In casual races a bot takes over an abandoned chariot by default. By the book, the closest reading of the rules applies: the chariot misses every countdown.</li>
-        <li>For the casual and by-the-book differences, see <a href="#variants">Ways to play</a>.</li>
+        <li>For the casual and by-the-book differences, see <a href="#variants">Ways to play</a>, and the side-by-side comparison under <a href="/rules/controls#by-the-book">By the book or casual</a>.</li>
       </ul>
 
       <h2 id="advanced">Advanced Game (12–17)</h2>
@@ -162,7 +163,7 @@
       <ul>
         <li><b>27.1 Detailed chariots.</b> Up to 32 points; unspent points are lost. Every car is a normal car. Mixed blades cost 4 + 6.</li>
         <li><b>Scythe blades</b> add to damage only in side rams from the wheel facing the target, including the Figure 8 front ram. Not in rear rams, team rams from ahead, or falling wrecks.</li>
-        <li><b>Long whip.</b> +2 to the lash factor on drivers only. A grabbed long whip stays long.</li>
+        <li><b>27.1 Long whip.</b> +2 to the lash factor on drivers only, added after the factor is held to −4 to +5, and still no more than +5: a badly lost lash reads −2, not −4. A grabbed long whip stays long.</li>
         <li><b>27.2 Special weapons</b> are bought from the 32 points. Without Detailed chariots only the small knife is in play. Dust and spears reach targets beside the thrower; a knife reaches 3 squares plus the thrower's modifier in any direction. Table rolls are kept within 2–12.</li>
         <li><b>Dust push.</b> A dust sideslip into an inner corner lane is strain-checked. If that check throws the chariot back out into a ram, the ram is resolved first with the chariot staying put (9.6.3), then the rest of the push goes on from there, unless the ram wrecked it. The push ends at once if the strain check flips the chariot or kills one of its horses.</li>
         <li><b>Blinded</b> (dust 11): the Turn Speed is half the team speed, with no voluntary straining, until a recovery roll at the start of a later move.</li>
