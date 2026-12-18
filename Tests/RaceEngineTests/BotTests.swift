@@ -188,6 +188,17 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         #expect(out.count >= 15)
     }
 
+    @Test func aBotWithNoSpeedLeftWhipsWhateverItsReserve() {
+        var race = boxedIn(endurance: 1)
+        race.chariots[0].stats.team.horses = [Horse(speed: 1)]
+        race.chariots[0].stats.team.weather = 2
+        #expect(race.chariot(.green).stats.maximumTurnSpeed == 0)
+        for kind in [BotKind.veteran, .daredevil, .brawler] {
+            #expect(kind.driver.turnSpeed(race, for: .green).strain, "\(kind)")
+        }
+        #expect(!BotKind.steady.driver.turnSpeed(race, for: .green).strain)
+    }
+
     @Test func slidingBackAndForthForTwoTurnsIsNotARut() throws {
         var race = boxedIn()
         let slides: [RaceEvent] = [.moved(.green, .sideslip(.outside), team: 918, car: 917), .moved(.green, .sideslip(.inside), team: 1054, car: 1053)]

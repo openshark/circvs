@@ -660,6 +660,20 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         #expect(race.events.contains(.wreckJump(.red, enduranceRoll: 1, enduranceLost: 1, roll: 6, total: 9, result: .jostle)))
     }
 
+    @Test func theWreckThatFellIsJumpedNotAnOldCarcassUnderTheTeam() throws {
+        var race = Race(track: oval, chariots: [chariot(.red, lane: 4, at: 10)], turn: 2)
+        race.ruleset = .advanced
+        race.landedOn = [.red]
+        race.wrecks = [Wreck(faction: .red, square: sq(4, 10), jumpModifier: -1, carcass: true),
+                       Wreck(faction: .black, square: sq(4, 9))]
+        try race.submitTurnSpeed(4, for: .red, by: "p")
+        var dice = ScriptedDice([1, 2, 2, 2])
+        race.startTurnIfReady(dice: &dice)
+        dice = ScriptedDice([1, 2, 2, 2, 6, 6])
+        try race.beginMove(strain: false, dice: &dice)
+        #expect(race.events.contains(.wreckJump(.red, enduranceRoll: 1, enduranceLost: 1, roll: 6, total: 6, result: .none)))
+    }
+
     @Test func aRaceSavedUnderAFallingWreckStillTurns() throws {
         var race = try falling()
         #expect(race.stage == .orders && race.turn == 2)
