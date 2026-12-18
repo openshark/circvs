@@ -556,15 +556,17 @@ public struct Race: Codable, Sendable {
         return chariots.filter { !held.contains($0.faction) && ($0.status == .racing || ($0.status == .runaway && $0.dragging == true)) }
     }
 
-    /// Chariots and teams that can never leave their squares, runaways shut in behind others of them included.
+    /// Chariots and teams that can never leave their squares. Runaways have no say in where they go, so any set of them
+    /// shut in only by each other and by those already held, head-on or nose to tail, is held too.
     private var heldForGood: Set<Faction> {
-        var held = Set(chariots.filter { $0.status == .racing ? $0.spent : $0.status == .runaway && $0.bestRun == 0 }.map(\.faction))
+        let held = Set(chariots.filter { $0.status == .racing ? $0.spent : $0.status == .runaway && $0.bestRun == 0 }.map(\.faction))
+        var boxed = Set(chariots.filter { $0.status == .runaway && !held.contains($0.faction) }.map(\.faction))
         while true {
             var fixed = self
-            fixed.chariots.removeAll { $0.status != .flipped && !held.contains($0.faction) }
-            let shut = chariots.filter { $0.status == .runaway && !held.contains($0.faction) && fixed.shutsIn($0) }
-            if shut.isEmpty { return held }
-            held.formUnion(shut.map(\.faction))
+            fixed.chariots.removeAll { $0.status != .flipped && !held.contains($0.faction) && !boxed.contains($0.faction) }
+            let shut = boxed.filter { fixed.shutsIn(chariot($0)) }
+            if shut == boxed { return held.union(boxed) }
+            boxed = shut
         }
     }
 

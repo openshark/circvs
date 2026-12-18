@@ -674,6 +674,20 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         #expect(race.events.contains(.wreckJump(.red, enduranceRoll: 1, enduranceLost: 1, roll: 6, total: 6, result: .none)))
     }
 
+    @Test func aCarWreckThatFellComesBeforeACarcassWhateverTheOrder() throws {
+        var race = Race(track: oval, chariots: [chariot(.red, lane: 4, at: 10)], turn: 2)
+        race.ruleset = .advanced
+        race.landedOn = [.red]
+        race.wrecks = [Wreck(faction: .black, square: sq(4, 10)),
+                       Wreck(faction: .blue, square: sq(4, 9), jumpModifier: -1, carcass: true)]
+        try race.submitTurnSpeed(4, for: .red, by: "p")
+        var dice = ScriptedDice([1, 2, 2, 2])
+        race.startTurnIfReady(dice: &dice)
+        dice = ScriptedDice([1, 2, 2, 2, 6, 6])
+        try race.beginMove(strain: false, dice: &dice)
+        #expect(race.events.contains(.wreckJump(.red, enduranceRoll: 1, enduranceLost: 1, roll: 6, total: 6, result: .none)))
+    }
+
     @Test func aRaceSavedUnderAFallingWreckStillTurns() throws {
         var race = try falling()
         #expect(race.stage == .orders && race.turn == 2)
@@ -926,6 +940,25 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         // One that can still drive off may clear the way.
         ahead.stats = chariot(.blue, lane: 1, at: 12).stats
         #expect(Race(track: oval, chariots: [red, ahead, beside], turn: 9).contenders.map(\.faction) == [.red, .blue])
+    }
+
+    @Test func runawaysThatBlockEachOtherEndTheRace() {
+        var red = chariot(.red, lane: 1, at: 10)
+        red.status = .runaway
+        red.dragging = true
+        var purple = chariot(.purple, lane: 1, at: 11)
+        purple.status = .runaway
+        purple.dragging = false
+        purple.wrongWay = true
+        purple.car = purple.team
+        var spent = [chariot(.green, lane: 2, at: 10), chariot(.black, lane: 2, at: 12)]
+        for j in spent.indices {
+            for i in spent[j].stats.team.horses.indices { spent[j].stats.team.horses[i].damage = 9 }
+            spent[j].stats.driver.modifier = -1
+        }
+        #expect(Race(track: oval, chariots: [red, purple] + spent, turn: 9).contenders.isEmpty)
+        // With a free lane beside them, they can still get round each other.
+        #expect(Race(track: oval, chariots: [red, purple], turn: 9).contenders.map(\.faction) == [.red])
     }
 
     @Test func theSkidsStrainCheckCoversTheRestOfThePhase() throws {

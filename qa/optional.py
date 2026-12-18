@@ -349,12 +349,15 @@ class OptionalMixin:
         mud = 2 if self.wx["mud"] else 0
         legs = lambda c: sum(max(s - d, 0) for s, d in c.horses) - c.fatigue - mud
         stopped = {c.f for c in on if (self.out_for_good(c) if c.status == "racing" else legs(c) <= 0)}
-        grown = True
-        while grown:
-            squares = {self.t.cell(x) for c in on if c.f in stopped for x in self.counters(c)}
-            shut = {c.f for c in on if c.status == "runaway" and c.f not in stopped and self.shut_in(c, legs(c), squares)}
-            stopped |= shut
-            grown = bool(shut)
+        # Runaways shut in only by each other and by the stopped never get free: the largest such set.
+        boxed = {c.f for c in on if c.status == "runaway" and c.f not in stopped}
+        while True:
+            squares = {self.t.cell(x) for c in on if c.f in stopped | boxed for x in self.counters(c)}
+            shut = {c.f for c in on if c.f in boxed and self.shut_in(c, legs(c), squares)}
+            if shut == boxed:
+                break
+            boxed = shut
+        stopped |= boxed
         return [c.f for c in on if c.f not in stopped and (c.status == "racing" or c.dragged)]
 
     def weapon_hit(self, att, dfn, w, e, away):

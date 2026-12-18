@@ -114,7 +114,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
   - it has a dead horse and its driver has no knife left (27.2.2; ttt, 2026-12-15);
   - it has a dead horse and no roll can cut it free, even a 1 for every live horse (9.5.3);
   - its highest possible Turn Speed is 0, it is owed no lash MFs, and it can't strain.
-  A jostle wears off and rain can stop, so neither counts; mud does. A driver dragged behind a runaway team is out of it once the team has no speed left, or is shut in behind others that can never move.
+  A jostle wears off and rain can stop, so neither counts; mud does. A driver dragged behind a runaway team is out of it once the team has no speed left, or is shut in behind others that can never move. Runaway teams that block only each other, such as two meeting head-on, can never move either (ttt, 2026-12-18).
   A chariot that can still move keeps the race going, even if it isn't getting anywhere.
 - A missed move forfeits the rest of that movement phase (11.3, 11.6). Weapons count as attacks, so none are thrown. Braking is allowed only when no step is open. With voluntary straining (27.6), an S already written still counts; a missed Turn Speed writes none.
 - The maximum for 11.7 is the most the player could have written when the orders were due.
