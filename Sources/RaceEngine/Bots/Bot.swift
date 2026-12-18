@@ -39,7 +39,7 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
     public var summary: String {
         switch self {
         case .steady: "Light car, keeps to corner safe speeds and its lane. Never whips or attacks."
-        case .brawler: "Heavy car, keeps to safe speeds and its lane, whips only within them, and attacks anyone it draws level with."
+        case .brawler: "Heavy car, keeps to safe speeds and its lane, whips only within them or when it has no speed left, and attacks anyone it draws level with."
         case .veteran: "Light car, whips and takes corners up to 2 over the safe speed. Lashes rivals' horses into corners they are about to take near the limit, otherwise rams horses on the straights and lashes drivers in the corners."
         case .daredevil: "Light car, flat out and whipping, takes corners up to 3 over the safe speed, and cuts to the inside lane in corners."
         case .holding: "Repeats its last Turn Speed in its lane."

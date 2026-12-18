@@ -24,6 +24,18 @@
     <section>
       <h2>Releases</h2>
       <!-- Newest first; the top entry's number must match VERSION. The home page shows its teaser (two short lines on a phone). How to release: docs/prototype-plan.md#releases -->
+      <article class="release" id="v0.1.6">
+        <h3>0.1.6 <time datetime="2026-12-18">18 December 2026</time></h3>
+        <p class="teaser">More rules fixes from fifty thousand test races: stuck races end, and wrecks and timeouts play fair.</p>
+        <ul class="features">
+          <li><b>Stuck races end.</b> Two runaway teams that block each other, such as two meeting head-on, count as stuck for good, so the race ends instead of running on.</li>
+          <li><b>Falling wrecks.</b> A chariot a wreck falls on jumps that wreck, not a horse carcass already lying under it.</li>
+          <li><b>Figure 8 dodges.</b> A chariot that dodges a ram on the starting grid now stays on the grid.</li>
+          <li><b>Missed moves.</b> A timed-out chariot that can't go straight ahead sideslips outside if it can, otherwise inside, and no longer slides back and forth.</li>
+          <li><b>Bots.</b> A bot with no speed left whips its team on, so it can still move.</li>
+          <li><b>Clearer rulings.</b> A chariot forced sideways off a wreck jumps it before any corner check. These and the rulings above are on <a href="/rules/rulings">Rulings and variants</a>.</li>
+        </ul>
+      </article>
       <article class="release" id="v0.1.5">
         <h3>0.1.5 <time datetime="2026-12-18">18 December 2026</time></h3>
         <p class="teaser">Rules fixes from ten thousand test races: wrecks, skids and corner checks now play by the book.</p>
