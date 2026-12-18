@@ -191,6 +191,8 @@ public struct StyleBot: BotDriver {
     func wantsWhip(_ race: Race, _ faction: Faction, speed: Int) -> Bool {
         // Only more MFs than it can write will get it out, so the reserve is no use to it.
         if whip != .never, race.canStrain(faction), race.circled(by: faction) != nil { return true }
+        // With no speed to write, the whip is its only way to move, and to wear out so the race can end (10.2).
+        if whip != .never, race.canStrain(faction), race.chariot(faction).stats.maximumTurnSpeed == 0 { return true }
         guard race.canStrain(faction), race.chariot(faction).stats.team.endurance >= whipReserve,
               !nursing(race.chariot(faction)) else { return false }
         switch whip {

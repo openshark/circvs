@@ -41,6 +41,17 @@ private func crossing(_ step: (Square) -> SquareID, of blueSquare: (RaceChariot)
     return try moving([chariot(.red, team: track.square(redCar).next, car: redCar), blue])
 }
 
+@Suite struct GridEvadeTests {
+    @Test func anEvadeFromTheGridKeepsTheCarOnTheGrid() throws {
+        let team = sq(6, 10, "start")
+        let c = chariot(.brown, team: team, car: track.square(team).previous!)
+        let race = Race(track: track, chariots: [c], turn: 1)
+        let landing = try #require(race.evadeLanding(c, side: .outside))
+        #expect(track.square(landing.team).segment == "home")
+        #expect(track.square(landing.car).isStart && track.square(landing.car).next == landing.team)
+    }
+}
+
 @Suite struct FigureEightTrackTests {
     @Test func validates() {
         #expect(TrackValidator.problems(in: track) == [])

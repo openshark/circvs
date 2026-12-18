@@ -510,6 +510,10 @@ extension Race {
         startTurnIfReady(dice: &dice)
     }
 
-    /// 12.4: still sharing a square with a wreck at the start of its move.
-    func wreckUnderfoot(_ c: RaceChariot) -> SquareID? { [c.team, c.car].first { wreck(at: $0) != nil } }
+    /// 12.4: the wreck to jump at the start of its move: the one that fell on it, or the one it dodged onto.
+    /// The last one down under it, so an older carcass under the other counter isn't taken for it.
+    func wreckUnderfoot(_ c: RaceChariot) -> SquareID? {
+        let under = Set([c.team, c.car].map(track.cell))
+        return wrecks.last { under.contains(track.cell($0.square)) }?.square
+    }
 }

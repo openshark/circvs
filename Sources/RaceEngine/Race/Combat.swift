@@ -170,7 +170,7 @@ extension Race {
     /// 9.3.1: a normal lane change away from the attacker.
     func evadeLanding(_ c: RaceChariot, side: Track.Side) -> (team: SquareID, car: SquareID)? {
         guard !isBlocked(c.faction), let target = track.laneChangeTarget(from: c.team, side: side),
-              let car = target.previous, !isOccupied(target.id, ignoring: c.faction), !isOccupied(car, ignoring: c.faction)
+              let car = carSquare(behind: target, from: c), !isOccupied(target.id, ignoring: c.faction), !isOccupied(car, ignoring: c.faction)
         else { return nil }
         if side == .inside {
             if (c.noInsideThroughTurn ?? 0) >= turn { return nil }
