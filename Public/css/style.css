@@ -1520,3 +1520,7 @@ body.results-open > main { display: none; }
 @media print {
   body.results-open > header { display: none; }
 }
+main.rules .toc a[aria-current] { color: var(--label); font-weight: 600; }
+main.rules .toc a.sub { padding-left: 0.8rem; }
+main.rules .pager { display: flex; justify-content: space-between; gap: 1rem; margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--muted); font-weight: 600; }
+@media (max-width: 700px) { main.rules .toc a.sub { display: none; } }

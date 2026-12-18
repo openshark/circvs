@@ -163,7 +163,7 @@ export function openFieldBets(room, view, names, laneOf, { onError, onChange }) 
     ? (book.bettorOnly ? "Bet on any chariot, in 100s." : "In 100s, on each of your chariots; bets on the others can't exceed those. Secret until every racer has bet.")
     : book.window ? "Up to your pre-race bet on each chariot, at the same odds." : "";
   const { el, close } = dialog("reveal field-bets", "The field", `<form id="field-bets" novalidate><h2>The field</h2>
-    <p class="hint">Every chariot as prepared, by starting lane.${book.odds ? " Odds are fixed." : ""} ${open ? `You have ${money(book.purse)} to bet. ${rule}` : ""}</p>
+    <p class="hint">Every chariot as prepared, by starting lane.${book.odds ? " Odds are fixed." : ""} ${open ? `You have ${money(book.purse)} to bet. ${rule} <a href="/rules/seasons#betting" target="_blank" rel="noopener">How betting works</a>` : ""}</p>
     <div class="builds">${cards}</div>
     ${open && book.window === "pre" ? plotHTML(room, view, names, own) : ""}
     ${problemLine}
@@ -200,8 +200,8 @@ function plotHTML(room, view, names, own) {
   const label = chariotLabel(view, names);
   const rivals = view.chariots.filter((c) => !own.has(c.faction)).map((c) => `<option value="${c.faction}">${label(c.faction).replace(/<[^>]+>/g, "")}</option>`).join("");
   const num = (name, min) => `<input type="number" name="${name}" min="0" step="100" value="0"${min ? ` placeholder="${min}+"` : ""}>`;
-  return `<details class="plot"><summary>Skullduggery and security <span class="hint">(24, 25) · secret · optional</span></summary>
-    <p class="hint">Everything here is spent whatever happens. Drugs and sabotage are revealed before the first move; a bribe works only when you reveal it during the race.</p>
+  return `<details class="plot"><summary>Skullduggery and security <span class="hint">secret · optional</span></summary>
+    <p class="hint">Everything here is spent whatever happens. Drugs and sabotage are revealed before the first move; a bribe works only when you reveal it during the race. <a href="/rules/seasons#skullduggery" target="_blank" rel="noopener">Skullduggery rules</a></p>
     <fieldset><legend>Security for your chariots</legend>
       <label>Bribery ${num("secBribery")}</label><label>Drugs ${num("secDrugs")}</label><label>Sabotage ${num("secSabotage")}</label></fieldset>
     <fieldset><legend>Against one rival</legend>

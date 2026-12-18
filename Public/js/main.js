@@ -343,7 +343,7 @@ function renderOrders(view) {
   }
   const writeS = view.optionals?.includes("voluntaryStraining");
   panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Turn ${view.turn}: Lock in Speed</h2>
-    <p class="hint">${online() ? "Secret until everyone has locked theirs in" : "Hot seat: each faction's speed"}: 0 up to team speed plus driver modifier.</p>
+    <p class="hint">${online() ? "Secret until everyone has locked theirs in" : "Hot seat: each faction's speed"}: 0 up to team speed plus driver modifier. <a href="/rules#turn" target="_blank" rel="noopener">How a turn works</a></p>
     <form id="orders">${due.map((c) => {
       const { max, title } = speedBreakdown(c.stats);
       const tags = nextTags(c.next).map((t) => `<span class="next-tag ${t.cls}" title="${t.title}">${t.text}</span>`).join(" ");
@@ -424,7 +424,7 @@ function renderDefence(view, a) {
   panel.innerHTML = top(view, a.defender) + `<div class="controls"><h2 class="faction-${a.defender}"><span class="swatch"></span><span class="cap">${who(a.defender)}</span> defends</h2>
     <p>${attackLine(a)}.</p>
     <p class="hint">${a.fromWreck ? "Brake or evade needs 2 dice + CDM at least equal to the wreck's 2 dice, which have no driver modifier. Staying on the wreck means jumping it at the start of your move."
-      : `Brake or evade needs 2 dice + CDM at least equal to the attacker's.${a.approach === "rear" ? " From behind: no braking, and evading rolls at −2." : ""}`}</p>
+      : `Brake or evade needs 2 dice + CDM at least equal to the attacker's.${a.approach === "rear" ? " From behind: no braking, and evading rolls at −2." : ""}`} <a href="/rules/combat" target="_blank" rel="noopener">Combat rules</a></p>
     ${pick}
     <div class="actions">${view.defenceOptions.map((o) =>
       `<button type="button" data-defence="${o}" title="${help[o]}">${o[0].toUpperCase() + o.slice(1)}</button>`).join("")}</div></div>`;
@@ -469,7 +469,7 @@ function renderOver(view) {
   }).join("");
   panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Race over</h2>
     <ol class="standings">${rows}</ol>
-    <p class="hint">Finishers by MFs left at the line, then draw order; the rest by distance covered.</p>
+    <p class="hint">Finishers by MFs left at the line, then draw order; the rest by distance covered. <a href="/rules#finish" target="_blank" rel="noopener">The finish</a></p>
     ${recapHTML(view.recap, view.standings[0], { replay: online() })}
     ${moneyHTML(room?.book?.settlement, me?.id, chariotLabel(view))}
     ${carryOverHTML(room?.carryOver, me?.id, chariotLabel(view))}

@@ -47,7 +47,7 @@ export async function renderSeasons(panel, me, { onError }) {
   document.body.classList.add("home-page");
   panel.innerHTML = `<div class="home"><div class="home-grid">
     <section class="home-card"><h2>Seasons</h2>
-      <p class="hint">A season is ten races run by the same stables. Each player gets five chariots and 10,000 sesterces; injuries carry from race to race. <a href="/rules#campaign">How seasons work</a></p>
+      <p class="hint">A season is ten races run by the same stables. Each player gets five chariots and 10,000 sesterces; injuries carry from race to race. <a href="/rules/seasons">How seasons work</a></p>
       <ul id="seasons" class="races"><li class="hint">…</li></ul></section>
     <section class="home-card"><h2>Start a season</h2>
       ${claimed(me) ? `<form id="new-season"><label>Name <input name="name" maxlength="40" placeholder="Ludi Romani"></label>
@@ -104,7 +104,7 @@ export async function renderSeason(panel, id, me, { onError }) {
       <h3>Standings</h3>
       <div class="table-scroll"><table class="season-table season-standings"><thead><tr><th>#</th><th>Stable</th><th class="num">Sesterces</th><th class="num" title="14, 8, 4 and 1 for first to fourth">Points</th><th class="num">Wins</th><th class="num" title="Second to fourth">Placed</th><th class="num">Starts</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
-      <p class="hint">The richest player wins. Ties go to points (14, 8, 4 and 1 for first to fourth), then wins. <a href="/rules#campaign" target="_blank" rel="noopener">Season rules</a></p></section>
+      <p class="hint">The richest player wins. Ties go to points (14, 8, 4 and 1 for first to fourth), then wins. <a href="/rules/seasons" target="_blank" rel="noopener">Season rules</a></p></section>
     <section class="home-card"><h2>Schedule</h2><ol class="races schedule">${races.map((r, i) => r
       ? `<li><span>Race ${r.number} · ${RACE[r.status]}${r.winner ? ` · won by <strong>${esc(r.winner)}</strong>` : ""}</span>
         <a class="button" href="/r/${r.code}${r.status === "finished" ? "/results" : ""}">${r.status === "live" ? "Open" : r.status === "finished" ? "Results" : r.code}</a></li>`
@@ -334,7 +334,7 @@ async function renderLoans(el, s, me, { onError, onChange }) {
       <label>back <input type="number" name="repay" min="100" step="100" value="2500"></label>
       <label>after race <select name="dueAfter">${Array.from({ length: Math.max(s.racesPlanned - first + 1, 0) }, (_, i) => `<option>${first + i}</option>`).join("")}</select></label>
       <button type="submit">Offer</button></form>
-      <p class="hint">Due when that race finishes. A borrower who can't pay hands over everything and is bankrupt: out of the season.</p>` : ""}`;
+      <p class="hint">Due when that race finishes. A borrower who can't pay hands over everything and is bankrupt: out of the season. <a href="/rules/seasons#loans" target="_blank" rel="noopener">Loans</a></p>` : ""}`;
   const form = el.querySelector("#loan-offer");
   form?.addEventListener("change", () => { form.querySelector("[data-dir]").textContent = form.lend.value === "true" ? "to" : "from"; });
   form?.addEventListener("submit", (e) => {

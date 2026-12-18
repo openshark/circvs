@@ -51,7 +51,7 @@ export function moneyHTML(s, you, label = named) {
 function foulHTML(s) {
   if (!s.foulPlay?.length) return "";
   const name = Object.fromEntries(s.purses.map((p) => [p.bettor, p.name]));
-  return `<h4>Skullduggery <span class="hint">(24)</span></h4><ul class="foul-results">${s.foulPlay.map((f) => `<li>${esc(name[f.by] ?? "A player")}: ${foulPlay(f)}</li>`).join("")}</ul>`;
+  return `<h4>Skullduggery</h4><ul class="foul-results">${s.foulPlay.map((f) => `<li>${esc(name[f.by] ?? "A player")}: ${foulPlay(f)}</li>`).join("")}</ul>`;
 }
 
 function sideHTML(list, label) {

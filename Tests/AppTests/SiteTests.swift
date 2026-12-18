@@ -111,6 +111,19 @@ import VaporTesting
         }
     }
 
+    @Test func everyRulesPageLinksEveryOther() async throws {
+        let pages = ["rules", "rules/controls", "rules/combat", "rules/advanced", "rules/figure8", "rules/seasons"]
+        try await withApp { app async throws in
+            for page in pages {
+                let res = try await send(app, .GET, page)
+                #expect(res.status == .ok, "\(page)")
+                for other in pages + ["rules/rulings"] {
+                    #expect(res.body.string.contains("href=\"/\(other)\""), "\(page) → \(other)")
+                }
+            }
+        }
+    }
+
     @Test func stoppingClosesLiveConnectionsFirst() async throws {
         let app = try await Application.make(.testing)
         try await configure(app)
