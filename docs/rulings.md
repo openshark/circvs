@@ -117,6 +117,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
   A chariot that can still move keeps the race going, even if it isn't getting anywhere.
 - A missed move forfeits the rest of that movement phase (11.3, 11.6). Weapons count as attacks, so none are thrown. Braking is allowed only when no step is open. With voluntary straining (27.6), an S already written still counts; a missed Turn Speed writes none.
 - The maximum for 11.7 is the most the player could have written when the orders were due.
+- A missed Turn Speed after a written 0 repeats the 0 (11.7). A player who has left can't restart a stopped chariot, so a walk-away stand-in (Hold speed, or By the book) never stays at 0: it writes the most it can instead (ttt, 2026-12-17).
 
 ## Figure 8 track (28)
 

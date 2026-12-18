@@ -27,7 +27,8 @@ class TimeoutMixin:
                 self.walked_from[f] = x["turn"] if x.get("beforeOrders") else x["turn"] + 1
                 if x["by"] == "book" and self.phase and self.phase["f"] == f:
                     self.forfeiting = (f, False)
-                if x["by"] == "retire":
+                # A chariot already out of the race has nothing to withdraw.
+                if x["by"] == "retire" and self.c[f].status in ("racing", "runaway"):
                     self.expect("withdrew", f, "11 walk-away")
                 continue
             if d == "orders":
@@ -49,6 +50,9 @@ class TimeoutMixin:
                 want["cap"] = min(safe)
         if not self.book and self.picks.get(f) != "book" and self.walked.get(f) != "book":
             want["prev"] = None
+        # Ruling (ttt, 2026-12-17): a walk-away stand-in never parks at 0.
+        if f in self.walked and prev == 0:
+            want["prev"], want["unparked"] = None, True
         self.want_written[f] = want
 
     def phase_started(self, f, w, turn, strain_order):
@@ -70,6 +74,8 @@ class TimeoutMixin:
             hi = want["prev"] if want["cap"] is None else min(want["prev"], want["cap"])
             ok = w == hi if hi <= lo else min(lo, hi) <= w <= min(hi, top)
             self.ok("11.7", ok, "%s missed its Turn Speed: wrote %d, last %d, max %d-%d, cap %s" % (f, w, want["prev"], lo, top, want["cap"]))
+        if want.get("unparked"):
+            self.ok("11 walk-away", w > 0 or top == 0, "%s walked away and stayed at 0" % f)
         if want["cap"] is not None:
             self.ok("11.7 corner", w <= want["cap"], "%s barred from straining in a corner timed out to %d, cap %d" % (f, w, want["cap"]))
 
