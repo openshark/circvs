@@ -60,6 +60,9 @@ export function replay(lineUp, events, from, to, entersCorner = () => false, mar
     } else if (kind === "flipped") {
       at[p._0].status = "flipped";
       at[p._0].dragging = true;
+      at[p._0].emptyCar = p._1 === "pulledOut";
+    } else if (kind === "carWrecked" || kind === "teamDown") {
+      at[p._0].emptyCar = false;
     } else if (kind === "cutLoose" && p.freed || kind === "driverKilled") {
       at[p._0].dragging = false;
     } else if (kind === "teamLeft") {

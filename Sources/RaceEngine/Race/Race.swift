@@ -47,6 +47,11 @@ public struct RaceChariot: Codable, Sendable, Hashable {
     public var finishRemaining: Int?
     /// 16.1: the driver is dragged behind a runaway team, in the car square.
     public var dragging: Bool?
+    /// 16.7: pulled out by a critical hit, so the car runs on behind the team, the driver on it.
+    public var emptyCar: Bool?
+    /// 16.7: the empty car's worst corner check this move, rolled once the move is over.
+    public var pendingCarCheck: StrainCheck?
+    var trailing: Bool { dragging == true || emptyCar == true }
     /// 16.2, 16.3: rolled once the phase the chariot flipped in is over.
     public var pendingDrag: DragCheck?
     /// 28.4.2: rolled for this stay in the crossing.
@@ -138,7 +143,7 @@ public enum FlipCause: String, Codable, Sendable {
     case cornerStrain, wall, exhaustedInCorner, wheel, driverDown
     /// Ruling: the last horse cut free leaves nothing to pull the car.
     case noHorses
-    /// 13.1: pulled from the car by the whip; a runaway team until rule 16 is built.
+    /// 13.1: pulled from the car by the whip; the empty car runs on with the team (16.7).
     case pulledOut
     /// 14.2: stopped on a wreck, or 14.3: the jump went wrong.
     case wreck
@@ -321,6 +326,8 @@ public enum RaceEvent: Codable, Sendable, Hashable {
     case withdrew(Faction)
     case draggedRam(Faction, roll: Int, points: Int)
     case teamDown(Faction)
+    /// 16.7: the empty car flipped in a corner or ran into a wreck.
+    case carWrecked(Faction)
     case onFoot(Faction, square: SquareID)
     case ranForCover(Faction, path: [SquareID])
     case climbedWall(Faction, roll: Int, escaped: Bool)
@@ -394,6 +401,8 @@ public struct Race: Codable, Sendable {
     var landedOn: Set<Faction> = []
     /// Set only inside `resolve`, so never saved.
     var resolvingAttack = false
+    /// Set only on the copies `boxedIn` searches, so the search never starts another.
+    var probingSideslip = false
     public internal(set) var footDrivers: [FootDriver] = []
     public var optionals: Set<OptionalRule> = []
     /// 27.6: Turn Speeds written with an S this turn.
@@ -739,7 +748,7 @@ public struct Race: Codable, Sendable {
         // 16.5: a dragged driver doesn't hold his square; a team may come onto it to ram him.
         return chariots.first {
             ($0.status == .racing || $0.status == .runaway) && $0.faction != faction
-                && (track.cell($0.team) == cell || ($0.status == .racing && track.cell($0.car) == cell))
+                && (track.cell($0.team) == cell || (($0.status == .racing || $0.emptyCar == true) && track.cell($0.car) == cell))
         }?.faction
     }
 
@@ -767,14 +776,55 @@ public struct Race: Codable, Sendable {
             }
             return pair(target, for: c)
         case .sideslip(let side):
-            if !isBlocked(c.faction) { return .failure(.notBlocked) }
+            let blocked = isBlocked(c.faction)
+            if !blocked, probingSideslip { return .failure(.notBlocked) }
             guard let target = sideslipTarget(from: c.team, side: side) else {
-                return .failure(isWall(team, side) ? .wall : .noSquare)
+                return .failure(!blocked ? .notBlocked : isWall(team, side) ? .wall : .noSquare)
             }
-            return pair(target, for: c)
+            let landed = pair(target, for: c)
+            if !blocked, case .success = landed, !boxedIn() { return .failure(.notBlocked) }
+            if !blocked, case .failure = landed { return .failure(.notBlocked) }
+            return landed
         case .brake:
             return .success((c.team, c.car))
         }
+    }
+
+    /// 6.7.3: a chariot not yet blocked may sideslip if no route of forward and lane-change steps
+    /// spends every MF it has left. Ruling (ttt, 2026-12-17): a route that needs braking doesn't count.
+    func boxedIn() -> Bool {
+        guard let phase = currentPhase else { return false }
+        var probe = scratch()
+        probe.probingSideslip = true
+        var dead = Set<BoxedKey>()
+        return !probe.spendsAll(phase.faction, dead: &dead)
+    }
+
+    private struct BoxedKey: Hashable {
+        var team: SquareID
+        var car: SquareID
+        var left: Int
+        var checked: Int?
+    }
+
+    /// Strain checks are taken as "no effect": they are risks, not refusals. Finishing spends the rest;
+    /// a certain flip (8.4.1, 14.2) doesn't.
+    private func spendsAll(_ faction: Faction, dead: inout Set<BoxedKey>) -> Bool {
+        guard let phase = currentPhase, phase.faction == faction else { return false }
+        let c = chariot(faction)
+        let key = BoxedKey(team: c.team, car: c.car, left: phase.remaining, checked: phase.checkedSafeSpeed)
+        if dead.contains(key) { return false }
+        for action in [MoveAction.forward, .laneChange(.outside), .laneChange(.inside)] where check(action) == nil {
+            var next = self
+            guard (try? next.perform(action)) != nil else { continue }
+            next.skipPendingCheck()
+            let after = next.chariot(faction)
+            if after.status == .finished { return true }
+            guard after.status == .racing else { continue }
+            if action.cost == phase.remaining || next.spendsAll(faction, dead: &dead) { return true }
+        }
+        dead.insert(key)
+        return false
     }
 
     /// 6.7.3: in a corner, only a square totally beside or partially behind.
@@ -845,6 +895,13 @@ public struct Race: Codable, Sendable {
         let moves: [MoveAction] = [.forward, .laneChange(.inside), .laneChange(.outside), .sideslip(.inside), .sideslip(.outside)]
         let brakes = (0..<phase.remaining).map { MoveAction.brake($0 + 1) }
         return (moves + brakes).filter { check($0) == nil }
+    }
+
+    /// Sideslips last: away from a chariot ahead they need the `boxedIn` search.
+    func hasLegalAction() -> Bool {
+        guard let phase = currentPhase else { return false }
+        let ordinary: [MoveAction] = [.forward, .laneChange(.inside), .laneChange(.outside)] + (0..<phase.remaining).map { .brake($0 + 1) }
+        return (ordinary + [.sideslip(.inside), .sideslip(.outside)]).contains { check($0) == nil }
     }
 
     /// Legal next steps with where each lands, for the client to preview.
@@ -1254,8 +1311,10 @@ public struct Race: Codable, Sendable {
         chariots[i].status = .flipped
         events.append(.flipped(chariots[i].faction, cause))
         if ruleset == .advanced {
-            fallingWrecks.append(Wreck(faction: chariots[i].faction, square: chariots[i].car))
-            becomeRunaway(i)
+            // 16.7: the car only goes on with a team that can run.
+            let empty = cause == .pulledOut && !chariots[i].stats.team.hasDeadHorse
+            if !empty { fallingWrecks.append(Wreck(faction: chariots[i].faction, square: chariots[i].car)) }
+            becomeRunaway(i, emptyCar: empty)
         }
         // Ruling: the rest of the attack is resolved before the mover's team runs on.
         if currentPhase?.faction == chariots[i].faction, !resolvingAttack { endFlippedPhase() }
@@ -1267,7 +1326,7 @@ public struct Race: Codable, Sendable {
         let i = index(of: phase.faction)
         if chariots[i].status == .runaway {
             stage = .awaitingStart(phase.faction)
-            let moved = runaway(i, mfs: phase.remaining)
+            let moved = runaway(i, mfs: phase.remaining, speed: phase.strainSpeed)
             if moved > 0 { chariots[i].pendingDrag?.moved = true }
         }
         endPhase(phase.faction)
@@ -1280,7 +1339,7 @@ public struct Race: Codable, Sendable {
               phase.pendingSkid == nil,
               phase.pendingAttack == nil else { return }
         if phase.remaining > 0 {
-            guard legalActions().isEmpty else { return }
+            guard !hasLegalAction() else { return }
             let i = index(of: phase.faction)
             // Ruling (ttt, 2026-12-14): braking is barred on the cut-free turn (9.5.2), so the MFs it can't spend are just lost.
             let lost = phase.cuttingFree ? 0 : max(chariots[i].stats.team.endurance, 0)

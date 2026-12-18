@@ -23,7 +23,7 @@ const CAUSE = {
   driverDown: "lost its driver and flipped",
   noHorses: "cut its last horse free and is out of the race",
   reared: "was flipped by its rearing horses",
-  pulledOut: "lost its driver to the whip and flipped",
+  pulledOut: "lost its driver to the whip; the team runs on with the empty car (16.7)",
   wreck: "came to grief on a wreck and flipped",
   thrownOut: "lost its driver to the dust; the team runs away with the car",
   slain: "lost its driver to a blade; the team runs away with the car",
@@ -136,6 +136,7 @@ export function describe(event) {
     case "ranDown": return `${who(f)} runs down ${who(p.driver)}'s driver, who is killed (17.4)`;
     case "runDownLoss": return `${who(f)} loses ${p.roll} MF hitting the driver${p.roll > p.now ? `, ${p.roll - p.now} of them off next turn's speed` : ""}`;
     case "draggedRam": return `${who(f)}'s dragged driver is rammed (16.5): rolled ${p.roll}, ${p.points} wheel damage taken as ${2 * p.points} hit${p.points === 0 ? "s" : ""}`;
+    case "carWrecked": return `${who(f)}'s empty car flips and is wrecked (16.7)`;
     case "teamDown": return `${who(f)}'s runaway team is stopped by a dead horse and is a wreck now, jumped at +3 (15.2.5)`;
     case "bolted": return `${who(f)}'s runaway team in the crossing (28.4): rolled ${p.roll}, ${p.left === true ? "bolts left" : p.left === false ? "bolts right" : "runs straight on"}`;
     case "teamLeft": return `${who(f)}'s runaway team leaves the track with no driver`;

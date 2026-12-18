@@ -174,14 +174,16 @@ function finisher(e, [cx, cy], [tx, ty], [px, py], heading) {
   return g;
 }
 
-/// 15, 16: the team alone, with its driver's badge in the square behind while he is dragged.
+/// 15, 16: the team alone, with its driver's badge in the square behind while he is dragged; 16.7: the empty car there too.
 function runaway(track, e) {
   const [tx, ty] = shapeCenter(track.squares[e.team].shape);
   const behind = track.squares[e.team].previous ?? e.team;
   const [cx, cy] = shapeCenter(track.squares[e.dragging ? e.car : behind].shape);
   const heading = (Math.atan2(ty - cy, tx - cx) * 180) / Math.PI;
   const g = el("g", { class: `chariot runaway faction-${e.faction}${e.active ? " active" : ""}` });
-  g.append(el("title", {}, `${whoText(e.faction)} runaway team${e.dragging ? ", dragging its driver" : ""} · ${e.ownerName ?? e.owner}`));
+  const what = e.emptyCar ? `, pulling its empty car${e.dragging ? " with the driver tangled on it" : ""}` : e.dragging ? ", dragging its driver" : "";
+  g.append(el("title", {}, `${whoText(e.faction)} runaway team${what} · ${e.ownerName ?? e.owner}`));
+  if (e.emptyCar) g.append(counter(art().car(e.faction, lookOf(e.stats), heading), cx, cy, heading, "car", e.car));
   g.append(counter(art().team({ horses: lookOf(e.stats).horses }, heading), tx, ty, heading, "team", e.team));
   if (e.dragging) {
     const driver = el("g", { class: "dragged", transform: `translate(${cx} ${cy})` });

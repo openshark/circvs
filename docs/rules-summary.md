@@ -23,7 +23,7 @@ A tactical chariot race on an oval track drawn as a square grid: 8 lanes, two st
    - forward 1 MF per square
    - lane change inward 2 MF, outward 1 MF (needs two free squares in the new lane)
    - brake: 1 endurance per MF burned without moving
-   - sideslip: 3 MF, only when blocked
+   - sideslip: 3 MF, when blocked or sure to be blocked before the speed is spent
    - attack: 1 MF each, at most one per square
 4. Optional **voluntary strain** (whip): +1d6 MF, paid in endurance.
 5. Turn 1 only: everyone loses 1d6 speed (standing start).

@@ -111,7 +111,7 @@ class FigureEightMixin:
             if to is None or self.t.cell(to) in squares or to in self.wrecks:
                 continue
             behind = self.t.sq[to]["next"] if back else self.t.sq[to].get("previous")
-            if not (c.dragged and behind is not None and self.t.cell(behind) in squares):
+            if not (self.trailing(c) and behind is not None and self.t.cell(behind) in squares):
                 return False
         return True
 
@@ -122,6 +122,10 @@ class FigureEightMixin:
             return r["origin"]["x"] + r["width"] / 2, r["origin"]["y"] + r["height"] / 2
         pts = shape["polygon"]["points"]
         return sum(p["x"] for p in pts) / len(pts), sum(p["y"] for p in pts) / len(pts)
+
+    def trailing(self, c):
+        """A dragged driver or the empty car (16.7) stays in the car square behind the team."""
+        return c.dragged or getattr(c, "empty_car", False)
 
     def bolt_check(self, c, old):
         """Rulings 28.4: a die each time the team enters the crossing's shared squares."""
@@ -149,10 +153,10 @@ class FigureEightMixin:
             turned = len(fa) == 1 and fa[0] in (1, 6)
             self.ok("28.4", len(fa) == 1 and b["roll"] == fa[0], "%s bolt die %s %s" % (c.f, b, fa))
             if not turned:
-                self.ok("28.4", (b["team"], b["car"]) == (at, c.car if c.dragged else at) and "left" not in b, "%s bolted on a %d: %s" % (c.f, fa[0], b))
+                self.ok("28.4", (b["team"], b["car"]) == (at, c.car if self.trailing(c) else at) and "left" not in b, "%s bolted on a %d: %s" % (c.f, fa[0], b))
                 return True
             twin = self.t.sq[at]["coincident"]
-            self.ok("28.4", b["team"] == twin and (b["car"] == twin or c.dragged), "%s bolted to %s, want %s" % (c.f, b["team"], twin))
+            self.ok("28.4", b["team"] == twin and (b["car"] == twin or self.trailing(c)), "%s bolted to %s, want %s" % (c.f, b["team"], twin))
             # Screen coordinates (y down): the driver's left of heading (x, y) is (y, -x).
             x0, y0 = self.centre(at)
             x1, y1 = self.centre(self.runaway_ahead(c, at))
@@ -162,7 +166,7 @@ class FigureEightMixin:
             tx, ty = self.centre(twin)
             c.heading = 1 if (fx - tx) * turn[0] + (fy - ty) * turn[1] > 0 else -1
             c.team = twin
-            if not c.dragged:
+            if not self.trailing(c):
                 c.car = twin
             else:
                 c.car = b["car"]
