@@ -511,9 +511,9 @@ extension Race {
     }
 
     /// 12.4: the wreck to jump at the start of its move: the one that fell on it, or the one it dodged onto.
-    /// The last one down under it, so an older carcass under the other counter isn't taken for it.
+    /// A falling wreck is a car, never a carcass, so a car wreck under it comes first; then the last one down.
     func wreckUnderfoot(_ c: RaceChariot) -> SquareID? {
-        let under = Set([c.team, c.car].map(track.cell))
-        return wrecks.last { under.contains(track.cell($0.square)) }?.square
+        let under = wrecks.filter { Set([c.team, c.car].map(track.cell)).contains(track.cell($0.square)) }
+        return (under.last { $0.carcass != true } ?? under.last)?.square
     }
 }

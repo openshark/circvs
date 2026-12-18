@@ -291,12 +291,12 @@ func playWithChaos(_ race: inout Race, bots: [Faction: LoggedDriver], chaos: Cha
         guard let (f, d) = race.nextDecision else { break }
         let name = "\(d)"
         var driver: any BotDriver = bots[f]!
-        if let s = stand[f] {
-            driver = s.1
-        } else if d != .defend, let (g, turn) = forfeitedPhase, g == f, turn == race.turn {
-            // 11.3: a missed start or move forfeits the whole movement phase.
+        if d != .defend, let (g, turn) = forfeitedPhase, g == f, turn == race.turn {
+            // 11.3: a missed start or move forfeits the whole movement phase, as a room plays it out, even past a walk-away.
             driver = timeoutDriver(f)
             log(f, name, "forfeit")
+        } else if let s = stand[f] {
+            driver = s.1
         } else if !(chaos.book && d == .defend), timesOut() {
             // 11.5: By the book, defences have no countdown.
             driver = timeoutDriver(f)

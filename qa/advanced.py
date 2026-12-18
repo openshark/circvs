@@ -38,6 +38,7 @@ class AdvancedMixin:
     def adv_reset(self):
         self.wrecks = CellDict(self.t)
         self.landing_on = {}
+        self.fell_on = {}
         self.falling = {}
         self.foot = {}
         self.last_lash = None
@@ -113,6 +114,7 @@ class AdvancedMixin:
         self.wrecks[b["square"]] = max(self.wrecks.get(b["square"], 0), 0)
         if b.get("on"):
             self.landing_on[f] = b["on"]
+            self.fell_on[b["on"]] = b["square"]
 
     def on_wreckJump(self, kind, b):
         """14.2, 14.3."""
@@ -163,7 +165,11 @@ class AdvancedMixin:
         if hit is None:
             # 12.4: a carcass just cut loose there is not what fell on it.
             own = {self.t.cell(s) for s, (f, t) in self.carcass_of.items() if f == c.f and t == self.turn}
-            hit = next((s for s in (c.team, c.car) if s in self.wrecks and not (self.t.cell(s) in own and self.wrecks[s] < 0)), None)
+            fell = self.fell_on.pop(c.f, None)
+            under = [s for s in (c.team, c.car) if s in self.wrecks and not (self.t.cell(s) in own and self.wrecks[s] < 0)]
+            # 12.4: the wreck that fell on it, if it is still there; else, as on a made-up start, a car wreck before a carcass.
+            hit = next((s for s in under if fell is not None and self.t.cell(s) == self.t.cell(fell)), None) \
+                or next((s for s in under if self.wrecks[s] >= 0), None) or next(iter(under), None)
         jumped.add(hit)
         return hit
 
