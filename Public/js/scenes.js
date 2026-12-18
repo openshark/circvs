@@ -13,11 +13,11 @@ const KEY = "circvs.scenes";
 const figure = (c) => `<g class="chariot faction-${c.faction}">
   <g>${art().car(c.faction, { type: c.stats.car.type })}</g><g transform="translate(1 0)">${art().team({ horses: c.stats.team.horses.map((h) => ({ speed: h.speed, damage: 0 })) })}</g></g>`;
 
-const mini = (c, cls = "") => `<svg class="scene-figure ${cls}" viewBox="-0.6 -0.55 2.2 1.1" aria-hidden="true">${figure(c)}</svg>`;
+export const mini = (c, cls = "") => `<svg class="scene-figure ${cls}" viewBox="-0.6 -0.55 2.2 1.1" aria-hidden="true">${figure(c)}</svg>`;
 
 /// Once per race per browser; a race with no code (hot seat) keeps it for this page only.
 const played = new Set();
-function once(key) {
+export function once(key) {
   let stored = [];
   try { stored = JSON.parse(localStorage.getItem(KEY) ?? "[]"); } catch { stored = []; }
   if (played.has(key) || stored.includes(key)) return false;

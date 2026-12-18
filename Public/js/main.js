@@ -20,7 +20,8 @@ import { raceInfo } from "./raceinfo.js";
 import { report, reportContext } from "./report.js";
 import { problemContext } from "./problem.js";
 import { setChariotNames, who } from "./names.js";
-import { revealBuilds, winnerScene } from "./scenes.js";
+import { revealBuilds, winnerScene, once } from "./scenes.js";
+import { resultsHTML } from "./results.js";
 import { recapHTML } from "./recap.js";
 import { moneyHTML, carryOverHTML } from "./aftermath.js";
 import { renderBook, openFieldBets, toteBoard, tickTote } from "./betting.js";
@@ -76,6 +77,7 @@ let demoRace = 0;
 let replayMode = false;
 let autoplay = null;
 let replaySpeed = 1;
+let openingOnResults = false;
 
 initCoach({ panel, zoom, state: () => ({ room, me, track, latest, plotter, busy: playback != null, looking: rewind != null, replaying: replayMode }) });
 
@@ -471,7 +473,7 @@ function renderOver(view) {
     ${recapHTML(view.recap, view.standings[0], { replay: online() })}
     ${moneyHTML(room?.book?.settlement, me?.id, chariotLabel(view))}
     ${carryOverHTML(room?.carryOver, me?.id, chariotLabel(view))}
-    ${online() ? `<p class="replay-links">${replayControls()}</p>${replayMode ? `<a class="button" href="/lobby">Lobby</a>` : rematchControls()}` : ""}</div>`;
+    ${online() ? `<p class="replay-links"><button type="button" class="primary" data-results-open>Full results</button> ${replayControls()}</p>${replayMode ? `<a class="button" href="/lobby">Lobby</a>` : rematchControls()}` : ""}</div>`;
   panel.querySelector("#rematch")?.addEventListener("click", () =>
     api.rematch().then((next) => { location.href = `/r/${next.code}`; }).catch(fail));
 }
@@ -622,7 +624,12 @@ async function refresh(view, instant = false) {
     }
   }
   const key = room?.code ?? `demo${demoRace}`;
-  if (view.stage.kind === "over") winnerScene(view, key, view.standings.map((f) => view.chariots.find((c) => c.faction === f)));
+  if (view.stage.kind === "over") {
+    // Opening a finished race on its results skips the scene: the podium is right there.
+    if (!openingOnResults) winnerScene(view, key, view.standings.map((f) => view.chariots.find((c) => c.faction === f)));
+    // The results page comes up once, under the winner scene; the board is a click away.
+    if (online() && !replayMode && (once(`${key}:results`) || resultsOpen())) showResults(true).catch(fail);
+  }
   else if (view.turn === 1 && view.stage.kind === "orders" && !room?.book && !room?.rules?.firstRace) revealBuilds(view, key, (c) => track.squares[c.team].lane);
 }
 
@@ -659,7 +666,8 @@ function showStep() {
 }
 
 /// `{ at }` is an event index, `{ i }` a step index.
-const target = (dir, steps) => dir?.at >= 0 ? steps.findIndex((s) => dir.at < s.to) : dir?.i >= 0 ? Math.min(dir.i, steps.length - 1) : -1;
+const target = (dir, steps) => dir?.at >= 0 ? steps.findIndex((s) => dir.at < s.to) : dir?.i >= 0 ? Math.min(dir.i, steps.length - 1)
+  : dir?.turn >= 0 ? steps.findLastIndex((s) => s.turn === dir.turn) : -1;
 
 async function step(dir) {
   if (dir === "live" && !rewind && skipPlayback()) return;
@@ -669,6 +677,7 @@ async function step(dir) {
     rewindBar.querySelector(".where").textContent = "";
     if (replayMode) setAutoplay(false);
     await refresh(latest ?? undefined, true);
+    if (replayMode) await showResults(true);
     return drawReplayBar();
   }
   if (!rewind) {
@@ -692,11 +701,59 @@ async function step(dir) {
   showStep();
 }
 
-panel.addEventListener("click", (e) => {
+function watchMoment(e) {
   const at = e.target.closest("[data-watch]")?.dataset.watch;
-  if (at == null) return;
+  const turn = e.target.closest("[data-watch-turn]")?.dataset.watchTurn;
+  if (at == null && turn == null) return;
+  if (resultsOpen()) showResults(false);
+  if (replayMode) setAutoplay(false);
   document.getElementById("board-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
-  step({ at: Number(at) }).catch(fail);
+  step(at != null ? { at: Number(at) } : { turn: Number(turn) }).catch(fail);
+}
+panel.addEventListener("click", watchMoment);
+
+/// The results page: one screen for the whole race once it is over, over the board until closed.
+const resultsView = document.getElementById("results");
+let seasonCache = null;
+const resultsOpen = () => !resultsView.hidden;
+const racePath = () => `/r/${room.code}${replayMode ? "/replay" : ""}`;
+
+async function showResults(open) {
+  if (!open) {
+    resultsView.hidden = true;
+    document.body.classList.remove("results-open");
+    if (location.pathname.endsWith("/results")) history.replaceState(null, "", racePath());
+    return;
+  }
+  const view = latest;
+  if (!room || view?.stage.kind !== "over") return;
+  if (replayMode) setAutoplay(false);
+  const id = room.rules?.season;
+  if (id && seasonCache?.id !== id) seasonCache = await api.season(id).catch(() => null);
+  const ordered = finishingOrder(view).map((c) => ({ ...c, ownerName: names[c.owner] ?? c.ownerName }));
+  resultsView.innerHTML = resultsHTML({ room, view, ordered, names, me, track, season: id ? seasonCache : null, live: !replayMode });
+  resultsView.hidden = false;
+  document.body.classList.add("results-open");
+  if (!location.pathname.endsWith("/results")) history.replaceState(null, "", `/r/${room.code}/results`);
+  window.scrollTo({ top: 0 });
+}
+
+resultsView.addEventListener("click", (e) => {
+  watchMoment(e);
+  if (e.target.closest("[data-results-close]")) showResults(false);
+  if (e.target.closest("[data-results-watch]")) {
+    showResults(false);
+    step("start").then(() => setAutoplay(true)).catch(fail);
+  }
+  const copy = e.target.closest("[data-results-share]");
+  if (copy) {
+    const url = `${location.origin}/r/${room.code}/results`;
+    navigator.clipboard.writeText(url).then(() => { copy.textContent = "Link copied"; }).catch(() => prompt("Copy the results link", url));
+  }
+  if (e.target.closest("[data-rematch]")) api.rematch().then((next) => { location.href = `/r/${next.code}`; }).catch(fail);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && resultsOpen() && !document.querySelector(".scene")) showResults(false);
 });
 
 rewindBar.addEventListener("click", (e) => {
@@ -766,8 +823,16 @@ async function startReplay(code) {
   status.textContent = `Replay · Race ${room.code} · ${track.name}`;
   timelineSteps = replaySteps((await api.room(0)).race.events);
   drawReplayMarks(room.race.recap);
-  await step("start");
-  setAutoplay(!new URLSearchParams(location.search).has("paused"));
+  const query = new URLSearchParams(location.search);
+  // A finished race opens on its results; Watch the race plays it from the start (?watch goes straight there).
+  if (query.has("watch")) {
+    await step("start");
+    setAutoplay(!query.has("paused"));
+  } else {
+    openingOnResults = true;
+    await refresh(latest, true).finally(() => { openingOnResults = false; });
+    await showResults(true);
+  }
 }
 
 replayBar.addEventListener("click", (e) => {
@@ -781,6 +846,7 @@ replayBar.addEventListener("click", (e) => {
     return (rewind ? Promise.resolve() : step("start")).then(() => setAutoplay(true)).catch(fail);
   }
   if (e.target.closest(".share")) return share(e.target.closest(".share"));
+  if (e.target.closest(".results")) return showResults(true).catch(fail);
   const timeline = e.target.closest(".timeline");
   if (timeline) {
     const box = timeline.getBoundingClientRect();
@@ -793,11 +859,12 @@ replayBar.querySelector(".speed").addEventListener("change", (e) => {
   if (autoplay) setAutoplay(true);
 });
 panel.addEventListener("click", (e) => {
+  if (e.target.closest("[data-results-open]")) showResults(true).catch(fail);
   if (e.target.closest("[data-share]")) share(e.target.closest("[data-share]"));
   if (e.target.closest("[data-replay-again]")) step("start").then(() => setAutoplay(true)).catch(fail);
 });
 document.addEventListener("keydown", (e) => {
-  if (!replayMode || e.target.closest("input, select, textarea") || document.querySelector(".scene")) return;
+  if (!replayMode || e.target.closest("input, select, textarea") || document.querySelector(".scene") || resultsOpen()) return;
   if (e.key === " ") { e.preventDefault(); replayBar.querySelector(".play").click(); }
   else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
     e.preventDefault();
@@ -1050,7 +1117,7 @@ try {
     // Coming back to the site returns a player to their race when they have just one; /lobby shows the lobby regardless.
     if (path === "/" && me.races?.length === 1) {
       location.replace(`/r/${me.races[0]}`);
-    } else if (code && /^\/r\/[A-Za-z0-9]+\/replay\/?$/.test(path)) {
+    } else if (code && /^\/r\/[A-Za-z0-9]+\/(replay|results)\/?$/.test(path)) {
       await startReplay(code);
     } else if (code) {
       api.useRoom(code);

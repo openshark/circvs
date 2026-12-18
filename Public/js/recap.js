@@ -1,12 +1,12 @@
 import { who } from "./names.js";
 
-const CAUSE = {
+export const CAUSE = {
   cornerStrain: "flipped in a corner", wall: "hit the wall", exhaustedInCorner: "cornered with no endurance left",
   wheel: "lost a wheel", driverDown: "lost its driver", noHorses: "cut its last horse free", reared: "reared and flipped",
   pulledOut: "lost its driver to the whip", wreck: "came to grief on a wreck", thrownOut: "lost its driver to the dust",
   slain: "lost its driver to a blade",
 };
-const KIND = { lash: "lashed", ram: "rammed", dust: "threw dust at", knife: "knifed", smallKnife: "knifed", spear: "speared" };
+export const KIND = { lash: "lashed", ram: "rammed", dust: "threw dust at", knife: "knifed", smallKnife: "knifed", spear: "speared" };
 const CRITICAL = {
   pulledOut: "pulled out", severeWound: "severe wound", armWound: "arm wound", eyeWound: "eye wound",
   surprise: "taken by surprise", deepWound: "deep wound", entangled: "entangled",
@@ -35,7 +35,7 @@ function effectText(kind, p) {
 }
 
 /// The defender's damage, worst first; the attacker's own damage as a short aside.
-function effectsLine(hit) {
+export function effectsLine(hit) {
   const parsed = hit.effects.map((e) => Object.entries(e)[0]).sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0]));
   const on = (f) => parsed.filter(([, p]) => p._0 === f).map(([k, p]) => effectText(k, p));
   const own = on(hit.attacker);
@@ -61,7 +61,7 @@ function ledFrom(leaders) {
   return leaders[i]?.turn;
 }
 
-function headline(recap, winner) {
+export function headline(recap, winner) {
   const changes = plural(recap.leadChanges, "lead change");
   const wrecks = plural(recap.wrecks.length, "wreck");
   const counts = `<br><span class="hint">${changes} · ${wrecks}</span>`;

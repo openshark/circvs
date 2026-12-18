@@ -53,6 +53,27 @@ public struct RaceRecap: Codable, Sendable, Hashable {
         public var mfs: Int
     }
 
+    /// The running order at the end of a turn: chariots still in it (finishers first), then the ones out, in the order they went out.
+    public struct Order: Codable, Sendable, Hashable {
+        public var turn: Int
+        public var running: [Faction]
+        public var out: [Faction]
+    }
+
+    /// One chariot's whole race in numbers.
+    public struct Tally: Codable, Sendable, Hashable {
+        public var faction: Faction
+        /// Attacks made, landed or not: lashes, rams and weapons thrown.
+        public var attacks: Int = 0
+        /// Attacks that did a rival harm.
+        public var landed: Int = 0
+        /// Harm done to rivals and taken from them, on the same scale that ranks the biggest hits.
+        public var dealt: Int = 0
+        public var taken: Int = 0
+        /// MFs moved over the race, brakes not counted.
+        public var mfs: Int = 0
+    }
+
     /// The leader at the end of every turn.
     public var leaders: [Lead]
     public var leadChanges: Int
@@ -61,6 +82,9 @@ public struct RaceRecap: Codable, Sendable, Hashable {
     public var fastest: Fastest?
     /// MFs between the first two finishers at the line.
     public var margin: Int?
+    /// The running order after every turn, for the results page's position chart.
+    public var order: [Order] = []
+    public var tallies: [Tally] = []
 }
 
 extension Track {
@@ -90,19 +114,37 @@ extension Race {
         var open: RaceRecap.Hit?
         var fastest: RaceRecap.Fastest?
         var phase: (faction: Faction, at: Int, mfs: Int)?
+        var order: [RaceRecap.Order] = []
+        var gone: [Faction] = []
+        var tally = Dictionary(uniqueKeysWithValues: lineUp.keys.map { ($0, RaceRecap.Tally(faction: $0)) })
 
         func leader() -> Faction? {
             if let first = finished.first { return first }
             let distance = { (f: Faction) in track.progress(team: team[f]!, cornersEntered: corners[f, default: 0]) }
             return team.keys.filter { !out.contains($0) }.sorted().max { distance($0) < distance($1) }
         }
+        func running() -> [Faction] {
+            let distance = { (f: Faction) in track.progress(team: team[f]!, cornersEntered: corners[f, default: 0]) }
+            let racing = team.keys.filter { !out.contains($0) && !finished.contains($0) }.sorted()
+                .sorted { distance($0) > distance($1) }
+            return finished + racing
+        }
         func closeHit() {
             // A backfire is shown but not scored: the list is for hits landed.
             if var hit = open {
                 hit.score = hit.effects.filter { $0.faction != hit.attacker }.map(Self.weight).reduce(0, +)
-                if hit.score > 0 { hits.append(hit) }
+                if hit.score > 0 {
+                    hits.append(hit)
+                    tally[hit.attacker]?.landed += 1
+                    tally[hit.attacker]?.dealt += hit.score
+                }
+                for e in hit.effects { tally[e.faction]?.taken += Self.weight(e) }
             }
             open = nil
+        }
+        func goOut(_ f: Faction) {
+            out.insert(f)
+            if !gone.contains(f) { gone.append(f) }
         }
         func effect(_ e: RaceRecap.Effect) { open?.effects.append(e) }
 
@@ -113,11 +155,17 @@ extension Race {
             }
             switch event {
             case .turnStarted(let t, _):
-                if t > 1, let f = leader() { leaders.append(.init(turn: turn, leader: f)) }
+                if t > 1, let f = leader() {
+                    leaders.append(.init(turn: turn, leader: f))
+                    order.append(.init(turn: turn, running: running(), out: gone))
+                }
                 turn = t
             case .moved(let f, let action, let to, _):
                 if phase?.faction != f { phase = (f, i, 0) }
-                if case .brake = action {} else { phase?.mfs += action.cost }
+                if case .brake = action {} else {
+                    phase?.mfs += action.cost
+                    tally[f]?.mfs += action.cost
+                }
                 if cornerIDs.contains(track.square(to).segment), !cornerIDs.contains(track.square(team[f] ?? to).segment) { corners[f, default: 0] += 1 }
                 team[f] = to
             case .forcedSideslip(let f, let to, _), .braked(let f, let to, _), .evaded(let f, let to, _), .swerved(let f, let to, _):
@@ -126,17 +174,19 @@ extension Race {
                 if let p = phase, p.faction == f, p.mfs > (fastest?.mfs ?? 0) { fastest = .init(at: p.at, turn: turn, faction: f, mfs: p.mfs) }
                 phase = nil
             case .attacked(let a):
+                tally[a.attacker]?.attacks += 1
                 open = .init(at: i, turn: turn, attacker: a.attacker, defender: a.defender, kind: a.kind.rawValue, effects: [], score: 0)
             case .weaponThrown(let f, let weapon, let at, _, _, let hit):
+                tally[f]?.attacks += 1
                 if hit { open = .init(at: i, turn: turn, attacker: f, defender: at, kind: weapon.rawValue, effects: [], score: 0) }
             case .finished(let f, _):
                 finished.append(f)
             case .flipped(let f, let cause):
-                out.insert(f)
+                goOut(f)
                 wrecks.append(.init(at: i, turn: turn, faction: f, cause: cause, by: open.flatMap { $0.attacker == f ? nil : $0.attacker }))
                 effect(.flipped(f, cause))
             case .teamLeft(let f), .withdrew(let f), .teamDown(let f):
-                out.insert(f)
+                goOut(f)
             case .driverKilled(let f, _):
                 effect(.driverKilled(f))
             case .horseInjured(let f, _, _, let points, let dead, let lost):
@@ -162,12 +212,17 @@ extension Race {
         }
         closeHit()
         if let f = standings.first ?? leader(), leaders.last?.turn != turn { leaders.append(.init(turn: turn, leader: f)) }
+        // The last turn's finishers go by the line (10.4, 10.5), not by the order they crossed it.
+        var last = running()
+        if stage == .over { last = standings + last.filter { !standings.contains($0) } }
+        if order.last?.turn != turn { order.append(.init(turn: turn, running: last, out: gone)) }
 
         let changes = zip(leaders, leaders.dropFirst()).filter { $0.leader != $1.leader }.count
         let top = hits.enumerated().sorted { ($0.element.score, -$0.offset) > ($1.element.score, -$1.offset) }.prefix(3).map(\.element)
         let line = chariots.filter { $0.status == .finished }.compactMap(\.finishRemaining).sorted(by: >)
         return RaceRecap(leaders: leaders, leadChanges: changes, wrecks: wrecks, hits: top, fastest: fastest,
-                         margin: line.count > 1 ? line[0] - line[1] : nil)
+                         margin: line.count > 1 ? line[0] - line[1] : nil, order: order,
+                         tallies: tally.values.sorted { $0.faction < $1.faction })
     }
 
     /// A flip outranks any damage; the rest by how hard it is to recover from.
