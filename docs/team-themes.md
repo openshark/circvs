@@ -26,7 +26,7 @@ Themes are flavour only. They never change a rule, a build, a price or a dice ro
 
 ## Preset themes
 
-Presets come in two groups. **Historical** themes are drawn from history, myth and legend: fifteen are ancient-world, which fits the game's period, and Aztec Eagles, Sons of the Sun, the Mongol Horde and Wild West come from later eras (13th to 19th century); a few legendary names in Rising Sun are medieval. The mix of eras is deliberate. **Creatures and machines** are non-war themes: nature, folklore and robots. No preset names a living person, and none of these themes uses names from a film, show or brand (nothing from Jurassic Park, Twilight, The Walking Dead, Star Wars or Transformers). Robot names also avoid film and TV robots such as R2-D2, C-3PO, WALL-E, the Terminator and Bender.
+Presets come in two groups. **Historical** themes are drawn from history, myth and legend: fifteen are ancient-world, which fits the game's period, and Aztec Eagles, Sons of the Sun, the Mongol Horde and Wild West come from later eras (13th to 19th century); a few legendary names in Rising Sun are medieval. The mix of eras is deliberate. **Creatures and machines** are non-war themes: nature, folklore, robots and aliens. No preset names a living person, and none of these themes uses names from a film, show or brand (nothing from Jurassic Park, Twilight, The Walking Dead, Star Wars or Transformers). Robot names also avoid film and TV robots such as R2-D2, C-3PO, WALL-E, the Terminator and Bender, and alien names avoid E.T., the Xenomorph, the Predator, ALF and Marvin the Martian.
 
 ### Historical
 
@@ -66,6 +66,7 @@ Patron names for bots come from the same pool (a bot's owner is never also one o
 | **Werewolves** | Brawler | Paw (new), slate | Run with the pack | Full Moon, Howler, Moonfang, Lycan, Bloodhowl, Wolfsbane, Feral, Pack Leader, Moonrise, Gristle, Lone Wolf, Silvertooth, Hunger, Hackles |
 | **Zombies** | Steady | Wheel, green | Slow and steady wins the race | Shambler, Groaner, Lurcher, Rotfoot, Rigor Mortis, Patient Zero, Deadweight, Lazarus, Second Wind, Bonerattler, Slowpoke, Last Breath, Brains, Undead |
 | **Robots** | Steady | Wheel, slate | Oiled and ready | Talos, Automaton, Clockwork, Piston, Flywheel, Dynamo, Gearbox, Overclock, Short Fuse, Mainspring, Turbine, Solenoid, Tin Can, Rust Bucket |
+| **Aliens** (UFO lore) | Daredevil | Wheel, teal | We come in first | Roswell, Area 51, Grey, Little Green, Saucer, Mothership, Crop Circle, Probe, Zeta, Blip, Glorp, Xylo, Antenna, Warp |
 
 Six of the creature themes want four new emblem charges (fang, fin, talon and paw), drawn to the same rules as the existing eight: one bold shape, never reused as a bot symbol. Robots uses the wheel, not a cog, because a cog rim already means a bot. Until they exist, they fall back to an existing charge.
 
