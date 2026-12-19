@@ -26,7 +26,7 @@ Themes are flavour only. They never change a rule, a build, a price or a dice ro
 
 ## Preset themes
 
-All presets are historical: history, myth and legend. Fifteen are ancient-world, which fits the game's period. Aztec Eagles and Sons of the Sun (15th and 16th centuries) and Wild West are later eras, and a few legendary names elsewhere are medieval. None is a living person.
+Presets come in two groups. **Historical** themes are drawn from history, myth and legend: fifteen are ancient-world, which fits the game's period, and Aztec Eagles, Sons of the Sun, the Mongol Horde and Wild West come from later eras (13th to 19th century); a few legendary names in Rising Sun are medieval. **Creatures** are non-war themes from nature and folklore. No preset names a living person, and no creature theme uses a film or brand's monster names (no Godzilla, King Kong or Jurassic Park names, nothing from Twilight or The Walking Dead).
 
 ### Historical
 
@@ -49,13 +49,29 @@ All presets are historical: history, myth and legend. Fifteen are ancient-world,
 | **Kurukshetra** (India, the Mahabharata) | Veteran | Wheel, teal | Do the deed, not for the prize | Arjuna, Krishna, Karna, Bhima, Yudhishthira, Nakula, Sahadeva, Draupadi, Bhishma, Drona, Abhimanyu, Ashwatthama, Duryodhana, Chandragupta, Ashoka |
 | **Aztec Eagles** (Mexica) | Brawler | Tower, green | The sun must be fed | Itzcoatl, Moctezuma, Ahuitzotl, Tizoc, Axayacatl, Cuauhtemoc, Cuitlahuac, Tlacaelel, Nezahualcoyotl, Huitzilopochtli, Quetzalcoatl, Tezcatlipoca, Tlaloc, Coyolxauhqui |
 | **Sons of the Sun** (Inca) | Steady | Column, ochre | Four quarters, one road | Pachacuti, Tupac Yupanqui, Huayna Capac, Atahualpa, Huascar, Manco Capac, Mama Ocllo, Viracocha, Inti, Mama Quilla, Pachamama, Illapa, Rumiñawi, Quizquiz |
+| **Mongol Horde** | Daredevil | Horseshoe, slate | The steppe has no walls | Temujin, Jochi, Chagatai, Ogedei, Tolui, Subutai, Jebe, Mukhali, Borte, Hoelun, Batu, Kublai, Mongke, Khutulun, Sorghaghtani |
 | **Wild West** (frontier legends) | Daredevil | Horseshoe, rust | Ride hard, shoot straight | Wyatt Earp, Doc Holliday, Calamity Jane, Annie Oakley, Wild Bill, Billy the Kid, Jesse James, Belle Starr, Bass Reeves, Butch Cassidy, Sundance Kid, Buffalo Bill, Black Bart, Pony Express |
 
 Patron names for bots come from the same pool (a bot's owner is never also one of its own chariots). Circus Legends replaces today's season-bot lists (`SeasonBots.owners` and `chariotNames`), so nothing existing is lost.
 
+### Creatures (non-war)
+
+| Theme | Bot pairing | Emblem | Motto | Chariot names |
+|---|---|---|---|---|
+| **Dinosaurs** | Brawler | Fang (new), green | Older than the circus | Tyrannosaurus, Velociraptor, Triceratops, Stegosaurus, Spinosaurus, Allosaurus, Ankylosaurus, Brachiosaurus, Pachycephalosaurus, Parasaurolophus, Iguanodon, Carnotaurus, Giganotosaurus, Deinonychus |
+| **Sharks** | Brawler | Fin (new), blue | Keep moving or sink | Great White, Mako, Hammerhead, Tiger Shark, Bull Shark, Thresher, Blacktip, Blue Shark, Goblin Shark, Megalodon, Whale Shark, Nurse Shark, Lemon Shark, Wobbegong |
+| **Birds of Prey** | Veteran | Talon (new), ochre | Strike from above | Peregrine, Golden Eagle, Harpy Eagle, Gyrfalcon, Goshawk, Osprey, Kestrel, Merlin, Red Kite, Harrier, Condor, Secretary Bird, Snowy Owl, Lammergeier |
+| **Big Cats** | Daredevil | Paw (new), rust | Nothing outruns the cheetah | Lion, Tiger, Leopard, Jaguar, Cheetah, Snow Leopard, Cougar, Clouded Leopard, Lynx, Caracal, Ocelot, Serval, Panther, Sabretooth |
+| **Kaiju** (giant monsters) | Brawler | Fang (new), slate | Mind the buildings | Tidebreaker, Lavajaw, Skyscourge, Gorgonaut, Quakeback, Stormjaw, Reefcrusher, Voltigon, Cindertusk, Glacierfang, Ashwing, Rumblemaw, Thunderhide, Titanoclaw |
+| **Vampires** | Veteran | Fang (new), purple | Home before sunrise | Dracula, Carmilla, Lord Ruthven, Varney, Countess Bathory, Nightshade, Bloodmoon, Crimson Kiss, Midnight Count, Batwing, Coffin Nail, Sunless, Velvet Fang, Grave Mist |
+| **Werewolves** | Brawler | Paw (new), slate | Run with the pack | Full Moon, Howler, Moonfang, Lycan, Bloodhowl, Wolfsbane, Feral, Pack Leader, Moonrise, Gristle, Lone Wolf, Silvertooth, Midnight Hunger, Hackles |
+| **Zombies** | Steady | Wheel, green | Slow and steady wins the race | Shambler, Groaner, Lurcher, Rotfoot, Rigor Mortis, Patient Zero, Deadweight, Lazarus, Second Wind, Bonerattler, Slowpoke, Last Breath, Brains, Not Quite Dead |
+
+The creature themes want four new emblem charges (fang, fin, talon and paw), drawn to the same rules as the existing eight: one bold shape, never reused as a bot symbol. Until they exist, they fall back to an existing charge.
+
 ### Not in this version
 
-The user dropped the fun pack (2026-12-19): presets are historical only for now. Modern and fictional settings stay out of the presets for a second reason too. Real teams, bands and shows, and franchises such as The Lord of the Rings, Game of Thrones, Marvel, DC, Star Wars, Star Trek and Dune, are copyrighted or trademarked, character names included, and the site and repo are public. If a genre pack comes back later (fantasy, space opera, superheroes), it uses invented names only. A player can still type any name they like for their own chariots, as today, or in a hand-entered user theme.
+The user dropped the fun pack (2026-12-19): no modern sports, motor racing, music or film themes for now. Real teams, bands and shows, and franchises such as The Lord of the Rings, Game of Thrones, Marvel, DC, Star Wars, Star Trek and Dune, are copyrighted or trademarked, character names included, and the site and repo are public, so any such pack that comes back uses invented names only. A player can still type any name they like for their own chariots, as today, or in a hand-entered user theme.
 
 ## User themes
 
@@ -77,7 +93,7 @@ Preset themes are data, not database rows: one file, `Public/data/themes.json`, 
 {
   "id": "spartans",
   "title": "Spartans",
-  "era": "ancient",
+  "group": "historical",
   "blurb": "Raised for war, racing for Lacedaemon.",
   "mottos": ["With your shield or on it"],
   "stableNames": ["Agoge Stables", "House of Lacedaemon"],
