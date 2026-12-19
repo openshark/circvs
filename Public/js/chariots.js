@@ -114,6 +114,7 @@ export function drawChariots(svg, track, entrants) {
     g.append(el("title", {}, details(e)));
     const heading = (Math.atan2(ty - cy, tx - cx) * 180) / Math.PI;
     const look = lookOf(e.stats);
+    if (e.active) g.append(turnHalo([cx, cy], [tx, ty], heading));
     g.append(counter(art().car(e.faction, look, heading), cx, cy, heading, "car", e.car), counter(art().team(look, heading), tx, ty, heading, "team", e.team));
     const done = lapOf(e) - 1;
     if (done) {
@@ -141,6 +142,14 @@ export function drawChariots(svg, track, entrants) {
     layer.append(g);
   }
   svg.append(layer);
+}
+
+/// Whose turn it is: a soft halo under the car and team that breathes slowly (steady when motion is low).
+function turnHalo([cx, cy], [tx, ty], heading) {
+  const [mx, my] = [(cx + tx) / 2, (cy + ty) / 2];
+  const w = Math.hypot(tx - cx, ty - cy) + 1;
+  return el("rect", { class: "turn-halo", x: mx - w / 2, y: my - 0.46, width: w, height: 0.92, rx: 0.46,
+    transform: `rotate(${heading} ${mx} ${my})` });
 }
 
 /// Finishers park in their lane straight on past the finish line, not round the corner; a later finisher in the same lane queues behind.
@@ -183,6 +192,7 @@ function runaway(track, e) {
   const g = el("g", { class: `chariot runaway faction-${e.faction}${e.active ? " active" : ""}` });
   const what = e.emptyCar ? `, pulling its empty car${e.dragging ? " with the driver tangled on it" : ""}` : e.dragging ? ", dragging its driver" : "";
   g.append(el("title", {}, `${whoText(e.faction)} runaway team${what} · ${e.ownerName ?? e.owner}`));
+  if (e.active) g.append(turnHalo([cx, cy], [tx, ty], heading));
   if (e.emptyCar) g.append(counter(art().car(e.faction, lookOf(e.stats), heading), cx, cy, heading, "car", e.car));
   g.append(counter(art().team({ horses: lookOf(e.stats).horses }, heading), tx, ty, heading, "team", e.team));
   if (e.dragging) {
