@@ -75,6 +75,18 @@ import VaporTesting
         }
     }
 
+    /// `createRoom` in api.js names its fields one by one, so a house option left out is silently the default.
+    @Test func theBrowserSendsEveryHouseOption() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Public/js/api.js").standardized
+        let line = try #require(String(contentsOf: file, encoding: .utf8).split(separator: "\n").first { $0.contains("createRoom:") })
+        let sent = try #require(line.components(separatedBy: "\"/api/rooms\"").last)
+        let fields = Mirror(reflecting: CreateRoomRequest()).children.compactMap(\.label)
+        #expect(fields.contains("botThemes"))
+        for field in fields where !["stableEntries", "firstRace"].contains(field) {
+            #expect(sent.contains(try Regex("\\b\(field)\\b")), "\(field)")
+        }
+    }
+
     @Test func theVersionIsOnHealthAndTheApi() async throws {
         try await withApp { app async throws in
             let expected = SiteVersion(directory: app.directory)
