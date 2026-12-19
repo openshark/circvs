@@ -273,6 +273,26 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         #expect(BotKind.daredevil.driver.turnSpeed(inTurnOne(modifier: -1), for: .red).speed == 8)
     }
 
+    @Test(arguments: BotKind.allCases)
+    func aBotCrossesTheLineWithMFsToSpare(_ kind: BotKind) throws {
+        let team = Tracks.oval.squares(lane: 4, segment: "back")[31].id
+        var red = RaceChariot(faction: .red, owner: "p",
+                              stats: Chariot(faction: .red, driver: Driver(modifier: 0, hits: 7), car: Car(type: .normal),
+                                             team: Team(speeds: [5, 4, 4, 5], endurance: 40)),
+                              team: team, car: Tracks.oval.square(team).previous!)
+        red.cornersEntered = LapMarkers.total - 1
+        red.lastSpeed = 12
+        var markers = LapMarkers()
+        (markers.dolphins, markers.eggs) = (0, 1)
+        var race = Race(track: Tracks.oval, chariots: [red], turn: 2, markers: markers)
+        var dice = SeededDice(seed: 1)
+        try race.play(bots: [.red: kind.driver], dice: &dice)
+        let moves = race.events.compactMap { if case .moved(_, let action, _, _) = $0 { action } else { nil } }
+        #expect(moves == [.forward, .forward, .forward])
+        #expect(race.chariot(.red).status == .finished && race.finalTurn == 2)
+        #expect(try #require(race.chariot(.red).finishRemaining) > 0)
+    }
+
     @Test func aTimeoutRepeatsAWrittenZeroButAWalkAwayDoesNot() throws {
         let team = Tracks.oval.squares(lane: 4, segment: "home")[2].id
         let red = RaceChariot(faction: .red, owner: "p",
