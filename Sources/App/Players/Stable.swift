@@ -233,13 +233,14 @@ enum Stables {
         })
     }
 
-    private static func rolled(_ request: CreateStableRequest) throws -> (name: String, chariots: [(String, Chariot, Preparation)]) {
+    private static func rolled(_ request: CreateStableRequest, for player: Player) throws -> (name: String, chariots: [(String, Chariot, Preparation)]) {
         let builds = request.builds ?? []
         guard builds.count <= Stable.startingSize, builds.allSatisfy({ $0.isValid && $0.detail == nil }) else {
             throw Abort(.badRequest, reason: "Up to \(Stable.startingSize) builds of \(Preparation.totalPoints) Preparation Points")
         }
         let name = request.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard name.fits(24) else { throw Abort(.badRequest, reason: "Stable names are up to 24 characters") }
+        if player.bot == nil { for given in [name] + builds.compactMap(\.name) { try Theme.requireUnmarked(given) } }
         var dice = SeededDice(seed: .random(in: 1 ... .max))
         return (name, (0..<Stable.startingSize).map { i in
             let build = i < builds.count ? builds[i] : defaultBuild
@@ -249,7 +250,7 @@ enum Stables {
 
     static func create(for player: Player, season: UUID? = nil, _ request: CreateStableRequest, on db: any Database) async throws -> StableView {
         let id = try player.requireID()
-        let (name, chariots) = try rolled(request)
+        let (name, chariots) = try rolled(request, for: player)
         try await Ledger.locking([id], on: db) { db in
             guard try await Stable.query(on: db).filter(\.$player == id).filter(\.$season == season).count() == 0 else {
                 throw Abort(.conflict, reason: "You already have a stable")
@@ -274,7 +275,7 @@ enum Stables {
         if let race = try await directory?.current(id.uuidString) {
             throw Abort(.conflict, reason: "Change your stable once race \(race) is over")
         }
-        let (name, chariots) = try rolled(request)
+        let (name, chariots) = try rolled(request, for: player)
         let entries = stable.entries.sorted { ($0.id?.uuidString ?? "") < ($1.id?.uuidString ?? "") }
         try await db.transaction { db in
             if !name.isEmpty {

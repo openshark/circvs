@@ -11,6 +11,8 @@ final class Player: Model, Content, @unchecked Sendable {
     @Field(key: "name") var name: String
     /// A season's bot rival, with no login.
     @OptionalField(key: "bot") var bot: BotKind?
+    /// A preset theme's ID.
+    @OptionalField(key: "theme") var theme: String?
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     @Children(for: \.$player) var identities: [Identity]
 

@@ -653,6 +653,18 @@ body.arena-real #panel .prep-art { background: url("/img/arena-sand.webp") 0 0 /
 #panel .prep-charts { overflow-x: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.25rem 0.75rem; }
 #panel .prep-charts table { font-size: 0.72rem; }
 .chariot-name { font-weight: 600; }
+.theme-name { color: var(--muted); font-size: 0.8rem; font-weight: 400; }
+.bot-name { display: inline; min-height: 0; padding: 0; background: none; border: 0; border-radius: 2px; color: inherit; font: inherit; text-align: left; white-space: inherit;
+  text-decoration: underline dotted; text-underline-offset: 0.2em; }
+.logo.bot { cursor: pointer; }
+.bot-card { width: min(22rem, calc(100vw - 2rem)); padding: 1rem; background: var(--bg); color: var(--text); border: 1px solid var(--muted); border-radius: 10px; font-size: 0.9rem; }
+.bot-card::backdrop { background: rgba(0, 0, 0, 0.55); }
+.bot-card header { padding: 0; gap: 0.75rem; }
+.bot-card header img { width: 3.25rem; height: 3.25rem; flex: none; }
+.bot-card a { color: var(--label); }
+.bot-card h2 { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; }
+.bot-card header p { margin: 0.1rem 0 0; color: var(--muted); }
+.bot-card footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 @media (max-width: 700px) { #panel form.prep { grid-template-columns: minmax(0, 1fr); } }
 #panel .prep-charts tr.hit-row td, #panel .prep-charts tr.hit-row th { color: #1b1206; background: var(--label); font-weight: 700; }
 #panel .prep-charts summary { font-weight: 600; font-size: 0.8rem; }
@@ -928,6 +940,7 @@ main.rules .corner-figure figcaption { color: var(--muted); font-size: 0.8rem; m
 .scene .build header { display: grid; grid-template-columns: auto 1fr auto; gap: 0 0.4rem; align-items: center; padding: 0; }
 .scene .build .swatch { flex: none; }
 .scene .build .owner { grid-column: 2 / -1; grid-row: 2; color: var(--muted); font-size: 0.85rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scene .build .theme-name { grid-column: 2 / -1; }
 .scene .build .lane { margin-left: auto; color: var(--muted); font-size: 0.8rem; }
 .scene-figure { display: block; width: 100%; max-width: 11rem; height: auto; margin: 0.4rem auto; background: #d6c095; border-radius: 6px; }
 body.arena-real .scene-figure { background: #d6c095 url("/img/arena-finish.webp") 75% 97% / auto 500%; }

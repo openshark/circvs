@@ -3,6 +3,7 @@
 import { esc } from "./lobby.js";
 import { who } from "./names.js";
 import { raceLogo, logo } from "./logos.js";
+import { botName, teamName, teamTheme, themeTag } from "./botcard.js";
 import { ordinal } from "./chariots.js";
 import { mini } from "./scenes.js";
 import { CAUSE, KIND, effectsLine, headline } from "./recap.js";
@@ -80,7 +81,7 @@ function podiumHTML({ view, chariot, owner, settlement }) {
     return `<li class="place-${place} faction-${c.faction}">
       ${mini(c, place === 1 ? "large" : "")}
       <span class="medal">${ordinal(place)}</span>
-      <strong class="who">${raceLogo(c.owner)}${who(c.faction)}</strong>
+      <strong class="who">${raceLogo(c.owner)}${teamName(c.owner, who(c.faction))}</strong>${teamTheme(c.owner)}
       ${o && o !== c.stats?.name ? `<span class="owner">${esc(o)}</span>` : ""}
       <span class="hint">${plural(c.finishRemaining ?? 0, "MF")} left at the line${price ? ` · ${price}-1` : ""}</span>
     </li>`;
@@ -113,7 +114,7 @@ function fieldHTML({ view, recap, ordered, owner, name, me, settlement }) {
     const n = showMoney ? net(c) : null;
     return `<tr class="${placed ? "finished" : "out"}${c.owner === me?.id ? " you" : ""}">
       <td class="place">${placed ? ordinal(view.standings.indexOf(c.faction) + 1) : "—"}</td>
-      <td class="chariot-cell"><span class="who">${raceLogo(c.owner)}${name(c.faction)}</span>${o ? `<span class="hint">${esc(o)}</span>` : ""}</td>
+      <td class="chariot-cell"><span class="who">${raceLogo(c.owner)}${teamName(c.owner, name(c.faction))}${teamTheme(c.owner)}</span>${o ? `<span class="hint">${esc(o)}</span>` : ""}</td>
       <td class="result">${fate(c, recap, name)}</td>
       <td class="num" title="Attacks that hurt a rival, of attacks made">${t.attacks ? `${t.landed} / ${t.attacks}` : "—"}</td>
       <td class="num" title="Harm done to rivals, and taken from them">${t.dealt ?? 0} / ${t.taken ?? 0}</td>
@@ -232,7 +233,7 @@ function moneyHighlights({ settlement, name }) {
 
 function seasonHTML({ season, room, me }) {
   const rows = season.standings.slice(0, 8).map((r, i) => `<tr${r.player === me?.id ? ` class="you"` : ""}><td>${i + 1}</td>
-    <td>${logo(r.player, { season: season.id })}${esc(r.name)}${r.bankrupt ? ` <span class="hint">disqualified</span>` : ""}</td>
+    <td>${logo(r.player, { season: season.id })}${r.bot ? botName(esc(r.name), r) : esc(r.name)}${themeTag(r.theme)}${r.bankrupt ? ` <span class="hint">disqualified</span>` : ""}</td>
     <td class="num">${r.coins.toLocaleString()}</td><td class="num">${r.points}</td><td class="num">${r.wins}</td></tr>`).join("");
   const latest = season.schedule.at(-1)?.code === room.code;
   return `<section class="results-card" aria-label="Season standings"><h2>Season standings${latest ? "" : " now"}</h2>

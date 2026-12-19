@@ -12,28 +12,23 @@ enum SeasonBots {
     static let wantedReady = 3
     static let horseSpend = 1_000
 
-    private static let owners = ["Scorpus", "Diocles", "Fuscus", "Crescens", "Epaphroditus", "Musclosus", "Porphyrius", "Eutyches", "Florus", "Hierax"]
-    /// Enough that no two rivals' chariots share a name.
-    private static let chariotNames = [
-        "Aether", "Boreas", "Zephyrus", "Auster", "Corus", "Favonius", "Notus", "Cometa", "Sirius", "Orion", "Arcturus", "Lucifer", "Hesperus", "Titan",
-        "Vulcanus", "Triton", "Pegasus", "Arion", "Xanthus", "Balius", "Pyrois", "Aethon", "Phlegon", "Eous", "Falco", "Corvus", "Leopardus", "Tigris",
-        "Delphinus", "Cervus", "Hydra", "Draco", "Gryphus", "Phoenix", "Turbo",
-    ]
-
     /// Called once the first race is open. People come first: bots take only the lanes they leave.
     static func join(_ season: Season, racers: Int, on db: any Database) async throws {
         let count = min(season.bots, fieldSize - racers)
         guard count > 0 else { return }
-        let kinds = BotKind.presets.shuffled(), owners = owners.shuffled(), names = chariotNames.shuffled()
-        for i in 0..<count {
-            let kind = kinds[i % kinds.count], turn = i / kinds.count
-            let builds = names.dropFirst(i * Stable.startingSize).prefix(Stable.startingSize).map { name in
-                Preparation(driver: kind.build.driver, car: kind.build.car, teamSpeed: kind.build.teamSpeed, endurance: kind.build.endurance, name: name)
+        var dice = SeededDice(seed: .random(in: 1 ... .max)), taken: Set<String> = []
+        for _ in 0..<count {
+            guard let pick = Themes.pick(taken: taken, dice: &dice) else { throw Abort(.internalServerError, reason: "No theme left for a bot rival") }
+            taken.insert(pick.theme.id)
+            let build = pick.kind.build
+            let builds = pick.theme.chariotNames(for: pick.kind, owner: pick.name, dice: &dice).prefix(Stable.startingSize).map { name in
+                Preparation(driver: build.driver, car: build.car, teamSpeed: build.teamSpeed, endurance: build.endurance, name: name)
             }
-            let player = Player(name: "\(kind.name) bot" + (turn == 0 ? "" : " \(turn + 1)"))
-            player.bot = kind
+            let player = Player(name: pick.name)
+            player.bot = pick.kind
+            player.theme = pick.theme.id
             try await player.create(on: db)
-            try await Seasons.join(season, player, stable: CreateStableRequest(name: "Stable of \(owners[i])", builds: builds), on: db)
+            try await Seasons.join(season, player, stable: CreateStableRequest(name: pick.theme.title, builds: builds), on: db)
         }
     }
 

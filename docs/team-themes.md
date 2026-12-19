@@ -150,7 +150,7 @@ Casual races keep no stable, so the room member carries the theme chosen in setu
 - **Circus Legends** groups its owners only. Its chariots are winds and stars, and suit any type.
 - The match is by reputation, so some are a matter of taste (a Nurse Shark is Steady). Swapping a name between types is a one-word edit.
 
-**Bot names.** A bot's name carries one mark, an asterisk in front, with no strategy text: `*Leonidas`. The asterisk goes on the owner name and on the chariot names, so it shows even where only one of them does. It is added when the name is shown, not stored, and a player's own name can't start with one. A player's chariot that a bot has taken over keeps its name and today's stand-in icon.
+**Bot names.** A bot's name carries one mark, an asterisk in front, with no strategy text: `*Leonidas`. The asterisk goes on the owner name and on the chariot names, so it shows even where only one of them does. It is stored as part of the bot's name, since results and race lists show names with nothing to say whose they are, and a player's own name can't start with one. A player's chariot that a bot has taken over keeps its name and today's stand-in icon.
 
 **Bot card.** Since the name no longer says how a bot drives, clicking or tapping a bot's name or icon opens a small card: its strategy ("Brawler"), the one-line description already in `Public/js/bots.js`, its theme, and a link to a new Bots section on the controls rules page that covers every strategy. It works in the lobby, the race roster, the results and the season standings. There is no separate chariot page today: the roster row is where a chariot's numbers are shown, so the card opens from there. A tooltip alone isn't enough, because phones and tablets have none.
 

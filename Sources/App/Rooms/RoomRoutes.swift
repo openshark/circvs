@@ -15,6 +15,7 @@ struct CreateRoomRequest: Content {
     var quick: Bool?
     var stableEntries: Bool?
     var roundPause: Int?
+    var botThemes: Bool?
     /// The guided race: ignores the other fields, adds its bots and starts.
     var firstRace: Bool?
 }
@@ -67,7 +68,7 @@ struct RenameRequest: Content {
 }
 
 extension Player {
-    var member: Member { Member(id: id!.uuidString, name: name, bot: bot) }
+    var member: Member { Member(id: id!.uuidString, name: name, bot: bot, theme: Themes[theme]?.tag) }
 }
 
 func roomRoutes(_ app: Application, registry: RoomRegistry) {
@@ -78,6 +79,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
         let p = try req.player
         let name = try req.content.decode(RenameRequest.self).name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name.fits(24) else { throw Abort(.badRequest, reason: "Names are 1 to 24 characters") }
+        try Theme.requireUnmarked(name)
         p.name = name
         try await p.save(on: req.db)
         return try await MeResponse(p, on: req, directory: registry.directory)
@@ -114,7 +116,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
                               optionals: Set(body.optionals ?? []), walkAway: body.walkAway ?? .bot, fillLanes: body.fillLanes ?? false,
                               turnTimer: (body.turnTimer ?? 0) > 0 ? body.turnTimer : nil, byTheBook: body.byTheBook ?? false,
                               quick: body.quick ?? false, stableEntries: body.stableEntries ?? false,
-                              roundPause: body.roundPause ?? RaceRules.defaultRoundPause)
+                              roundPause: body.roundPause ?? RaceRules.defaultRoundPause, botThemes: body.botThemes ?? true)
         // Quick race: no field size up front; players join until the host starts, up to one per lane.
         let seats = rules.quick ? track.startPositions.count : body.seats ?? 8
         guard (2...8).contains(seats) else { throw Abort(.badRequest, reason: "2 to 8 players") }

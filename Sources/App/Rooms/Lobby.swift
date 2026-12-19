@@ -224,8 +224,13 @@ struct RaceDirectory: Sendable {
         let rows = try await RaceRecord.query(on: db).filter(\.$status ~~ ended).sort(\.$endedAt, .descending).limit(limit).all()
         let names = try await names(of: Set(rows.flatMap { $0.players ?? [] }))
         let winners = try await winners(of: rows.compactMap { $0.winner == nil ? nil : $0.id })
+        let raced = try await botNames(of: rows.compactMap(\.id))
         return rows.map { row in
-            PastRace(code: row.id ?? "", players: (row.players ?? []).map { names[$0] ?? "?" },
+            var bots = row.id.flatMap { raced[$0] } ?? [:]
+            let players = (row.players ?? []).map { entrant in
+                bots[entrant]?.isEmpty == false ? bots[entrant]!.removeFirst() : names[entrant] ?? "?"
+            }
+            return PastRace(code: row.id ?? "", players: players,
                      entrants: row.players ?? [], status: Room.Status(rawValue: row.status) ?? .stopped,
                      winner: row.id.flatMap { winners[$0] } ?? row.winner.map { names[$0] ?? "?" }, turn: row.lastTurn, ended: row.endedAt)
         }
@@ -242,6 +247,16 @@ struct RaceDirectory: Sendable {
             for player in try await Player.query(on: db).filter(\.$id ~~ ids).all() { names[player.id!.uuidString] = player.name }
         }
         return names
+    }
+
+    /// What each finished race's bots were called, by race and entrant: two of a type share an entrant.
+    private func botNames(of races: [String]) async throws -> [String: [String: [String]]] {
+        guard !races.isEmpty else { return [:] }
+        var found: [String: [String: [String]]] = [:]
+        for row in try await RaceResult.query(on: db).filter(\.$race ~~ races).filter(\.$bot != nil).all() where row.entrant.hasPrefix("bot:") {
+            if found[row.race]?[row.entrant]?.contains(row.name) != true { found[row.race, default: [:]][row.entrant, default: []].append(row.name) }
+        }
+        return found
     }
 
     /// The winning chariot of each finished race, as "name (faction)".

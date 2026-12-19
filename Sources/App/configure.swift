@@ -12,6 +12,8 @@ public func configure(_ app: Application) async throws {
         }
     }
 
+    try Themes.check()
+
     // Linux otherwise emits object keys in varying order.
     let encoder = JSONEncoder()
     encoder.outputFormatting = .sortedKeys
@@ -49,6 +51,7 @@ public func configure(_ app: Application) async throws {
     app.migrations.add(AddSeasonBots())
     app.migrations.add(AddResultRecords())
     app.migrations.add(AddStableSales())
+    app.migrations.add(AddPlayerTheme())
     if let clientID = Environment.get("GOOGLE_CLIENT_ID") { app.googleSignIn = GoogleSignIn(clientID: clientID) }
     do {
         app.appleSignIn = try AppleSignIn(environment: Environment.get)

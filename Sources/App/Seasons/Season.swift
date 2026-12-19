@@ -125,6 +125,7 @@ struct SeasonView: Content, Equatable {
         var player: UUID
         var name: String
         var bot: BotKind?
+        var theme: ThemeTag?
         var stable: String
         var bettor: Bool
         var bankrupt: Bool
@@ -246,6 +247,7 @@ enum Seasons {
         var names: [UUID: String] = [:]
         for p in players { if let id = p.id { names[id] = p.name } }
         let bots = Dictionary(players.compactMap { p in p.bot.flatMap { bot in p.id.map { ($0, bot) } } }, uniquingKeysWith: { a, _ in a })
+        let themes = Dictionary(players.compactMap { p in Themes[p.theme].flatMap { theme in p.id.map { ($0, theme.tag) } } }, uniquingKeysWith: { a, _ in a })
         let races = try await SeasonRace.query(on: db).filter(\.$season == seasonID).sort(\.$number).all()
         let records = try await RaceRecord.query(on: db).filter(\.$id ~~ races.map(\.race)).all()
         let byCode = Dictionary(records.compactMap { r in r.id.map { ($0, r) } }, uniquingKeysWith: { a, _ in a })
@@ -271,7 +273,7 @@ enum Seasons {
             let ready: Int = stable?.entries.filter { !$0.outOfAction }.count ?? 0
             let points: Int = places.map { placePoints[$0] ?? 0 }.reduce(0, +)
             standings.append(SeasonView.Standing(
-                player: entrant.player, name: names[entrant.player] ?? "?", bot: bots[entrant.player], stable: stable?.name ?? "", bettor: entrant.bettor, bankrupt: entrant.bankrupt, coins: coins,
+                player: entrant.player, name: names[entrant.player] ?? "?", bot: bots[entrant.player], theme: themes[entrant.player], stable: stable?.name ?? "", bettor: entrant.bettor, bankrupt: entrant.bankrupt, coins: coins,
                 ready: ready, starts: mine.count, wins: places.filter { $0 == 1 }.count,
                 placed: places.filter { (2...4).contains($0) }.count, points: points))
         }

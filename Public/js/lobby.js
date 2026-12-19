@@ -13,6 +13,7 @@ import * as figures from "./counters.js";
 import * as chits from "./chits.js";
 import { renderHostWait, renderSeasonsPanel, renderStablePicker } from "./season.js";
 import { logo, raceLogo } from "./logos.js";
+import { teamName, teamTheme } from "./botcard.js";
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -189,8 +190,8 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
   panel.innerHTML = `<div class="controls wide"><h2>Race ${room.code}</h2>
     <p class="hint">Share this link: <a href="${link}">${link}</a> <button type="button" id="copy">Copy</button></p>
     <ol class="members">${room.members.map((m) =>
-      `<li>${raceLogo(m.id)}${esc(m.name)}${m.id === room.host ? " (host)" : ""}${m.id === me.id ? " · you" : ""}${m.bot
-        ? ` <span class="bot-tag" title="${esc(BOTS[m.bot]?.[1] ?? "")}">bot</span>${isHost && m.id.startsWith("bot-") ? ` <button type="button" class="remove-bot" data-id="${esc(m.id)}" aria-label="Remove ${esc(m.name)}">×</button>` : ""}`
+      `<li>${raceLogo(m.id)}${teamName(m.id, esc(m.name))}${teamTheme(m.id)}${m.id === room.host ? " (host)" : ""}${m.id === me.id ? " · you" : ""}${m.bot
+        ? `${isHost && m.id.startsWith("bot-") ? ` <button type="button" class="remove-bot" data-id="${esc(m.id)}" aria-label="Remove ${esc(m.name)}">×</button>` : ""}`
         : ""}</li>`).join("")}</ol>
     ${isHost && room.members.length < room.seats ? `<form id="add-bot" class="add-bot"><label>Fill a seat with <select name="kind">${PRESET_BOTS.map((k) =>
       `<option value="${k}" title="${esc(BOTS[k][1])}">${BOTS[k][0]}</option>`).join("")}</select></label> <button type="submit">Add a bot</button>
@@ -269,7 +270,7 @@ let selected = null;
 
 function renderWatchingSetup(panel, setup, names) {
   const rows = [...setup.entrants].sort((a, b) => a.lane - b.lane).map((e) => `<li class="faction-${e.faction}${e.submitted ? " done" : ""}"><span class="swatch"></span>
-    ${raceLogo(e.owner)}${esc(names[e.owner] ?? e.owner)} · lane ${e.lane}<span class="state">${e.submitted ? "ready" : "choosing"}</span></li>`).join("");
+    ${raceLogo(e.owner)}${teamName(e.owner, esc(names[e.owner] ?? e.owner))}${teamTheme(e.owner)} · lane ${e.lane}<span class="state">${e.submitted ? "ready" : "choosing"}</span></li>`).join("");
   panel.innerHTML = `<div class="controls setup"><h2>Watching: chariots being prepared</h2>
     <p class="hint">Builds are secret until every chariot is ready; the race starts then.</p>
     <ul class="entrants">${rows}</ul></div>`;
@@ -321,7 +322,7 @@ export function renderSetup(panel, room, me, names, { onError, onChange }) {
         <button type="submit" class="ready">Ready</button>
       </div></form>`).join("");
   const status = setup.entrants.map((e) => `<li class="faction-${e.faction}${e.submitted ? " done" : ""}"><span class="swatch"></span>
-    ${raceLogo(e.owner)}${esc(names[e.owner] ?? e.owner)} · lane ${e.lane}<span class="state">${e.submitted ? "ready" : "choosing"}</span></li>`).join("");
+    ${raceLogo(e.owner)}${teamName(e.owner, esc(names[e.owner] ?? e.owner))}${teamTheme(e.owner)} · lane ${e.lane}<span class="state">${e.submitted ? "ready" : "choosing"}</span></li>`).join("");
   const tabs = mine.map((e) => {
     const p = setup.yours?.[e.faction];
     return `<button type="button" role="tab" class="prep-tab faction-${e.faction}${e.submitted ? " done" : ""}" data-faction="${e.faction}"
