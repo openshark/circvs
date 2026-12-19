@@ -40,7 +40,7 @@ Presets come in two groups. **Historical** themes are drawn from history, myth a
 | **Asgard** | Daredevil | Hammer, blue | Ride till the twilight | Steady: Frigg, Heimdall, Njord, Idun, Baldur; Brawler: Thor, Tyr, Vidar; Veteran: Odin, Freya, Bragi, Skadi, Sif; Daredevil: Loki, Sleipnir, Freyr |
 | **Britons and Gauls** | Brawler | Wheel, green | Scythes on the axles | Steady: Cunobelinus, Prasutagus, Brigantia; Brawler: Boudica, Brennus, Togodumnus, Calgacus; Veteran: Caratacus, Cartimandua, Ambiorix, Orgetorix; Daredevil: Epona, Commius, Dumnorix |
 | **Carthage** | Veteran | Tower, teal | We will find a way, or make one | Steady: Dido, Tanit, Hasdrubal, Himilco; Brawler: Mago, Gisco, Bostar; Veteran: Hannibal, Hamilcar, Adherbal, Sophonisba; Daredevil: Maharbal, Hanno, Bomilcar |
-| **Furor Romanus** | Steady | Wreath, red | Veni, vidi, vici | Steady: Augustus, Antoninus, Aurelius, Vespasian, Hadrian, Claudius; Brawler: Trajan, Severus, Aurelian; Veteran: Tiberius, Livia, Constantine; Daredevil: Titus, Agrippina |
+| **Furor Romanus** | Steady | Wreath, red | Veni, vidi, verti | Steady: Augustus, Antoninus, Aurelius, Vespasian, Hadrian, Claudius; Brawler: Trajan, Severus, Aurelian; Veteran: Tiberius, Livia, Constantine; Daredevil: Titus, Agrippina |
 | **Circus Legends** | Any | Wheel, rust | The crowd remembers | Owners are famous charioteers (Steady: Eutyches, Florus; Brawler: Fuscus, Hierax; Veteran: Diocles, Porphyrius; Daredevil: Scorpus, Crescens); chariots are the winds and stars already used by season bots (Boreas, Zephyrus, Notus, Sirius, Orion, Arcturus, Hesperus, Pegasus, Arion, Xanthus, Pyrois, Aethon, Phlegon, Eous) |
 | **Beasts of Myth** | Brawler | Trident, slate | Feed the crowd | Steady: Cerberus, Ladon, Gryphon; Brawler: Minotaur, Cyclops, Hydra, Typhon, Scylla; Veteran: Sphinx, Medusa, Basilisk, Manticore; Daredevil: Harpy, Chimera, Charybdis |
 | **Warring States** (China) | Veteran | Tower, red | Know the course and know yourself | Steady: Wang Jian, Wei Qing, Ying Zheng; Brawler: Bai Qi, Xiang Yu, Fu Hao; Veteran: Sun Wu, Wu Qi, Han Xin, Zhang Liang, Lü Zhi; Daredevil: Huo Qubing, Mulan, Liu Bang |
@@ -200,6 +200,7 @@ Per the standing rule, the same work updates:
 - **Wild Wild West, The Law, Omerta (user, 2026-12-19):** these replace Wild West, Lawmen, and Gangsters and Outlaws, which overlapped. Every western figure, lawman or outlaw, is in Wild Wild West; the other two are not western. Dick Turpin, Ned Kelly, Rob Roy and Robin Hood were dropped.
 - **Pirates (user, 2026-12-19):** added. Blackbeard moved here.
 - **Bot pictures (user, 2026-12-19):** a themed bot shows its theme's emblem, with a bot indicator: its bot icon on the corner.
+- **Furor Romanus motto (user, 2026-12-19):** a comic twist on "Veni, vidi, vici". *Verti* is "I turned" or "I overturned": I came, I saw, I flipped.
 - **Bot types (user, 2026-12-19):** a theme leans a bot towards its paired type but never fixes it. It starts at 55/15/15/15.
 - **Names match types (user, 2026-12-19):** a bot's name suits its type, such as Heracles for a Brawler and Loki for a Daredevil.
 - **Theme name (user, 2026-12-19):** used and visible wherever a team is listed, custom themes included.
