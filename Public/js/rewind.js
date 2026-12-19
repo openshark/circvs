@@ -81,6 +81,7 @@ export function replay(lineUp, events, from, to, entersCorner = () => false, mar
       at[p._0].status = "flipped";
     } else if (kind === "finished") {
       at[p._0].status = "finished";
+      at[p._0].finishRemaining = p.remaining;
     } else if (kind === "attacked" && live) {
       const a = p._0;
       clashes.push({ attacker: a.attacker, defender: a.defender, kind: a.kind, involuntary: a.involuntary,

@@ -50,11 +50,3 @@ export function randomName(taken = []) {
 }
 
 export const withDie = (input) => `<span class="name-box">${input}<button type="button" data-random-name aria-label="Random name" title="Random name">🎲</button></span>`;
-
-document.addEventListener("click", (e) => {
-  const die = e.target.closest("[data-random-name]");
-  if (!die) return;
-  const input = die.previousElementSibling;
-  input.value = randomName([...document.querySelectorAll(".name-box input")].map((i) => i.value));
-  input.dispatchEvent(new Event("input", { bubbles: true }));
-});

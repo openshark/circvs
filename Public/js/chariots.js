@@ -6,6 +6,7 @@ import { brief } from "./events.js";
 import { badge } from "./emblems.js";
 import { health } from "./health.js";
 import { raceLogo } from "./logos.js";
+import { teamName, teamTheme, themeOf } from "./botcard.js";
 import { whoText } from "./names.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -26,7 +27,7 @@ function details(e) {
   const { team, car, driver } = e.stats;
   const left = (h) => Math.max(h.speed - h.damage, 0);
   return [
-    `${e.stats.name ? `${e.stats.name} · ` : ""}${e.faction} · ${e.ownerName ?? e.owner}`,
+    `${e.stats.name ? `${e.stats.name} · ` : ""}${e.faction} · ${e.ownerName ?? e.owner}${themeOf(e.owner) ? ` · ${themeOf(e.owner).title}` : ""}`,
     `Endurance ${team.endurance} of ${team.startingEndurance}${team.fatigue ? `, ${team.fatigue} tired` : ""}`,
     `Driver ${driver.hits - driver.hitsTaken} of ${driver.hits} hits left, modifier ${driver.modifier}, CDM ${driver.currentModifier}`,
     `Horses ${team.horses.map((h) => `${left(h)}/${h.speed}`).join(" ")}`,
@@ -382,7 +383,7 @@ export function renderRoster(table, entrants) {
     const cells = [
       `<span title="Currently in lane ${e.lane}">${e.lane}</span>`,
       e.drawn ? `<span class="draw-badge" title="Drawn ${ordinal(e.drawn)} to move this turn">${e.drawn}</span>` : "",
-      `<span class="swatch" title="${e.faction}"></span>${raceLogo(e.owner)}${c?.name ? `<span class="chariot-name">${esc(c.name)}</span> ` : ""}${esc(e.ownerName ?? e.owner)}`,
+      `<span class="swatch" title="${e.faction}"></span>${raceLogo(e.owner)}${c?.name ? `<span class="chariot-name">${esc(c.name)}</span> ` : ""}${teamName(e.owner, esc(e.ownerName ?? e.owner))}${teamTheme(e.owner)}`,
       c ? driverCell(c.driver) : "–",
       c ? `<span class="car-type car-${c.car.type}" title="${c.car.type}">${CAR_LETTER[c.car.type]}</span>` : "–",
       c ? horsesCell(c.team) : "–",

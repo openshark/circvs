@@ -1,4 +1,5 @@
 import { raceLogo } from "./logos.js";
+import { teamName, teamTheme } from "./botcard.js";
 import * as figures from "./counters.js";
 import * as chits from "./chits.js";
 import { settings, lowMotion } from "./settings.js";
@@ -50,7 +51,12 @@ function overlay(cls, label, html, seconds) {
     document.removeEventListener("keydown", key, true);
     el.remove();
   }
-  function key(e) { e.preventDefault(); e.stopPropagation(); close(); }
+  function key(e) {
+    if (document.querySelector("dialog[open]")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    close();
+  }
   document.addEventListener("keydown", key, true);
   el.addEventListener("click", close);
 }
@@ -63,7 +69,7 @@ export function build(c, lane, footer = "") {
   const extras = [driver.longWhip && "long whip", ...arms, ...blades].filter(Boolean);
   const owner = c.stats.name || c.ownerName !== who(c.faction) ? `<span class="owner">${esc(c.ownerName ?? "")}</span>` : "";
   return `<article class="build faction-${c.faction}">
-    <header><span class="swatch"></span><strong>${raceLogo(c.owner)}${who(c.faction)}</strong>${owner}<span class="lane">Lane ${lane}</span></header>
+    <header><span class="swatch"></span><strong>${raceLogo(c.owner)}${teamName(c.owner, who(c.faction))}</strong>${owner}<span class="lane">Lane ${lane}</span>${teamTheme(c.owner)}</header>
     ${mini(c)}
     <dl>
       <dt>Driver</dt><dd>${signed(driver.modifier)} · ${driver.hits} hits</dd>

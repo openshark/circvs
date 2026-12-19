@@ -1,3 +1,4 @@
+import { loadThemes, themePicker, wireThemePicker } from "./themes.js";
 import { api } from "./api.js";
 import { esc } from "./lobby.js";
 import { logo, renderLogoPicker } from "./logos.js";
@@ -134,6 +135,8 @@ export function renderUserMenu(header, me, { onError }) {
     <section class="record"><h3>Record</h3></section>
     <section><details class="logo-menu"><summary><h3>Team logo</h3></summary>
       <p class="hint">Other players see it beside your name.</p><div class="logo-picker"></div></details></section>
+    <section><details class="logo-menu theme-menu"><summary><h3>Team theme</h3></summary>
+      <p class="hint">Where your new races and stables start. You can change it in each one.</p><div class="theme-slot"></div></details></section>
     <section class="logins"></section>
     <footer class="foot"></footer>
     <nav class="site-links"><a href="/about" target="_blank" rel="noopener">About</a> <a href="/rules" target="_blank" rel="noopener">Rules</a> <a href="/news" target="_blank" rel="noopener">News</a> <a href="/leaderboard" target="_blank" rel="noopener">Leaderboard</a> <a href="/privacy" target="_blank" rel="noopener">Privacy</a>
@@ -150,6 +153,13 @@ export function renderUserMenu(header, me, { onError }) {
   const picker = menu.querySelector(".logo-picker");
   const pickLogo = () => renderLogoPicker(picker, me, { onError, onChange: () => location.reload() }).catch(onError);
   menu.querySelector(".logo-menu").addEventListener("toggle", (e) => { if (e.target.open && !picker.children.length) pickLogo(); });
+  const themeSlot = menu.querySelector(".theme-slot");
+  menu.querySelector(".theme-menu").addEventListener("toggle", async (e) => {
+    if (!e.target.open || themeSlot.children.length) return;
+    await loadThemes();
+    themeSlot.innerHTML = themePicker(me.theme?.id);
+    wireThemePicker(themeSlot, (id) => api.setDefaultTheme(id).then(() => location.reload()).catch(onError));
+  });
   const form = menu.querySelector(".rename");
   menu.querySelector('[data-act="rename"]').addEventListener("click", () => {
     form.hidden = !form.hidden;

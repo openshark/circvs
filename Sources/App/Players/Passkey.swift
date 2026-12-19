@@ -46,6 +46,8 @@ final class RaceResult: Model, @unchecked Sendable {
     @OptionalField(key: "preparation") var preparation: Preparation?
     /// The preset of a bot racing for itself, season bots included.
     @OptionalField(key: "bot") var bot: BotKind?
+    /// A preset's ID.
+    @OptionalField(key: "theme") var theme: String?
     @OptionalField(key: "track_id") var trackID: String?
     @OptionalField(key: "ruleset") var ruleset: Ruleset?
     @OptionalField(key: "by_the_book") var byTheBook: Bool?
@@ -79,6 +81,7 @@ final class RaceResult: Model, @unchecked Sendable {
         buildCode = placing.preparation?.buildCode
         buildClass = placing.preparation?.buildClass
         bot = placing.bot
+        theme = placing.theme
     }
 }
 

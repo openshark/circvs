@@ -236,8 +236,10 @@ body.motion-low #board .clash-halo { animation: none; opacity: 0.8; }
 #board .combat .badge-text { fill: #1b1206; font-size: 0.32px; font-weight: 700; text-anchor: middle; }
 #roster tr.active td { background: rgba(242, 193, 78, 0.14); }
 #roster tr.active td:first-child { box-shadow: inset 2px 0 0 var(--label); }
+#board text.speed { pointer-events: none; }
 /* Reachability map: everything this move can reach, under the next-step options. */
 #board .square.reach { fill: var(--arena-option); fill-opacity: 0.4; cursor: pointer; }
+#board .square.reach.reach-finish { fill: var(--label); fill-opacity: 0.75; stroke: #1b1206; stroke-width: 0.08; stroke-dasharray: 0.2 0.12; }
 #board .square.reach.reach-strain { fill: #b5553b; fill-opacity: 0.5; }
 #board .square.reach.reach-end { stroke: var(--arena-option); stroke-width: 0.1; }
 #board .square.reach.reach-strain.reach-end { stroke: #8a3b2a; }
@@ -298,6 +300,8 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 .logos .logo:last-child { margin: 0; }
 #roster td.player { max-width: 15rem; overflow: hidden; text-overflow: ellipsis; }
 #roster .logo { width: 1.5em; height: 1.5em; margin-right: 0.35em; }
+#roster .stand-in .bot { width: 1em; height: 1em; margin: 0; }
+#roster .stand-in { margin-right: 0.25em; }
 .standings .logo { margin: 0; }
 :is(#panel, #results) .season-table td.with-logo { position: relative; padding-left: 2.9rem; }
 .with-logo > .logo { position: absolute; left: 0.4rem; top: 0.4rem; }
@@ -524,7 +528,8 @@ details.result-card[open] { opacity: 1; }
 .result-card.forced h3 { color: #ff8a7a; }
 .result-card .ack { margin: 0.4rem 0 0.2rem; }
 #rewind { display: inline-flex; align-items: center; gap: 0.25rem; }
-:is(#rewind, #replay) [data-step]:not([data-step="live"]) { width: var(--control); padding: 0; }
+:is(#rewind, #replay) :is([data-step], [data-turn]):not([data-step="live"]) { width: var(--control); padding: 0; }
+#replay .where.turn-end { color: var(--text); }
 #rewind[hidden] { display: none; }
 #rewind .where { min-width: 4.5em; text-align: center; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 #rewind:not(.looking):not(.playing) [data-step="live"], #rewind:not(.looking) [data-step="1"] { display: none; }
@@ -535,7 +540,7 @@ details.result-card[open] { opacity: 1; }
 #replay > :is(button, select) { flex: none; }
 #replay .speed { min-width: 3.75rem; }
 #rewind .where:empty { display: none; }
-#replay .where { min-width: 5.5em; text-align: center; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+#replay .where { min-width: 10em; text-align: center; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 #replay .timeline { position: relative; width: clamp(8rem, 24vw, 22rem); height: 1.4rem; cursor: pointer; }
 #replay .timeline > span { position: absolute; }
 #replay .timeline .track, #replay .timeline .done { left: 0; top: calc(50% - 2px); height: 4px; border-radius: 2px; background: var(--lane-a); right: 0; }
@@ -665,6 +670,22 @@ body.arena-real #panel .prep-art { background: url("/img/arena-sand.webp") 0 0 /
 #panel .prep-charts { overflow-x: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.25rem 0.75rem; }
 #panel .prep-charts table { font-size: 0.72rem; }
 .chariot-name { font-weight: 600; }
+.theme-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; margin: 0.6rem 0; }
+.theme-picker label { display: inline-flex; align-items: center; gap: 0.4rem; }
+.theme-name { color: var(--muted); font-size: 0.8rem; font-weight: 400; }
+.bot-name { display: inline; min-height: 0; padding: 0; background: none; border: 0; border-radius: 2px; color: inherit; font: inherit; text-align: left; white-space: inherit;
+  text-decoration: underline dotted; text-underline-offset: 0.2em; }
+.logo.bot, .stand-in { cursor: pointer; }
+.bot-card { width: min(22rem, calc(100vw - 2rem)); padding: 1rem; background: var(--bg); color: var(--text); border: 1px solid var(--muted); border-radius: 10px; font-size: 0.9rem; }
+.bot-card::backdrop { background: rgba(0, 0, 0, 0.55); }
+.bot-card header { padding: 0; gap: 0.75rem; }
+.bot-card header img { width: 3.25rem; height: 3.25rem; flex: none; }
+.bot-card .motto { min-height: 1.3em; margin: 0.75rem 0 0; font-style: italic; color: var(--label); }
+.bot-card .emblem { margin-left: auto; }
+.bot-card a { color: var(--label); }
+.bot-card h2 { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; }
+.bot-card header p { margin: 0.1rem 0 0; color: var(--muted); }
+.bot-card footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 @media (max-width: 700px) { #panel form.prep { grid-template-columns: minmax(0, 1fr); } }
 #panel .prep-charts tr.hit-row td, #panel .prep-charts tr.hit-row th { color: #1b1206; background: var(--label); font-weight: 700; }
 #panel .prep-charts summary { font-weight: 600; font-size: 0.8rem; }
@@ -940,6 +961,7 @@ main.rules .corner-figure figcaption { color: var(--muted); font-size: 0.8rem; m
 .scene .build header { display: grid; grid-template-columns: auto 1fr auto; gap: 0 0.4rem; align-items: center; padding: 0; }
 .scene .build .swatch { flex: none; }
 .scene .build .owner { grid-column: 2 / -1; grid-row: 2; color: var(--muted); font-size: 0.85rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scene .build .theme-name { grid-column: 2 / -1; }
 .scene .build .lane { margin-left: auto; color: var(--muted); font-size: 0.8rem; }
 .scene-figure { display: block; width: 100%; max-width: 11rem; height: auto; margin: 0.4rem auto; background: #d6c095; border-radius: 6px; }
 body.arena-real .scene-figure { background: #d6c095 url("/img/arena-finish.webp") 75% 97% / auto 500%; }
@@ -1236,7 +1258,7 @@ body.coached #board { max-height: 56vh; }
 /* The replay bar gets a row of its own wherever the header can't hold its timeline. */
 @media (max-width: 1439px) {
   body.app > header:has(#replay:not([hidden])) { flex-wrap: wrap; }
-  #replay { order: 10; flex: 1 0 100%; }
+  #replay { order: 10; flex: 1 0 100%; flex-wrap: wrap; row-gap: 0.25rem; }
   #replay .timeline { flex: 1; margin: 0 0.75rem; }
 }
 
@@ -1363,8 +1385,9 @@ body.coached #board { max-height: 56vh; }
   #replay { flex-wrap: wrap; gap: 0.1rem 0.4rem; }
   #replay > button { flex: 1 1 2.4rem; width: auto; }
   #replay .share { display: none; }
-  #replay .timeline { order: 9; flex: 1; min-width: 60%; width: auto; height: 2.4rem; margin: 0 0.5rem; }
-  #replay .where { order: 10; min-width: 0; }
+  #replay .results { flex-basis: 40%; }
+  #replay .timeline { order: 9; flex: 1; min-width: min(60%, 100% - 10rem); width: auto; height: 2.4rem; margin: 0 0.5rem; }
+  #replay .where { order: 10; }
 }
 
 @media (max-width: 700px) {
