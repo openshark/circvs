@@ -145,7 +145,7 @@ Per the standing rule, the same work updates:
 
 ## Suggested order
 
-1. Preset themes in `themes.json`, the bot naming, and the host setting. Smallest slice, and bots benefit most.
+1. Preset themes in `themes.json`, the bot naming, and the host setting. Smallest slice, and bots benefit most. Before the presets ship, search every invented name (Kaiju especially) for clashes with existing characters or brands.
 2. Theme picker in setup and the stable builder; player and stable defaults; results column.
 3. Season replacement naming and season bots.
 4. Hand-entered user themes.
