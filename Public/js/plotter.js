@@ -159,12 +159,6 @@ export class MovePlotter {
     return this.preview.stage.kind !== "moving" || this.preview.stage.faction !== this.faction;
   }
 
-  /// The last MF plotted moves the preview on to the next counter drawn, which stays hidden until End move.
-  get held() {
-    const { stage, turn, order, written, strainWritten, declared } = this.start;
-    return { ...this.preview, stage, turn, order, written, strainWritten, declared, wreckRam: null };
-  }
-
   get head() {
     return this.preview.chariots.find((c) => c.faction === this.faction).team;
   }
@@ -299,7 +293,7 @@ export class MovePlotter {
   }
 
   render() {
-    this.show(this.held);
+    this.show(this.preview);
     this.clearMarks();
     const startTeam = this.start.chariots.find((c) => c.faction === this.faction).team;
     // The last MF plotted ends the phase in the preview: keep showing the plotted move until End move.
@@ -326,7 +320,7 @@ export class MovePlotter {
     const risk = forecasts.map((f) => `<li>Lane ${this.track.squares[f.square].lane} corner: ${f.points} strain points,
       −${f.enduranceLost} endurance · flip ${pct(f.flipChance)} · any effect ${pct(f.effectChance)}</li>`).join("")
       + flips.map(() => `<li class="danger">This path flips the chariot</li>`).join("");
-    const view = final ? { ...this.held, phase: this.start.phase } : this.done ? this.start : this.preview;
+    const view = final ? { ...this.preview, phase: this.start.phase } : this.done ? this.start : this.preview;
     const attacks = this.done ? [] : this.preview.attackOptions;
     for (const o of attacks) {
       const d = this.preview.chariots.find((c) => c.faction === o.defender);

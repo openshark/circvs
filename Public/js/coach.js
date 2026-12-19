@@ -10,9 +10,8 @@ export function ahead(track, id, n) {
   return out;
 }
 
-function cornerAhead({ view, mine, track, plotter }) {
-  // Plotting the turn's last movement factor previews the next turn's orders.
-  if (plotter || view.stage.kind !== "orders" || view.turn === 1 || !view.awaitingOrders.includes(mine.faction)) return null;
+function cornerAhead({ view, mine, track }) {
+  if (view.stage.kind !== "orders" || view.turn === 1 || !view.awaitingOrders.includes(mine.faction)) return null;
   const { max } = speedBreakdown(mine.stats);
   const lane = ahead(track, mine.team, max);
   const squares = lane.findIndex((id) => track.squares[id].safeSpeed != null);
@@ -23,7 +22,6 @@ function cornerAhead({ view, mine, track, plotter }) {
 
 const placesOf = (view, ...factions) => view.chariots.filter((c) => factions.includes(c.faction)).flatMap((c) => [c.car, c.team]);
 const myMove = ({ mine, plotter }) => plotter?.faction === mine.faction;
-/// The preview can already be in the next turn once the last movement factor is plotted.
 const moveKey = ({ plotter }) => `move${plotter.start.turn}`;
 const pendingOnMe = ({ view, mine }) => (view.phase?.pendingAttack?.defender === mine.faction ? view.phase.pendingAttack : null);
 
