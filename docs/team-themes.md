@@ -26,7 +26,7 @@ Themes are flavour only. They never change a rule, a build, a price or a dice ro
 
 ## Preset themes
 
-Presets come in two groups. **Historical** themes are drawn from history, myth and legend: fifteen are ancient-world, which fits the game's period, and Aztec Eagles, Sons of the Sun, the Mongol Horde and Wild West come from later eras (13th to 19th century); a few legendary names in Rising Sun are medieval. The mix of eras is deliberate. **Creatures and machines** are non-war themes: nature, folklore and robots. No preset names a living person, and none of these themes uses names from a film, show or brand (nothing from Jurassic Park, Twilight, The Walking Dead, Star Wars or Transformers).
+Presets come in two groups. **Historical** themes are drawn from history, myth and legend: fifteen are ancient-world, which fits the game's period, and Aztec Eagles, Sons of the Sun, the Mongol Horde and Wild West come from later eras (13th to 19th century); a few legendary names in Rising Sun are medieval. The mix of eras is deliberate. **Creatures and machines** are non-war themes: nature, folklore and robots. No preset names a living person, and none of these themes uses names from a film, show or brand (nothing from Jurassic Park, Twilight, The Walking Dead, Star Wars or Transformers). Robot names also avoid film and TV robots such as R2-D2, C-3PO, WALL-E, the Terminator and Bender.
 
 ### Historical
 
@@ -150,7 +150,7 @@ Per the standing rule, the same work updates:
 
 ## Suggested order
 
-1. Preset themes in `themes.json`, the bot naming and bot card, and the host setting. Smallest slice, and bots benefit most. Before the presets ship, search every invented name for clashes with existing characters or brands.
+1. Preset themes in `themes.json`, the bot naming and bot card, and the host setting. Smallest slice, and bots benefit most. Before the presets ship, search every invented name (Robots especially) for clashes with existing characters or brands.
 2. Theme picker in setup and the stable builder; player and stable defaults; results column.
 3. Season replacement naming and season bots.
 4. Hand-entered user themes.
