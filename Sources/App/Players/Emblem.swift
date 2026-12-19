@@ -34,6 +34,7 @@ enum Emblem {
     /// Kept out of `charges`: its length picks every player's emblem, so adding to it would redraw them all.
     private static let themeCharges = [
         "fang": solid("M16 19H48L45.5 26C45 35 43 42 39.5 49C36 43 34.5 36 34 28H30C29.5 36 28 43 24.5 49C21 42 19 35 18.5 26Z"),
+        "footprint": solid("M32 10L37 22L36 32L45 19L50 16L50 23L41 40L36.5 49C34.5 53 29.5 53 27.5 49L23 40L14 23L14 16L19 19L28 32L27 22Z"),
         "fin": solid("M17 40C26 36 31 26 43 13C40 24 42 33 47 40Z") + line("M15 47C19 43 23 43 27 47C31 51 35 51 39 47C42 44 46 44 49 47", 4),
         "talon": solid("M20 15C28 24 28 38 17 49C20 38 19 27 13 20ZM34 15C42 24 42 38 31 49C34 38 33 27 27 20ZM48 15C56 24 56 38 45 49C48 38 47 27 41 20Z"),
         "paw": solid("M32 31C39 31 45 39 43 44C41 49 36 46 32 46C28 46 23 49 21 44C19 39 25 31 32 31Z")
