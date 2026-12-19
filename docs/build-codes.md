@@ -50,6 +50,6 @@ with any 27.2 weapon, where the band is the horse speed total rounded down to a 
 Each `race_results` row keeps the chariot's preparation (JSON), its `build_code` and `build_class`, alongside the rolled
 chariot as it ended (`state`). A stable chariot carries the build it was first made with (`stable_entries.preparation`),
 through replacements and training. Rows also keep `track_id`, `ruleset`, `by_the_book`, `season_id` (null for casual
-races), `bot` (the preset of a bot racing for itself, season bots included), `ended_at`, and `money`: the player's net from
+races), `theme` (the preset theme it raced under, players and bots; null for none), `bot` (the preset of a bot racing for itself, season bots included), `ended_at`, and `money`: the player's net from
 the race's bets, side bets and plots, season races only, on one of the player's rows per race so a sum counts it once.
 Rows from before these columns have no build; `ended_at`, `season_id` and `bot` were filled in from the race records.

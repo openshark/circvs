@@ -1,6 +1,6 @@
 import { api, SOCKETS_FULL, socketRetry, socketsFull } from "./api.js";
 import { drawTrack, setStartPhase } from "./track.js";
-import { drawChariots, drawWrecks, drawCombat, drawHistory, drawLapMarkers, renderRoster, ordinal, nextTags, speedBreakdown } from "./chariots.js";
+import { drawChariots, drawWrecks, drawCombat, markClash, drawHistory, drawLapMarkers, renderRoster, ordinal, nextTags, speedBreakdown } from "./chariots.js";
 import { MovePlotter } from "./plotter.js";
 import { resultCard, attackLine, loadTables, allCharts } from "./events.js";
 import { raceLog } from "./racelog.js";
@@ -8,7 +8,9 @@ import { playDice, initDicePreview, markPlayed } from "./dice.js";
 import { canJoin, renderHome, renderLobby, renderSetup, esc } from "./lobby.js";
 import { renderUserMenu } from "./account.js";
 import { raceLogo, setRaceLogos } from "./logos.js";
-import { replaySteps, replay, PLACED } from "./rewind.js";
+import { setTeams, teamName, teamTheme } from "./botcard.js";
+import { loadThemes } from "./themes.js";
+import { replaySteps, replay, openAttack, PLACED } from "./rewind.js";
 import { renderSeasons, renderSeason } from "./season.js";
 import { initSettings, settings } from "./settings.js";
 import { zoomable, phone } from "./zoom.js";
@@ -148,11 +150,23 @@ function playbackFrames(before, view, { events, dice }) {
         let cardFrom = from;
         for (let j = from; j < to; j++) {
           const moved = PLACED.includes(Object.keys(events[j])[0]);
-          if (rolled(j)) cardFrom = j;
-          if (moved || rolled(j)) frames.push({ from, to: j + 1, cardFrom, card: `pb${base + cardFrom}`, faction: f, turn, hold: rolled(j) ? 1300 : 250 });
+          const attack = !!events[j].attacked;
+          if (rolled(j) || attack) cardFrom = j;
+          if (moved || rolled(j) || attack) frames.push({ from, to: j + 1, cardFrom, card: `pb${base + cardFrom}`, faction: f, turn, hold: rolled(j) ? 1300 : attack ? 900 : 250 });
         }
         if (frames.length) frames.at(-1).hold += pause;
       } else {
+        // Highlights stop on each attack, once it is settled, with both chariots marked.
+        // An attack declared before this batch (the defender's answer came in it) counts from the start.
+        const waiting = from === 0 && before.phase?.pendingAttack && !before.phase.pendingAttack.fromWreck;
+        for (let j = waiting ? -1 : from; j < to; j++) {
+          if (j >= 0 && (!events[j].attacked || events[j].attacked._0.fromWreck)) continue;
+          const settled = events.findIndex((x, k) => k > j && (x.moved || x.phaseEnded || x.attacked || x.turnStarted));
+          const end = settled < 0 || settled > to ? to : settled;
+          const at = Math.max(j, 0);
+          if (end > at && end < to) frames.push({ from, to: end, cardFrom: at, card: `pb${base + at}`, faction: f, turn,
+            hold: Math.max(1500, pause) + (dice.slice(at, end).some((d) => d?.length) ? 800 : 0) });
+        }
         frames.push({ from, to, cardFrom: from, card: `pb${base + from}`, faction: f, turn, hold: pause + (rolls && pause ? 800 : 0) });
       }
     }
@@ -202,13 +216,17 @@ function drawFrame(before, view, { events, dice, prior, id }, fr) {
     })];
   const clashes = [...(turnAt < 0 ? before.clashes ?? [] : []), ...newClashes];
   const chariots = before.chariots.map((c) => ({ ...c, team: at[c.faction].team, car: at[c.faction].car,
-    status: c.status === "racing" ? at[c.faction].status : c.status, active: c.faction === fr.faction }));
+    status: c.status === "racing" ? at[c.faction].status : c.status,
+    finishRemaining: at[c.faction].finishRemaining ?? c.finishRemaining, active: c.faction === fr.faction }));
+  const attack = fr.round ? null : openAttack(events, fr.to, before.phase?.pendingAttack);
+  markClash(chariots, attack);
   if (markers) drawLapMarkers(board, track, markers);
   drawChariots(board, track, chariots);
   const start = view.eventCount - events.length;
   const declared = (view.declared ?? []).filter((d) => d.turn === fr.turn && d.at < start + fr.to);
   drawHistory(board, track, trails, clashes, declared);
-  drawCombat(board, track, null, chariots);
+  drawCombat(board, track, attack, chariots);
+  zoomToAttack(chariots, attack);
   // The draw and Turn Speeds start afresh each game turn; the latest view's belong to a later moment.
   rosterAt(chariotsAt(view, start + fr.to, before.chariots, at, start), fr.faction,
     movedSoFar(declared, before.turn === fr.turn ? before : null));
@@ -273,11 +291,31 @@ panel.addEventListener("click", (e) => {
   panel.querySelector(".live-info").innerHTML = card;
 });
 
+/// Settings > Zoom in on attacks: the board closes in on both chariots while an attack is settled, and goes back to
+/// the whole track after. A view the player zoomed themselves is kept, as everywhere else.
+let attackZoom = null;
+function zoomToAttack(chariots, attack) {
+  const key = attack && `${attack.attacker}>${attack.defender}`;
+  if (key === attackZoom) return;
+  const was = attackZoom;
+  attackZoom = settings.zoomAttacks ? key : null;
+  if (!settings.zoomAttacks) return;
+  if (!attack) {
+    if (was) zoom.fit();
+    return;
+  }
+  const ids = [attack.defender, attack.attacker].map((f) => chariots.find((c) => c.faction === f))
+    .filter((c) => c?.status === "racing").flatMap((c) => [c.team, c.car]);
+  if (ids.length) zoom.frame(ids, 3);
+}
+
 function show(view) {
-  const active = (view.phase?.pendingAttack ?? view.wreckRam)?.defender ?? view.stage.faction;
+  const attack = view.phase?.pendingAttack ?? view.wreckRam;
+  const active = attack?.defender ?? view.stage.faction;
   for (const c of view.chariots) {
     c.ownerName = names[c.owner] ?? c.owner;
     c.active = c.faction === active;
+    c.clash = c.faction === attack?.defender ? "defender" : c.faction === attack?.attacker && !attack.fromWreck ? "attacker" : null;
     c.written = view.written?.[c.faction];
     c.place = view.standings.indexOf(c.faction) + 1 || null;
   }
@@ -289,6 +327,7 @@ function show(view) {
   drawWrecks(board, track, view.wrecks, view.footDrivers, view.chariots);
   drawHistory(board, track, view.trails, view.clashes, (view.declared ?? []).filter((d) => d.turn === view.turn));
   drawCombat(board, track, view.phase?.pendingAttack, view.chariots);
+  zoomToAttack(view.chariots, attack);
   const ranks = raceRanks(view);
   renderRoster(roster, view.chariots.map((c) => ({
     ...c, lane: track.squares[c.team].lane, chariot: c.stats, place: view.standings.indexOf(c.faction) + 1 || null,
@@ -465,7 +504,7 @@ function renderOver(view) {
   const rows = finishingOrder(view).map((c, i) => {
     const note = c.status === "finished" ? `${c.finishRemaining} MF left` : c.status === "flipped" ? "flipped" : c.status === "runaway" ? "flipped, team running" : "did not finish";
     return `<li class="faction-${c.faction} ${c.status}"><span class="place">${ordinal(i + 1)}</span>
-      <span class="swatch" title="${c.faction}"></span>${raceLogo(c.owner)}<span class="name">${c.stats?.name ? `${esc(c.stats.name)} · ` : ""}${esc(c.ownerName)}</span><span class="note">${note}</span></li>`;
+      <span class="swatch" title="${c.faction}"></span>${raceLogo(c.owner)}<span class="name">${c.stats?.name ? `${esc(c.stats.name)} · ` : ""}${teamName(c.owner, esc(c.ownerName))}${teamTheme(c.owner)}</span><span class="note">${note}</span></li>`;
   }).join("");
   panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Race over</h2>
     <ol class="standings">${rows}</ol>
@@ -542,6 +581,9 @@ function closeIn(view) {
 
 async function refresh(view, instant = false) {
   view ??= await api.race();
+  // An action's reply holds only the events it made. Attacking mid-plot commits the path first and keeps only the
+  // attack's reply, so the path's events are missing: playback would replay the attack from where the move began.
+  if (online() && seen != null && view.eventCount - view.events.length > seen) view = (await api.room(seen)).race ?? view;
   setChariotNames(view.chariots, names);
   await useTrack(view.trackID);
   latest = view;
@@ -671,13 +713,15 @@ const target = (dir, steps) => dir?.at >= 0 ? steps.findIndex((s) => dir.at < s.
 
 async function step(dir) {
   if (dir === "live" && !rewind && skipPlayback()) return;
-  if (dir === "live") {
+  if (dir === "live" || dir === "end") {
+    // A replay's finish opens the results, unless ⏭ asked only for the final board.
+    const wasAt = rewind != null;
     rewind = null;
     rewindBar.classList.remove("looking", "behind");
     rewindBar.querySelector(".where").textContent = "";
     if (replayMode) setAutoplay(false);
-    await refresh(latest ?? undefined, true);
-    if (replayMode) await showResults(true);
+    if (wasAt || !replayMode) await refresh(latest ?? undefined, true);
+    if (replayMode && dir === "live") await showResults(true);
     return drawReplayBar();
   }
   if (!rewind) {
@@ -700,6 +744,28 @@ async function step(dir) {
   rewind.i = i;
   showStep();
 }
+
+/// ⏪ ⏩ jump by game turn, to the end of a turn, with every move of that turn on the board: forward from the
+/// middle of a turn goes to its end, back goes to the end of the turn before. Past the last turn is the finish.
+function turnJump(delta) {
+  const steps = rewind?.steps ?? timelineSteps;
+  if (!steps.length) return;
+  const i = rewind ? rewind.i : steps.length - 1;
+  const turn = steps[i].turn;
+  if (delta < 0) {
+    const j = steps.findLastIndex((s) => s.turn < turn);
+    return j < 0 ? step("start") : step({ i: j });
+  }
+  if (!rewind) return;
+  const atEnd = steps[i + 1]?.turn !== turn;
+  const j = steps.findLastIndex((s, k) => s.turn <= (atEnd ? turn + 1 : turn) && (s.faction || k < steps.length - 1));
+  return j > i ? step({ i: j }) : step("end");
+}
+
+const turnEnds = (steps, i) => {
+  const next = steps[i + 1];
+  return !!steps[i] && (!next || next.turn !== steps[i].turn || (!next.faction && i + 1 === steps.length - 1));
+};
 
 function watchMoment(e) {
   const at = e.target.closest("[data-watch]")?.dataset.watch;
@@ -772,7 +838,11 @@ function drawReplayBar() {
   replayBar.querySelector(".thumb").style.left = pct;
   replayBar.querySelector(".timeline").setAttribute("aria-valuenow", i + 1);
   const s = rewind?.steps[rewind.i];
-  replayBar.querySelector(".where").textContent = s ? `Turn ${s.turn} / ${latest.turn}` : "Finish";
+  const where = replayBar.querySelector(".where");
+  const ends = !!s && turnEnds(rewind.steps, rewind.i);
+  where.textContent = s ? `Turn ${s.turn} / ${latest.turn}${ends ? " · end" : ""}` : "Finish";
+  where.classList.toggle("turn-end", ends);
+  where.title = ends ? `End of turn ${s.turn}: every move of the turn is on the board` : "";
 }
 
 function drawReplayMarks(recap) {
@@ -795,11 +865,13 @@ function setAutoplay(on) {
   autoplay = null;
   replayBar.querySelector(".play").textContent = on ? "Pause" : "Play";
   if (!on) return;
+  // The end of each game turn holds a little longer, for a look at the whole turn: about 2 s more at 1×.
+  const hold = rewind && turnEnds(rewind.steps, rewind.i) ? 2000 / Math.sqrt(replaySpeed) : 0;
   autoplay = setTimeout(async () => {
     if (!rewind) return setAutoplay(false);
     await step(1).catch(fail);
     if (rewind && autoplay) setAutoplay(true);
-  }, 1600 / replaySpeed);
+  }, 1600 / replaySpeed + hold);
 }
 
 async function startReplay(code) {
@@ -807,6 +879,7 @@ async function startReplay(code) {
   room = await api.room();
   names = Object.fromEntries(room.members.map((m) => [m.id, m.name]));
   setRaceLogos(room);
+  setTeams(room.members);
   await useTrack(room.trackID);
   if (room.race?.stage?.kind !== "over") {
     status.textContent = `Race ${room.code}`;
@@ -836,10 +909,16 @@ async function startReplay(code) {
 }
 
 replayBar.addEventListener("click", (e) => {
+  if (resultsOpen() && e.target.closest("[data-step], [data-turn], .play, .timeline")) showResults(false);
   const dir = e.target.closest("[data-step]")?.dataset.step;
   if (dir) {
     if (dir !== "start") setAutoplay(false);
-    return step(dir === "start" ? "start" : Number(dir)).catch(fail);
+    return step(["start", "end"].includes(dir) ? dir : Number(dir)).catch(fail);
+  }
+  const turn = e.target.closest("[data-turn]")?.dataset.turn;
+  if (turn) {
+    setAutoplay(false);
+    return turnJump(Number(turn))?.catch(fail);
   }
   if (e.target.closest(".play")) {
     if (autoplay) return setAutoplay(false);
@@ -869,7 +948,12 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
     e.preventDefault();
     setAutoplay(false);
-    step(e.key === "ArrowLeft" ? -1 : 1).catch(fail);
+    const delta = e.key === "ArrowLeft" ? -1 : 1;
+    (e.shiftKey ? turnJump(delta) : step(delta))?.catch(fail);
+  } else if (e.key === "Home" || e.key === "End") {
+    e.preventDefault();
+    if (e.key === "End") setAutoplay(false);
+    step(e.key === "Home" ? "start" : "end").catch(fail);
   }
 });
 
@@ -1060,8 +1144,10 @@ async function drawRoom() {
   drawTimer();
   syncOnTimeout();
   await useTrack(fresh.trackID);
+  if (fresh.phase !== "racing") await loadThemes();
   names = Object.fromEntries(fresh.members.map((m) => [m.id, m.name]));
   setRaceLogos(fresh);
+  setTeams(fresh.members);
   info.button.hidden = false;
   tote.button.hidden = !fresh.book;
   if (fresh.phase !== "racing") status.textContent = `${watching() ? "Watching · " : ""}Race ${fresh.code} · ${fresh.phase}`;

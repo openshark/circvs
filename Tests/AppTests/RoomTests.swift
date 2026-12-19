@@ -124,7 +124,7 @@ struct Empty: Encodable {}
     @Test func theHostFillsSeatsWithBotsThatPlayThemselves() async throws {
         try await withApp { app in
             let ann = Client(app), bo = Client(app)
-            let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 3, teams: .oneEach)))
+            let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 3, teams: .oneEach, botThemes: false)))
             let base = "api/rooms/\(room.code)"
             try await bo.call(.POST, "\(base)/bots", BotRequest(kind: .brawler), status: .forbidden)
             try await ann.call(.POST, "\(base)/bots", BotRequest(kind: .holding), status: .badRequest)

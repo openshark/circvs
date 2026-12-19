@@ -122,6 +122,38 @@ private func play(_ race: inout Race, forward: [Faction: Int]) throws {
         #expect(race.standings == [first, first == .red ? .blue : .red])
     }
 
+    @Test func reachEndsAtTheLineWithTheMFsToSpare() throws {
+        var race = try ordered([chariot(.red, lane: 4, "back", at: 31, corners: 5)], speeds: [.red: 12], markers: lastStretch)
+        var none = ScriptedDice([])
+        try race.beginMove(strain: false, dice: &none)
+        let corner = oval.squares(lane: 4, segment: "turn2").map(\.id)
+        let map = race.reach()
+        let line = try #require(map[corner[0]])
+        #expect(line.finishes && line.left == 9 && line.checks == 0)
+        #expect(map[corner[1]] == nil)
+        #expect(map.allSatisfy { $0.value.finishes == (oval.square($0.key).segment == "turn2") })
+    }
+
+    @Test func aRoutePastTheLineFinishesWithTheMostMFsLeft() throws {
+        var race = try ordered([chariot(.red, lane: 4, "back", at: 31, corners: 5)], speeds: [.red: 12], markers: lastStretch)
+        var none = ScriptedDice([])
+        try race.beginMove(strain: false, dice: &none)
+        for lane in [1, 4] {
+            let beyond = try #require(oval.squares(lane: lane, segment: "turn2").last).id
+            let path = try #require(race.route(to: beyond))
+            let red = try race.preview(path).chariot(.red)
+            #expect(red.status == .finished && red.finishRemaining == 9)
+        }
+        #expect(race.route(to: oval.squares(lane: 4, segment: "home")[5].id) == nil)
+    }
+
+    @Test func noRoutePastTheLineWhenItIsOutOfReach() throws {
+        var race = try ordered([chariot(.red, lane: 4, "back", at: 20, corners: 5)], speeds: [.red: 5], markers: lastStretch)
+        var none = ScriptedDice([])
+        try race.beginMove(strain: false, dice: &none)
+        #expect(race.route(to: oval.squares(lane: 4, segment: "turn2")[3].id) == nil)
+    }
+
     @Test func lappedChariotsDoNotFinish() throws {
         var race = try ordered([chariot(.red, lane: 4, "back", at: 33, corners: 3)], speeds: [.red: 2], markers: lastStretch)
         try play(&race, forward: [.red: 2])
