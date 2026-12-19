@@ -134,6 +134,21 @@ function turnCards(list) {
 /// another plays with next to no wait.
 const RUNAWAY_PAUSE_MS = 600;
 const RUNAWAY_CHAIN_MS = 150;
+/// ttt: the first time a team runs off, its rules stay up long enough to read.
+const RUNAWAY_FIRST_MS = 5000;
+const RAN_KEY = "circvs.ranOff";
+const ranOff = new Set();
+
+/// True once per runaway team and race, also after a page refresh.
+function firstRun(faction) {
+  const key = `${room?.code}:${faction}`;
+  let kept = [];
+  try { kept = JSON.parse(sessionStorage.getItem(RAN_KEY)) ?? []; } catch { /* nothing kept */ }
+  if (ranOff.has(key) || kept.includes(key)) return false;
+  ranOff.add(key);
+  try { sessionStorage.setItem(RAN_KEY, JSON.stringify([...kept, key])); } catch { /* private browsing: kept until a refresh */ }
+  return true;
+}
 
 const placedBy = (events) => events.map((e) => Object.entries(e)[0]).find(([k]) => PLACED.includes(k))?.[1]._0;
 
@@ -310,6 +325,7 @@ async function play(frames, draw) {
   for (const fr of frames) {
     if (run.skip || rewind) break;
     if (timerEnds != null && timerEnds - Date.now() < URGENT_MS && waitingOnMe(latest)[0]) break;
+    if (fr.runaway && firstRun(fr.faction)) fr.hold = RUNAWAY_FIRST_MS;
     run.endsAt = Date.now() + fr.hold;
     draw(fr);
     await holdFrame(run, fr.hold);
