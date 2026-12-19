@@ -1,7 +1,7 @@
 /// Display preferences, kept per browser.
 const KEY = "circvs.settings";
 const DEFAULTS = {
-  expandCharts: true, showPaths: true, showClashes: true, allowUndo: true, showReach: true, showMarkers: false, turnHalo: true, zoomAttacks: false, turnAlerts: false,
+  expandCharts: true, showPaths: true, showClashes: true, allowUndo: true, showReach: true, showMarkers: false, turnHalo: true, zoomAttacks: true, turnAlerts: false,
   winnerScene: true, buildReveal: true,
   sound: false, volume: "60",
   diceStyle: "bone", arenaLook: "real", counterStyle: "figures", diceMotion: "cube", motion: "auto", onTimeout: "book", playback: "highlights", moveDelay: "2",
