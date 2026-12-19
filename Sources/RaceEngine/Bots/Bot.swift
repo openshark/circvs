@@ -38,7 +38,7 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
 
     public var summary: String {
         switch self {
-        case .steady: "Light car, heads for lane 6 and keeps to corner safe speeds. Never whips or attacks."
+        case .steady: "Light car, heads for lane 6 and keeps to corner safe speeds. Never whips or attacks. Extra careful in the wet."
         case .brawler: "Heavy car, keeps its lane, takes corners up to 2 over the safe speed, whips only within that or when it has no speed left, and attacks anyone it draws level with."
         case .veteran: "Light car, whips when no corner is in reach, and takes corners up to 2 over the safe speed. Lashes rivals' horses into corners they are about to take near the limit, otherwise rams horses on the straights and lashes drivers in the corners."
         case .daredevil: "Normal car, flat out and whipping, takes corners up to 3 over the safe speed, and cuts to the inside lane in corners. Ignores the weather."
@@ -52,7 +52,7 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
         switch self {
         // Tuned for even wins with `SimRun probe`, oval and Figure 8; a change to one preset moves them all.
         case .steady:
-            StyleBot(build: Preparation(driver: 2, car: .light, teamSpeed: 2, endurance: 0), lane: 6,
+            StyleBot(build: Preparation(driver: 2, car: .light, teamSpeed: 2, endurance: 0), lane: 6, wetMargin: 1,
                      spec: Spec(horses: [6, 5, 5, 6], driver: 1, hits: 8, whip: .none, leftWheel: 8, rightWheel: 8, endurance: 20), wheelCaution: 4)
         case .brawler:
             StyleBot(build: Preparation(driver: 0, car: .heavy, teamSpeed: 2, endurance: 0), lane: nil, whip: .always, attacks: .any, risk: 2,
@@ -139,6 +139,8 @@ public struct StyleBot: BotDriver {
     var cutsInside = false
     /// Judges corners and lane changes by the dry speeds and odds, and gets caught out.
     var ignoresWeather = false
+    /// MFs its Turn Speed stays under the safe speed in the wet; in mud only until it is in the corner, or it falls too far behind.
+    var wetMargin = 0
     /// False holds against every attack (no contest).
     var contest = true
     var throwsWeapons = true
@@ -180,6 +182,11 @@ public struct StyleBot: BotDriver {
         return (1...risk).last { calm($0, modifier - rougher) >= plain } ?? 0
     }
 
+    private func margin(_ race: Race, _ c: RaceChariot) -> Int {
+        guard let w = race.weather, w.mud ? race.track.square(c.team).safeSpeed == nil : w.raining else { return 0 }
+        return wetMargin
+    }
+
     private func isSafe(_ race: Race, _ c: RaceChariot, at speed: Int, ahead: Int) -> Bool {
         race.isSafe(c, at: speed, ahead: ahead, dry: ignoresWeather)
     }
@@ -209,7 +216,10 @@ public struct StyleBot: BotDriver {
         }
         var s = min(wanted, top)
         if nursing(c) { s = min(s, 13) }
-        if let risk = risk(race, faction) { while s > 0, !isSafe(race, c, at: s - risk, ahead: s) { s -= 1 } }
+        if let risk = risk(race, faction) {
+            let margin = margin(race, c)
+            while s > 0, !isSafe(race, c, at: s + margin - risk, ahead: s) { s -= 1 }
+        }
         return (s, wantsWhip(race, faction, speed: s))
     }
 

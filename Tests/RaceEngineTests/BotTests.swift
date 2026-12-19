@@ -147,7 +147,7 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         }
         let dry = Weather(), rain = Weather(raining: true), mud = Weather(raining: true, mud: true)
         // Lane 4 is safe at 15, or 12 in mud.
-        #expect([dry, rain, mud].map { speed(.steady, $0) } == [15, 15, 12])
+        #expect([dry, rain, mud].map { speed(.steady, $0) } == [15, 14, 11])
         for kind in [BotKind.brawler, .veteran] { #expect([dry, rain, mud].map { speed(kind, $0) } == [17, 15, 12], "\(kind)") }
         #expect([dry, rain, mud].map { speed(.daredevil, $0) } == [18, 18, 18])
     }
