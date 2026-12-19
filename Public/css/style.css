@@ -222,6 +222,12 @@ body.arena-evening #board .chariot .body, body.arena-evening #board .chariot .yo
 @keyframes turn-breathe { 0%, 100% { opacity: 0.2; } 50% { opacity: 0.65; } }
 body.motion-low #board .turn-halo { animation: none; opacity: 0.45; }
 body.hide-turn-halo #board .turn-halo { display: none; }
+/* Both sides of an attack being settled: the attacker in gold, the chariot under attack in the strike's red. Shown even with the turn halo off. */
+#board .clash-halo { stroke-width: 0.1; pointer-events: none; animation: clash-breathe 1.4s ease-in-out infinite; }
+@keyframes clash-breathe { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+#board .clash-halo.attacker { fill: rgb(242 193 78 / 0.3); stroke: var(--label); }
+#board .clash-halo.defender { fill: rgb(255 107 91 / 0.3); stroke: #ff6b5b; animation-delay: -0.7s; }
+body.motion-low #board .clash-halo { animation: none; opacity: 0.8; }
 #board .combat { pointer-events: none; }
 #board .combat .strike { stroke: #ff6b5b; stroke-width: 0.09; stroke-dasharray: 0.22 0.14; stroke-linecap: round; }
 #board .combat .struck { fill: rgba(255, 107, 91, 0.18); stroke: #ff6b5b; stroke-width: 0.07; }

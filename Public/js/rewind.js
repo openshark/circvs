@@ -17,6 +17,18 @@ export function replaySteps(events) {
   return steps;
 }
 
+/// The attack still being settled after the first `to` events: declared, and nobody has moved on since.
+/// The defender's brake, evade or swerve belongs to the attack, as `replay`'s clashes count it.
+/// `pending` is the attack already waiting before the first event, if any.
+export function openAttack(events, to, pending = null) {
+  for (let i = to - 1; i >= 0; i--) {
+    const [kind, p] = Object.entries(events[i])[0];
+    if (kind === "attacked") return p._0.fromWreck ? null : p._0;
+    if (kind === "moved" || kind === "phaseEnded" || kind === "turnStarted") return null;
+  }
+  return pending?.fromWreck ? null : pending;
+}
+
 /// Positions after `to` events, plus the paths and attacks made in [from, to).
 /// `entersCorner(square, entered)` says whether a team on `square` enters the next corner in race
 /// order after `entered` corners (10.1), as the engine counts them, for the lap dots.

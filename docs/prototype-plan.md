@@ -101,6 +101,7 @@ Decision (2026-12-09, ttt): top-down figures in faction colour (style A). Art in
 - `Public/js/figures.js` draws the rules figures from the board's counters, over `Public/img/arena-sand.webp`.
 - Replay bar: move steps (◀ ▶), game-turn jumps (⏪ ⏩, Shift+arrows) that land on the end of a turn, ⏮ / ⏭ (Home / End; ⏭ shows the final board without opening the results). Play holds an extra ~2 s at 1× (2 s ÷ √speed) at the end of each game turn.
 - Whose turn it is: a gold halo breathes under the active chariot (the mover, or a defender who must answer), in live play, replays and rewind. Steady under low motion; Settings, Show whose turn it is, hides it (per browser, default on).
+- Attacks: while one is being settled (live, and in playback of other chariots' turns), the attacker gets a gold halo and the defender a red one, out of step, whatever the turn halo setting says. Highlights playback adds a stop on each attack once settled; Step by step adds one at the declaration. Settings, Zoom in on attacks (per browser, default off), closes in on both chariots and goes back to the whole track after, unless the player holds the view.
 - Each player can switch to Chits in Settings: faction discs with an upright emblem and a notch for heading (openshark/circvs#6).
 
 ## Phones
