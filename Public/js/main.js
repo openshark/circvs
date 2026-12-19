@@ -9,6 +9,7 @@ import { canJoin, renderHome, renderLobby, renderSetup, esc } from "./lobby.js";
 import { renderUserMenu } from "./account.js";
 import { raceLogo, setRaceLogos } from "./logos.js";
 import { setTeams, teamName, teamTheme } from "./botcard.js";
+import { loadThemes } from "./themes.js";
 import { replaySteps, replay, PLACED } from "./rewind.js";
 import { renderSeasons, renderSeason } from "./season.js";
 import { initSettings, settings } from "./settings.js";
@@ -1062,6 +1063,7 @@ async function drawRoom() {
   drawTimer();
   syncOnTimeout();
   await useTrack(fresh.trackID);
+  if (fresh.phase !== "racing") await loadThemes();
   names = Object.fromEntries(fresh.members.map((m) => [m.id, m.name]));
   setRaceLogos(fresh);
   setTeams(fresh.members);

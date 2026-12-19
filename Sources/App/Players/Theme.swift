@@ -37,6 +37,9 @@ struct Theme: Codable, Equatable, Sendable {
         return pools.flatMap { dice.shuffled($0) }.map(Theme.marked).filter { $0 != owner }
     }
 
+    /// The whole pool, for a player's chariots: only a bot's names follow its type.
+    var allNames: [String] { BotKind.presets.flatMap(names(for:)) }
+
     static let mark = "*"
 
     static func marked(_ name: String) -> String { mark + name }
@@ -69,6 +72,16 @@ enum Themes {
 
     static var all: [Theme] { (try? loaded.get()) ?? [] }
 
+    /// A choice of no theme. Names no preset, so it looks up as nil, yet still overrides a default.
+    static let none = "none"
+
+    /// What to store for a choice from a browser.
+    static func chosen(_ id: String?) throws -> String? {
+        guard let id, id != none else { return id }
+        guard Themes[id] != nil else { throw Abort(.badRequest, reason: "Unknown theme") }
+        return id
+    }
+
     static subscript(id: String?) -> Theme? { id.flatMap { id in all.first { $0.id == id } } }
 
     /// Stops a server whose theme file is missing or broken.
@@ -100,6 +113,34 @@ enum Themes {
             if roll < 0 { return item }
         }
         return items[items.count - 1]
+    }
+}
+
+struct ThemeRequest: Content {
+    /// nil: no theme.
+    var theme: String?
+}
+
+extension Player {
+    /// Takes a seat under its stable's theme where stables race, else its own.
+    func member(in rules: RaceRules, on db: any Database) async throws -> Member {
+        var member = member
+        if rules.stableEntries, let stable = try await Stables.find(of: requireID(), season: rules.season, on: db) {
+            member.theme = Themes[stable.theme ?? theme]?.tag
+        }
+        return member
+    }
+}
+
+struct AddChosenThemes: AsyncMigration {
+    func prepare(on db: Database) async throws {
+        try await db.schema(Stable.schema).field("theme", .string).update()
+        try await db.schema(RaceResult.schema).field("theme", .string).update()
+    }
+
+    func revert(on db: Database) async throws {
+        try await db.schema(RaceResult.schema).deleteField("theme").update()
+        try await db.schema(Stable.schema).deleteField("theme").update()
     }
 }
 

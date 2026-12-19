@@ -1,4 +1,5 @@
 import { BOTS } from "./bots.js";
+import { loadThemes, themeById } from "./themes.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -25,13 +26,6 @@ export function teamName(owner, html) {
   return m?.bot && !m.left ? botName(html, m) : html;
 }
 
-let presets;
-
-async function motto(id) {
-  presets ??= fetch("/data/themes.json").then((r) => (r.ok ? r.json() : [])).catch(() => []);
-  return (await presets).find((t) => t.id === id)?.motto ?? "";
-}
-
 function open({ bot, name, theme, emblem }) {
   const [kind, what] = BOTS[bot] ?? [];
   if (!kind) return;
@@ -50,7 +44,7 @@ function open({ bot, name, theme, emblem }) {
   card.addEventListener("click", (e) => { if (e.target === card) card.close(); });
   document.body.append(card);
   card.showModal();
-  if (emblem) motto(emblem).then((text) => { card.querySelector(".motto").textContent = text; });
+  if (emblem) loadThemes().then(() => { card.querySelector(".motto").textContent = themeById(emblem)?.motto ?? ""; });
 }
 
 document.addEventListener("click", (e) => {

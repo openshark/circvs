@@ -1,8 +1,8 @@
 # Team themes (design note)
 
-Status: proposal, not built. All open choices are settled; next step is filing the issue.
+Status: preset themes are built, for bots and for players. The theme builder (players' own themes, typed in or generated) is in the backlog.
 
-A **theme** gives a team an identity beyond a list of names: a stable name, a pool of chariot names, a default emblem, a motto, and, for bots, a driving style that fits. Bots get one automatically. Players can pick a preset theme, or enter their own.
+A **theme** gives a team an identity beyond a list of names: a stable name, a pool of chariot names, a default emblem, a motto, and, for bots, a driving style that fits. Bots get one automatically. Players can pick a preset theme, or enter their own (backlog).
 
 Themes are flavour only. They never change a rule, a price or how a given bot type builds and drives; a bot's theme only makes one type more likely. So they need no entry on the rulings page.
 
@@ -80,6 +80,8 @@ The user dropped the fun pack (2026-12-19): no modern sports, motor racing, musi
 
 ## User themes
 
+Backlog: not built (user, 2026-12-19).
+
 **First version: entered by hand.** User themes are for signed-in players only, not guests. A signed-in player creates a theme with a title, 5 to 20 chariot names (24 characters each, the existing name limit), an optional motto (60 characters), and an emblem picked from the existing charges and fields. It belongs to its owner alone and can't be shared or copied by others: other players see its title and the names in play, never the full list. The title has the same 24-character limit as names. Today nothing filters typed names, so a hand-entered theme adds no new risk; the report-a-problem link and admin tools cover abuse.
 
 **Second version: generated names too.** The player types a concept ("Byzantine generals", "1970s disco"), and the server asks a language model for about 20 candidate names. The player gets an editable pick list; nothing is applied until they choose. It needs:
@@ -118,13 +120,13 @@ Database changes (none needed for presets alone):
 | Table | Change |
 |---|---|
 | `players` | `theme` (text, nullable): the player's default, set in the player menu, like the default logo |
-| `stables` | `theme` (text, nullable): this stable's theme, overriding the player's default, like a stable logo |
-| `user_themes` (new) | `id`, `player_id` (cascade on account deletion), `title`, `names` (JSON array), `motto`, `emblem` (JSON), `created_at` |
+| `stables` | `theme` (text, nullable): this stable's theme, overriding the player's default, like a stable logo. Null follows the default; `none` is no theme |
+| `user_themes` (new, backlog) | `id`, `player_id` (cascade on account deletion), `title`, `names` (JSON array), `motto`, `emblem` (JSON), `created_at` |
 | `race_results` | `theme` (text, nullable): what each chariot raced under, for records. `theme_title` (text, nullable): a custom theme's title at the time, so old results still show it; cleared when the account is deleted |
 
 A theme reference is a preset id (`spartans`) or `user:<uuid>`. A deleted user theme leaves the names already given to chariots; only the reference goes.
 
-Casual races keep no stable, so the room member carries the theme chosen in setup, and it is written to `race_results` at the end.
+Casual races keep no stable, so the room member carries the theme, from the player's default until they change it in the lobby or setup, and it is written to `race_results` at the end.
 
 ## How it fits
 
@@ -176,13 +178,15 @@ Per the standing rule, the same work updates:
 ## Suggested order
 
 1. Preset themes in `themes.json`, the bot naming and bot card, and the host setting. Smallest slice, and bots benefit most. The invented names were searched for clashes with existing characters and brands on 2026-12-19, and these were renamed: Overclock to Redline, Short Fuse to Fast Gear, Gearbox to Cog, Rust Bucket to Scrap Heap, Slowpoke to Dawdler, Bonerattler to Knucklebones, Moonfang to Moonrunner, Wolfsbane to Aconite, Gristle to Mangy, Glorp to Tractor Beam, Batwing to Vesper, The Count to Nosferatu, Nightshade to Sanguine, Feral to Rabid.
-2. Theme picker in setup and the stable builder; player and stable defaults; results column.
-3. Season replacement naming and season bots.
-4. Hand-entered user themes.
-5. Generated names, then leaderboard breakdowns once data builds up.
+Built.
+2. Theme picker in the lobby, setup and the stable builder; player and stable defaults; results column. Built.
+3. Season replacement naming.
+4. Backlog, the theme builder: hand-entered user themes, then generated names.
+5. Leaderboard breakdowns once data builds up.
 
 ## Decided
 
+- **Theme chooser and theme builder (user, 2026-12-19):** players can choose a preset for a single race as well as a season now; the theme builder goes to the backlog.
 - **Eras (user, 2026-12-19):** no era restriction. A spread of mixed eras is better, so medieval and later names stay.
 - **User themes (user, 2026-12-19):** signed-in players only, and each player's themes are their own, with no sharing.
 - **Fun pack (user, 2026-12-19):** dropped for now.

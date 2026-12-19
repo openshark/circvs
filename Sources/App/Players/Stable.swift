@@ -13,6 +13,8 @@ final class Stable: Model, @unchecked Sendable {
     /// Nil for the standalone stable; nothing carries between seasons (ttt).
     @OptionalField(key: "season_id") var season: UUID?
     @Field(key: "name") var name: String
+    /// nil follows the owner's default; `Themes.none` is no theme.
+    @OptionalField(key: "theme") var theme: String?
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     @Children(for: \.$stable) var entries: [StableEntry]
 
@@ -167,6 +169,7 @@ struct StableView: Content, Equatable {
 
     var id: UUID
     var name: String
+    var theme: ThemeTag?
     var coins: Int
     /// Never raced, and nothing sold.
     var rebuildable: Bool
@@ -177,6 +180,8 @@ struct CreateStableRequest: Content {
     var name: String?
     /// One per entry, up to the starting size; the rest use the default build.
     var builds: [Preparation]?
+    /// nil leaves it as it is; `Themes.none` is no theme.
+    var theme: String?
 }
 
 struct TrainRequest: Content {
@@ -226,14 +231,15 @@ enum Stables {
         let entries = stable.entries.sorted { ($0.name, $0.id?.uuidString ?? "") < ($1.name, $1.id?.uuidString ?? "") }
         let coins = try await Ledger.balance(of: player, season: season, on: db)
         let sold = try await StableEntry.query(on: db).filter(\.$stable.$id == stable.requireID()).filter(\.$sold == true).count()
-        return StableView(id: try stable.requireID(), name: stable.name, coins: coins, rebuildable: sold == 0 && entries.allSatisfy { $0.races == 0 }, entries: try entries.map {
+        let theme = if let own = stable.theme { own } else { try await Player.find(player, on: db)?.theme }
+        return StableView(id: try stable.requireID(), name: stable.name, theme: Themes[theme]?.tag, coins: coins, rebuildable: sold == 0 && entries.allSatisfy { $0.races == 0 }, entries: try entries.map {
             .init(id: try $0.requireID(), name: $0.name, chariot: $0.chariot, races: $0.races, driverKilled: $0.driverKilled,
                   carLost: $0.carLost, injury: $0.injury, recovery: $0.chariot.racesToRecover, driverExperience: $0.driverExperience, teamExperience: $0.teamExperience,
                   saleValue: season == nil ? nil : $0.chariot.saleValue(driverKilled: $0.driverKilled, carLost: $0.carLost))
         })
     }
 
-    private static func rolled(_ request: CreateStableRequest, for player: Player) throws -> (name: String, chariots: [(String, Chariot, Preparation)]) {
+    private static func rolled(_ request: CreateStableRequest, theme: Theme?, for player: Player) throws -> (name: String, chariots: [(String, Chariot, Preparation)]) {
         let builds = request.builds ?? []
         guard builds.count <= Stable.startingSize, builds.allSatisfy({ $0.isValid && $0.detail == nil }) else {
             throw Abort(.badRequest, reason: "Up to \(Stable.startingSize) builds of \(Preparation.totalPoints) Preparation Points")
@@ -242,20 +248,22 @@ enum Stables {
         guard name.fits(24) else { throw Abort(.badRequest, reason: "Stable names are up to 24 characters") }
         if player.bot == nil { for given in [name] + builds.compactMap(\.name) { try Theme.requireUnmarked(given) } }
         var dice = SeededDice(seed: .random(in: 1 ... .max))
+        let pool = theme.map { dice.shuffled($0.allNames.filter { !builds.compactMap(\.name).contains($0) }) } ?? entryNames
         return (name, (0..<Stable.startingSize).map { i in
             let build = i < builds.count ? builds[i] : defaultBuild
-            return (build.name ?? entryNames[i], build.roll(for: .yellow, dice: &dice), build)
+            return (build.name ?? pool[i], build.roll(for: .yellow, dice: &dice), build)
         })
     }
 
     static func create(for player: Player, season: UUID? = nil, _ request: CreateStableRequest, on db: any Database) async throws -> StableView {
-        let id = try player.requireID()
-        let (name, chariots) = try rolled(request, for: player)
+        let id = try player.requireID(), theme = try Themes.chosen(request.theme)
+        let (name, chariots) = try rolled(request, theme: player.bot == nil ? Themes[theme ?? player.theme] : nil, for: player)
         try await Ledger.locking([id], on: db) { db in
             guard try await Stable.query(on: db).filter(\.$player == id).filter(\.$season == season).count() == 0 else {
                 throw Abort(.conflict, reason: "You already have a stable")
             }
             let stable = Stable(player: id, season: season, name: name.isEmpty ? "\(player.name)'s stable" : name)
+            stable.theme = theme
             try await stable.create(on: db)
             try await Ledger.post(.starting, Stable.startingCoins, to: id, stable: stable.requireID(), season: season, on: db)
             for (entryName, chariot, build) in chariots {
@@ -275,13 +283,13 @@ enum Stables {
         if let race = try await directory?.current(id.uuidString) {
             throw Abort(.conflict, reason: "Change your stable once race \(race) is over")
         }
-        let (name, chariots) = try rolled(request, for: player)
+        let theme = try Themes.chosen(request.theme) ?? stable.theme
+        let (name, chariots) = try rolled(request, theme: Themes[theme ?? player.theme], for: player)
         let entries = stable.entries.sorted { ($0.id?.uuidString ?? "") < ($1.id?.uuidString ?? "") }
         try await db.transaction { db in
-            if !name.isEmpty {
-                stable.name = name
-                try await stable.update(on: db)
-            }
+            if !name.isEmpty { stable.name = name }
+            stable.theme = theme
+            try await stable.update(on: db)
             for (row, (entryName, chariot, build)) in zip(entries, chariots) {
                 row.name = entryName
                 row.chariot = chariot

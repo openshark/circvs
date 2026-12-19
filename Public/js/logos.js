@@ -9,11 +9,11 @@ const SIDE = 192;
 const query = (season) => (season === "stable" ? "stable=1" : season ? `season=${season}` : "");
 
 /// Logos are cached for minutes, so this browser's own change needs a new address to show at once.
-const src = (owner, season) => `/api/logos/${encodeURIComponent(owner)}?${[query(season), `v=${localStorage.getItem(VERSION) ?? 0}`].filter(Boolean).join("&")}`;
+const src = (owner, season, theme) => `/api/logos/${encodeURIComponent(owner)}?${[query(season), theme && `theme=${encodeURIComponent(theme)}`, `v=${localStorage.getItem(VERSION) ?? 0}`].filter(Boolean).join("&")}`;
 
-export function logo(owner, { season, size = "" } = {}) {
+export function logo(owner, { season, theme, size = "" } = {}) {
   const bot = owner.startsWith("bot:") ? BOTS[owner.slice(4)] : null;
-  return `<img class="logo ${size}${bot ? " bot" : ""}" alt="${bot ? `${bot[0]} bot` : ""}"${bot ? ` title="${esc(`${bot[0]} bot: ${bot[1]}`)}"` : ""} src="${esc(src(owner, season))}">`;
+  return `<img class="logo ${size}${bot ? " bot" : ""}" alt="${bot ? `${bot[0]} bot` : ""}"${bot ? ` title="${esc(`${bot[0]} bot: ${bot[1]}`)}"` : ""} src="${esc(src(owner, season, theme))}">`;
 }
 
 let race = null;
@@ -22,7 +22,7 @@ export function setRaceLogos(room) {
   race = {
     season: room.rules.stableEntries ? room.rules.season ?? "stable" : null,
     bots: Object.fromEntries(room.members.filter((m) => m.bot).map((m) => [m.id, `bot:${m.bot}`])),
-    themes: Object.fromEntries(room.members.filter((m) => m.theme).map((m) => [m.id, `theme:${m.theme.id}`])),
+    themes: Object.fromEntries(room.members.filter((m) => m.theme).map((m) => [m.id, m.theme.id])),
   };
 }
 
@@ -32,7 +32,8 @@ export function raceLogo(owner) {
   const bot = race.bots[owner];
   const filler = owner.startsWith("bot-"), theme = race.themes[owner];
   if (filler && !theme) return logo(bot ?? "bot:steady");
-  const own = logo(filler ? theme : owner, { season: race.season });
+  // The race's theme, which may not be the player's default.
+  const own = filler ? logo(`theme:${theme}`) : logo(owner, { season: race.season, theme: theme ?? "none" });
   // A themed bot, or one standing in for a player who left: the team's own logo, marked with the bot's icon.
   return bot ? `<span class="stand-in">${own}${logo(bot)}</span>` : own;
 }
@@ -64,7 +65,7 @@ export async function renderLogoPicker(el, me, { season, onError, onChange }) {
     ${row("gravatar", "Gravatar", "We look the email up once and don't keep it", use("gravatar", "Look up"))}
     <form class="logo-email" hidden><input type="email" name="email" required autocomplete="email" placeholder="you@example.com" aria-label="Gravatar email">
       <button type="submit">Use</button></form>
-    ${row("emblem", "Emblem", season ? "Drawn for this stable" : "Drawn for you", use("emblem"))}`;
+    ${row("emblem", "Emblem", season ? "Your theme's, or drawn for this stable" : "Your theme's, or drawn for you", use("emblem"))}`;
   const save = async (work) => {
     el.inert = true;
     try {

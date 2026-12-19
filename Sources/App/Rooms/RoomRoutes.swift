@@ -48,6 +48,8 @@ struct PrepareRequest: Content {
 struct MeResponse: Content {
     var id: PlayerID
     var name: String
+    /// Their default, for races and stables that don't set another.
+    var theme: ThemeTag?
     /// The oldest of `races`.
     var race: String?
     var races: [String]
@@ -81,6 +83,13 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
         guard !name.isEmpty, name.fits(24) else { throw Abort(.badRequest, reason: "Names are 1 to 24 characters") }
         try Theme.requireUnmarked(name)
         p.name = name
+        try await p.save(on: req.db)
+        return try await MeResponse(p, on: req, directory: registry.directory)
+    }
+
+    api.put("me", "theme") { req -> MeResponse in
+        let p = try req.player, theme = try Themes.chosen(try req.content.decode(ThemeRequest.self).theme)
+        p.theme = Themes[theme]?.id
         try await p.save(on: req.db)
         return try await MeResponse(p, on: req, directory: registry.directory)
     }
@@ -120,7 +129,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
         // Quick race: no field size up front; players join until the host starts, up to one per lane.
         let seats = rules.quick ? track.startPositions.count : body.seats ?? 8
         guard (2...8).contains(seats) else { throw Abort(.badRequest, reason: "2 to 8 players") }
-        let me = try req.player.member
+        let me = try await req.player.member(in: rules, on: req.db)
         let room = try await registry.create(track: track, host: me, seats: seats, rules: rules)
         return await room.view(for: me.id, since: nil)
     }
@@ -137,7 +146,13 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     room.post("join") { req in
         try await handle(req) { room, me in
             guard await room.welcomes(me) else { throw Abort(.forbidden, reason: "Only the season's racers can join this race. You can still watch it.") }
-            try await registry.join(room, try req.player.member)
+            try await registry.join(room, try await req.player.member(in: room.rules, on: req.db))
+            return await room.view(for: me, since: nil)
+        }
+    }
+    room.post("theme") { req in
+        try await handle(req) { room, me in
+            try await room.setTheme(Themes[try Themes.chosen(try req.content.decode(ThemeRequest.self).theme)], by: me)
             return await room.view(for: me, since: nil)
         }
     }

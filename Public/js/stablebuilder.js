@@ -1,7 +1,8 @@
 import { api } from "./api.js";
 import { esc, CAR_COST, QUICK } from "./lobby.js";
 import { loadTables, setupRanges } from "./events.js";
-import { randomName, withDie } from "./randomnames.js";
+import { withDie } from "./randomnames.js";
+import { loadThemes, nameFrom, rename, themeById, themePicker, wireThemePicker } from "./themes.js";
 
 // Filled on first render: lobby.js and this module import each other, so QUICK is unset at load.
 let PRESETS;
@@ -12,6 +13,9 @@ const TEAMS = {
   Mixed: ["Balanced", "Fast", "Tough", "Skilled", "Stayer"],
 };
 const SLOTS = 5;
+/// What the server names a stable and its chariots when the player hasn't.
+const DEFAULT_NAMES = ["Aquila", "Fulmen", "Ventus", "Sagitta", "Procella"];
+const DEFAULT_STABLE = /'s stable$/;
 const spent = (p) => p.driver + CAR_COST[p.car] + p.teamSpeed + p.endurance;
 const presetOf = (p) => Object.keys(PRESETS).find((k) => ["driver", "car", "teamSpeed", "endurance"].every((f) => PRESETS[k][f] === p[f])) ?? "";
 const shuffle = (xs) => { const a = [...xs]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -24,12 +28,14 @@ export async function renderStableBuilder(card, season, stable, { onError, onDon
     Stayer: { driver: 1, car: "light", teamSpeed: 1, endurance: 2 },
     Brawler: { driver: 2, car: "heavy", teamSpeed: 0, endurance: 0 },
   };
-  await loadTables().catch(() => null);
+  await Promise.all([loadTables().catch(() => null), loadThemes()]);
   const el = document.createElement("div");
   card.replaceChildren(el);
   const ranges = setupRanges();
   let slots = stable.entries.slice(0, SLOTS).map((e) => ({ name: e.name, ...PRESETS.Balanced }));
-  let stableName = stable.name;
+  let stableName = stable.name, theme = stable.theme?.id ?? null;
+  // Names the player didn't type, so a change of theme may replace them.
+  const filled = new Set(DEFAULT_NAMES);
 
   const preview = (p) => ranges
     ? `${ranges.hits[p.driver]} hits · speed ${ranges.speed[p.teamSpeed]} · end. ${ranges.endurance[p.endurance]}` : "";
@@ -50,10 +56,23 @@ export async function renderStableBuilder(card, season, stable, { onError, onDon
       <div class="builder-bar"><label>Stable ${withDie(`<input name="stable" maxlength="24" value="${esc(stableName)}">`)}</label>
         <span class="teams">${Object.keys(TEAMS).map((t) => `<button type="button" data-team="${t}">${t}</button>`).join("")}</span>
         <button type="button" class="primary" data-auto>Build it for me</button></div>
+      ${themePicker(theme)}
       <div class="table-scroll"><table class="season-table builder-table"><thead><tr><th>Chariot</th><th>Preset</th><th>Driver</th><th>Car</th><th>Speed</th><th>End.</th><th class="num">Points</th><th>Rolls</th></tr></thead>
         <tbody>${slots.map(row).join("")}</tbody></table></div>
       <p class="builder-actions"><button type="button" class="primary" data-confirm${ok ? "" : " disabled"}>Build stable</button>
         <button type="button" data-cancel>Cancel</button>${ok ? "" : ` <span class="hint">Every chariot spends exactly 4 points.</span>`}</p>`;
+    if (theme) el.dataset.namesFrom = theme; else delete el.dataset.namesFrom;
+    wireThemePicker(el, pickTheme);
+  };
+  const pickTheme = (id) => {
+    const names = rename(slots.map((p) => p.name), theme, id, { defaults: filled });
+    names.filter((n, i) => n !== slots[i].name).forEach((n) => filled.add(n));
+    slots = slots.map((p, i) => ({ ...p, name: names[i] }));
+    if (!stableName.trim() || DEFAULT_STABLE.test(stableName) || stableName === themeById(theme)?.title) {
+      stableName = themeById(id)?.title ?? (DEFAULT_STABLE.test(stable.name) ? stable.name : "");
+    }
+    theme = id;
+    draw();
   };
   const applyTeam = (names) => { slots = slots.map((p, i) => ({ ...p, ...PRESETS[names[i]] })); draw(); };
 
@@ -74,13 +93,14 @@ export async function renderStableBuilder(card, season, stable, { onError, onDon
     if (team) return applyTeam(TEAMS[team]);
     if (e.target.closest("[data-auto]")) {
       const names = [];
-      while (names.length < SLOTS) names.push(randomName(names));
+      while (names.length < SLOTS) names.push(nameFrom(theme, names));
+      names.forEach((n) => filled.add(n));
       slots = shuffle(Object.keys(PRESETS)).slice(0, SLOTS).map((k, i) => ({ name: names[i], ...PRESETS[k] }));
       return draw();
     }
     if (e.target.closest("[data-cancel]")) return onCancel();
     if (e.target.closest("[data-confirm]")) {
-      api.rebuildStable(season, stableName, slots).then(onDone).catch(onError);
+      api.rebuildStable(season, stableName, slots, theme).then(onDone).catch(onError);
     }
   });
   draw();

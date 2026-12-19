@@ -144,6 +144,7 @@ struct Placing: Content, Equatable {
     var preparation: Preparation? = nil
     /// A bot driving for itself, not one standing in for a player who left.
     var bot: BotKind? = nil
+    var theme: String? = nil
 }
 
 struct PastRace: Content {

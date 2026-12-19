@@ -392,7 +392,7 @@ actor Room {
                     return Placing(entrant: stableFactions[o.faction].map { "stable:\($0.uuidString)" } ?? m?.entrant ?? o.owner, player: UUID(uuidString: o.owner) == nil ? nil : o.owner,
                                    name: m?.name ?? o.owner, faction: o.faction, place: o.place, fate: o.fate,
                                    halfLaps: o.halfLaps, state: o.state, margin: o.margin, preparation: builds[o.faction],
-                                   bot: m?.isBot == true ? m?.bot : nil)
+                                   bot: m?.isBot == true ? m?.bot : nil, theme: m?.theme?.id)
                 }
                 if let first = race.outcomes.first(where: { $0.place == 1 }) {
                     winner = "\(byID[first.owner]?.name ?? first.owner) (\(first.faction.rawValue))"
@@ -518,6 +518,14 @@ actor Room {
         guard case .lobby = phase else { throw Abort(.conflict, reason: "This race has already started") }
         guard members.count < seats else { throw Abort(.conflict, reason: "This race is full") }
         members.append(member.joining)
+        changed()
+    }
+
+    func setTheme(_ theme: Theme?, by player: PlayerID) throws {
+        guard rules.season == nil else { throw Abort(.conflict, reason: "In a season, your stable sets the theme") }
+        if case .racing = phase { throw Abort(.conflict, reason: "Pick a theme before the race starts") }
+        guard let i = members.firstIndex(where: { $0.id == player && $0.left != true }) else { throw Abort(.notFound, reason: "Not a player in this race") }
+        members[i].theme = theme?.tag
         changed()
     }
 

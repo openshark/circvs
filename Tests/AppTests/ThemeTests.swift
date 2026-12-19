@@ -1,6 +1,6 @@
 @testable import App
 import Fluent
-import RaceEngine
+@testable import RaceEngine
 import Testing
 import VaporTesting
 
@@ -125,5 +125,101 @@ import VaporTesting
                 #expect(Set(stable.entries.map(\.name)).count == 5 && stable.entries.allSatisfy { $0.name.hasPrefix("*") && $0.name != bot.name })
             }
         }
+    }
+
+    private func theme(_ app: Application, of player: String, _ query: String = "") async throws -> Data {
+        var data = Data()
+        try await app.testing().test(.GET, "api/logos/\(player)\(query)") { res async in data = Data(buffer: res.body) }
+        return data
+    }
+
+    @Test func aPlayersDefaultThemeGoesIntoTheirNewRaces() async throws {
+        try await withApp { app in
+            let ann = Client(app), bo = Client(app)
+            let me = try #require(try await ann.call(.PUT, "api/me/theme", ThemeRequest(theme: "sharks"), as: MeResponse.self))
+            #expect(me.theme?.title == "Sharks")
+            try await ann.call(.PUT, "api/me/theme", ThemeRequest(theme: "user:1"), as: MeResponse.self, status: .badRequest)
+            #expect(try await ann.call(.GET, "api/me", as: MeResponse.self)?.theme?.id == "sharks")
+
+            let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 3, teams: .oneEach)))
+            let base = "api/rooms/\(room.code)"
+            #expect(room.members[0].theme?.id == "sharks")
+            let joined = try #require(try await bo.call(.POST, "\(base)/join", Empty()))
+            #expect(joined.members[1].theme == nil)
+
+            // The race's choice leaves the default alone, and outlasts a second join.
+            try await ann.call(.POST, "\(base)/theme", ThemeRequest(theme: "asgard"))
+            try await ann.call(.POST, "\(base)/theme", ThemeRequest(theme: "nope"), status: .badRequest)
+            let seen = try #require(try await ann.call(.POST, "\(base)/join", Empty()))
+            #expect(seen.members[0].theme?.id == "asgard")
+            #expect(try await ann.call(.GET, "api/me", as: MeResponse.self)?.theme?.id == "sharks")
+            try await Client(app).call(.POST, "\(base)/theme", ThemeRequest(theme: "asgard"), status: .notFound)
+
+            let none = try #require(try await ann.call(.POST, "\(base)/theme", ThemeRequest()))
+            #expect(none.members[0].theme == nil)
+            try await ann.call(.POST, "\(base)/start", Empty())
+            let late = try #require(try await bo.call(.POST, "\(base)/theme", ThemeRequest(theme: "the-coven")))
+            #expect(late.phase == .setup && late.members[1].theme?.title == "The Coven")
+        }
+    }
+
+    @Test func themesAreSettledOnceTheRaceStarts() async throws {
+        let room = Room(code: "SETTLE", track: Tracks.oval, host: Member(id: "ann", name: "Ann"), seats: 2, rules: RaceRules(teams: .oneEach), seed: 5, store: nil)
+        try await room.addBot(.steady, by: "ann")
+        try await room.setTheme(Themes["sharks"], by: "ann")
+        try await room.start(by: "ann")
+        guard case .setup(let setup) = await room.snapshot.phase else { Issue.record("not in setup"); return }
+        try await room.prepare(Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1), for: setup.factions(of: "ann")[0], by: "ann")
+        await #expect(throws: Abort.self) { try await room.setTheme(nil, by: "ann") }
+
+        var saved = await room.snapshot
+        guard case .racing(var race) = saved.phase else { Issue.record("not racing"); return }
+        race.stage = .over
+        saved.phase = .racing(race)
+        let results = try #require(try await Room(saved, store: nil).summary.results)
+        #expect(results.count == 2 && results.first { $0.name == "Ann" }?.theme == "sharks")
+        #expect(results.compactMap { RaceResult(race: "SETTLE", placing: $0).theme }.count == 2)
+    }
+
+    @Test func aStableFollowsItsOwnerUntilItPicksATheme() async throws {
+        try await withApp { app in
+            let ann = try await Client(app).signedUp()
+            try await ann.call(.PUT, "api/me/theme", ThemeRequest(theme: "sharks"), as: MeResponse.self)
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 1, bots: 0), as: SeasonView.self))
+            let path = "api/stable?season=\(season.id)"
+            let first = try #require(try await ann.call(.GET, path, as: StableView.self))
+            #expect(first.theme?.id == "sharks" && Set(first.entries.map(\.name)).isSubset(of: Set(Themes["sharks"]!.allNames)))
+            #expect(Set(first.entries.map(\.name)).count == 5)
+
+            let build = Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1, name: "Lupa")
+            let own = try #require(try await ann.call(.PUT, path, CreateStableRequest(builds: [build], theme: "asgard"), as: StableView.self))
+            #expect(own.theme?.id == "asgard" && own.entries.contains { $0.name == "Lupa" })
+            #expect(Set(own.entries.map(\.name)).subtracting(["Lupa"]).isSubset(of: Set(Themes["asgard"]!.allNames)))
+            try await ann.call(.PUT, path, CreateStableRequest(theme: "nope"), as: StableView.self, status: .badRequest)
+            let kept = try #require(try await ann.call(.PUT, path, CreateStableRequest(), as: StableView.self))
+            #expect(kept.theme?.id == "asgard")
+            let view = try #require(try await ann.call(.GET, "api/seasons/\(season.id)", as: SeasonView.self))
+            #expect(view.standings.first?.theme?.id == "asgard")
+
+            let me = try #require(try await ann.call(.GET, "api/me", as: MeResponse.self)).id
+            #expect(try await theme(app, of: me) == Data(Emblem.svg(Themes["sharks"]!).utf8))
+            #expect(try await theme(app, of: me, "?season=\(season.id)") == Data(Emblem.svg(Themes["asgard"]!).utf8))
+            #expect(try await theme(app, of: me, "?theme=the-coven") == Data(Emblem.svg(Themes["the-coven"]!).utf8))
+            #expect(try await theme(app, of: me, "?theme=none") == Data(Emblem.svg(me).utf8))
+
+            let player = try #require(try await Player.find(UUID(uuidString: me), on: app.db))
+            let rules = RaceRules(stableEntries: true, season: season.id)
+            #expect(try await player.member(in: rules, on: app.db).theme?.id == "asgard")
+            let cleared = try #require(try await ann.call(.PUT, path, CreateStableRequest(theme: Themes.none), as: StableView.self))
+            #expect(cleared.theme == nil)
+            #expect(try await player.member(in: rules, on: app.db).theme == nil)
+            #expect(try await player.member(in: RaceRules(), on: app.db).theme?.id == "sharks")
+        }
+    }
+
+    @Test func aSeasonRaceTakesItsThemeFromTheStable() async throws {
+        let room = Room(code: "SEASON", track: Tracks.oval, host: Member(id: "ann", name: "Ann"), seats: 2,
+                        rules: RaceRules(teams: .oneEach, stableEntries: true, season: UUID()), seed: 5, store: nil)
+        await #expect(throws: Abort.self) { try await room.setTheme(Themes["sharks"], by: "ann") }
     }
 }

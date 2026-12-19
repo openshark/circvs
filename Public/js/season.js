@@ -261,7 +261,7 @@ async function renderStable(el, season, me, { bettor, onError, onChange }) {
   const unraced = stable.rebuildable;
   const build = () => renderStableBuilder(el, season, stable, { onError, onDone: onChange, onCancel: onChange });
   if (unraced && buildNext) { buildNext = false; return build(); }
-  el.innerHTML = `<h2>Your stable${unraced ? ` <button type="button" class="primary" data-build>Build your stable</button>` : ""}</h2><p class="hint">${esc(stable.name)} · ${stable.coins.toLocaleString()} sesterces. A point of injury heals after each race.</p>
+  el.innerHTML = `<h2>Your stable${unraced ? ` <button type="button" class="primary" data-build>Build your stable</button>` : ""}</h2><p class="hint">${esc(stable.name)}${stable.theme && stable.theme.title !== stable.name ? ` · ${esc(stable.theme.title)}` : ""} · ${stable.coins.toLocaleString()} sesterces. A point of injury heals after each race.</p>
     <details class="logo-menu"><summary>${logo(me.id, { season, size: "md" })}Stable logo</summary><div class="logo-picker"></div></details>
     <div class="table-scroll"><table class="season-table stable-table"><thead><tr><th>Chariot</th><th title="Driver Modifier, then hits left of hits">Driver</th><th>Car</th>
       <th title="Speed; injured horses show what's left">Horses</th><th class="num" title="Starting endurance">End.</th><th class="num" title="Driver / team experience">XP</th><th class="num">Races</th><th></th></tr></thead>

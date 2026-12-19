@@ -189,14 +189,21 @@ func logoRoutes(_ app: Application) {
     app.get("api", "logos", ":owner") { req -> Response in
         let owner = try req.parameters.require("owner")
         var logo: Logo?, seed = owner.uppercased()
+        var ofStable: String?
         var theme = owner.hasPrefix("theme:") ? Themes[String(owner.dropFirst(6))] : nil
         if let player = UUID(uuidString: owner) {
             if let stable = try await LogoScope(req).stable(of: player, on: req.db) {
                 logo = try await Logos.find(stable: stable, on: req.db)
                 if logo != nil { seed = stable.uuidString }
+                ofStable = try await Stable.find(stable, on: req.db)?.theme
             }
             if logo == nil { logo = try await Logos.find(player: player, on: req.db) }
-            if logo?.image == nil { theme = Themes[try await Player.find(player, on: req.db)?.theme] }
+            if logo?.image == nil {
+                // A race names its team's theme, which may not be the player's default.
+                if let raced = req.query[String.self, at: "theme"] { theme = Themes[raced] }
+                else if let ofStable { theme = Themes[ofStable] }
+                else { theme = Themes[try await Player.find(player, on: req.db)?.theme] }
+            }
         }
         let bot = owner.hasPrefix("bot:") ? BotKind(rawValue: String(owner.dropFirst(4))) : nil
         let data = logo?.image ?? Data((bot.map(BotIcon.svg) ?? theme.map(Emblem.svg) ?? Emblem.svg(seed)).utf8)

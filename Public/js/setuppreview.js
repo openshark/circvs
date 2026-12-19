@@ -1,4 +1,5 @@
 import { renderSetup } from "./lobby.js";
+import { loadThemes, themeById } from "./themes.js";
 import { loadTables } from "./events.js";
 const detailed = new URLSearchParams(location.search).has("detailed");
 document.getElementById("preview-mode").innerHTML = detailed
@@ -24,4 +25,7 @@ const room = {
   },
 };
 await loadTables();
-renderSetup(panel, room, { id: "you" }, { you: "You", rival: "Rival" }, { onError: () => {}, onChange: () => {} });
+await loadThemes();
+const draw = () => renderSetup(panel, room, { id: "you" }, { you: "You", rival: "Rival" },
+  { onError: () => {}, onChange: draw, onTheme: async (id) => { room.members[0].theme = themeById(id); } });
+draw();

@@ -77,7 +77,7 @@ extension MeResponse {
         let logins = try await Identity.query(on: req.db).filter(\.$player.$id == id).filter(\.$kind != .guest).all()
         let google = logins.first { $0.kind == .google }
         let races = try await directory?.races(of: id.uuidString) ?? []
-        self.init(id: id.uuidString, name: player.name, race: races.first, races: races,
+        self.init(id: id.uuidString, name: player.name, theme: Themes[player.theme]?.tag, race: races.first, races: races,
                   passkeys: try await Passkey.query(on: req.db).filter(\.$player.$id == id).count(),
                   google: google != nil, googleClientID: req.application.googleSignIn?.clientID,
                   googlePicture: google?.picture.flatMap(Logos.googleURL)?.string,
@@ -269,6 +269,10 @@ private func absorb(_ guest: Player, into account: Player, on req: Request, dire
         try await RaceMembership.query(on: db).filter(\.$player == from).set(\.$player, to: to).update()
         try await Stables.move(from: from, to: to, on: db)
         try await Logos.move(from: from, to: to, on: db)
+        if account.theme == nil, let theme = guest.theme {
+            account.theme = theme
+            try await account.update(on: db)
+        }
         try await Ledger.move(from: from, to: to, on: db)
         try await Seasons.move(from: from, to: to, on: db)
         try await RaceRecord.query(on: db).filter(\.$host == from).set(\.$host, to: to).update()

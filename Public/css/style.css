@@ -655,6 +655,8 @@ body.arena-real #panel .prep-art { background: url("/img/arena-sand.webp") 0 0 /
 #panel .prep-charts { overflow-x: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.25rem 0.75rem; }
 #panel .prep-charts table { font-size: 0.72rem; }
 .chariot-name { font-weight: 600; }
+.theme-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; margin: 0.6rem 0; }
+.theme-picker label { display: inline-flex; align-items: center; gap: 0.4rem; }
 .theme-name { color: var(--muted); font-size: 0.8rem; font-weight: 400; }
 .bot-name { display: inline; min-height: 0; padding: 0; background: none; border: 0; border-radius: 2px; color: inherit; font: inherit; text-align: left; white-space: inherit;
   text-decoration: underline dotted; text-underline-offset: 0.2em; }
