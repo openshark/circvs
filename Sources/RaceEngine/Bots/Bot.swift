@@ -38,10 +38,10 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
 
     public var summary: String {
         switch self {
-        case .steady: "Light car, keeps to corner safe speeds and its lane. Never whips or attacks."
-        case .brawler: "Heavy car, keeps to safe speeds and its lane, whips only within them or when it has no speed left, and attacks anyone it draws level with."
-        case .veteran: "Light car, whips and takes corners up to 2 over the safe speed. Lashes rivals' horses into corners they are about to take near the limit, otherwise rams horses on the straights and lashes drivers in the corners."
-        case .daredevil: "Light car, flat out and whipping, takes corners up to 3 over the safe speed, and cuts to the inside lane in corners."
+        case .steady: "Light car, heads for lane 6 and keeps to corner safe speeds. Never whips or attacks."
+        case .brawler: "Heavy car, keeps its lane, takes corners up to 2 over the safe speed, whips only within that or when it has no speed left, and attacks anyone it draws level with."
+        case .veteran: "Light car, whips when no corner is in reach, and takes corners up to 2 over the safe speed. Lashes rivals' horses into corners they are about to take near the limit, otherwise rams horses on the straights and lashes drivers in the corners."
+        case .daredevil: "Normal car, flat out and whipping, takes corners up to 3 over the safe speed, and cuts to the inside lane in corners."
         case .holding: "Repeats its last Turn Speed in its lane."
         case .coasting: "Slows each turn and stays in its lane."
         case .book: "Repeats the last Turn Speed and drives straight ahead with no attacks; defences go uncontested."
@@ -50,20 +50,21 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
 
     public var driver: any BotDriver {
         switch self {
-        // Measured in Advanced fields of two each: whippers on slower teams, and whip-free builds that spend the whip's points on horses, give every preset a share of wins.
+        // Tuned for even wins with `SimRun probe`, oval and Figure 8; a change to one preset moves them all.
         case .steady:
-            StyleBot(build: Preparation(driver: 2, car: .light, teamSpeed: 2, endurance: 0), lane: nil,
+            StyleBot(build: Preparation(driver: 2, car: .light, teamSpeed: 2, endurance: 0), lane: 6,
                      spec: Spec(horses: [6, 5, 5, 6], driver: 1, hits: 8, whip: .none, leftWheel: 8, rightWheel: 8, endurance: 20), wheelCaution: 4)
         case .brawler:
-            StyleBot(build: Preparation(driver: 0, car: .heavy, teamSpeed: 2, endurance: 0), lane: nil, whip: .always, attacks: .any, risk: 0,
-                     spec: Spec(horses: [7, 5, 5, 6], driver: 1, hits: 6, whip: .none, leftWheel: 8, rightWheel: 8, endurance: 20), wheelCaution: 4,
-                     armedSpec: .armed(Spec(horses: [6, 4, 4, 5], driver: 0, hits: 4, whip: .none, leftWheel: 6, rightWheel: 6, endurance: 20,
-                                            rightBlades: .long), spear: true))
+            StyleBot(build: Preparation(driver: 0, car: .heavy, teamSpeed: 2, endurance: 0), lane: nil, whip: .always, attacks: .any, risk: 2,
+                     spec: Spec(horses: [6, 5, 5, 6], driver: 1, hits: 8, whip: .none, leftWheel: 8, rightWheel: 8, endurance: 20), wheelCaution: 4,
+                     armedSpec: .armed(Spec(horses: [7, 5, 5, 6], driver: 1, hits: 2, whip: .none, leftWheel: 6, rightWheel: 6, endurance: 20),
+                                       spear: true))
         case .veteran:
-            StyleBot(build: Preparation(driver: 2, car: .light, teamSpeed: 1, endurance: 1), lane: nil, whip: .always, attacks: .tactical, risk: 2, wheelCaution: 4,
+            StyleBot(build: Preparation(driver: 2, car: .light, teamSpeed: 1, endurance: 1), lane: nil, whip: .straights, attacks: .tactical, risk: 2, wheelCaution: 4,
                      armedSpec: Spec(horses: [6, 5, 4, 5], driver: 1, hits: 4, whip: .long, leftWheel: 8, rightWheel: 8, endurance: 20))
         case .daredevil:
-            StyleBot(build: Preparation(driver: 1, car: .light, teamSpeed: 1, endurance: 2), lane: nil, whip: .always, risk: 3, cutsInside: true,
+            StyleBot(build: Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1), lane: nil, whip: .always, risk: 3, cutsInside: true,
+                     spec: Spec(horses: [6, 4, 4, 5], driver: 1, hits: 6, whip: .regular, leftWheel: 8, rightWheel: 8, endurance: 30),
                      armedSpec: .armed(Spec(horses: [6, 5, 4, 5], driver: 1, hits: 4, whip: .regular, leftWheel: 8, rightWheel: 6, endurance: 20),
                                        dust: true, knife: true))
         case .holding: StyleBot(build: .walkAway, lane: nil, speed: .hold)
@@ -104,6 +105,11 @@ struct CornerCapped: BotDriver {
         guard let cap = race.barredCornerSpeed(faction) else { return order }
         return (min(order.speed, cap), order.strain)
     }
+}
+
+extension RaceChariot {
+    /// The next corner it enters is the finish.
+    var onLastLeg: Bool { cornersEntered == LapMarkers.total - 1 && wrongWay != true }
 }
 
 extension Race {
@@ -224,7 +230,7 @@ public struct StyleBot: BotDriver {
         let c = race.chariot(faction)
         let here = race.track.square(c.team).lane
         var prefer: [MoveAction] = []
-        if let lane {
+        if let lane, !c.onLastLeg {
             let target = min(lane, race.track.laneCount)
             if here > target { prefer.append(.laneChange(.inside)) }
             if here < target { prefer.append(.laneChange(.outside)) }
@@ -328,11 +334,10 @@ extension Race {
 
     /// Every square `ahead` steps along the chariot's lane, up to the finish line, takes `speed` without strain.
     func isSafe(_ c: RaceChariot, at speed: Int, ahead: Int) -> Bool {
-        let lastStretch = c.cornersEntered == LapMarkers.total - 1 && c.wrongWay != true
         var id = c.team
         for n in 0...max(ahead, 0) {
             if n > 0 { id = track.square(id).next }
-            if n > 0, lastStretch, enteringCorner(c, team: id) { return true }
+            if n > 0, c.onLastLeg, enteringCorner(c, team: id) { return true }
             if let safe = safeSpeed(track.square(id)), safe < speed { return false }
         }
         return true
