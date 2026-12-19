@@ -224,8 +224,10 @@ body.arena-evening #board .chariot .body, body.arena-evening #board .chariot .yo
 #board .combat .badge-text { fill: #1b1206; font-size: 0.32px; font-weight: 700; text-anchor: middle; }
 #roster tr.active td { background: rgba(242, 193, 78, 0.14); }
 #roster tr.active td:first-child { box-shadow: inset 2px 0 0 var(--label); }
+#board text.speed { pointer-events: none; }
 /* Reachability map: everything this move can reach, under the next-step options. */
 #board .square.reach { fill: var(--arena-option); fill-opacity: 0.4; cursor: pointer; }
+#board .square.reach.reach-finish { fill: var(--label); fill-opacity: 0.75; stroke: #1b1206; stroke-width: 0.08; stroke-dasharray: 0.2 0.12; }
 #board .square.reach.reach-strain { fill: #b5553b; fill-opacity: 0.5; }
 #board .square.reach.reach-end { stroke: var(--arena-option); stroke-width: 0.1; }
 #board .square.reach.reach-strain.reach-end { stroke: #8a3b2a; }

@@ -127,7 +127,7 @@ export class MovePlotter {
       for (const s of route) this.mark(s.square, "reach-route");
       const last = route.at(-1);
       const pct = last.strainChance > 0 && last.strainChance < 0.01 ? "<1" : Math.round(last.strainChance * 100);
-      tip.innerHTML = `<strong>${last.cost} MF · ${last.left ? `${last.left} left` : "ends the move here"}</strong>
+      tip.innerHTML = `<strong>${last.cost} MF · ${last.finishes ? `crosses the finish line, ${last.left} MF to spare` : last.left ? `${last.left} left` : "ends the move here"}</strong>
         <span>${runs(route.map((s) => s.action)).map(({ action, n }) => `${LABEL[action.type](action)}${n > 1 ? ` ×${n}` : ""}`).join(", ")}</span>
         ${last.checks ? `<span class="danger">${last.checks} strain check${last.checks > 1 ? "s" : ""} · ${pct}% chance of an effect</span>` : ""}`;
       tip.hidden = false;
@@ -157,6 +157,11 @@ export class MovePlotter {
 
   get done() {
     return this.preview.stage.kind !== "moving" || this.preview.stage.faction !== this.faction;
+  }
+
+  /// The plotted move crosses the finish line.
+  get finishing() {
+    return this.done && this.path.length > 0 && this.preview.chariots.find((c) => c.faction === this.faction).status === "finished";
   }
 
   get head() {
@@ -283,8 +288,8 @@ export class MovePlotter {
   }
 
   clearMarks() {
-    for (const node of this.board.querySelectorAll(".option, .path-step, .path-head, .strain-risk, .attack-target, .reach, .reach-end, .reach-strain, .reach-route")) {
-      node.classList.remove("option", "path-step", "path-head", "strain-risk", "attack-target", "reach", "reach-end", "reach-strain", "reach-route");
+    for (const node of this.board.querySelectorAll(".option, .path-step, .path-head, .strain-risk, .attack-target, .reach, .reach-end, .reach-finish, .reach-strain, .reach-route")) {
+      node.classList.remove("option", "path-step", "path-head", "strain-risk", "attack-target", "reach", "reach-end", "reach-finish", "reach-strain", "reach-route");
     }
   }
 
@@ -306,7 +311,8 @@ export class MovePlotter {
     if (this.showReach) {
       for (const [id, step] of this.reach) {
         this.mark(id, "reach");
-        if (!step.left) this.mark(id, "reach-end");
+        if (step.finishes) this.mark(id, "reach-finish");
+        else if (!step.left) this.mark(id, "reach-end");
         if (step.checks) this.mark(id, "reach-strain");
       }
     }
@@ -336,6 +342,8 @@ export class MovePlotter {
     const weaponButtons = weapons.map((o, i) => `<button type="button" class="attack" data-weapon="${i}">${ARM[o.weapon]} ${who(o.defender)}'s ${o.target === "car" ? "driver" : "team"}${o.range ? ` (range ${o.range})` : ""} · ${o.weapon === "spear" ? 2 : 1} MF</button>`).join("");
     const phase = this.preview.phase ?? this.start.phase;
     const left = this.done ? 0 : phase.remaining;
+    const finishing = this.finishing;
+    const spare = finishing ? this.preview.chariots.find((c) => c.faction === this.faction).finishRemaining ?? 0 : 0;
     const f = this.faction;
     const extras = this.done ? [] : this.preview.options.filter((o) => o.action.type === "sideslip" || same(o.action, { type: "brake", count: 1 }));
     const boxedIn = !this.done && left > 0 && this.preview.options.every((o) => o.action.type === "brake");
@@ -343,7 +351,8 @@ export class MovePlotter {
     const brakeAll = boxedIn && this.preview.options.find((o) => same(o.action, { type: "brake", count: left }));
     if (brakeAll && left > 1) extras.push(brakeAll);
     this.panel.innerHTML = this.top(view, f) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span><span class="cap">${who(f)}</span> moving</h2>
-      <p class="mf"><strong>${left}</strong> of ${this.start.phase.turnSpeed + this.start.phase.strainAdded + this.start.phase.lashAdded} movement factors left</p>
+      <p class="mf">${finishing ? `<strong>${spare}</strong> MF to spare`
+        : `<strong>${left}</strong> of ${this.start.phase.turnSpeed + this.start.phase.strainAdded + this.start.phase.lashAdded} movement factors left`}</p>
       ${this.start.phase.lashAdded ? `<p class="hint">Lashed: +${this.start.phase.lashAdded}</p>` : ""}
       ${this.start.phase.standingStartRoll ? `<p class="hint">Standing start: −${this.start.phase.standingStartRoll}</p>` : ""}
       ${this.start.phase.strainRoll ? `<p class="hint">Whipped: +${this.start.phase.strainAdded}</p>` : ""}
@@ -351,20 +360,21 @@ export class MovePlotter {
         `<li>${LABEL[action.type](action)}${n > 1 ? ` ×${n}` : ""} <span class="cost">${cost(action) * n}</span></li>`).join("")}</ol>
       ${risk ? `<ul class="risk">${risk}<li><a href="/rules#corners" target="_blank" rel="noopener">How corners work</a></li></ul>` : ""}
       ${this.strict ? `<p class="hint">By the book: each step is final and there is no plotting ahead. Out of time, the team runs straight ahead at its Turn Speed.</p>` : ""}
-      ${final ? `<p class="hint">All movement factors plotted. ${coarse.matches ? "Tap End move" : "Press End move or Enter"} to make the move, or undo a step.</p>` : ""}
+      ${finishing ? `<p class="hint">Across the finish line with ${spare} MF to spare. Spare MFs count for placing: more is better. ${coarse.matches ? "Tap Finish" : "Press Finish or Enter"} to make the move, or undo a step.</p>`
+        : final ? `<p class="hint">All movement factors plotted. ${coarse.matches ? "Tap End move" : "Press End move or Enter"} to make the move, or undo a step.</p>` : ""}
       ${slipEarly ? `<p class="hint">Every way ahead runs into a chariot before your MFs are spent, so you may sideslip now.</p>` : ""}
-      ${boxedIn ? `<p class="warn">Boxed in: no free square ahead or beside you. Every MF must be spent, so brake the rest at 1 endurance each${attacks.length ? ", or attack" : ""}.</p>`
+      ${finishing ? "" : boxedIn ? `<p class="warn">Boxed in: no free square ahead or beside you. Every MF must be spent, so brake the rest at 1 endurance each${attacks.length ? ", or attack" : ""}.</p>`
         : this.strict ? `<p class="hint how">${coarse.matches ? "Tap a highlighted square." : "Click a highlighted square, or ↑ forward, ← inside, → outside."} <a href="/rules/controls" target="_blank" rel="noopener">Controls</a></p>`
         : coarse.matches ? `<p class="hint how">Tap a highlighted square. Tap your team to undo. <a href="/rules/controls" target="_blank" rel="noopener">Controls</a></p>`
           : `<p class="hint">${this.showReach
-            ? "Click any shaded square for the cheapest route there (outlined: spends every MF; red: strain check on the way), or step with ↑ forward, ← inside, → outside. Click your team or Backspace to undo. Enter moves. R hides the map."
+            ? "Click any shaded square for the cheapest route there (outlined: spends every MF; gold: crosses the finish line; red: strain check on the way), or step with ↑ forward, ← inside, → outside. Click your team or Backspace to undo. Enter moves. R hides the map."
             : `Click a highlighted square or one further ahead, or ↑ forward, ← inside, → outside. Click your team or Backspace to undo. Enter moves.${this.reachable ? " R shows the reachability map." : ""}`} <a href="/rules/controls" target="_blank" rel="noopener">Controls</a></p>`}
       ${attackButtons ? `<div class="actions attacks"><span class="hint">Attack (1 MF):</span> ${attackButtons}</div>` : ""}
       ${weaponButtons ? `<div class="actions attacks"><span class="hint">Weapons:</span> ${weaponButtons}</div>` : ""}
       <div class="actions">
         ${extras.map((o, i) => `<button type="button" data-extra="${i}">${LABEL[o.action.type](o.action)} (${cost(o.action)})</button>`).join("")}
         <button type="button" id="undo" ${this.canUndo ? "" : "disabled"}${this.strict ? " hidden" : ""}>Undo</button>
-        <button type="button" id="commit" ${this.done || this.path.length ? "" : "disabled"}${this.strict ? " hidden" : ""}>${this.done ? "End move" : "Move so far"}</button>
+        <button type="button" id="commit" ${this.done || this.path.length ? "" : "disabled"}${this.strict ? " hidden" : ""}>${finishing ? `Finish (${spare} MF spare)` : this.done ? "End move" : "Move so far"}</button>
       </div></div>`;
     this.panel.querySelectorAll("[data-extra]").forEach((b) =>
       b.addEventListener("click", () => this.serial(() => this.push(extras[Number(b.dataset.extra)].action))));
@@ -378,7 +388,7 @@ export class MovePlotter {
       // Touch: a move can't be taken back, so ending it takes a second tap.
       if (coarse.matches && !commit.classList.contains("confirm")) {
         commit.classList.add("confirm");
-        commit.textContent = `Tap again: ${commit.textContent.toLowerCase()}`;
+        commit.textContent = `Tap again: ${commit.textContent[0].toLowerCase()}${commit.textContent.slice(1)}`;
         return;
       }
       this.serial(() => this.commit());
