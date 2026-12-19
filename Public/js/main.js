@@ -8,6 +8,8 @@ import { playDice, initDicePreview, markPlayed } from "./dice.js";
 import { canJoin, renderHome, renderLobby, renderSetup, esc } from "./lobby.js";
 import { renderUserMenu } from "./account.js";
 import { raceLogo, setRaceLogos } from "./logos.js";
+import { setTeams, teamName, teamTheme } from "./botcard.js";
+import { loadThemes } from "./themes.js";
 import { replaySteps, replay, PLACED } from "./rewind.js";
 import { renderSeasons, renderSeason } from "./season.js";
 import { initSettings, settings } from "./settings.js";
@@ -465,7 +467,7 @@ function renderOver(view) {
   const rows = finishingOrder(view).map((c, i) => {
     const note = c.status === "finished" ? `${c.finishRemaining} MF left` : c.status === "flipped" ? "flipped" : c.status === "runaway" ? "flipped, team running" : "did not finish";
     return `<li class="faction-${c.faction} ${c.status}"><span class="place">${ordinal(i + 1)}</span>
-      <span class="swatch" title="${c.faction}"></span>${raceLogo(c.owner)}<span class="name">${c.stats?.name ? `${esc(c.stats.name)} · ` : ""}${esc(c.ownerName)}</span><span class="note">${note}</span></li>`;
+      <span class="swatch" title="${c.faction}"></span>${raceLogo(c.owner)}<span class="name">${c.stats?.name ? `${esc(c.stats.name)} · ` : ""}${teamName(c.owner, esc(c.ownerName))}${teamTheme(c.owner)}</span><span class="note">${note}</span></li>`;
   }).join("");
   panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Race over</h2>
     <ol class="standings">${rows}</ol>
@@ -837,6 +839,7 @@ async function startReplay(code) {
   room = await api.room();
   names = Object.fromEntries(room.members.map((m) => [m.id, m.name]));
   setRaceLogos(room);
+  setTeams(room.members);
   await useTrack(room.trackID);
   if (room.race?.stage?.kind !== "over") {
     status.textContent = `Race ${room.code}`;
@@ -1101,8 +1104,10 @@ async function drawRoom() {
   drawTimer();
   syncOnTimeout();
   await useTrack(fresh.trackID);
+  if (fresh.phase !== "racing") await loadThemes();
   names = Object.fromEntries(fresh.members.map((m) => [m.id, m.name]));
   setRaceLogos(fresh);
+  setTeams(fresh.members);
   info.button.hidden = false;
   tote.button.hidden = !fresh.book;
   if (fresh.phase !== "racing") status.textContent = `${watching() ? "Watching · " : ""}Race ${fresh.code} · ${fresh.phase}`;

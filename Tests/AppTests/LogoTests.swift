@@ -59,6 +59,31 @@ import VaporTesting
         }
     }
 
+    @Test func everyThemeHasItsOwnEmblemAndNoBotSymbol() async throws {
+        let symbols = BotKind.allCases.map { BotIcon.symbol($0).mark }
+        #expect(Set(Themes.all.map { "\($0.emblem)" }).count == Themes.all.count)
+        for theme in Themes.all {
+            let charge = try #require(Emblem.charge(theme.emblem.charge), "\(theme.id)")
+            #expect(!symbols.contains(charge) && !Emblem.svg(theme).contains("stroke-dasharray"))
+        }
+        try await withApp { app in
+            let sharks = try #require(Themes["sharks"]), player = Player(name: "*Mako")
+            player.theme = "sharks"
+            try await player.create(on: app.db)
+            let id = try player.requireID(), emblem = Data(Emblem.svg(sharks).utf8)
+            #expect(try await served(app, "theme:sharks").data == emblem)
+            #expect(try await served(app, id.uuidString).data == emblem)
+            try await Logo(player: id, stable: nil, source: .upload, picture: LogoPicture(upload: png())).create(on: app.db)
+            #expect(try await served(app, id.uuidString).data == png())
+        }
+    }
+
+    /// A changed hash here redraws the emblem of every player without a picture.
+    @Test func playersEmblemsStayAsTheyWere() {
+        let all = (0..<50).map { Emblem.svg("PLAYER-\($0)") }.joined()
+        #expect(SHA256.hash(data: Data(all.utf8)).hex == "5a8e05b5f429bc7e3ffbe696a1cf3944036f5f36834e6fd6f131079ce34e6313")
+    }
+
     @Test func anUploadReplacesTheEmblemAndBack() async throws {
         try await withApp { app in
             let ann = Client(app), me = try await ann.saved()

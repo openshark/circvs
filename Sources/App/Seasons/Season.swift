@@ -125,6 +125,7 @@ struct SeasonView: Content, Equatable {
         var player: UUID
         var name: String
         var bot: BotKind?
+        var theme: ThemeTag?
         var stable: String
         var bettor: Bool
         var bankrupt: Bool
@@ -246,6 +247,7 @@ enum Seasons {
         var names: [UUID: String] = [:]
         for p in players { if let id = p.id { names[id] = p.name } }
         let bots = Dictionary(players.compactMap { p in p.bot.flatMap { bot in p.id.map { ($0, bot) } } }, uniquingKeysWith: { a, _ in a })
+        let themes = Dictionary(players.compactMap { p in p.theme.flatMap { theme in p.id.map { ($0, theme) } } }, uniquingKeysWith: { a, _ in a })
         let races = try await SeasonRace.query(on: db).filter(\.$season == seasonID).sort(\.$number).all()
         let records = try await RaceRecord.query(on: db).filter(\.$id ~~ races.map(\.race)).all()
         let byCode = Dictionary(records.compactMap { r in r.id.map { ($0, r) } }, uniquingKeysWith: { a, _ in a })
@@ -271,7 +273,7 @@ enum Seasons {
             let ready: Int = stable?.entries.filter { !$0.outOfAction }.count ?? 0
             let points: Int = places.map { placePoints[$0] ?? 0 }.reduce(0, +)
             standings.append(SeasonView.Standing(
-                player: entrant.player, name: names[entrant.player] ?? "?", bot: bots[entrant.player], stable: stable?.name ?? "", bettor: entrant.bettor, bankrupt: entrant.bankrupt, coins: coins,
+                player: entrant.player, name: names[entrant.player] ?? "?", bot: bots[entrant.player], theme: stable.flatMap { Themes[$0.theme ?? themes[entrant.player]]?.tag }, stable: stable?.name ?? "", bettor: entrant.bettor, bankrupt: entrant.bankrupt, coins: coins,
                 ready: ready, starts: mine.count, wins: places.filter { $0 == 1 }.count,
                 placed: places.filter { (2...4).contains($0) }.count, points: points))
         }
@@ -356,7 +358,7 @@ enum Seasons {
         let order = [opener] + others.filter { $0.id != season.host } + others.filter { $0.id == season.host }
         var room: Room?
         for player in order where try canRace.contains(player.requireID()) {
-            let open = { try await registry.create(track: Tracks.oval, host: player.member, seats: 8, rules: rules) }
+            let open = { try await registry.create(track: Tracks.oval, host: player.member(in: rules, on: db), seats: 8, rules: rules) }
             // The opener hears why they can't host (too many races, say); anyone else is passed over.
             room = player.id == openerID ? try await open() : try? await open()
             if room != nil { break }
@@ -390,7 +392,7 @@ enum Seasons {
             var seated = false
             // No chariot fit to race: this one is sat out (20.2.1), betting only.
             if !fit.isEmpty {
-                if await !room.isMember(id.uuidString) { try? await registry.join(room, player.member) }
+                if await !room.isMember(id.uuidString) { try? await registry.join(room, player.member(in: room.rules, on: db)) }
                 seated = await room.isMember(id.uuidString)
                 if seated { try await room.enter(fit, by: id.uuidString) }
             }

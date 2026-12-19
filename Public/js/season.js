@@ -1,7 +1,7 @@
 import { api } from "./api.js";
 import { openAccount } from "./account.js";
 import { esc } from "./lobby.js";
-import { BOTS } from "./bots.js";
+import { botName, themeTag } from "./botcard.js";
 import { renderStableBuilder } from "./stablebuilder.js";
 import { logo, renderLogoPicker } from "./logos.js";
 
@@ -87,7 +87,7 @@ export async function renderSeason(panel, id, me, { onError }) {
   const isHost = s.host === me.id;
   const heirs = isHost && s.status !== "finished" ? s.standings.filter((r) => r.player !== me.id && !r.bankrupt && !r.bot) : [];
   const rows = s.standings.map((r, i) => `<tr${r.player === me.id ? ` class="you"` : ""}>
-    <td>${i + 1}</td><td class="with-logo">${logo(r.player, { season: id, size: "md" })}${esc(r.name)}${r.bot ? ` <span class="bot-tag" title="${esc(BOTS[r.bot][1])}">bot</span>` : ""}<div class="hint">${r.bankrupt ? "Disqualified (defaulted on a loan)" : r.bettor ? "Bettor" : `${esc(r.stable)} · ${r.ready} of 5 can race`}</div></td>
+    <td>${i + 1}</td><td class="with-logo">${logo(r.player, { season: id, size: "md" })}${r.bot ? botName(esc(r.name), r) : esc(r.name)}${r.theme?.title === r.stable ? "" : themeTag(r.theme)}<div class="hint">${r.bankrupt ? "Disqualified (defaulted on a loan)" : r.bettor ? "Bettor" : `${esc(r.stable)} · ${r.ready} of 5 can race`}</div></td>
     <td class="num" data-label="Sesterces">${r.coins.toLocaleString()}</td><td class="num" data-label="Points">${r.points}</td><td class="num" data-label="Wins">${r.wins}</td><td class="num" data-label="Placed">${r.placed}</td><td class="num" data-label="Starts">${r.starts}</td></tr>`).join("");
   const joining = s.status === "forming" ? Math.min(s.bots, LANES - s.standings.filter((r) => !r.bettor).length) : 0;
   const races = Array.from({ length: Math.max(s.racesPlanned, s.schedule.length) }, (_, i) => s.schedule[i]);
@@ -261,7 +261,7 @@ async function renderStable(el, season, me, { bettor, onError, onChange }) {
   const unraced = stable.rebuildable;
   const build = () => renderStableBuilder(el, season, stable, { onError, onDone: onChange, onCancel: onChange });
   if (unraced && buildNext) { buildNext = false; return build(); }
-  el.innerHTML = `<h2>Your stable${unraced ? ` <button type="button" class="primary" data-build>Build your stable</button>` : ""}</h2><p class="hint">${esc(stable.name)} · ${stable.coins.toLocaleString()} sesterces. A point of injury heals after each race.</p>
+  el.innerHTML = `<h2>Your stable${unraced ? ` <button type="button" class="primary" data-build>Build your stable</button>` : ""}</h2><p class="hint">${esc(stable.name)}${stable.theme && stable.theme.title !== stable.name ? ` · ${esc(stable.theme.title)}` : ""} · ${stable.coins.toLocaleString()} sesterces. A point of injury heals after each race.</p>
     <details class="logo-menu"><summary>${logo(me.id, { season, size: "md" })}Stable logo</summary><div class="logo-picker"></div></details>
     <div class="table-scroll"><table class="season-table stable-table"><thead><tr><th>Chariot</th><th title="Driver Modifier, then hits left of hits">Driver</th><th>Car</th>
       <th title="Speed; injured horses show what's left">Horses</th><th class="num" title="Starting endurance">End.</th><th class="num" title="Driver / team experience">XP</th><th class="num">Races</th><th></th></tr></thead>

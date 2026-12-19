@@ -20,6 +20,7 @@ struct Member: Content, Hashable {
     var abandoned: Bool?
     /// Chariots picked from their stable, in the order they race.
     var stableEntries: [UUID]?
+    var theme: ThemeTag?
 
     /// A bot itself, not a player with one standing in.
     var isBot: Bool { bot != nil && left != true }
@@ -104,6 +105,7 @@ struct RaceRules: Content, Equatable {
     var roundPause = RaceRules.defaultRoundPause
     /// Issue 51: the guided race against bots; everything else about it is fixed.
     var firstRace = false
+    var botThemes = true
 
     static let firstRaceBots: [BotKind] = [.steady, .brawler, .veteran]
     static let bookSeconds = 5
@@ -114,8 +116,10 @@ struct RaceRules: Content, Equatable {
 
     init(undo: Bool = true, teams: TeamShare = .byTheBook, ruleset: Ruleset = .standard, optionals: Set<OptionalRule> = [],
          walkAway: WalkAway = .bot, fillLanes: Bool = false, turnTimer: Int? = nil, byTheBook: Bool = false, quick: Bool = false,
-         stableEntries: Bool = false, chariotsEach: Int? = nil, season: UUID? = nil, roundPause: Int = RaceRules.defaultRoundPause) {
+         stableEntries: Bool = false, chariotsEach: Int? = nil, season: UUID? = nil, roundPause: Int = RaceRules.defaultRoundPause,
+         botThemes: Bool = true) {
         self.fillLanes = fillLanes
+        self.botThemes = botThemes
         self.roundPause = roundPause
         self.turnTimer = turnTimer
         self.undo = undo
@@ -170,6 +174,7 @@ struct RaceRules: Content, Equatable {
         season = try c.decodeIfPresent(UUID.self, forKey: .season)
         roundPause = try c.decodeIfPresent(Int.self, forKey: .roundPause) ?? Self.defaultRoundPause
         firstRace = try c.decodeIfPresent(Bool.self, forKey: .firstRace) ?? false
+        botThemes = try c.decodeIfPresent(Bool.self, forKey: .botThemes) ?? true
     }
 }
 
@@ -387,7 +392,7 @@ actor Room {
                     return Placing(entrant: stableFactions[o.faction].map { "stable:\($0.uuidString)" } ?? m?.entrant ?? o.owner, player: UUID(uuidString: o.owner) == nil ? nil : o.owner,
                                    name: m?.name ?? o.owner, faction: o.faction, place: o.place, fate: o.fate,
                                    halfLaps: o.halfLaps, state: o.state, margin: o.margin, preparation: builds[o.faction],
-                                   bot: m?.isBot == true ? m?.bot : nil)
+                                   bot: m?.isBot == true ? m?.bot : nil, theme: m?.theme?.id)
                 }
                 if let first = race.outcomes.first(where: { $0.place == 1 }) {
                     winner = "\(byID[first.owner]?.name ?? first.owner) (\(first.faction.rawValue))"
@@ -516,6 +521,14 @@ actor Room {
         changed()
     }
 
+    func setTheme(_ theme: Theme?, by player: PlayerID) throws {
+        guard rules.season == nil else { throw Abort(.conflict, reason: "In a season, your stable sets the theme") }
+        if case .racing = phase { throw Abort(.conflict, reason: "Pick a theme before the race starts") }
+        guard let i = members.firstIndex(where: { $0.id == player && $0.left != true }) else { throw Abort(.notFound, reason: "Not a player in this race") }
+        members[i].theme = theme?.tag
+        changed()
+    }
+
     func leave(_ player: PlayerID) throws {
         guard player != host else { throw Abort(.forbidden, reason: "The host cancels the race instead of leaving") }
         guard case .lobby = phase else { return try walkAway(player) }
@@ -529,14 +542,21 @@ actor Room {
         guard case .lobby = phase else { throw Abort(.conflict, reason: "This race has already started") }
         guard BotKind.presets.contains(kind) else { throw Abort(.badRequest, reason: "Unknown bot") }
         guard members.count < seats else { throw Abort(.conflict, reason: "This race is full") }
-        members.append(botMember(kind))
+        // Not the race's own dice: what they roll shouldn't depend on bots added and removed.
+        var draw = SeededDice(seed: .random(in: 1 ... .max))
+        members.append(botMember(kind, dice: &draw))
         changed()
     }
 
-    private func botMember(_ kind: BotKind) -> Member {
+    private func botMember(_ wanted: BotKind?, dice: inout SeededDice) -> Member {
+        let id = "bot-" + UUID().uuidString.prefix(8).lowercased()
+        if rules.botThemes, let pick = Themes.pick(wanted, taken: Set(members.compactMap(\.theme?.id)), dice: &dice) {
+            return Member(id: id, name: pick.name, bot: pick.kind, theme: pick.theme.tag)
+        }
+        let kind = wanted ?? BotKind.presets[dice.next(below: BotKind.presets.count)]
         let same = members.filter { $0.bot == kind && $0.left != true }.count
         let name = "\(kind.name) bot" + (same == 0 ? "" : " \(same + 1)")
-        return Member(id: "bot-" + UUID().uuidString.prefix(8).lowercased(), name: name, bot: kind)
+        return Member(id: id, name: name, bot: kind)
     }
 
     func removeBot(_ id: PlayerID, by player: PlayerID) throws {
@@ -885,9 +905,17 @@ actor Room {
     }
 
     private func prepareBots(_ setup: inout RaceSetup) {
+        var fleets: [PlayerID: [String]] = [:]
         for e in setup.entrants where setup.waitingFor.contains(e.faction) {
-            guard let bot = members.first(where: { $0.id == e.owner })?.bot else { continue }
-            try? setup.submit(bot.driver.prepare(setup, for: e.faction), for: e.faction, by: e.owner)
+            guard let member = members.first(where: { $0.id == e.owner }), let bot = member.bot else { continue }
+            var build = bot.driver.prepare(setup, for: e.faction)
+            let fleet = setup.factions(of: e.owner)
+            // One chariot goes by its owner's name.
+            if member.isBot, fleet.count > 1, let i = fleet.firstIndex(of: e.faction), let theme = Themes[member.theme?.id] {
+                if fleets[e.owner] == nil { fleets[e.owner] = theme.chariotNames(for: bot, owner: member.name, dice: &dice) }
+                build.name = fleets[e.owner]?.dropFirst(i).first
+            }
+            try? setup.submit(build, for: e.faction, by: e.owner)
         }
     }
 
@@ -956,7 +984,7 @@ actor Room {
         if rules.fillLanes {
             var fillers: [PlayerID] = []
             for _ in 0..<setup.emptyLanes(on: track) {
-                var bot = botMember(BotKind.presets[dice.next(below: BotKind.presets.count)])
+                var bot = botMember(nil, dice: &dice)
                 bot.filler = true
                 members.append(bot)
                 fillers.append(bot.id)
@@ -1002,6 +1030,7 @@ actor Room {
     func prepare(_ preparation: Preparation, for faction: Faction, by player: PlayerID) throws {
         try requireRunning()
         guard case .setup(var setup) = phase else { throw Abort(.conflict, reason: "Not in setup") }
+        try Theme.requireUnmarked(preparation.name)
         try setup.submit(preparation, for: faction, by: player)
         advance(&setup)
         changed()

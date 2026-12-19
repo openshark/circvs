@@ -90,7 +90,7 @@ import VaporTesting
             let rows = try await RaceResult.query(on: app.db).filter(\.$race == summary.code).all()
             #expect(rows.count == 4)
             let botRows = rows.filter { $0.entrant == "bot:steady" }
-            #expect(botRows.count == 2 && botRows.allSatisfy { $0.player == nil } && Set(botRows.map(\.name)) == ["Steady bot", "Steady bot 2"])
+            #expect(botRows.count == 2 && botRows.allSatisfy { $0.player == nil } && Set(botRows.map(\.name)) == Set(summary.players.suffix(2)))
             #expect(Set(rows.compactMap(\.player)) == Set(players.compactMap(\.id)))
             #expect(rows.filter { $0.place == 1 }.map(\.faction) == [winner.rawValue])
             #expect(rows.filter { $0.fate == .finished }.count == 1 && rows.filter { $0.fate == .driverKilled }.count == 1)
@@ -106,7 +106,7 @@ import VaporTesting
             let winnerRow = try #require(rows.first { $0.place == 1 })
             #expect(record.winner == winnerRow.player?.uuidString ?? "bot:steady")
             let past = try #require(try await directory.recent().first { $0.code == summary.code })
-            #expect(past.players == ["Ann", "Bo", "Steady bot", "Steady bot"] && past.winner == "\(winnerRow.name) (\(winnerRow.faction))")
+            #expect(past.players.prefix(2) == ["Ann", "Bo"] && Set(past.players) == Set(summary.players) && past.winner == "\(winnerRow.name) (\(winnerRow.faction))")
 
             // A late summary can't take the win away, even while the finish is still being recorded.
             for status in [Room.Status.finished, .racing] {
