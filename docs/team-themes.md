@@ -67,7 +67,7 @@ Patron names for bots come from the same pool (a bot's owner is never also one o
 | **Sharks** | Brawler | Fin, blue | Keep moving or sink | Steady: Whale Shark, Nurse Shark, Lemon Shark, Blue Shark; Brawler: Great White, Bull Shark, Tiger Shark, Megalodon; Veteran: Hammerhead, Goblin Shark, Wobbegong, Thresher; Daredevil: Mako, Blacktip |
 | **Birds of Prey** | Veteran | Talon, ochre | Strike from above | Steady: Condor, Buzzard, Red Kite, Lammergeier; Brawler: Harpy Eagle, Golden Eagle, Gyrfalcon; Veteran: Osprey, Snowy Owl, Harrier, Kestrel; Daredevil: Peregrine, Goshawk, Sparrowhawk |
 | **Big Cats** | Daredevil | Paw, rust | Nothing outruns the cheetah | Steady: Lynx, Ocelot, Snow Leopard; Brawler: Lion, Tiger, Jaguar, Sabretooth; Veteran: Leopard, Panther, Cougar; Daredevil: Cheetah, Caracal, Serval, Margay |
-| **Vampires** | Veteran | Fang, purple | Home before sunrise | Steady: Varney, Coffin Nail, Grave Mist; Brawler: Bathory, Bloodmoon, Sunless; Veteran: Dracula, Carmilla, Lord Ruthven, Nosferatu, Sanguine; Daredevil: Vesper, Velvet Fang, Crimson Kiss |
+| **The Hunger** (vampires) | Veteran | Fang, purple | Home before sunrise | Steady: Varney, Coffin Nail, Grave Mist; Brawler: Bathory, Bloodmoon, Sunless; Veteran: Dracula, Carmilla, Lord Ruthven, Nosferatu, Sanguine; Daredevil: Vesper, Velvet Fang, Crimson Kiss |
 | **Werewolves** | Brawler | Paw, slate | Run with the pack | Steady: Full Moon, Moonrise, Pack Leader; Brawler: Bloodhowl, Mangy, Lycan, Moonrunner, Hunger; Veteran: Lone Wolf, Silvertooth, Aconite; Daredevil: Howler, Rabid, Hackles |
 | **Zombies** | Steady | Skull, green | Slow and steady wins the race | Steady: Shambler, Dawdler, Rigor Mortis, Rotfoot, Undead; Brawler: Deadweight, Knucklebones, Groaner; Veteran: Brains, Patient Zero, Lazarus; Daredevil: Second Wind, Lurcher, Last Breath |
 | **Robots** | Steady | Robot, slate | Oiled and ready | Steady: Clockwork, Automaton, Flywheel, Cog; Brawler: Talos, Piston, Tin Can; Veteran: Scrap Heap, Mainspring, Solenoid; Daredevil: Redline, Fast Gear, Turbine, Dynamo |
@@ -199,6 +199,7 @@ Per the standing rule, the same work updates:
 - **Iron Beasts (user, 2026-12-19):** added as Tanks, then renamed.
 - **Wild Wild West, The Law, Omerta (user, 2026-12-19):** these replace Wild West, Lawmen, and Gangsters and Outlaws, which overlapped. Every western figure, lawman or outlaw, is in Wild Wild West; the other two are not western. Dick Turpin, Ned Kelly, Rob Roy and Robin Hood were dropped.
 - **Buccaneers (user, 2026-12-19):** added as Pirates, then renamed. Blackbeard moved here.
+- **The Hunger (user, 2026-12-19):** the new title of the Vampires theme. It is also the title of a 1983 vampire film.
 - **Bot pictures (user, 2026-12-19):** a themed bot shows its theme's emblem, with a bot indicator: its bot icon on the corner.
 - **Furor Romanus motto (user, 2026-12-19):** a comic twist on "Veni, vidi, vici". *Verti* is "I turned" or "I overturned": I came, I saw, I flipped.
 - **Britons and Gauls (user, 2026-12-19):** more famous names, Arthurian ones included. Merlin moved here from Birds of Prey, which gained Sparrowhawk.
