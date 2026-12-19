@@ -363,7 +363,8 @@ func probe(_ name: String, ruleset: Ruleset, optionals: Set<OptionalRule>, track
         var dice = SeededDice(seed: first + UInt64(i))
         let players = kinds.indices.map { "p\($0)" }
         guard var setup = try? RaceSetup(track: track, players: players, share: .oneEach,
-                                         detailed: optionals.contains(.detailedSpec), dice: &dice) else { return }
+                                         detailed: optionals.contains(.detailedSpec),
+                                         weapons: optionals.contains(.specialWeapons), dice: &dice) else { return }
         for e in setup.entrants { try? setup.submit(kind(e.owner).driver.prepare(setup, for: e.faction), for: e.faction, by: e.owner) }
         setup.revealIfComplete(dice: &dice)
         var race = Race(setup: setup, track: track)
