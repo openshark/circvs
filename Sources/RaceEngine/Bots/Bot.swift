@@ -182,7 +182,7 @@ public struct StyleBot: BotDriver {
         }
         var s = min(wanted, top)
         if nursing(c) { s = min(s, 13) }
-        if let risk = risk(race, faction) { while s > 0, !race.isSafe(c.team, at: s - risk, ahead: s) { s -= 1 } }
+        if let risk = risk(race, faction) { while s > 0, !race.isSafe(c, at: s - risk, ahead: s) { s -= 1 } }
         return (s, wantsWhip(race, faction, speed: s))
     }
 
@@ -203,9 +203,9 @@ public struct StyleBot: BotDriver {
         case .always:
             // A whip adds up to six, which must stay within the risk at every corner it could reach.
             guard let risk = risk(race, faction) else { return true }
-            return race.isSafe(race.chariot(faction).team, at: speed + 6 - risk, ahead: speed + 6)
+            return race.isSafe(race.chariot(faction), at: speed + 6 - risk, ahead: speed + 6)
         // A whip adds up to six; only when no corner can come of it.
-        case .straights: return race.isSafe(race.chariot(faction).team, at: 99, ahead: speed + 6)
+        case .straights: return race.isSafe(race.chariot(faction), at: 99, ahead: speed + 6)
         }
     }
 
@@ -285,7 +285,7 @@ public struct StyleBot: BotDriver {
               let mine = race.order.firstIndex(of: mover), let theirs = race.order.firstIndex(of: defender),
               theirs > mine else { return false }
         let pushed = d.lastSpeed + 2
-        return !race.isSafe(d.team, at: pushed, ahead: pushed)
+        return !race.isSafe(d, at: pushed, ahead: pushed)
     }
 
     public func defend(_ race: Race, for faction: Faction) -> Defence {
@@ -326,11 +326,13 @@ extension Race {
         }
     }
 
-    /// Every square `ahead` steps along the lane from `from` takes `speed` without strain.
-    func isSafe(_ from: SquareID, at speed: Int, ahead: Int) -> Bool {
-        var id = from
+    /// Every square `ahead` steps along the chariot's lane, up to the finish line, takes `speed` without strain.
+    func isSafe(_ c: RaceChariot, at speed: Int, ahead: Int) -> Bool {
+        let lastStretch = c.cornersEntered == LapMarkers.total - 1 && c.wrongWay != true
+        var id = c.team
         for n in 0...max(ahead, 0) {
             if n > 0 { id = track.square(id).next }
+            if n > 0, lastStretch, enteringCorner(c, team: id) { return true }
             if let safe = safeSpeed(track.square(id)), safe < speed { return false }
         }
         return true
