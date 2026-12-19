@@ -96,7 +96,7 @@
         <li><b>Critical horse hits</b>: after a ram on the team, two dice: 9, 10 or 11 add 1, 2 or 3 more injury points to that horse, and 12 kills it.</li>
         <li><b>First-turn acceleration</b>: on turn 1, two dice less the driver modifier come off the Turn Speed, instead of the one die of the <a href="/rules#turn">standing start</a>.</li>
         <li><b>Strain on the order</b>: decide to whip (<a href="/rules#turn">voluntary straining</a>) when you lock in your speed, not when you move. If the whip, endurance or a dead horse rules it out by the time you move, it lapses.</li>
-        <li><b>Weather</b>: rain slows teams and makes corners and lane changes slippery; long rain turns the track to mud. Rain costs 1 team speed and adds 2 to corner strain rolls (light car 3, heavy 1). Mud costs 2 team speed, takes 3 off every corner's safe speed and adds 3 to strain rolls (light 4, heavy 2). The weather is rolled at the draw, after Turn Speeds are written, so turning to mud can put a chariot already in a corner over the new safe speed. A corner strain result card shows the speed, the corner speed after weather, and every number added to the roll.</li>
+        <li><b><a href="#weather">Weather</a></b>: rain slows teams and makes corners and lane changes slippery; long rain turns the track to mud. Rain costs 1 team speed and adds 2 to corner strain rolls (light car 3, heavy 1). Mud costs 2 team speed, takes 3 off every corner's safe speed and adds 3 to strain rolls (light 4, heavy 2). The weather is rolled at the draw, after Turn Speeds are written, so turning to mud can put a chariot already in a corner over the new safe speed. A corner strain result card shows the speed, the corner speed after weather, and every number added to the roll.</li>
       </ul>
 
       <h3 id="detailed">Detailed chariots</h3>
@@ -135,6 +135,18 @@
       </table>
       <p>The spear is a risk to its owner too: whenever he strains in a corner, rams or is rammed, he rolls two dice less his modifier, and on 10 or more he is hurt by his own spear, rolled on its table.</p>
       <p><b>Example.</b> A +1 driver can throw a knife up to 4 squares. At a driver 2 squares away, he rolls two dice and takes off 1, so a total of 4 or less hits: 1 throw in 6. With the small knife, the 2 squares go back on, so only a pair of 1s hits.</p>
+
+      <h3 id="weather">Weather</h3>
+      <p>One die is rolled as turn 1's order is drawn. A 1 brings rain, and a second 1 brings mud at once. A 2 is clear, but the die is rolled again each time the leader starts a lap. Anything else is clear for the race.</p>
+      <table class="keys">
+        <tr><th>Effect</th><th>Rain</th><th>Mud</th></tr>
+        <tr><td>Team speed</td><td data-label="Rain">−1</td><td data-label="Mud">−2</td></tr>
+        <tr><td>Safe corner speed</td><td data-label="Rain">no change</td><td data-label="Mud">−3 in every lane</td></tr>
+        <tr><td>Corner strain roll</td><td data-label="Rain">+3 light car, +2 normal, +1 heavy</td><td data-label="Mud">1 more than in rain</td></tr>
+        <tr><td>Lane change</td><td data-label="Rain" colspan="2">May skid one more lane the same way, free: a light car on a 5 or 6, a normal car on a 5. A heavy car never skids.</td></tr>
+      </table>
+      <p>In rain, a 1 rolled on any even turn stops it. Rain turns to mud once any chariot has come through three corners in it and is back on a straight. Mud stays for the rest of the race.</p>
+      <p><b>On screen.</b> A coloured badge at the start of the top line shows the weather all race: Clear, Unsettled, Rain or Mud. Click it for <b>Conditions now</b> in Race info: what the weather does, when the rain can next stop, how close it is to mud, and every chariot's corner strain roll and skid chance. In mud the board's corner speeds drop by 3 and turn brown, and the track takes a wet or muddy tint. Your race log adds rows for the corners, your strain roll and your skid, and a banner crosses the board when the weather changes. Uneven scythe blades also show in the strain roll, wet or dry.</p>
 
       <nav class="pager" aria-label="Rules pages">
         <a href="/rules/combat" rel="prev">‹ Combat</a>

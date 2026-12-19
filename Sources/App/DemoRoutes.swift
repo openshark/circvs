@@ -55,6 +55,8 @@ struct RaceView: Content {
     var strainWritten: [String]
     var optionals: [OptionalRule]
     var weather: Weather?
+    /// Weather and other public conditions that bear on every move.
+    var conditions: Conditions?
     var trails: [Trail]
     /// Faction name → starting squares; empty for races begun before this was recorded.
     var lineUp: [String: Placement]
@@ -84,6 +86,7 @@ struct RaceView: Content {
         lineUp = Dictionary(uniqueKeysWithValues: race.lineUp.map { ($0.key.rawValue, $0.value) })
         written = Dictionary(uniqueKeysWithValues: race.chariots.compactMap { c in race.writtenSpeed(c.faction).map { (c.faction.rawValue, $0) } })
         weather = race.weather
+        conditions = race.conditions()
         optionals = race.ruleset == .advanced ? race.optionals.sorted { $0.rawValue < $1.rawValue } : []
         let shown = written
         strainWritten = race.strainOrders.map(\.rawValue).filter { shown[$0] != nil }.sorted()

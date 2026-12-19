@@ -97,7 +97,8 @@ export function describe(event) {
     case "spearSlip": return `${who(f)} checks the spear, rolled ${p.roll}: ${p.hurt ? "hurt by it" : "safe"}`;
     case "blindRecovery": return `${who(f)} tries to clear the dust, rolled ${p.roll}: ${p.recovered ? "sees again" : "still blind"}`;
     case "noKnife": return `${who(f)} has no knife left to cut free with`;
-    case "weather": return `Weather, rolled ${p.roll}: ${p.mud ? `mud${p.raining ? " and rain" : ""}` : p.raining ? "rain" : "clear"}`;
+    case "weather": return `Weather, rolled ${p.roll}: ${p.mud ? `mud${p.raining ? " and rain" : ", the rain has stopped"}. Teams −2 speed, corners 3 slower, rougher strain rolls, lane changes may skid`
+      : p.raining ? "rain. Teams −1 speed, rougher strain rolls, lane changes may skid" : p.roll === 2 ? "clear for now, rolled again next lap" : p.roll === 1 ? "the rain stops" : "clear"}`;
     case "skid": return `${who(f)} changes lane in the wet, rolled ${p.roll}: ${p.skidded ? "slides one more lane" : "holds the line"}`;
     case "carcass": return `${who(f)}'s dead horse is left on the track, jumped like a wreck at −1`;
     case "strained": return `${who(f)}: whipped, rolled ${p.roll}, +${p.added} MF`;

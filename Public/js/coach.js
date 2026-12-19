@@ -1,4 +1,5 @@
 import { speedBreakdown } from "./chariots.js";
+import { skidText, strainTerms } from "./conditions.js";
 
 const KEY = "circvs.coach";
 
@@ -16,7 +17,9 @@ function cornerAhead({ view, mine, track }) {
   const lane = ahead(track, mine.team, max);
   const squares = lane.findIndex((id) => track.squares[id].safeSpeed != null);
   if (squares < 1) return null;
-  const { safeSpeed: safe, lane: number } = track.squares[lane[squares]];
+  const { safeSpeed: dry, lane: number } = track.squares[lane[squares]];
+  // Mud lowers every corner's safe speed.
+  const safe = Math.max(dry - (view.conditions?.cornerSpeedDrop ?? 0), 0);
   return max > safe ? { squares, safe, lane: number } : null;
 }
 
@@ -47,6 +50,15 @@ const LESSONS = [
     during: ({ view, mine }) => view?.stage.kind === "orders" && view.turn === 1 && view.awaitingOrders.includes(mine.faction),
     text: () => "Everyone picks a <b>Turn Speed</b> in secret, and you must then use all of it. The start is a long straight, so go flat out: keep the highest number. A die comes off it this turn, because you start from a standstill.",
     ring: ["#orders input", "#orders button"],
+  },
+  {
+    id: "weather", title: "Weather on the track",
+    during: ({ view, mine }) => ["rain", "mud"].includes(view?.conditions?.weather) && view.chariots.some((c) => c.faction === mine?.faction),
+    text: ({ view, mine }) => {
+      const c = view.conditions;
+      return `The coloured badge by the race name shows the weather. ${c.weather === "mud" ? "In <b>mud</b> teams are 2 slower and every corner is <b>3 slower</b>: the board shows the lowered safe speeds." : "In <b>rain</b> teams are 1 slower."} Corner strain rolls are rougher (yours: 3 dice ${strainTerms(mine.faction, c)}), and a lane change may skid one lane further (${skidText(mine.faction, c) || "not for a heavy car"}). Click the badge for the details.`;
+    },
+    ring: ["#status .sky"],
   },
   {
     id: "start", title: "Your chariot is drawn",
