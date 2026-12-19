@@ -202,7 +202,8 @@ function drawFrame(before, view, { events, dice, prior, id }, fr) {
     })];
   const clashes = [...(turnAt < 0 ? before.clashes ?? [] : []), ...newClashes];
   const chariots = before.chariots.map((c) => ({ ...c, team: at[c.faction].team, car: at[c.faction].car,
-    status: c.status === "racing" ? at[c.faction].status : c.status, active: c.faction === fr.faction }));
+    status: c.status === "racing" ? at[c.faction].status : c.status,
+    finishRemaining: at[c.faction].finishRemaining ?? c.finishRemaining, active: c.faction === fr.faction }));
   if (markers) drawLapMarkers(board, track, markers);
   drawChariots(board, track, chariots);
   const start = view.eventCount - events.length;
