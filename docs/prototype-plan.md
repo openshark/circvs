@@ -142,10 +142,10 @@ Every player has a round logo beside their name: an uploaded picture, their Goog
 
 | Bot | Symbol | Strategy |
 |---|---|---|
-| Steady | Shield | Stays at safe speeds, never attacks |
+| Steady | Shield | Stays at safe speeds, extra careful in the wet, never attacks |
 | Brawler | Crossed swords | Attacks anyone it draws level with |
 | Veteran | Three stripes | Pushes corners, picks its attacks |
-| Daredevil | Bolt | Flat out, biggest corner risks |
+| Daredevil | Bolt | Flat out, biggest corner risks, ignores the weather |
 | Holding speed | Two level bars | Repeats its last speed |
 | Coasting | Shrinking bars | Slows each turn |
 | By the book | Open book | Misses every countdown |

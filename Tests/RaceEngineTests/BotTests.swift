@@ -132,6 +132,32 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         #expect(lashes > 0)
     }
 
+    @Test func allButDaredevilSlowForAMuddyCorner() {
+        let team = Tracks.oval.squares(lane: 4, segment: "home").last!.id
+        let red = RaceChariot(faction: .red, owner: "p",
+                              stats: Chariot(faction: .red, driver: Driver(modifier: 0, hits: 7), car: Car(type: .normal),
+                                             team: Team(speeds: [8, 8, 8, 8], endurance: 60)),
+                              team: team, car: Tracks.oval.square(team).previous!)
+        var race = Race(track: Tracks.oval, chariots: [red], turn: 3)
+        race.ruleset = .advanced
+        race.optionals = [.weather]
+        func speed(_ kind: BotKind, _ weather: Weather) -> Int {
+            race.weather = weather
+            return kind.driver.turnSpeed(race, for: .red).speed
+        }
+        let dry = Weather(), rain = Weather(raining: true), mud = Weather(raining: true, mud: true)
+        // Lane 4 is safe at 15, or 12 in mud.
+        #expect([dry, rain, mud].map { speed(.steady, $0) } == [15, 14, 11])
+        for kind in [BotKind.brawler, .veteran] { #expect([dry, rain, mud].map { speed(kind, $0) } == [17, 15, 12], "\(kind)") }
+        #expect([dry, rain, mud].map { speed(.daredevil, $0) } == [18, 18, 18])
+    }
+
+    @Test func aRougherRollShrinksTheRiskTaken() {
+        #expect(StyleBot.tolerated(3, modifier: 1, rougher: 0) == 3)
+        #expect(StyleBot.tolerated(3, modifier: 1, rougher: 1) == 2)
+        #expect(StyleBot.tolerated(2, modifier: 0, rougher: 4) == 0)
+    }
+
     @Test func steadyNeverStrains() throws {
         let race = try botRace(Tracks.oval, kinds: Array(repeating: .steady, count: 4), seed: 11)
         #expect(race.stage == .over)

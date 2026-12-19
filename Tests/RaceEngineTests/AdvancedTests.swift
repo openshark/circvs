@@ -1001,6 +1001,19 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         #expect(oval.square(r.chariot(.red).team).lane == 6)
     }
 
+    @Test func aBotCountsTheSkidALaneChangeRisks() throws {
+        var r = try movingPast([], speed: 4)
+        r.chariots[0].team = oval.squares(lane: 7, segment: "home")[10].id
+        r.chariots[0].car = oval.square(r.chariots[0].team).previous!
+        r.optionals = [.weather]
+        #expect(r.strainPoints(.laneChange(.outside)) == 0)
+        r.weather = Weather(raining: true)
+        // One lane out is lane 8; a skid from there hits the wall.
+        #expect(r.strainPoints(.laneChange(.outside)) == .max)
+        #expect(r.strainPoints(.laneChange(.outside), dry: true) == 0)
+        #expect(r.strainPoints(.laneChange(.inside)) == 0)
+    }
+
     @Test func aSkidOffAWreckJumpsIt() throws {
         var r = try movingPast([], speed: 1)
         r.optionals = [.weather]
