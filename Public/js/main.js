@@ -249,18 +249,42 @@ const URGENT_MS = 10000;
 const roundLeft = (ms) => { const s = Math.max(1, Math.ceil(ms / 1000)); return `${s} second${s === 1 ? "" : "s"}`; };
 function drawRoundLeft() {
   const el = panel.querySelector("[data-round-left]");
-  if (el && playback?.endsAt) el.textContent = roundLeft(playback.endsAt - Date.now());
+  if (!el || !playback) return;
+  if (playback.frozenLeft != null) el.textContent = roundLeft(playback.frozenLeft);
+  else if (playback.endsAt) el.textContent = roundLeft(playback.endsAt - Date.now());
+}
+
+/// Holds a frame for ms of unpaused time: a race pause (issue 105) freezes the replay and the end-of-turn countdown.
+async function holdFrame(run, ms) {
+  let left = ms;
+  while (left > 0 && !run.skip && !rewind) {
+    if (room?.pause) {
+      run.frozenLeft = left;
+      await new Promise((resolve) => { run.wake = resolve; });
+      run.frozenLeft = null;
+      continue;
+    }
+    const start = Date.now();
+    run.endsAt = start + left;
+    await new Promise((resolve) => { run.wake = resolve; setTimeout(resolve, left); });
+    left -= Date.now() - start;
+  }
+}
+
+/// A pause or resume arrived: a frame on hold rechecks whether to wait or run on.
+function wakePlayback() {
+  if (playback && !playback.skip) playback.wake?.();
 }
 
 async function play(frames, draw) {
-  const run = playback = { skip: false, wake: null, endsAt: null };
+  const run = playback = { skip: false, wake: null, endsAt: null, frozenLeft: null };
   rewindBar.classList.add("playing");
   for (const fr of frames) {
     if (run.skip || rewind) break;
     if (timerEnds != null && timerEnds - Date.now() < URGENT_MS && waitingOnMe(latest)[0]) break;
     run.endsAt = Date.now() + fr.hold;
     draw(fr);
-    await new Promise((resolve) => { run.wake = resolve; setTimeout(resolve, fr.hold); });
+    await holdFrame(run, fr.hold);
   }
   playback = null;
   rewindBar.classList.remove("playing");
@@ -1034,6 +1058,7 @@ const clockTime = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric
 /// Issue 105: the server holds the pause; the timer shows the seconds it froze with.
 function drawPause() {
   const p = room?.pause;
+  if (!!p !== document.body.classList.contains("paused")) wakePlayback();
   document.body.classList.toggle("paused", !!p);
   pauseBanner.hidden = !p;
   if (p) {
