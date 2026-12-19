@@ -13,7 +13,7 @@ Themes are flavour only. They never change a rule, a build, a price or a dice ro
 | Title and blurb | Pickers, the race entry page, standings | "Spartans: with your shield or on it" |
 | Stable names | The stable name when one is built | A few per theme, such as "Agoge Stables" |
 | Patron names | Bot owners' display names | `*Leonidas` instead of "Brawler bot 2" |
-| Chariot names | The 🎲 button in setup and the stable builder; bots; replacements | 14 or more per theme, so a 5-chariot stable can replace its losses twice from the pool |
+| Chariot names | The 🎲 button in setup and the stable builder; bots; replacements | 14 or more per theme, so a 5-chariot stable can replace its losses twice from the pool. Preset names are 12 characters or fewer |
 | Emblem | The default generated logo | A charge and field colour from the existing emblem set (red, blue, green, purple, ochre, teal, slate, rust). An uploaded logo still wins |
 | Motto | One line on the race entry page and the stable page | Optional |
 | Bot pairing | Which bot preset this theme suits | Spartans drive as Brawlers. Only a default: the host's preset choice wins |
@@ -34,23 +34,23 @@ Presets come in two groups. **Historical** themes are drawn from history, myth a
 |---|---|---|---|---|
 | **Olympians** | Veteran | Wreath, blue | From the mountain to the line | Zeus, Hera, Poseidon, Athena, Apollo, Artemis, Ares, Aphrodite, Hermes, Hephaestus, Demeter, Dionysus, Hestia, Hades, Persephone, Nike |
 | **Heroes of Greece** | Daredevil | Helmet, ochre | Glory outlives the rider | Heracles, Perseus, Theseus, Jason, Achilles, Odysseus, Ajax, Diomedes, Atalanta, Bellerophon, Castor, Pollux, Hippolyta, Orpheus, Peleus, Meleager |
-| **Spartans** | Brawler | Helmet, red | With your shield or on it | Leonidas, Gorgo, Lysander, Brasidas, Agesilaus, Cleomenes, Archidamus, Pausanias, Cynisca, Demaratus, Dienekes, Chilon, Lycurgus, Callicratidas |
+| **Spartans** | Brawler | Helmet, red | With your shield or on it | Leonidas, Gorgo, Lysander, Brasidas, Agesilaus, Cleomenes, Archidamus, Pausanias, Cynisca, Demaratus, Dienekes, Chilon, Lycurgus, Gylippus |
 | **Persian Immortals** | Veteran | Column, purple | Ten thousand, never fewer | Cyrus, Darius, Xerxes, Cambyses, Artaxerxes, Atossa, Hydarnes, Mardonius, Artemisia, Artabanus, Megabyzus, Otanes, Parysatis, Pharnabazus |
 | **Pharaohs** | Steady | Column, ochre | Built to last | Ramesses, Thutmose, Hatshepsut, Nefertiti, Akhenaten, Tutankhamun, Seti, Khufu, Cleopatra, Amenhotep, Ahmose, Merneptah, Nefertari, Sobekneferu |
 | **Asgard** | Daredevil | Horseshoe, blue | Ride till the twilight | Odin, Thor, Freya, Frigg, Loki, Tyr, Baldur, Heimdall, Skadi, Njord, Freyr, Idun, Bragi, Sif, Sleipnir, Vidar |
-| **Britons and Gauls** | Brawler | Wheel, green | Scythes on the axles | Boudica, Caratacus, Vercingetorix, Cassivellaunus, Cartimandua, Togodumnus, Cunobelinus, Ambiorix, Brennus, Dumnorix, Commius, Prasutagus, Calgacus, Epona |
+| **Britons and Gauls** | Brawler | Wheel, green | Scythes on the axles | Boudica, Caratacus, Orgetorix, Brigantia, Cartimandua, Togodumnus, Cunobelinus, Ambiorix, Brennus, Dumnorix, Commius, Prasutagus, Calgacus, Epona |
 | **Carthage** | Veteran | Tower, teal | We will find a way, or make one | Hannibal, Hamilcar, Hasdrubal, Mago, Dido, Sophonisba, Himilco, Hanno, Gisco, Maharbal, Bomilcar, Adherbal, Bostar, Tanit |
 | **Caesars** | Steady | Wreath, red | Hurry slowly | Augustus, Tiberius, Claudius, Vespasian, Titus, Trajan, Hadrian, Antoninus, Aurelius, Severus, Aurelian, Constantine, Livia, Agrippina |
 | **Circus Legends** | Any | Wheel, rust | The crowd remembers | Owners are famous charioteers (Scorpus, Diocles, Fuscus, Crescens, Porphyrius, Eutyches, Florus, Hierax); chariots are the winds and stars already used by season bots (Boreas, Zephyrus, Notus, Sirius, Orion, Arcturus, Hesperus, Pegasus, Arion, Xanthus, Pyrois, Aethon, Phlegon, Eous) |
 | **Beasts of Myth** | Brawler | Trident, slate | Feed the crowd | Cerberus, Minotaur, Hydra, Chimera, Medusa, Typhon, Scylla, Charybdis, Cyclops, Harpy, Manticore, Gryphon, Sphinx, Basilisk, Ladon |
 | **Warring States** (China) | Veteran | Tower, red | Know the course and know yourself | Ying Zheng, Bai Qi, Wang Jian, Sun Wu, Wu Qi, Xiang Yu, Liu Bang, Han Xin, Zhang Liang, Fu Hao, Lü Zhi, Wei Qing, Huo Qubing, Mulan |
-| **Rising Sun** (Japan, myth and legend) | Daredevil | Wheel, purple | Fall seven times, rise eight | Amaterasu, Susanoo, Tsukuyomi, Yamato Takeru, Himiko, Jimmu, Hachiman, Raijin, Fujin, Tomoe Gozen, Benkei, Yoshitsune, Masakado, Kintaro |
-| **Three Kingdoms** (Korea) | Steady | Helmet, blue | Stand like the mountain | Jumong, Gwanggaeto, Jangsu, Eulji Mundeok, Yeon Gaesomun, Gyebaek, Kim Yusin, Seondeok, Jinheung, Geunchogo, Muyeol, Munmu, Dangun, Soseono |
+| **Rising Sun** (Japan, myth and legend) | Daredevil | Wheel, purple | Fall seven times, rise eight | Amaterasu, Susanoo, Tsukuyomi, Takeru, Himiko, Jimmu, Hachiman, Raijin, Fujin, Tomoe Gozen, Benkei, Yoshitsune, Masakado, Kintaro |
+| **Three Kingdoms** (Korea) | Steady | Helmet, blue | Stand like the mountain | Jumong, Gwanggaeto, Jangsu, Eulji, Gaesomun, Gyebaek, Kim Yusin, Seondeok, Jinheung, Geunchogo, Muyeol, Munmu, Dangun, Soseono |
 | **Kurukshetra** (India, the Mahabharata) | Veteran | Wheel, teal | Do the deed, not for the prize | Arjuna, Krishna, Karna, Bhima, Yudhishthira, Nakula, Sahadeva, Draupadi, Bhishma, Drona, Abhimanyu, Ashwatthama, Duryodhana, Chandragupta, Ashoka |
-| **Aztec Eagles** (Mexica) | Brawler | Tower, green | The sun must be fed | Itzcoatl, Moctezuma, Ahuitzotl, Tizoc, Axayacatl, Cuauhtemoc, Cuitlahuac, Tlacaelel, Nezahualcoyotl, Huitzilopochtli, Quetzalcoatl, Tezcatlipoca, Tlaloc, Coyolxauhqui |
-| **Sons of the Sun** (Inca) | Steady | Column, ochre | Four quarters, one road | Pachacuti, Tupac Yupanqui, Huayna Capac, Atahualpa, Huascar, Manco Capac, Mama Ocllo, Viracocha, Inti, Mama Quilla, Pachamama, Illapa, Rumiñawi, Quizquiz |
+| **Aztec Eagles** (Mexica) | Brawler | Tower, green | The sun must be fed | Itzcoatl, Moctezuma, Ahuitzotl, Tizoc, Axayacatl, Cuauhtemoc, Cuitlahuac, Tlacaelel, Xolotl, Huitzil, Quetzalcoatl, Tezcatlipoca, Tlaloc, Coyolxauhqui |
+| **Sons of the Sun** (Inca) | Steady | Column, ochre | Four quarters, one road | Pachacuti, Yupanqui, Huayna Capac, Atahualpa, Huascar, Manco Capac, Mama Ocllo, Viracocha, Inti, Mama Quilla, Pachamama, Illapa, Rumiñawi, Quizquiz |
 | **Mongol Horde** | Daredevil | Horseshoe, slate | The steppe has no walls | Temujin, Jochi, Chagatai, Ogedei, Tolui, Subutai, Jebe, Mukhali, Borte, Hoelun, Batu, Kublai, Mongke, Khutulun, Sorghaghtani |
-| **Wild West** (frontier legends) | Daredevil | Horseshoe, rust | Ride hard, shoot straight | Wyatt Earp, Doc Holliday, Calamity Jane, Annie Oakley, Wild Bill, Billy the Kid, Jesse James, Belle Starr, Bass Reeves, Butch Cassidy, Sundance Kid, Buffalo Bill, Black Bart, Pony Express |
+| **Wild West** (frontier legends) | Daredevil | Horseshoe, rust | Ride hard, shoot straight | Wyatt Earp, Doc Holliday, Calamity, Annie Oakley, Wild Bill, The Kid, Jesse James, Belle Starr, Bass Reeves, Butch, Sundance Kid, Buffalo Bill, Black Bart, Pony Express |
 
 Patron names for bots come from the same pool (a bot's owner is never also one of its own chariots). Circus Legends replaces today's season-bot lists (`SeasonBots.owners` and `chariotNames`), so nothing existing is lost.
 
@@ -58,14 +58,14 @@ Patron names for bots come from the same pool (a bot's owner is never also one o
 
 | Theme | Bot pairing | Emblem | Motto | Chariot names |
 |---|---|---|---|---|
-| **Dinosaurs** | Brawler | Fang (new), green | Older than the circus | Tyrannosaurus, Velociraptor, Triceratops, Stegosaurus, Spinosaurus, Allosaurus, Ankylosaurus, Brachiosaurus, Pachycephalosaurus, Parasaurolophus, Iguanodon, Carnotaurus, Giganotosaurus, Deinonychus |
+| **Dinosaurs** | Brawler | Fang (new), green | Older than the circus | T. Rex, Velociraptor, Triceratops, Stegosaurus, Spinosaurus, Allosaurus, Ankylosaurus, Brachio, Pachy, Parasaur, Iguanodon, Carnotaurus, Giganoto, Deinonychus |
 | **Sharks** | Brawler | Fin (new), blue | Keep moving or sink | Great White, Mako, Hammerhead, Tiger Shark, Bull Shark, Thresher, Blacktip, Blue Shark, Goblin Shark, Megalodon, Whale Shark, Nurse Shark, Lemon Shark, Wobbegong |
-| **Birds of Prey** | Veteran | Talon (new), ochre | Strike from above | Peregrine, Golden Eagle, Harpy Eagle, Gyrfalcon, Goshawk, Osprey, Kestrel, Merlin, Red Kite, Harrier, Condor, Secretary Bird, Snowy Owl, Lammergeier |
-| **Big Cats** | Daredevil | Paw (new), rust | Nothing outruns the cheetah | Lion, Tiger, Leopard, Jaguar, Cheetah, Snow Leopard, Cougar, Clouded Leopard, Lynx, Caracal, Ocelot, Serval, Panther, Sabretooth |
+| **Birds of Prey** | Veteran | Talon (new), ochre | Strike from above | Peregrine, Golden Eagle, Harpy Eagle, Gyrfalcon, Goshawk, Osprey, Kestrel, Merlin, Red Kite, Harrier, Condor, Buzzard, Snowy Owl, Lammergeier |
+| **Big Cats** | Daredevil | Paw (new), rust | Nothing outruns the cheetah | Lion, Tiger, Leopard, Jaguar, Cheetah, Snow Leopard, Cougar, Margay, Lynx, Caracal, Ocelot, Serval, Panther, Sabretooth |
 | **Kaiju** (giant monsters) | Brawler | Fang (new), slate | Mind the buildings | Tidebreaker, Lavajaw, Skyscourge, Gorgonaut, Quakeback, Stormjaw, Reefcrusher, Voltigon, Cindertusk, Glacierfang, Ashwing, Rumblemaw, Thunderhide, Titanoclaw |
-| **Vampires** | Veteran | Fang (new), purple | Home before sunrise | Dracula, Carmilla, Lord Ruthven, Varney, Countess Bathory, Nightshade, Bloodmoon, Crimson Kiss, Midnight Count, Batwing, Coffin Nail, Sunless, Velvet Fang, Grave Mist |
-| **Werewolves** | Brawler | Paw (new), slate | Run with the pack | Full Moon, Howler, Moonfang, Lycan, Bloodhowl, Wolfsbane, Feral, Pack Leader, Moonrise, Gristle, Lone Wolf, Silvertooth, Midnight Hunger, Hackles |
-| **Zombies** | Steady | Wheel, green | Slow and steady wins the race | Shambler, Groaner, Lurcher, Rotfoot, Rigor Mortis, Patient Zero, Deadweight, Lazarus, Second Wind, Bonerattler, Slowpoke, Last Breath, Brains, Not Quite Dead |
+| **Vampires** | Veteran | Fang (new), purple | Home before sunrise | Dracula, Carmilla, Lord Ruthven, Varney, Bathory, Nightshade, Bloodmoon, Crimson Kiss, The Count, Batwing, Coffin Nail, Sunless, Velvet Fang, Grave Mist |
+| **Werewolves** | Brawler | Paw (new), slate | Run with the pack | Full Moon, Howler, Moonfang, Lycan, Bloodhowl, Wolfsbane, Feral, Pack Leader, Moonrise, Gristle, Lone Wolf, Silvertooth, Hunger, Hackles |
+| **Zombies** | Steady | Wheel, green | Slow and steady wins the race | Shambler, Groaner, Lurcher, Rotfoot, Rigor Mortis, Patient Zero, Deadweight, Lazarus, Second Wind, Bonerattler, Slowpoke, Last Breath, Brains, Undead |
 
 The creature themes want four new emblem charges (fang, fin, talon and paw), drawn to the same rules as the existing eight: one bold shape, never reused as a bot symbol. Until they exist, they fall back to an existing charge.
 
@@ -163,6 +163,7 @@ Per the standing rule, the same work updates:
 - **Fun pack (user, 2026-12-19):** dropped for now.
 - **Names (user, 2026-12-19):** one name per chariot team. The driver and horses get no names of their own.
 - **Bot names (user, 2026-12-19):** short, with a simple mark such as an asterisk in front, and a quick way to look up the bot's strategy.
+- **Short names (user, 2026-12-19):** names should be short. Presets apply this as 12 characters or fewer.
 
 ## Open choices
 
