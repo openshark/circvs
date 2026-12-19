@@ -545,6 +545,9 @@ function closeIn(view) {
 
 async function refresh(view, instant = false) {
   view ??= await api.race();
+  // An action's reply holds only the events it made. Attacking mid-plot commits the path first and keeps only the
+  // attack's reply, so the path's events are missing: playback would replay the attack from where the move began.
+  if (online() && seen != null && view.eventCount - view.events.length > seen) view = (await api.room(seen)).race ?? view;
   setChariotNames(view.chariots, names);
   await useTrack(view.trackID);
   latest = view;
