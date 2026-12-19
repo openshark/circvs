@@ -249,7 +249,7 @@ struct RaceDirectory: Sendable {
         return names
     }
 
-    /// What each finished race's bots were called, by race and entrant: two of a type share an entrant.
+    /// By race and entrant: two bots of a type share an entrant.
     private func botNames(of races: [String]) async throws -> [String: [String: [String]]] {
         guard !races.isEmpty else { return [:] }
         var found: [String: [String: [String]]] = [:]

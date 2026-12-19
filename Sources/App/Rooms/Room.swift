@@ -105,7 +105,6 @@ struct RaceRules: Content, Equatable {
     var roundPause = RaceRules.defaultRoundPause
     /// Issue 51: the guided race against bots; everything else about it is fixed.
     var firstRace = false
-    /// Bots take a theme and its names; off, they are named after their type.
     var botThemes = true
 
     static let firstRaceBots: [BotKind] = [.steady, .brawler, .veteran]
@@ -541,7 +540,6 @@ actor Room {
         changed()
     }
 
-    /// nil draws the type.
     private func botMember(_ wanted: BotKind?, dice: inout SeededDice) -> Member {
         let id = "bot-" + UUID().uuidString.prefix(8).lowercased()
         if rules.botThemes, let pick = Themes.pick(wanted, taken: Set(members.compactMap(\.theme?.id)), dice: &dice) {

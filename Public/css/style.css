@@ -656,7 +656,7 @@ body.arena-real #panel .prep-art { background: url("/img/arena-sand.webp") 0 0 /
 .theme-name { color: var(--muted); font-size: 0.8rem; font-weight: 400; }
 .bot-name { display: inline; min-height: 0; padding: 0; background: none; border: 0; border-radius: 2px; color: inherit; font: inherit; text-align: left; white-space: inherit;
   text-decoration: underline dotted; text-underline-offset: 0.2em; }
-.logo.bot { cursor: pointer; }
+.logo.bot, .stand-in { cursor: pointer; }
 .bot-card { width: min(22rem, calc(100vw - 2rem)); padding: 1rem; background: var(--bg); color: var(--text); border: 1px solid var(--muted); border-radius: 10px; font-size: 0.9rem; }
 .bot-card::backdrop { background: rgba(0, 0, 0, 0.55); }
 .bot-card header { padding: 0; gap: 0.75rem; }

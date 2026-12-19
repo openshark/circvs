@@ -45,10 +45,10 @@ function open({ bot, name, theme }) {
 }
 
 document.addEventListener("click", (e) => {
-  const at = e.target.closest?.("[data-bot], img.logo.bot");
+  const at = e.target.closest?.("[data-bot], img.logo.bot, .stand-in");
   if (!at) return;
   // An icon stands beside the name it belongs to.
-  const button = at.dataset.bot ? at : at.parentElement?.querySelector("[data-bot]");
+  const button = at.dataset.bot ? at : (at.closest(".stand-in") ?? at).parentElement?.querySelector("[data-bot]");
   if (!button) return;
   e.preventDefault();
   e.stopPropagation();

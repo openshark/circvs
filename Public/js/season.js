@@ -87,7 +87,7 @@ export async function renderSeason(panel, id, me, { onError }) {
   const isHost = s.host === me.id;
   const heirs = isHost && s.status !== "finished" ? s.standings.filter((r) => r.player !== me.id && !r.bankrupt && !r.bot) : [];
   const rows = s.standings.map((r, i) => `<tr${r.player === me.id ? ` class="you"` : ""}>
-    <td>${i + 1}</td><td class="with-logo">${logo(r.player, { season: id, size: "md" })}${r.bot ? botName(esc(r.name), r) : esc(r.name)}${themeTag(r.theme)}<div class="hint">${r.bankrupt ? "Disqualified (defaulted on a loan)" : r.bettor ? "Bettor" : `${esc(r.stable)} · ${r.ready} of 5 can race`}</div></td>
+    <td>${i + 1}</td><td class="with-logo">${logo(r.player, { season: id, size: "md" })}${r.bot ? botName(esc(r.name), r) : esc(r.name)}${r.theme?.title === r.stable ? "" : themeTag(r.theme)}<div class="hint">${r.bankrupt ? "Disqualified (defaulted on a loan)" : r.bettor ? "Bettor" : `${esc(r.stable)} · ${r.ready} of 5 can race`}</div></td>
     <td class="num" data-label="Sesterces">${r.coins.toLocaleString()}</td><td class="num" data-label="Points">${r.points}</td><td class="num" data-label="Wins">${r.wins}</td><td class="num" data-label="Placed">${r.placed}</td><td class="num" data-label="Starts">${r.starts}</td></tr>`).join("");
   const joining = s.status === "forming" ? Math.min(s.bots, LANES - s.standings.filter((r) => !r.bettor).length) : 0;
   const races = Array.from({ length: Math.max(s.racesPlanned, s.schedule.length) }, (_, i) => s.schedule[i]);

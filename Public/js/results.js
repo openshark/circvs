@@ -114,7 +114,7 @@ function fieldHTML({ view, recap, ordered, owner, name, me, settlement }) {
     const n = showMoney ? net(c) : null;
     return `<tr class="${placed ? "finished" : "out"}${c.owner === me?.id ? " you" : ""}">
       <td class="place">${placed ? ordinal(view.standings.indexOf(c.faction) + 1) : "—"}</td>
-      <td class="chariot-cell"><span class="who">${raceLogo(c.owner)}${teamName(c.owner, name(c.faction))}${teamTheme(c.owner)}</span>${o ? `<span class="hint">${esc(o)}</span>` : ""}</td>
+      <td class="chariot-cell"><span class="who">${raceLogo(c.owner)}${teamName(c.owner, name(c.faction))}</span>${o ? `<span class="hint">${esc(o)}</span>` : ""}${teamTheme(c.owner)}</td>
       <td class="result">${fate(c, recap, name)}</td>
       <td class="num" title="Attacks that hurt a rival, of attacks made">${t.attacks ? `${t.landed} / ${t.attacks}` : "—"}</td>
       <td class="num" title="Harm done to rivals, and taken from them">${t.dealt ?? 0} / ${t.taken ?? 0}</td>
