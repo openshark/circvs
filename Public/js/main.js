@@ -257,7 +257,8 @@ function drawRoundLeft() {
 /// Holds a frame for ms of unpaused time: a race pause (issue 105) freezes the replay and the end-of-turn countdown.
 async function holdFrame(run, ms) {
   let left = ms;
-  while (left > 0 && !run.skip && !rewind) {
+  run.next = false;
+  while (left > 0 && !run.next && !run.skip && !rewind) {
     if (room?.pause) {
       run.frozenLeft = left;
       await new Promise((resolve) => { run.wake = resolve; });
@@ -277,7 +278,7 @@ function wakePlayback() {
 }
 
 async function play(frames, draw) {
-  const run = playback = { skip: false, wake: null, endsAt: null, frozenLeft: null };
+  const run = playback = { skip: false, next: false, wake: null, endsAt: null, frozenLeft: null };
   rewindBar.classList.add("playing");
   for (const fr of frames) {
     if (run.skip || rewind) break;
@@ -289,6 +290,12 @@ async function play(frames, draw) {
   playback = null;
   rewindBar.classList.remove("playing");
   return run.skip;
+}
+
+function nextFrame() {
+  if (!playback) return;
+  playback.next = true;
+  playback.wake?.();
 }
 
 function skipPlayback() {
@@ -307,7 +314,7 @@ function renderStack() {
 }
 
 panel.addEventListener("click", (e) => {
-  if (e.target.closest?.("[data-next-turn]")) return playback?.wake?.();
+  if (e.target.closest?.("[data-next-turn]")) return nextFrame();
   const id = e.target.closest?.("[data-ack]")?.dataset.ack;
   if (!id) return;
   acked.add(Number(id));
