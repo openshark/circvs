@@ -26,7 +26,7 @@ Themes are flavour only. They never change a rule, a price or how a given bot ty
 
 ## Preset themes
 
-Presets come in two groups. **Historical** themes are drawn from history, myth and legend: fifteen are ancient-world, which fits the game's period, and Aztec Eagles, Sons of the Sun, the Mongol Horde and Wild West come from later eras (13th to 19th century); a few legendary names in Rising Sun are medieval. Famous Weapons runs from myth to 1945, and Tanks from the First World War to the early Cold War. Gangsters and Outlaws and Lawmen mix eras too; neither names a serial killer. The mix of eras is deliberate. **Creatures and machines** are non-war themes: nature, folklore, robots and aliens. No preset names a living person, and none of these themes uses names from a film, show or brand (nothing from Jurassic Park, Twilight, The Walking Dead, Star Wars or Transformers). Robot names also avoid film and TV robots such as R2-D2, C-3PO, WALL-E, the Terminator and Bender, and alien names avoid E.T., the Xenomorph, the Predator, ALF and Marvin the Martian.
+Presets come in two groups. **Historical** themes are drawn from history, myth and legend: fifteen are ancient-world, which fits the game's period, and Aztec Eagles, Sons of the Sun, the Mongol Horde and Wild West come from later eras (13th to 19th century); a few legendary names in Rising Sun are medieval. The Armory runs from myth to 1945, and Tanks from the First World War to the early Cold War. Gangsters and Outlaws and Lawmen mix eras too; neither names a serial killer. The mix of eras is deliberate. **Creatures and machines** are non-war themes: nature, folklore, robots and aliens. No preset names a living person, and none of these themes uses names from a film, show or brand (nothing from Jurassic Park, Twilight, The Walking Dead, Star Wars or Transformers). Robot names also avoid film and TV robots such as R2-D2, C-3PO, WALL-E, the Terminator and Bender, and alien names avoid E.T., the Xenomorph, the Predator, ALF and Marvin the Martian.
 
 ### Historical
 
@@ -51,7 +51,7 @@ Presets come in two groups. **Historical** themes are drawn from history, myth a
 | **Sons of the Sun** (Inca) | Steady | Column, ochre | Four quarters, one road | Steady: Manco Capac, Mama Ocllo, Viracocha, Pachamama, Mama Quilla; Brawler: Atahualpa, Rumiñawi, Huascar; Veteran: Pachacuti, Huayna Capac, Quizquiz; Daredevil: Illapa, Yupanqui, Inti |
 | **Mongol Horde** | Daredevil | Horseshoe, slate | The steppe has no walls | Steady: Borte, Hoelun, Ogedei, Mongke; Brawler: Chagatai, Batu, Mukhali, Khutulun; Veteran: Temujin, Subutai, Kublai, Sorghaghtani; Daredevil: Jebe, Tolui, Jochi |
 | **Wild West** (frontier legends) | Daredevil | Horseshoe, rust | Ride hard, shoot straight | Steady: Bass Reeves, Buffalo Bill, Black Bart; Brawler: Wyatt Earp, Wild Bill, Jesse James; Veteran: Doc Holliday, Annie Oakley, Butch; Daredevil: Calamity, The Kid, Sundance Kid, Belle Starr, Pony Express |
-| **Famous Weapons** | Brawler | Sword, red | Sharpest on the corners | Steady: Excalibur, Brown Bess, Joyeuse; Brawler: Mjolnir, Claymore, Mons Meg, Big Bertha, Fat Man; Veteran: Gungnir, Longbow, Durendal, Tizona; Daredevil: Colt 45, Greek Fire, Gae Bulg, Kusanagi |
+| **The Armory** | Brawler | Sword, red | Sharpest on the corners | Steady: Excalibur, Brown Bess, Joyeuse; Brawler: Mjolnir, Claymore, Mons Meg, Big Bertha, Fat Man; Veteran: Gungnir, Longbow, Durendal, Tizona; Daredevil: Colt 45, Greek Fire, Gae Bulg, Kusanagi |
 | **Tanks** | Brawler | Tank, slate | Slow to turn, hard to stop | Steady: Matilda, Valentine, Mark IV, Landship, Big Willie; Brawler: Churchill, Sherman, Pershing, Patton; Veteran: Centurion, T-34; Daredevil: Whippet, Crusader, Cromwell, Stuart, Comet |
 | **Gangsters and Outlaws** | Daredevil | Hat, purple | Catch us if you can | Steady: Lansky, Luciano; Brawler: Capone, Ma Barker, Bugsy, Ned Kelly, Blackbeard; Veteran: Robin Hood, Rob Roy, Legs Diamond; Daredevil: Bonnie, Clyde, Baby Face, Pretty Boy, Dick Turpin, Dillinger |
 | **Lawmen** | Steady | Badge, ochre | The long arm of the lane | Steady: Eliot Ness, Robert Peel, Fielding, Sam Steele, Bao Zheng; Brawler: Seth Bullock, Frank Hamer, Virgil Earp, Petrosino; Veteran: Vidocq, Judge Dee, Masterson, Tilghman; Daredevil: Pat Garrett, Purvis, Heck Thomas |
@@ -194,7 +194,7 @@ Per the standing rule, the same work updates:
 - **Bot card (user, 2026-12-19):** a small card opened from the bot's name, not a full page for each chariot.
 - **User theme names (user, 2026-12-19):** both hand-entered and generated. Hand-entered ships first.
 - **Robots (user, 2026-12-19):** a Robots theme replaces Kaiju.
-- **Aliens and Famous Weapons (user, 2026-12-19):** both added. Colt 45, Fat Man and Excalibur are the user's picks. Colt 45 (a brand name) and Fat Man (the Nagasaki bomb) were questioned, and the user kept both.
+- **Aliens and The Armory (user, 2026-12-19):** both added; The Armory was first called "weapons". Colt 45, Fat Man and Excalibur are the user's picks. Colt 45 (a brand name) and Fat Man (the Nagasaki bomb) were questioned, and the user kept both.
 - **Tanks (user, 2026-12-19):** added.
 - **Gangsters and Outlaws, Lawmen (user, 2026-12-19):** both added.
 - **Bot types (user, 2026-12-19):** a theme leans a bot towards its paired type but never fixes it. It starts at 55/15/15/15.
