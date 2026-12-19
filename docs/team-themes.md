@@ -126,7 +126,7 @@ Casual races keep no stable, so the room member carries the theme chosen in setu
 
 **Setup and the stable builder.** A theme picker sits beside the name fields. Choosing a theme fills empty names from its pool and makes the 🎲 button draw from it; with no theme, the 🎲 keeps today's random Roman names. The stable name and motto fill the same way. Everything stays editable.
 
-**Bots.** Each bot gets an unused theme, so no two bots in a race share one, and its type leans towards that theme's pairing (below). Its name becomes a patron name, and its chariots take names from the pool. A host setting turns bot themes **On** or **Off** (today's "Brawler bot 2" names). By-the-book races keep this too: it is cosmetic.
+**Bots.** Each bot gets an unused theme, so no two bots in a race share one, and its type leans towards that theme's pairing (below). Its name becomes a patron name, and its chariots take names from the pool. A host setting turns bot themes **On** or **Off** (today's "Brawler bot 2" names). By-the-book races keep this too: no rule changes, and a filled lane's type is random there already.
 
 **Which type a themed bot gets.** Every theme can turn up as any of the four types, but leans towards its own:
 
@@ -135,9 +135,9 @@ Casual races keep no stable, so the room member carries the theme chosen in setu
 | Themed bot | 55% | 15% |
 | Theme paired with "Any" (Circus Legends) | 25% | 25% |
 
-- **Filled lanes and season bots:** the theme is drawn first, evenly, then the type by these weights. Today the type is drawn evenly. Pairings are spread almost evenly over the presets, so each type still turns up about a quarter of the time overall; keep it so when adding themes.
+- **Filled lanes and season bots:** the theme is drawn first, evenly, then the type by these weights. Today a filled lane's type is drawn evenly, and a season deals out the four types in turn. Pairings are spread almost evenly over the presets, so each type still turns up about a quarter of the time overall; keep it so when adding themes.
 - **The host adds a bot of a chosen type:** the type is fixed, and the theme is drawn by the same weights, so a Brawler is usually, not always, from a Brawler theme.
-- The draw uses the race's own dice, as filling lanes does today, and the weight is one number in the code, easy to tune.
+- For filled lanes the draw uses the race's own dice, as today. The weight is one number in the code, easy to tune.
 
 **Bot names.** A bot's name carries one mark, an asterisk in front, with no strategy text: `*Leonidas`. The asterisk goes on the owner name and on the chariot names, so it shows even where only one of them does. It is added when the name is shown, not stored, and a player's own name can't start with one. A player's chariot that a bot has taken over keeps its name and today's stand-in icon.
 
