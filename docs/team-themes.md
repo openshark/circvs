@@ -40,7 +40,7 @@ Presets come in two groups. **Historical** themes are drawn from history, myth a
 | **Britons and Gauls** | Brawler | Wheel, green | Scythes on the axles | Steady: Arthur, Galahad, Percival, Cymbeline; Brawler: Boudica, Vercingetorix, Brennus, Uther, Gawain; Veteran: Merlin, Morgana, Guinevere, Caratacus, Ambiorix; Daredevil: Lancelot, Mordred, Tristan, Epona |
 | **Carthage** | Veteran | Tower, teal | We will find a way, or make one | Steady: Dido, Tanit, Hasdrubal, Himilco; Brawler: Mago, Gisco, Bostar; Veteran: Hannibal, Hamilcar, Adherbal, Sophonisba; Daredevil: Maharbal, Hanno, Bomilcar |
 | **Furor Romanus** | Steady | Wreath, red | Veni, vidi, verti | Steady: Augustus, Antoninus, Aurelius, Vespasian, Hadrian, Claudius; Brawler: Trajan, Severus, Aurelian; Veteran: Tiberius, Livia, Constantine; Daredevil: Titus, Agrippina |
-| **Beasts of Myth** | Brawler | Trident, slate | Feed the crowd | Steady: Golem, Qilin, Gryphon, Bunyip; Brawler: Minotaur, Kraken, Hydra, Oni, Grendel; Veteran: Medusa, Anansi, Kitsune, Simurgh, Naga; Daredevil: Kelpie, Roc, Chupacabra, Jackalope |
+| **Beasts of Myth** | Brawler | Dragon's head, slate | Feed the crowd | Steady: Golem, Qilin, Gryphon, Bunyip; Brawler: Minotaur, Kraken, Bandersnatch, Oni, Grendel; Veteran: Medusa, Anansi, Kitsune, Simurgh, Naga; Daredevil: Kelpie, Roc, Chupacabra, Jackalope |
 | **Warring States** (China) | Veteran | Tower, red | Know the course and know yourself | Steady: Wang Jian, Wei Qing, Ying Zheng; Brawler: Bai Qi, Xiang Yu, Fu Hao; Veteran: Sun Wu, Wu Qi, Han Xin, Zhang Liang, Lü Zhi; Daredevil: Huo Qubing, Mulan, Liu Bang |
 | **Rising Sun** (Japan, myth and legend) | Daredevil | Wheel, purple | Fall seven times, rise eight | Steady: Amaterasu, Himiko, Jimmu; Brawler: Benkei, Kintaro, Masakado, Raijin; Veteran: Hachiman, Tsukuyomi, Takeru; Daredevil: Susanoo, Fujin, Yoshitsune, Tomoe Gozen, Tengu |
 | **Three Kingdoms** (Korea) | Steady | Helmet, blue | Stand like the mountain | Steady: Jangsu, Seondeok, Dangun, Munmu, Soseono; Brawler: Gaesomun, Gyebaek, Geunchogo; Veteran: Eulji, Kim Yusin, Muyeol; Daredevil: Jumong, Gwanggaeto, Jinheung |
@@ -72,7 +72,7 @@ Patron names for bots come from the same pool (a bot's owner is never also one o
 | **Clankers** (robots) | Steady | Robot, slate | Oiled and ready | Steady: Clockwork, Automaton, Flywheel, Cog; Brawler: Talos, Piston, Tin Can; Veteran: Scrap Heap, Mainspring, Solenoid; Daredevil: Redline, Fast Gear, Turbine, Dynamo |
 | **Aliens** (UFO lore) | Daredevil | Saucer, teal | We come in first | Steady: Mothership, Crop Circle, Antenna; Brawler: Tractor Beam, Probe, Little Green; Veteran: Grey, Area 51, Roswell, Zeta; Daredevil: Warp, Saucer, Blip, Xylo |
 
-Themes have emblem charges of their own beside the eight that players' generated emblems use: fang, footprint, fin, talon, paw, sword, tank, hat, witch's hat, badge, hammer, pyramid, temple, skull, robot, saucer and ship. They follow the same rules: one bold shape, never reused as a bot symbol. Clankers has a robot's head, not a cog, because a cog rim already means a bot.
+Themes have emblem charges of their own beside the eight that players' generated emblems use: fang, footprint, dragon's head, fin, talon, paw, sword, tank, hat, witch's hat, badge, hammer, pyramid, temple, skull, robot, saucer and ship. They follow the same rules: one bold shape, never reused as a bot symbol. Clankers has a robot's head, not a cog, because a cog rim already means a bot.
 
 ### Not in this version
 
@@ -204,7 +204,7 @@ Per the standing rule, the same work updates:
 - **Britons and Gauls (user, 2026-12-19):** more famous names, Arthurian ones included. Merlin moved here from Birds of Prey, which gained Sparrowhawk.
 - **Heroes of Greece (user, 2026-12-19):** cut. Its best-known names moved to Olympians and Spartans, replacing weaker ones, so Spartans now has heroes who were not from Sparta.
 - **Circus Legends (user, 2026-12-19):** cut, which brings the presets to 32. It was the only theme that leaned to no type and kept a separate chariot list, so both are gone.
-- **Beasts of Myth (user, 2026-12-19):** beasts from many cultures, not mostly Greek. Beasts that belong to another theme go there: Sphinx to Pharaohs, Cerberus to Olympians, Fenrir to Asgard, Tengu to Rising Sun and Garuda to Kurukshetra.
+- **Beasts of Myth (user, 2026-12-19):** beasts from many cultures, not mostly Greek. Beasts that belong to another theme go there: Sphinx to Pharaohs, Cerberus to Olympians, Fenrir to Asgard, Tengu to Rising Sun and Garuda to Kurukshetra. Bandersnatch (Lewis Carroll) replaced Hydra, and a dragon's head replaced the trident.
 - **Bot types (user, 2026-12-19):** a theme leans a bot towards its paired type but never fixes it. It starts at 55/15/15/15.
 - **Names match types (user, 2026-12-19):** a bot's name suits its type, such as Heracles for a Brawler and Loki for a Daredevil.
 - **Theme name (user, 2026-12-19):** used and visible wherever a team is listed, custom themes included.
