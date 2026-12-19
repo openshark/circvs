@@ -1,6 +1,6 @@
 import { api, SOCKETS_FULL, socketRetry, socketsFull } from "./api.js";
 import { drawTrack, setStartPhase } from "./track.js";
-import { drawChariots, drawWrecks, drawCombat, drawHistory, drawLapMarkers, renderRoster, ordinal, nextTags, speedBreakdown } from "./chariots.js";
+import { drawChariots, drawWrecks, drawCombat, markClash, drawHistory, drawLapMarkers, renderRoster, ordinal, nextTags, speedBreakdown } from "./chariots.js";
 import { MovePlotter } from "./plotter.js";
 import { resultCard, attackLine, loadTables, allCharts } from "./events.js";
 import { raceLog } from "./racelog.js";
@@ -8,7 +8,7 @@ import { playDice, initDicePreview, markPlayed } from "./dice.js";
 import { canJoin, renderHome, renderLobby, renderSetup, esc } from "./lobby.js";
 import { renderUserMenu } from "./account.js";
 import { raceLogo, setRaceLogos } from "./logos.js";
-import { replaySteps, replay, PLACED } from "./rewind.js";
+import { replaySteps, replay, openAttack, PLACED } from "./rewind.js";
 import { renderSeasons, renderSeason } from "./season.js";
 import { initSettings, settings } from "./settings.js";
 import { zoomable, phone } from "./zoom.js";
@@ -148,11 +148,23 @@ function playbackFrames(before, view, { events, dice }) {
         let cardFrom = from;
         for (let j = from; j < to; j++) {
           const moved = PLACED.includes(Object.keys(events[j])[0]);
-          if (rolled(j)) cardFrom = j;
-          if (moved || rolled(j)) frames.push({ from, to: j + 1, cardFrom, card: `pb${base + cardFrom}`, faction: f, turn, hold: rolled(j) ? 1300 : 250 });
+          const attack = !!events[j].attacked;
+          if (rolled(j) || attack) cardFrom = j;
+          if (moved || rolled(j) || attack) frames.push({ from, to: j + 1, cardFrom, card: `pb${base + cardFrom}`, faction: f, turn, hold: rolled(j) ? 1300 : attack ? 900 : 250 });
         }
         if (frames.length) frames.at(-1).hold += pause;
       } else {
+        // Highlights stop on each attack, once it is settled, with both chariots marked.
+        // An attack declared before this batch (the defender's answer came in it) counts from the start.
+        const waiting = from === 0 && before.phase?.pendingAttack && !before.phase.pendingAttack.fromWreck;
+        for (let j = waiting ? -1 : from; j < to; j++) {
+          if (j >= 0 && (!events[j].attacked || events[j].attacked._0.fromWreck)) continue;
+          const settled = events.findIndex((x, k) => k > j && (x.moved || x.phaseEnded || x.attacked || x.turnStarted));
+          const end = settled < 0 || settled > to ? to : settled;
+          const at = Math.max(j, 0);
+          if (end > at && end < to) frames.push({ from, to: end, cardFrom: at, card: `pb${base + at}`, faction: f, turn,
+            hold: Math.max(1500, pause) + (dice.slice(at, end).some((d) => d?.length) ? 800 : 0) });
+        }
         frames.push({ from, to, cardFrom: from, card: `pb${base + from}`, faction: f, turn, hold: pause + (rolls && pause ? 800 : 0) });
       }
     }
@@ -203,12 +215,15 @@ function drawFrame(before, view, { events, dice, prior, id }, fr) {
   const clashes = [...(turnAt < 0 ? before.clashes ?? [] : []), ...newClashes];
   const chariots = before.chariots.map((c) => ({ ...c, team: at[c.faction].team, car: at[c.faction].car,
     status: c.status === "racing" ? at[c.faction].status : c.status, active: c.faction === fr.faction }));
+  const attack = fr.round ? null : openAttack(events, fr.to, before.phase?.pendingAttack);
+  markClash(chariots, attack);
   if (markers) drawLapMarkers(board, track, markers);
   drawChariots(board, track, chariots);
   const start = view.eventCount - events.length;
   const declared = (view.declared ?? []).filter((d) => d.turn === fr.turn && d.at < start + fr.to);
   drawHistory(board, track, trails, clashes, declared);
-  drawCombat(board, track, null, chariots);
+  drawCombat(board, track, attack, chariots);
+  zoomToAttack(chariots, attack);
   // The draw and Turn Speeds start afresh each game turn; the latest view's belong to a later moment.
   rosterAt(chariotsAt(view, start + fr.to, before.chariots, at, start), fr.faction,
     movedSoFar(declared, before.turn === fr.turn ? before : null));
@@ -273,11 +288,31 @@ panel.addEventListener("click", (e) => {
   panel.querySelector(".live-info").innerHTML = card;
 });
 
+/// Settings > Zoom in on attacks: the board closes in on both chariots while an attack is settled, and goes back to
+/// the whole track after. A view the player zoomed themselves is kept, as everywhere else.
+let attackZoom = null;
+function zoomToAttack(chariots, attack) {
+  const key = attack && `${attack.attacker}>${attack.defender}`;
+  if (key === attackZoom) return;
+  const was = attackZoom;
+  attackZoom = settings.zoomAttacks ? key : null;
+  if (!settings.zoomAttacks) return;
+  if (!attack) {
+    if (was) zoom.fit();
+    return;
+  }
+  const ids = [attack.defender, attack.attacker].map((f) => chariots.find((c) => c.faction === f))
+    .filter((c) => c?.status === "racing").flatMap((c) => [c.team, c.car]);
+  if (ids.length) zoom.frame(ids, 3);
+}
+
 function show(view) {
-  const active = (view.phase?.pendingAttack ?? view.wreckRam)?.defender ?? view.stage.faction;
+  const attack = view.phase?.pendingAttack ?? view.wreckRam;
+  const active = attack?.defender ?? view.stage.faction;
   for (const c of view.chariots) {
     c.ownerName = names[c.owner] ?? c.owner;
     c.active = c.faction === active;
+    c.clash = c.faction === attack?.defender ? "defender" : c.faction === attack?.attacker && !attack.fromWreck ? "attacker" : null;
     c.written = view.written?.[c.faction];
     c.place = view.standings.indexOf(c.faction) + 1 || null;
   }
@@ -289,6 +324,7 @@ function show(view) {
   drawWrecks(board, track, view.wrecks, view.footDrivers, view.chariots);
   drawHistory(board, track, view.trails, view.clashes, (view.declared ?? []).filter((d) => d.turn === view.turn));
   drawCombat(board, track, view.phase?.pendingAttack, view.chariots);
+  zoomToAttack(view.chariots, attack);
   const ranks = raceRanks(view);
   renderRoster(roster, view.chariots.map((c) => ({
     ...c, lane: track.squares[c.team].lane, chariot: c.stats, place: view.standings.indexOf(c.faction) + 1 || null,
