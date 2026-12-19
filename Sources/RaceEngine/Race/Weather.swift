@@ -11,6 +11,28 @@ public struct Weather: Codable, Sendable, Hashable {
     public var rainCorners: [Faction: Int]?
 }
 
+/// What `Race.conditions()` reports.
+public struct Conditions: Codable, Sendable, Hashable {
+    /// Each chariot's Corner Strain roll terms and lane-change skid faces (empty: can't skid; nil: dry).
+    public struct Chariot: Codable, Sendable, Hashable {
+        public var weather: Int
+        public var uneven: Int
+        public var driver: Int
+        public var skid: [Int]?
+    }
+    /// unrolled, clear, unsettled, rain or mud; nil without the weather rule.
+    public var weather: String?
+    /// Unsettled: rolled again when the leader starts this lap.
+    public var rerollLap: Int?
+    /// Raining: the next turn a 1 stops it.
+    public var stopCheckTurn: Int?
+    /// Raining: corners the furthest chariot still has to come through before mud.
+    public var cornersToMud: Int?
+    public var cornerSpeedDrop = 0
+    public var teamSpeedDrop = 0
+    public var chariots: [String: Chariot] = [:]
+}
+
 extension Race {
     /// 27.9.3: three off every corner's safe speed in mud.
     func safeSpeed(_ square: Square) -> Int? {
@@ -23,6 +45,35 @@ extension Race {
         guard let w = weather, w.raining || w.mud else { return 0 }
         let base = switch c.stats.car.type { case .light: 3; case .normal: 2; case .heavy: 1 }
         return base + (w.mud ? 1 : 0)
+    }
+
+    /// Public conditions that bear on every move, for the screen: the weather and what it does to each chariot.
+    public func conditions() -> Conditions? {
+        guard has(.weather) || chariots.contains(where: { $0.stats.car.lopsided }) else { return nil }
+        var out = Conditions()
+        if has(.weather), let w = weather {
+            out.weather = w.mud ? "mud" : w.raining ? "rain" : w.unsettled ? "unsettled" : "clear"
+            if w.unsettled, !w.raining { out.rerollLap = w.lapChecked + 1 }
+            // checkWeather rolls to stop the rain on even turns, as each turn's draw is made (after the orders).
+            if w.raining {
+                let due = stage == .orders && turn.isMultiple(of: 2)
+                out.stopCheckTurn = due ? turn : turn.isMultiple(of: 2) ? turn + 2 : turn + 1
+            }
+            if w.raining, !w.mud {
+                let into = onTrack.map { $0.cornersEntered - (w.rainCorners?[$0.faction] ?? w.rainFrom ?? $0.cornersEntered) }
+                out.cornersToMud = max(3 - (into.max() ?? 0), 0)
+            }
+            if w.mud { out.cornerSpeedDrop = 3 }
+            out.teamSpeedDrop = w.mud ? 2 : w.raining ? 1 : 0
+        } else if has(.weather) {
+            out.weather = "unrolled"
+        }
+        for c in chariots {
+            out.chariots[c.faction.rawValue] = .init(
+                weather: strainWeather(c), uneven: c.stats.car.lopsided ? 2 : 0, driver: c.stats.driver.currentModifier,
+                skid: skidFaces(c).map { Array($0) } ?? (out.teamSpeedDrop > 0 ? [] : nil))
+        }
+        return out
     }
 
     /// 27.8.4: the faces of one die that make a lane change slide on another lane.

@@ -1061,6 +1061,19 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         r.weather = Weather(raining: true, mud: true)
         #expect(r.strainWeather(r.chariot(.red)) == 3)
     }
+
+    @Test func conditionsShowRainAndWhatItDoes() {
+        var r = race()
+        r.weather = Weather(raining: true, rainCorners: [.red: 0, .blue: 0])
+        let c = r.conditions()
+        #expect(c?.weather == "rain" && c?.teamSpeedDrop == 1 && c?.cornerSpeedDrop == 0)
+        #expect(r.turn == 1 && c?.stopCheckTurn == 2 && c?.cornersToMud == 3)
+        #expect(c?.chariots["red"]?.weather == r.strainWeather(r.chariot(.red)))
+        r.weather = Weather(raining: true, mud: true)
+        #expect(r.conditions()?.cornerSpeedDrop == 3 && r.conditions()?.teamSpeedDrop == 2 && r.conditions()?.cornersToMud == nil)
+        r.weather = Weather(raining: false, mud: false, unsettled: true, lapChecked: 2)
+        #expect(r.conditions()?.weather == "unsettled" && r.conditions()?.rerollLap == 3)
+    }
 }
 
 @Suite struct DetailedSpecTests {

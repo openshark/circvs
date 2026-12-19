@@ -8,6 +8,7 @@ import { health } from "./health.js";
 import { raceLogo } from "./logos.js";
 import { teamName, teamTheme, themeOf } from "./botcard.js";
 import { whoText } from "./names.js";
+import { strainTerms, roughStrain, skidText } from "./conditions.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -35,6 +36,8 @@ function details(e) {
     `Whip ${driver.hasWhip ? (driver.longWhip ? "long" : "yes") : "none"}`,
     ...(driver.arms ? [`Arms: ${[driver.arms.dust && "dust", driver.arms.knife && "knife", driver.arms.spear && "spear", driver.arms.smallKnife && "small knife"].filter(Boolean).join(", ") || "none"}`] : []),
     ...(driver.daze?.blindSpeed != null ? [`Blinded: Turn Speed held at ${driver.daze.blindSpeed}`] : []),
+    ...(roughStrain(e.faction) ? [`Corner strain roll: 3 dice ${strainTerms(e.faction)}`] : []),
+    ...(skidText(e.faction) ? [`Lane change: ${skidText(e.faction)}`] : []),
     `Lap ${lapOf(e)} of 3`,
   ].join("\n");
 }

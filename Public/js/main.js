@@ -19,6 +19,7 @@ import { initTabs } from "./tabs.js";
 import { initCoach, ahead } from "./coach.js";
 import { announce } from "./alerts.js";
 import { raceInfo } from "./raceinfo.js";
+import { setConditions, skyBadge, conditionsSection, setCornerSpeeds, announceWeather } from "./conditions.js";
 import { report, reportContext } from "./report.js";
 import { problemContext } from "./problem.js";
 import { setChariotNames, who } from "./names.js";
@@ -68,6 +69,8 @@ let rewind = null;
 let latest = null;
 /// The view the board last showed in full: where playback starts from.
 let drawn = null;
+/// The weather as last shown, for the banner when it changes.
+let skyNow = null;
 /// Set while other chariots' moves play back; Skip or Esc ends it.
 let playback = null;
 let me = null;
@@ -104,6 +107,10 @@ function takeNewEvents(view) {
   const start = view.eventCount - view.events.length;
   const from = seen == null ? view.events.length : Math.max(seen - start, 0);
   const fresh = view.events.slice(from);
+  // A change of weather gets a banner; the first load of a race just shows the sky.
+  const sky = ({ rain: "rain", mud: "mud", clear: "clear", unsettled: "clear" })[view.conditions?.weather] ?? null;
+  if (seen != null && fresh.length) announceWeather(board.closest("#board-wrap"), fresh, skyNow);
+  skyNow = sky;
   seen = view.eventCount;
   const dice = view.dice.slice(from);
   // The cards before this batch, for the end-of-turn pause: a new turn clears them.
@@ -373,6 +380,7 @@ function show(view) {
   const inStart = view.turn === 1 && view.chariots.some((c) => track.squares[c.team].isStart || track.squares[c.car].isStart);
   setStartPhase(board, inStart);
   drawLapMarkers(board, track, view.markers);
+  showConditions(view);
   drawChariots(board, track, view.chariots);
   drawWrecks(board, track, view.wrecks, view.footDrivers, view.chariots);
   drawHistory(board, track, view.trails, view.clashes, (view.declared ?? []).filter((d) => d.turn === view.turn));
@@ -383,6 +391,15 @@ function show(view) {
     ...c, lane: track.squares[c.team].lane, chariot: c.stats, place: view.standings.indexOf(c.faction) + 1 || null,
     drawn: view.order.indexOf(c.faction) + 1 || null, rank: ranks.get(c.faction),
   })));
+}
+
+/// Weather on the board: mud lowers the corner labels, and the track takes a wet or muddy tint.
+function showConditions(view) {
+  const c = view.conditions;
+  setConditions(c);
+  setCornerSpeeds(board, c?.cornerSpeedDrop ?? 0);
+  const wrap = board.closest("#board-wrap") ?? board.parentElement;
+  for (const k of ["rain", "mud"]) wrap.classList.toggle(`sky-${k}`, c?.weather === k);
 }
 
 let resyncing = false;
@@ -418,6 +435,20 @@ async function fail(err) {
 /// Speeds stay secret on the server until the turn resolves, so the client remembers what it sent.
 let lockedIn = { turn: 0, speeds: {} };
 
+/// Public conditions to weigh while writing a Turn Speed: the standing start and the weather.
+function ordersNotes(view) {
+  const notes = [];
+  if (view.turn === 1) notes.push(view.optionals?.includes("firstTurnAcceleration")
+    ? "Turn 1, first-turn acceleration: 2 dice less your driver modifier come off this Turn Speed as the move starts."
+    : "Turn 1, standing start: 1 die comes off this Turn Speed as the move starts.");
+  const c = view.conditions;
+  if (c?.weather === "unrolled") notes.push("Weather is rolled once every speed is in: a 1 brings rain. Race info shows what it does.");
+  if (c?.teamSpeedDrop) notes.push(`${c.weather === "mud" ? "Mud" : "Rain"}: team speed −${c.teamSpeedDrop}, already taken off the most you can write.${
+    c.cornerSpeedDrop ? ` Corners are ${c.cornerSpeedDrop} slower; the board shows the lowered safe speeds.` : ""}`);
+  if (c?.stopCheckTurn === view.turn) notes.push("The rain may stop as this turn's order is drawn (a 1).");
+  return notes.length ? `<ul class="conditions-notes">${notes.map((n) => `<li>${n}</li>`).join("")}</ul>` : "";
+}
+
 function renderOrders(view) {
   const due = view.chariots.filter((c) => c.status === "racing" && mine(view, c.faction) && view.awaitingOrders.includes(c.faction));
   if (!due.length) {
@@ -433,6 +464,7 @@ function renderOrders(view) {
   const writeS = view.optionals?.includes("voluntaryStraining");
   panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Turn ${view.turn}: Lock in Speed</h2>
     <p class="hint">${online() ? "Secret until everyone has locked theirs in" : "Hot seat: each faction's speed"}: 0 up to team speed plus driver modifier. <a href="/rules#turn" target="_blank" rel="noopener">How a turn works</a></p>
+    ${ordersNotes(view)}
     <form id="orders">${due.map((c) => {
       const { max, title } = speedBreakdown(c.stats);
       const tags = nextTags(c.next).map((t) => `<span class="next-tag ${t.cls}" title="${t.title}">${t.text}</span>`).join(" ");
@@ -685,13 +717,15 @@ async function refresh(view, instant = false) {
   }
   if (!info.el.hidden) info.show(true);
   show(view);
-  const sky = view.weather?.mud ? " · mud" + (view.weather.raining ? " and rain" : "") : view.weather?.raining ? " · rain" : "";
   // Phones drop the race and track: there is no room, and Race info has them.
   const span = (className, textContent) => Object.assign(document.createElement("span"), { className, textContent });
   const state = raceState(view);
   status.replaceChildren(replayMode ? "Replay · " : watching() ? "Watching · " : "",
     span("roomy", `${room ? `Race ${room.code} · ` : ""}${track.name} · `), `turn ${view.turn}`,
-    span("roomy", ` · ${state}`), span("tight", ` · ${state}`.replace(/(\d) of (\d) half laps led$/, "$1/$2 half laps")), sky);
+    span("roomy", ` · ${state}`), span("tight", ` · ${state}`.replace(/(\d) of (\d) half laps led$/, "$1/$2 half laps")));
+  // The weather leads the status line, so a narrow screen clips the rest, not it; it opens Conditions in Race info.
+  const sky = skyBadge(view.conditions);
+  if (sky) status.prepend(sky);
   if (view.stage.kind === "over") renderOver(view);
   else if (view.wreckRam) renderDefence(view, view.wreckRam);
   else if (view.stage.kind === "orders") renderOrders(view);
@@ -1044,7 +1078,13 @@ document.addEventListener("click", (e) => {
   e.preventDefault();
   showChart(link.hash.slice(1));
 });
-const info = drawer("race-info", "info-button", () => raceInfo(track, room, names, me));
+const info = drawer("race-info", "info-button", () => conditionsSection(drawn ?? latest, (f) => who(f),
+  (c) => !online() || c.owner === me?.id) + raceInfo(track, room, names, me));
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("[data-conditions]")) return;
+  info.show(true);
+  info.el.querySelector("#conditions")?.scrollIntoView({ block: "start" });
+});
 info.el.addEventListener("click", async (e) => {
   const hand = e.target.closest("[data-hand-over]");
   if (hand) {

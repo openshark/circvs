@@ -38,7 +38,7 @@ export const OPTIONALS = {
   firstTurnAcceleration: ["First-turn acceleration", "Turn 1 loses 2 dice less the driver modifier instead of 1 die"],
   detailedSpec: ["Detailed chariots", "Buy each chariot off the 32-point Specification Chart, with whips and scythe blades, instead of the 4-point roll"],
   specialWeapons: ["Special weapons", "Dust, a throwing knife and a spear, bought with Detailed chariots; everyone can throw the small knife but then can't cut free"],
-  weather: ["Weather", "Rolled before the start: rain slows teams, roughens corners and makes lane changes slide; long rain turns to mud"],
+  weather: ["Weather", "Rolled before the start: rain slows teams, roughens corners and makes lane changes slide; long rain turns to mud. A badge on the top line shows it all race"],
   voluntaryStraining: ["Strain on the order", "Tick Strain (S) as you lock in the Turn Speed to strain that turn; no S, no voluntary strain"],
 };
 
