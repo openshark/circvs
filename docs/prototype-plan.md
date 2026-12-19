@@ -52,7 +52,7 @@ Decision (2026-12-09, ttt): plot the move one square at a time, then commit.
 - Keyboard does the same: Up forward, Left/Right lane change, Backspace undo, Enter commit.
 - Clicking a square further ahead fills in the cheapest legal path to it, then adjustable. No drag, no direction gadget.
 - Attacks interrupt the path: beside a rival, Lash or Ram appears on that square. Choosing one sends the path so far; the server pauses for the defender to hold, brake or evade, then the attacker plots the rest.
-- Reachability map (2026-12-15, ttt): on by default and goes with undo, so off where the host turns undo off and by the book. Every square the rest of the move can reach is shaded, with strain and spend-all marks; hovering draws the cheapest route and its cost, clicking plots it. R or Settings hides it.
+- Reachability map (2026-12-15, ttt): on by default and goes with undo, so off where the host turns undo off and by the book. Every square the rest of the move can reach is shaded, with strain and spend-all marks; hovering draws the cheapest route and its cost, clicking plots it. R or Settings hides it. Squares over the finish line are marked; a click further into the corner past it plots the crossing with the most MF left (`Race.route(to:)`), and the panel shows the MF to spare.
 - The server decides legality and cost; the client only previews. A committed path is applied atomically, all or nothing.
 - Confirmed by ttt over the alternatives (lane plan with auto-advance, drag, move menu).
 

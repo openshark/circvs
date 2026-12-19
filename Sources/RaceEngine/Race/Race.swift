@@ -220,6 +220,8 @@ public struct ReachStep: Codable, Sendable, Hashable {
     public var checks: Int
     /// Chance that any of those checks has an effect.
     public var strainChance: Double
+    /// Crosses the finish line: the move ends there and `left` counts for placing.
+    public var finishes = false
 }
 
 public struct MoveOption: Codable, Sendable, Hashable {
@@ -924,15 +926,23 @@ public struct Race: Codable, Sendable {
     /// Cheapest forward and lane-change steps that put the team on `target` this phase.
     public func route(to target: SquareID) -> [MoveAction]? {
         let map = reach()
-        guard map[target] != nil else { return nil }
+        guard let end = map[target] != nil ? target : finish(towards: target, in: map) else { return nil }
         var path: [MoveAction] = []
-        var at = target
+        var at = end
         while let step = map[at] {
             path.insert(step.action, at: 0)
             guard let from = step.from else { break }
             at = from
         }
         return path
+    }
+
+    /// The move ends at the line, so a target beyond it means finishing with the most MF left.
+    private func finish(towards target: SquareID, in map: [SquareID: ReachStep]) -> SquareID? {
+        let goal = track.square(target)
+        let rank = { (id: SquareID, step: ReachStep) in (-step.left, abs(track.square(id).lane - goal.lane), id) }
+        return map.filter { $0.value.finishes && track.square($0.key).segment == goal.segment }
+            .min { rank($0.key, $0.value) < rank($1.key, $1.value) }?.key
     }
 
     /// Every square the team can reach with the movement factors left this phase, by forward and
@@ -970,7 +980,8 @@ public struct Race: Codable, Sendable {
                 guard square != start, !settled.contains(square) else { continue }
                 if let old = map[square], !better(old, cost, checks) { continue }
                 map[square] = ReachStep(from: node.square == start ? nil : node.square, action: action, cost: cost,
-                                        left: p.remaining - action.cost, checks: checks, strainChance: 1 - safe)
+                                        left: p.remaining - action.cost, checks: checks, strainChance: 1 - safe,
+                                        finishes: next.chariot(faction).status == .finished)
                 frontier.append((next, square, cost, checks, safe))
             }
         }
