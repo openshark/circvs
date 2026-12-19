@@ -2,6 +2,8 @@
 
 Status: preset themes are built, for bots and for players. The theme builder (players' own themes, typed in or generated) is in the backlog.
 
+Set-aside themes and names, for adding more later: [future-themes.md](future-themes.md).
+
 A **theme** gives a team an identity beyond a list of names: a stable name, a pool of chariot names, a default emblem, a motto, and, for bots, a driving style that fits. Bots get one automatically. Players can pick a preset theme, or enter their own (backlog).
 
 Themes are flavour only. They never change a rule, a price or how a given bot type builds and drives; a bot's theme only makes one type more likely. So they need no entry on the rulings page.
