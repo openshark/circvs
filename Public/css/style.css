@@ -663,6 +663,7 @@ body.arena-real #panel .prep-art { background: url("/img/arena-sand.webp") 0 0 /
 .bot-card::backdrop { background: rgba(0, 0, 0, 0.55); }
 .bot-card header { padding: 0; gap: 0.75rem; }
 .bot-card header img { width: 3.25rem; height: 3.25rem; flex: none; }
+.bot-card .motto { min-height: 1.3em; margin: 0.75rem 0 0; font-style: italic; color: var(--label); }
 .bot-card .emblem { margin-left: auto; }
 .bot-card a { color: var(--label); }
 .bot-card h2 { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; }

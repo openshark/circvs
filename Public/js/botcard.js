@@ -25,6 +25,13 @@ export function teamName(owner, html) {
   return m?.bot && !m.left ? botName(html, m) : html;
 }
 
+let presets;
+
+async function motto(id) {
+  presets ??= fetch("/data/themes.json").then((r) => (r.ok ? r.json() : [])).catch(() => []);
+  return (await presets).find((t) => t.id === id)?.motto ?? "";
+}
+
 function open({ bot, name, theme, emblem }) {
   const [kind, what] = BOTS[bot] ?? [];
   if (!kind) return;
@@ -33,6 +40,7 @@ function open({ bot, name, theme, emblem }) {
   card.setAttribute("aria-labelledby", "bot-card-name");
   card.innerHTML = `<header><img src="/api/logos/${encodeURIComponent(`bot:${bot}`)}" alt="">
       <div><h2 id="bot-card-name">${esc(name)}</h2><p>${kind} bot${theme ? ` · ${esc(theme)}` : ""}</p></div>${emblem ? `<img class="emblem" src="/api/logos/${encodeURIComponent(`theme:${emblem}`)}" alt="">` : ""}</header>
+    ${emblem ? `<p class="motto"></p>` : ""}
     <p>${esc(what)}</p>
     <footer><a href="/rules/controls#bots" target="_blank" rel="noopener">All bot types</a>
       <form method="dialog"><button type="submit">Close</button></form></footer>`;
@@ -42,6 +50,7 @@ function open({ bot, name, theme, emblem }) {
   card.addEventListener("click", (e) => { if (e.target === card) card.close(); });
   document.body.append(card);
   card.showModal();
+  if (emblem) motto(emblem).then((text) => { card.querySelector(".motto").textContent = text; });
 }
 
 document.addEventListener("click", (e) => {
