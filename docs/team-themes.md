@@ -26,7 +26,7 @@ Themes are flavour only. They never change a rule, a build, a price or a dice ro
 
 ## Preset themes
 
-Presets come in two groups. **Historical** themes are drawn from history, myth and legend: fifteen are ancient-world, which fits the game's period, and Aztec Eagles, Sons of the Sun, the Mongol Horde and Wild West come from later eras (13th to 19th century); a few legendary names in Rising Sun are medieval. The mix of eras is deliberate. **Creatures** are non-war themes from nature and folklore. No preset names a living person, and no creature theme uses a film or brand's monster names (no Godzilla, King Kong or Jurassic Park names, nothing from Twilight or The Walking Dead).
+Presets come in two groups. **Historical** themes are drawn from history, myth and legend: fifteen are ancient-world, which fits the game's period, and Aztec Eagles, Sons of the Sun, the Mongol Horde and Wild West come from later eras (13th to 19th century); a few legendary names in Rising Sun are medieval. The mix of eras is deliberate. **Creatures and machines** are non-war themes: nature, folklore and robots. No preset names a living person, and none of these themes uses names from a film, show or brand (nothing from Jurassic Park, Twilight, The Walking Dead, Star Wars or Transformers).
 
 ### Historical
 
@@ -54,7 +54,7 @@ Presets come in two groups. **Historical** themes are drawn from history, myth a
 
 Patron names for bots come from the same pool (a bot's owner is never also one of its own chariots). Circus Legends replaces today's season-bot lists (`SeasonBots.owners` and `chariotNames`), so nothing existing is lost.
 
-### Creatures (non-war)
+### Creatures and machines (non-war)
 
 | Theme | Bot pairing | Emblem | Motto | Chariot names |
 |---|---|---|---|---|
@@ -62,12 +62,12 @@ Patron names for bots come from the same pool (a bot's owner is never also one o
 | **Sharks** | Brawler | Fin (new), blue | Keep moving or sink | Great White, Mako, Hammerhead, Tiger Shark, Bull Shark, Thresher, Blacktip, Blue Shark, Goblin Shark, Megalodon, Whale Shark, Nurse Shark, Lemon Shark, Wobbegong |
 | **Birds of Prey** | Veteran | Talon (new), ochre | Strike from above | Peregrine, Golden Eagle, Harpy Eagle, Gyrfalcon, Goshawk, Osprey, Kestrel, Merlin, Red Kite, Harrier, Condor, Buzzard, Snowy Owl, Lammergeier |
 | **Big Cats** | Daredevil | Paw (new), rust | Nothing outruns the cheetah | Lion, Tiger, Leopard, Jaguar, Cheetah, Snow Leopard, Cougar, Margay, Lynx, Caracal, Ocelot, Serval, Panther, Sabretooth |
-| **Kaiju** (giant monsters) | Brawler | Fang (new), slate | Mind the buildings | Tidebreaker, Lavajaw, Skyscourge, Gorgonaut, Quakeback, Stormjaw, Reefcrusher, Voltigon, Cindertusk, Glacierfang, Ashwing, Rumblemaw, Thunderhide, Titanoclaw |
 | **Vampires** | Veteran | Fang (new), purple | Home before sunrise | Dracula, Carmilla, Lord Ruthven, Varney, Bathory, Nightshade, Bloodmoon, Crimson Kiss, The Count, Batwing, Coffin Nail, Sunless, Velvet Fang, Grave Mist |
 | **Werewolves** | Brawler | Paw (new), slate | Run with the pack | Full Moon, Howler, Moonfang, Lycan, Bloodhowl, Wolfsbane, Feral, Pack Leader, Moonrise, Gristle, Lone Wolf, Silvertooth, Hunger, Hackles |
 | **Zombies** | Steady | Wheel, green | Slow and steady wins the race | Shambler, Groaner, Lurcher, Rotfoot, Rigor Mortis, Patient Zero, Deadweight, Lazarus, Second Wind, Bonerattler, Slowpoke, Last Breath, Brains, Undead |
+| **Robots** | Steady | Wheel, slate | Oiled and ready | Talos, Automaton, Clockwork, Piston, Flywheel, Dynamo, Gearbox, Overclock, Short Fuse, Mainspring, Turbine, Solenoid, Tin Can, Rust Bucket |
 
-The creature themes want four new emblem charges (fang, fin, talon and paw), drawn to the same rules as the existing eight: one bold shape, never reused as a bot symbol. Until they exist, they fall back to an existing charge.
+Six of the creature themes want four new emblem charges (fang, fin, talon and paw), drawn to the same rules as the existing eight: one bold shape, never reused as a bot symbol. Robots uses the wheel, not a cog, because a cog rim already means a bot. Until they exist, they fall back to an existing charge.
 
 ### Not in this version
 
@@ -150,7 +150,7 @@ Per the standing rule, the same work updates:
 
 ## Suggested order
 
-1. Preset themes in `themes.json`, the bot naming and bot card, and the host setting. Smallest slice, and bots benefit most. Before the presets ship, search every invented name (Kaiju especially) for clashes with existing characters or brands.
+1. Preset themes in `themes.json`, the bot naming and bot card, and the host setting. Smallest slice, and bots benefit most. Before the presets ship, search every invented name for clashes with existing characters or brands.
 2. Theme picker in setup and the stable builder; player and stable defaults; results column.
 3. Season replacement naming and season bots.
 4. Hand-entered user themes.
@@ -166,3 +166,4 @@ Per the standing rule, the same work updates:
 - **Short names (user, 2026-12-19):** names should be short. Presets apply this as 12 characters or fewer.
 - **Bot card (user, 2026-12-19):** a small card opened from the bot's name, not a full page for each chariot.
 - **User theme names (user, 2026-12-19):** both hand-entered and generated. Hand-entered ships first.
+- **Robots (user, 2026-12-19):** a Robots theme replaces Kaiju.
