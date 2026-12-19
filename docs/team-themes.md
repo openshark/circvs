@@ -80,7 +80,7 @@ The user dropped the fun pack (2026-12-19): no modern sports, motor racing, musi
 
 ## User themes
 
-**First version: entered by hand.** User themes are for signed-in players only, not guests. A signed-in player creates a theme with a title, 5 to 20 chariot names (24 characters each, the existing name limit), an optional motto (60 characters), and an emblem picked from the existing charges and fields. It is private to its owner: other players see only the names, exactly as if they had been typed into setup. Today nothing filters typed names, so a hand-entered theme adds no new risk; the report-a-problem link and admin tools cover abuse.
+**First version: entered by hand.** User themes are for signed-in players only, not guests. A signed-in player creates a theme with a title, 5 to 20 chariot names (24 characters each, the existing name limit), an optional motto (60 characters), and an emblem picked from the existing charges and fields. It belongs to its owner alone and can't be shared or copied by others: other players see only the names, exactly as if they had been typed into setup. Today nothing filters typed names, so a hand-entered theme adds no new risk; the report-a-problem link and admin tools cover abuse.
 
 **Second version: generated names too.** The player types a concept ("Byzantine generals", "1970s disco"), and the server asks a language model for about 20 candidate names. The player gets an editable pick list; nothing is applied until they choose. It needs:
 
@@ -156,7 +156,7 @@ Casual races keep no stable, so the room member carries the theme chosen in setu
 
 **Leaderboard.** Results record the theme, so records can be broken down by preset theme ("best Spartan stable") next to the build codes. User themes are grouped as "Own theme", not by their text.
 
-**Later ideas, not in the first version.** Rivalries (themed bots that prefer to attack a rival theme, with a line of banter in the race log); host matchups for a whole race ("Gods against Mortals"); a theme gallery where players can share their user themes.
+**Later ideas, not in the first version.** Rivalries (themed bots that prefer to attack a rival theme, with a line of banter in the race log); host matchups for a whole race ("Gods against Mortals").
 
 ## Docs and pages to update when it is built
 
@@ -184,7 +184,7 @@ Per the standing rule, the same work updates:
 ## Decided
 
 - **Eras (user, 2026-12-19):** no era restriction. A spread of mixed eras is better, so medieval and later names stay.
-- **User themes (user, 2026-12-19):** signed-in players only.
+- **User themes (user, 2026-12-19):** signed-in players only, and each player's themes are their own, with no sharing.
 - **Fun pack (user, 2026-12-19):** dropped for now.
 - **Names (user, 2026-12-19):** one name per chariot team. The driver and horses get no names of their own.
 - **Bot names (user, 2026-12-19):** short, with a simple mark such as an asterisk in front, and a quick way to look up the bot's strategy.
