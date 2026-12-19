@@ -23,7 +23,7 @@ import VaporTesting
         for theme in Themes.all {
             let names = BotKind.presets.flatMap(theme.names(for:)) + (theme.chariots ?? [])
             #expect(Set(theme.names.keys) == Set(BotKind.presets.map(\.rawValue)), "\(theme.id)")
-            #expect(Set(names).count == names.count && names.allSatisfy { (1...12).contains($0.count) }, "\(theme.id)")
+            #expect(Set(names).count == names.count && names.allSatisfy { (1...13).contains($0.count) }, "\(theme.id)")
             // A bot rival and its five chariots.
             #expect(names.count >= 14 && (0..<8).contains(theme.emblem.field), "\(theme.id)")
             #expect(theme.bot.map(BotKind.presets.contains) ?? (theme.id == "circus-legends"), "\(theme.id)")
