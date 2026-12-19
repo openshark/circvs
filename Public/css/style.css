@@ -1278,7 +1278,7 @@ body.coached #board { max-height: 56vh; }
   #panel:has(.live-info:empty) .controls:has(.recap) { columns: 2; column-gap: 2rem; }
   #panel .controls :is(.recap, .standings, .season-table) { break-inside: avoid; }
 }
-@media (min-width: 1000px) and (max-width: 1199px) and (min-height: 501px), (min-width: 1000px) and (max-width: 1199px) and (pointer: fine) {
+@media (min-width: 1000px) and (max-width: 1439px) and (min-height: 501px), (min-width: 1000px) and (max-width: 1439px) and (pointer: fine) {
   main:has(#roster:not(:empty)) { grid-template-columns: minmax(38rem, max-content) minmax(0, 1fr); }
   main:has(#roster:not(:empty)) #roster { grid-column: 1; grid-row: 2; font-size: 0.72rem; }
   main:has(#roster:not(:empty)) #panel { grid-column: 2; grid-template-columns: minmax(0, 1fr); padding-left: 1rem; border-left: 1px solid var(--line); }
@@ -1286,6 +1286,10 @@ body.coached #board { max-height: 56vh; }
   main:has(#roster:not(:empty)) #panel .controls { order: -1; columns: auto; }
   body.coached main:has(#roster:not(:empty)) :is(#roster, #panel) { grid-row: 3; }
   body.setup-phase main #panel, body.home-page main #panel { grid-column: 1 / -1; padding: 0; border: 0; }
+}
+/* Half the page, or more when the table needs it: its rows never wrap. */
+@media (min-width: 1440px) {
+  main:has(#roster:not(:empty)) { grid-template-columns: minmax(calc(50% - 0.5rem), max-content) minmax(0, 1fr); }
 }
 
 /* Phones, either way up. Keep the query in step with `phone` in zoom.js. */
