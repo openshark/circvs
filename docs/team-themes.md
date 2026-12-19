@@ -26,7 +26,7 @@ Themes are flavour only. They never change a rule, a price or how a given bot ty
 
 ## Preset themes
 
-Presets come in two groups. **Historical** themes are drawn from history, myth and legend: fifteen are ancient-world, which fits the game's period, and Aztec Eagles, Sons of the Sun, the Mongol Horde and Wild Wild West come from later eras (13th to 19th century); a few legendary names in Rising Sun are medieval. The Armory runs from myth to 1945, and Tanks from the First World War to the early Cold War. The Law runs from medieval judges to the 1930s, with a few detectives from classic novels, and Crime Syndicate covers 20th-century gangsters; neither names a serial killer. The mix of eras is deliberate. **Creatures and machines** are non-war themes: nature, folklore, robots and aliens. No preset names a living person, and none of these themes uses names from a film, show or brand (nothing from Jurassic Park, Twilight, The Walking Dead, Star Wars or Transformers). Robot names also avoid film and TV robots such as R2-D2, C-3PO, WALL-E, the Terminator and Bender, and alien names avoid E.T., the Xenomorph, the Predator, ALF and Marvin the Martian.
+Presets come in two groups. **Historical** themes are drawn from history, myth and legend: fifteen are ancient-world, which fits the game's period, and Aztec Eagles, Sons of the Sun, the Mongol Horde and Wild Wild West come from later eras (13th to 19th century); a few legendary names in Rising Sun are medieval. The Armory runs from myth to 1945, and Tanks from the First World War to the early Cold War. The Law runs from medieval judges to the 1930s, with a few detectives from classic novels, Omerta covers 20th-century gangsters, and Pirates runs from the 16th to the 19th century; none names a serial killer. The mix of eras is deliberate. **Creatures and machines** are non-war themes: nature, folklore, robots and aliens. No preset names a living person, and none of these themes uses names from a film, show or brand (nothing from Jurassic Park, Twilight, The Walking Dead, Star Wars or Transformers). Robot names also avoid film and TV robots such as R2-D2, C-3PO, WALL-E, the Terminator and Bender, and alien names avoid E.T., the Xenomorph, the Predator, ALF and Marvin the Martian.
 
 ### Historical
 
@@ -53,7 +53,8 @@ Presets come in two groups. **Historical** themes are drawn from history, myth a
 | **Wild Wild West** (lawmen and outlaws) | Daredevil | Horseshoe, rust | Ride hard, shoot straight | Steady: Bass Reeves, Buffalo Bill, Black Bart, Tilghman, Virgil Earp; Brawler: Wyatt Earp, Wild Bill, Jesse James, Seth Bullock; Veteran: Doc Holliday, Annie Oakley, Butch, Masterson, Pat Garrett; Daredevil: Calamity, The Kid, Sundance Kid, Belle Starr, Pony Express, Heck Thomas |
 | **The Armory** | Brawler | Sword, red | Sharpest on the corners | Steady: Excalibur, Brown Bess, Joyeuse; Brawler: Mjolnir, Claymore, Mons Meg, Big Bertha, Fat Man; Veteran: Gungnir, Longbow, Durendal, Tizona; Daredevil: Colt 45, Greek Fire, Gae Bulg, Kusanagi |
 | **Tanks** | Brawler | Tank, slate | Slow to turn, hard to stop | Steady: Matilda, Valentine, Mark IV, Landship, Big Willie; Brawler: Churchill, Sherman, Pershing, Patton; Veteran: Centurion, T-34; Daredevil: Whippet, Crusader, Cromwell, Stuart, Comet |
-| **Crime Syndicate** (gangsters and the mob) | Brawler | Hat, purple | Nobody saw a thing | Steady: Lansky, Luciano, Costello, Gambino; Brawler: Capone, Bugsy, Genovese, Dutch, Ronnie Kray, Ma Barker; Veteran: Legs Diamond, Bumpy, Reggie Kray; Daredevil: Bonnie, Clyde, Dillinger, Baby Face, Pretty Boy, Mad Dog Coll |
+| **Omerta** (gangsters and the mob) | Brawler | Hat, purple | Nobody saw a thing | Steady: Lansky, Luciano, Costello, Gambino; Brawler: Capone, Bugsy, Genovese, Dutch, Ronnie Kray, Ma Barker; Veteran: Legs Diamond, Bumpy, Reggie Kray; Daredevil: Bonnie, Clyde, Dillinger, Baby Face, Pretty Boy, Mad Dog Coll |
+| **Pirates** | Daredevil | Ship, teal | No prey, no pay | Steady: Dampier, Kidd, Stede Bonnet; Brawler: Blackbeard, Henry Morgan, Barbarossa, Mary Read; Veteran: Drake, Ching Shih, Bart Roberts, Grainne; Daredevil: Anne Bonny, Calico Jack, Sam Bellamy, Henry Every |
 | **The Law** (detectives and police, not western) | Steady | Badge, blue | The long arm of the lane | Steady: Eliot Ness, Robert Peel, Fielding, Sam Steele, Bao Zheng, Lestrade; Brawler: Frank Hamer, Petrosino, Javert; Veteran: Vidocq, Judge Dee, Dupin; Daredevil: Purvis, Bow Street |
 
 Patron names for bots come from the same pool (a bot's owner is never also one of its own chariots). Circus Legends replaces today's season-bot lists (`SeasonBots.owners` and `chariotNames`), so nothing existing is lost.
@@ -72,7 +73,7 @@ Patron names for bots come from the same pool (a bot's owner is never also one o
 | **Robots** | Steady | Robot, slate | Oiled and ready | Steady: Clockwork, Automaton, Flywheel, Cog; Brawler: Talos, Piston, Tin Can; Veteran: Scrap Heap, Mainspring, Solenoid; Daredevil: Redline, Fast Gear, Turbine, Dynamo |
 | **Aliens** (UFO lore) | Daredevil | Saucer, teal | We come in first | Steady: Mothership, Crop Circle, Antenna; Brawler: Tractor Beam, Probe, Little Green; Veteran: Grey, Area 51, Roswell, Zeta; Daredevil: Warp, Saucer, Blip, Xylo |
 
-Themes have emblem charges of their own beside the eight that players' generated emblems use: fang, fin, talon, paw, sword, tank, hat, badge, hammer, pyramid, temple, skull, robot and saucer. They follow the same rules: one bold shape, never reused as a bot symbol. Robots has a robot's head, not a cog, because a cog rim already means a bot.
+Themes have emblem charges of their own beside the eight that players' generated emblems use: fang, fin, talon, paw, sword, tank, hat, badge, hammer, pyramid, temple, skull, robot, saucer and ship. They follow the same rules: one bold shape, never reused as a bot symbol. Robots has a robot's head, not a cog, because a cog rim already means a bot.
 
 ### Not in this version
 
@@ -196,7 +197,8 @@ Per the standing rule, the same work updates:
 - **Robots (user, 2026-12-19):** a Robots theme replaces Kaiju.
 - **Aliens and The Armory (user, 2026-12-19):** both added; The Armory was first called "weapons". Colt 45, Fat Man and Excalibur are the user's picks. Colt 45 (a brand name) and Fat Man (the Nagasaki bomb) were questioned, and the user kept both.
 - **Tanks (user, 2026-12-19):** added.
-- **Wild Wild West, The Law, Crime Syndicate (user, 2026-12-19):** these replace Wild West, Lawmen, and Gangsters and Outlaws, which overlapped. Every western figure, lawman or outlaw, is in Wild Wild West; the other two are not western. Dick Turpin, Ned Kelly, Blackbeard, Rob Roy and Robin Hood were dropped, and could form a later Pirates and Highwaymen theme.
+- **Wild Wild West, The Law, Omerta (user, 2026-12-19):** these replace Wild West, Lawmen, and Gangsters and Outlaws, which overlapped. Every western figure, lawman or outlaw, is in Wild Wild West; the other two are not western. Dick Turpin, Ned Kelly, Rob Roy and Robin Hood were dropped.
+- **Pirates (user, 2026-12-19):** added. Blackbeard moved here.
 - **Bot types (user, 2026-12-19):** a theme leans a bot towards its paired type but never fixes it. It starts at 55/15/15/15.
 - **Names match types (user, 2026-12-19):** a bot's name suits its type, such as Heracles for a Brawler and Loki for a Daredevil.
 - **Theme name (user, 2026-12-19):** used and visible wherever a team is listed, custom themes included.

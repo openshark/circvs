@@ -19,7 +19,7 @@ import VaporTesting
 
     @Test func everyThemeHasEnoughShortNamesForEachType() throws {
         try Themes.check()
-        #expect(Themes.all.count == 32 && Set(Themes.all.map(\.id)).count == 32)
+        #expect(Themes.all.count == 33 && Set(Themes.all.map(\.id)).count == 33)
         for theme in Themes.all {
             let names = BotKind.presets.flatMap(theme.names(for:)) + (theme.chariots ?? [])
             #expect(Set(theme.names.keys) == Set(BotKind.presets.map(\.rawValue)), "\(theme.id)")
