@@ -4,7 +4,7 @@ import RaceEngine
 // All-bot races for QA, outside `swift test` so they run as a release build and stream progress.
 //   SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random|<bot>|chaos:<seats>,...] [--players n|lo-hi] [--share byTheBook|oneEach|equal] [--ruleset standard|advanced] [--optionals all|<rule>,...] [--track oval|figure8] [--dice fair|loaded] [--start grid|scrambled]
 //                [--timeouts <percent>] [--walkaways <percent>] [--book] [--stable <percent>]
-//   SimRun probe [--races 200] [--field basic|advanced|detailed|optionals|all] [--every 10]
+//   SimRun probe [--races 200] [--seed 1000] [--field basic|advanced|detailed|optionals|all] [--track oval|figure8] [--every 10]
 
 /// The auditor ties setup rolls to the 3.6 tables through this log.
 struct RecordingDice: Dice {
@@ -353,20 +353,21 @@ final class Slots: @unchecked Sendable {
 }
 
 /// A field of two of each preset, `races` times; per preset: wins, finishes, wrecks by cause.
-func probe(_ name: String, ruleset: Ruleset, optionals: Set<OptionalRule>, races: Int, every: Int) {
+func probe(_ name: String, ruleset: Ruleset, optionals: Set<OptionalRule>, track: Track, first: UInt64, races: Int, every: Int) {
     let kinds = BotKind.presets + BotKind.presets
     let kind: @Sendable (String) -> BotKind = { kinds[Int($0.dropFirst())!] }
     let tally = Tally(races, every: every, label: "probe \(name)")
     let slots = Slots(races)
     DispatchQueue.concurrentPerform(iterations: races) { i in
         defer { tally.tick() }
-        var dice = SeededDice(seed: UInt64(1000 + i))
+        var dice = SeededDice(seed: first + UInt64(i))
         let players = kinds.indices.map { "p\($0)" }
-        guard var setup = try? RaceSetup(track: Tracks.oval, players: players, share: .oneEach,
-                                         detailed: optionals.contains(.detailedSpec), dice: &dice) else { return }
+        guard var setup = try? RaceSetup(track: track, players: players, share: .oneEach,
+                                         detailed: optionals.contains(.detailedSpec),
+                                         weapons: optionals.contains(.specialWeapons), dice: &dice) else { return }
         for e in setup.entrants { try? setup.submit(kind(e.owner).driver.prepare(setup, for: e.faction), for: e.faction, by: e.owner) }
         setup.revealIfComplete(dice: &dice)
-        var race = Race(setup: setup, track: Tracks.oval)
+        var race = Race(setup: setup, track: track)
         race.ruleset = ruleset
         race.optionals = optionals
         let bots = Dictionary(uniqueKeysWithValues: race.chariots.map { ($0.faction, kind($0.owner).driver) })
@@ -494,14 +495,17 @@ case "probe":
     let key = opts["field"] ?? "basic"
     let chosen = key == "all" ? fields : fields.filter { $0.key == key }
     guard !chosen.isEmpty else { say("unknown field \(key): basic, advanced, detailed, optionals or all"); exit(2) }
+    guard let track = Tracks.track(id: opts["track"] ?? "oval") else {
+        say("unknown track \(opts["track"]!): \(Tracks.all.map(\.id).joined(separator: ", "))"); exit(2)
+    }
     for f in chosen {
-        probe(f.name, ruleset: f.ruleset, optionals: f.optionals, races: Int(opts["races"] ?? "") ?? 200, every: Int(opts["every"] ?? "") ?? 10)
+        probe("\(f.name), \(track.id)", ruleset: f.ruleset, optionals: f.optionals, track: track, first: UInt64(opts["seed"] ?? "") ?? 1000, races: Int(opts["races"] ?? "") ?? 200, every: Int(opts["every"] ?? "") ?? 10)
     }
 case "odds":
     try odds(races: Int(opts["races"] ?? "") ?? 200, first: UInt64(opts["seed"] ?? "") ?? 1)
 default:
     say("usage: SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random|<bot>|chaos:<seats>,...] [--ruleset standard|advanced] [--optionals all|<rule>,...] [--track oval|figure8] [--dice fair|loaded] [--start grid|scrambled] [--timeouts <percent>] [--walkaways <percent>] [--book] [--players n|lo-hi] [--share byTheBook|oneEach|equal]")
-    say("       SimRun probe [--races 200] [--field basic|advanced|detailed|optionals|all] [--every 10]")
+    say("       SimRun probe [--races 200] [--seed 1000] [--field basic|advanced|detailed|optionals|all] [--track oval|figure8] [--every 10]")
     say("       SimRun odds [--races 200] [--seed 1]")
     exit(2)
 }

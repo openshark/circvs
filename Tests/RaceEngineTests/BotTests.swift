@@ -293,6 +293,22 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         #expect(try #require(race.chariot(.red).finishRemaining) > 0)
     }
 
+    @Test(arguments: BotKind.presets)
+    func theCornerPastTheLineDoesNotSlowABot(_ kind: BotKind) {
+        // Lane 1 is safe at 8; the team can write 18.
+        func speed(cornersEntered: Int) -> Int {
+            let team = Tracks.oval.squares(lane: 1, segment: "back")[28].id
+            var red = RaceChariot(faction: .red, owner: "p",
+                                  stats: Chariot(faction: .red, driver: Driver(modifier: 0, hits: 7), car: Car(type: .normal),
+                                                 team: Team(speeds: [5, 4, 4, 5], endurance: 40)),
+                                  team: team, car: Tracks.oval.square(team).previous!)
+            red.cornersEntered = cornersEntered
+            return kind.driver.turnSpeed(Race(track: Tracks.oval, chariots: [red], turn: 2), for: .red).speed
+        }
+        #expect(speed(cornersEntered: LapMarkers.total - 1) == 18)
+        #expect(speed(cornersEntered: 1) < 12)
+    }
+
     @Test func aTimeoutRepeatsAWrittenZeroButAWalkAwayDoesNot() throws {
         let team = Tracks.oval.squares(lane: 4, segment: "home")[2].id
         let red = RaceChariot(faction: .red, owner: "p",
