@@ -245,7 +245,27 @@ function cornerChart(p, full = false, open = expanded()) {
   }).join("");
   const head = [1, 2, 3, 4, 5, 6, 7, 8, "9+"].map((c, i) => `<th${i + 1 === col ? ' class="hit"' : ""}>${c}</th>`).join("");
   return `<details class="chart"${open}><summary>Corner strain chart</summary><table><tr><th>Roll</th>${head}</tr>${rows}</table>
-    <p class="hint">Row: 3 dice minus CDM. Column: strain points. S sideslip · SS double sideslip · J jostle · LH/RH left/right horse · F flip</p></details>`;
+    <p class="hint">Row: 3 dice, plus rain or mud and a lopsided car, minus CDM. Column: strain points. S sideslip · SS double sideslip · J jostle · LH/RH left/right horse · F flip</p></details>`;
+}
+
+const signed = (n) => n < 0 ? `−${-n}` : `+${n}`;
+
+/// 6.5.1.1, 7.3.2, 27.8.3, 27.9: how a check's points and chart row came about, weather included.
+export function strainWorking(p) {
+  const d = p.detail;
+  if (!d) return "";
+  const parts = [d.turnSpeed != null ? `Turn Speed ${d.turnSpeed}` : "speed of its last move",
+    d.strainAdded && `whip +${d.strainAdded}`, d.lashAdded && `lash +${d.lashAdded}`, d.evasion && `evasion owed +${d.evasion}`].filter(Boolean);
+  const corner = d.mud ? `<strong class="weather">Lane ${d.lane} corner speed ${d.cornerSpeed}</strong> (${d.laneSpeed}, mud −${d.laneSpeed - d.cornerSpeed})`
+    : `Lane ${d.lane} corner speed ${d.cornerSpeed}`;
+  const speed = `Speed ${d.speed} MF (${parts.join(", ")}) against ${corner}: ${p.points} point${p.points === 1 ? "" : "s"}`;
+  const adds = [d.weatherRoll && `<strong class="weather">${signed(d.weatherRoll)} ${d.mud ? "mud" : "rain"}</strong>`,
+    d.lopsided && `${signed(d.lopsided)} lopsided car`, d.modifier != null && `− CDM ${signed(d.modifier)}`].filter(Boolean);
+  const total = p.roll + (d.weatherRoll ?? 0) + (d.lopsided ?? 0) - (d.modifier ?? 0);
+  const first = 4, last = first + (tables?.corner.length ?? 15) - 1;
+  const rowName = p.row <= first ? `${first}−` : p.row >= last ? `${last}+` : `${p.row}`;
+  const row = `Row: rolled ${p.roll} ${adds.join(" ")} = ${total}${rowName === String(total) ? "" : `, row ${rowName}`}`;
+  return `<p class="strain-working">${speed}<br>${row}</p>`;
 }
 
 /// The latest roll read against each chart, for the charts panel.
@@ -264,7 +284,7 @@ function chart(event) {
   if (kind === "horseInjured") {
     return bandTable("Horse injury table", "2 dice ± car", tables.horse, p.roll, (r) => r ? `${r} point${r > 1 ? "s" : ""}` : "no injury");
   }
-  if (kind === "cornerStrain") return p.row == null ? "" : cornerChart(p);
+  if (kind === "cornerStrain") return p.row == null ? "" : strainWorking(p) + cornerChart(p);
   if (kind !== "lashedDriver") return "";
   return lashChart(p);
 }

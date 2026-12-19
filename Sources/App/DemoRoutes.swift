@@ -113,8 +113,10 @@ struct RaceView: Content {
         eventCount = race.events.count
         self.outcome = outcome
         forecasts = events.compactMap { event in
-            guard case .cornerStrain(let f, let square, let points, let lost, nil, nil, _) = event else { return nil }
-            let odds = CornerStrainChart.odds(points: points, modifier: race.chariot(f).stats.driver.currentModifier)
+            guard case .cornerStrain(let f, let square, let points, let lost, nil, nil, _, _) = event else { return nil }
+            // The chart row is the roll plus weather and a lopsided car, less CDM.
+            let c = race.chariot(f)
+            let odds = CornerStrainChart.odds(points: points, modifier: c.stats.driver.currentModifier - race.strainRollBonus(c))
             return StrainForecast(square: square, points: points, enduranceLost: lost,
                                   flipChance: odds[.flip] ?? 0, effectChance: 1 - (odds[.none] ?? 0))
         }
