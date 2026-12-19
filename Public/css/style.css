@@ -219,8 +219,8 @@ body.arena-evening #board .chariot .body, body.arena-evening #board .chariot .yo
 /* Whose turn it is: a halo under the active chariot that breathes; steady with low motion, hidden when turned off. */
 #board .turn-halo { fill: rgb(242 193 78 / 0.28); stroke: var(--label); stroke-width: 0.08; pointer-events: none;
   animation: turn-breathe 1.8s ease-in-out infinite; }
-@keyframes turn-breathe { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
-body.motion-low #board .turn-halo { animation: none; opacity: 0.7; }
+@keyframes turn-breathe { 0%, 100% { opacity: 0.2; } 50% { opacity: 0.65; } }
+body.motion-low #board .turn-halo { animation: none; opacity: 0.45; }
 body.hide-turn-halo #board .turn-halo { display: none; }
 #board .combat { pointer-events: none; }
 #board .combat .strike { stroke: #ff6b5b; stroke-width: 0.09; stroke-dasharray: 0.22 0.14; stroke-linecap: round; }

@@ -147,8 +147,8 @@ export function drawChariots(svg, track, entrants) {
 /// Whose turn it is: a soft halo under the car and team that breathes slowly (steady when motion is low).
 function turnHalo([cx, cy], [tx, ty], heading) {
   const [mx, my] = [(cx + tx) / 2, (cy + ty) / 2];
-  const w = Math.hypot(tx - cx, ty - cy) + 1.25;
-  return el("rect", { class: "turn-halo", x: mx - w / 2, y: my - 0.6, width: w, height: 1.2, rx: 0.6,
+  const w = Math.hypot(tx - cx, ty - cy) + 1;
+  return el("rect", { class: "turn-halo", x: mx - w / 2, y: my - 0.46, width: w, height: 0.92, rx: 0.46,
     transform: `rotate(${heading} ${mx} ${my})` });
 }
 
