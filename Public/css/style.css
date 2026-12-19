@@ -530,7 +530,7 @@ details.result-card[open] { opacity: 1; }
 #replay > :is(button, select) { flex: none; }
 #replay .speed { min-width: 3.75rem; }
 #rewind .where:empty { display: none; }
-#replay .where { min-width: 8em; text-align: center; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+#replay .where { min-width: 10em; text-align: center; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 #replay .timeline { position: relative; width: clamp(8rem, 24vw, 22rem); height: 1.4rem; cursor: pointer; }
 #replay .timeline > span { position: absolute; }
 #replay .timeline .track, #replay .timeline .done { left: 0; top: calc(50% - 2px); height: 4px; border-radius: 2px; background: var(--lane-a); right: 0; }
@@ -1358,8 +1358,9 @@ body.coached #board { max-height: 56vh; }
   #replay { flex-wrap: wrap; gap: 0.1rem 0.4rem; }
   #replay > button { flex: 1 1 2.4rem; width: auto; }
   #replay .share { display: none; }
-  #replay .timeline { order: 9; flex: 1; min-width: 60%; width: auto; height: 2.4rem; margin: 0 0.5rem; }
-  #replay .where { order: 10; min-width: 0; }
+  #replay .results { flex-basis: 40%; }
+  #replay .timeline { order: 9; flex: 1; min-width: min(60%, 100% - 10rem); width: auto; height: 2.4rem; margin: 0 0.5rem; }
+  #replay .where { order: 10; }
 }
 
 @media (max-width: 700px) {

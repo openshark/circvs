@@ -716,11 +716,14 @@ function turnJump(delta) {
   }
   if (!rewind) return;
   const atEnd = steps[i + 1]?.turn !== turn;
-  const j = steps.findLastIndex((s) => s.turn <= (atEnd ? turn + 1 : turn));
+  const j = steps.findLastIndex((s, k) => s.turn <= (atEnd ? turn + 1 : turn) && (s.faction || k < steps.length - 1));
   return j > i ? step({ i: j }) : step("end");
 }
 
-const turnEnds = (steps, i) => steps[i] && steps[i + 1]?.turn !== steps[i].turn;
+const turnEnds = (steps, i) => {
+  const next = steps[i + 1];
+  return !!steps[i] && (!next || next.turn !== steps[i].turn || (!next.faction && i + 1 === steps.length - 1));
+};
 
 function watchMoment(e) {
   const at = e.target.closest("[data-watch]")?.dataset.watch;
@@ -863,6 +866,7 @@ async function startReplay(code) {
 }
 
 replayBar.addEventListener("click", (e) => {
+  if (resultsOpen() && e.target.closest("[data-step], [data-turn], .play, .timeline")) showResults(false);
   const dir = e.target.closest("[data-step]")?.dataset.step;
   if (dir) {
     if (dir !== "start") setAutoplay(false);
