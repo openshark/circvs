@@ -1309,7 +1309,7 @@ actor Room {
         try forbidPlotting()
         let race = try race()
         try requireOwner(mover, player, race)
-        let view = RaceView(try race.preview(path), since: race.events.count)
+        let view = try RaceView(previewing: path, in: race)
         plotting(player)
         return view
     }

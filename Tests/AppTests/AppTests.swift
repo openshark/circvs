@@ -1,5 +1,5 @@
 @testable import App
-import RaceEngine
+@testable import RaceEngine
 import Testing
 import VaporTesting
 
@@ -74,5 +74,83 @@ import VaporTesting
         #expect(await demo.view.chariots.first { $0.faction == .red }!.team == before)
         let done = try await demo.commit([.forward, .forward])
         #expect(done.stage.faction != .red)
+    }
+
+    /// Turn 2, after a still first turn: everyone writes 2 and the first `movers` have gone.
+    private func secondTurn(after movers: Int) async throws -> (demo: DemoRace, view: RaceView) {
+        let demo = try DemoRace(seed: 2)
+        let names = await demo.view.chariots.map(\.faction.rawValue)
+        _ = try await demo.orders(Dictionary(uniqueKeysWithValues: names.map { ($0, 0) }))
+        for _ in names { _ = try await demo.begin(strain: false) }
+        _ = try await demo.orders(Dictionary(uniqueKeysWithValues: names.map { ($0, 2) }))
+        for _ in 0..<movers {
+            _ = try await demo.begin(strain: false)
+            _ = try await demo.commit([.brake(2)])
+        }
+        return (demo, try await demo.begin(strain: false))
+    }
+
+    @Test func aFullyPlottedMoveHidesTheNextDraw() async throws {
+        let (demo, start) = try await secondTurn(after: 0)
+        let mover = try #require(start.stage.faction)
+        let preview = try await demo.preview([.brake(2)])
+        #expect(preview.stage.kind == "plotted")
+        #expect(preview.stage.faction == mover)
+        #expect(preview.order == [mover])
+        #expect(Array(preview.written.keys) == [mover.rawValue])
+        #expect(preview.events.last == .phaseEnded(mover))
+        let done = try await demo.commit([.brake(2)])
+        #expect(done.order.count == 2)
+        #expect(done.written.count == 2)
+        #expect(done.stage.faction != mover)
+    }
+
+    @Test func theTurnsLastMovePlottedStaysInItsTurn() async throws {
+        let (demo, start) = try await secondTurn(after: 7)
+        let preview = try await demo.preview([.brake(2)])
+        #expect(preview.stage.kind == "plotted")
+        #expect(preview.stage.faction == start.stage.faction)
+        #expect(preview.turn == 2)
+        #expect(preview.order == start.order)
+        #expect(preview.written == start.written)
+        #expect(preview.awaitingOrders.isEmpty)
+        #expect(try await demo.commit([.brake(2)]).turn == 3)
+    }
+
+    @Test func exhaustionShowsInAPlottedLastMoveButTheNewTurnsRecoveryDoesNot() throws {
+        var dice = SeededDice(seed: 3)
+        var race = Race(setup: try demoSetup(seed: 2), track: Tracks.oval)
+        for speed in [0, 2] {
+            for c in race.chariots { try race.submitTurnSpeed(speed, for: c.faction, by: c.owner) }
+            race.startTurnIfReady(dice: &dice)
+            for _ in race.chariots.dropLast(speed == 2 ? 1 : 0) {
+                try race.beginMove(strain: false, dice: &dice)
+                if speed == 2 { try race.commit([.brake(2)], dice: &dice) }
+            }
+        }
+        try race.beginMove(strain: false, dice: &dice)
+        let mover = try #require(race.currentPhase?.faction)
+        let i = try #require(race.chariots.firstIndex { $0.faction == mover })
+        let other = try #require(race.chariots.firstIndex { $0.faction != mover })
+        race.chariots[i].stats.team.endurance = 2
+        race.chariots[other].stats.driver.currentModifier -= 1
+        let before = race.chariots
+        let trial = try race.preview([.brake(2)])
+        #expect(trial.turn == 3)
+        #expect(trial.chariots[other].stats.driver.currentModifier == before[other].stats.driver.currentModifier + 1)
+        let view = try RaceView(previewing: [.brake(2)], in: race)
+        #expect(view.chariots[i].exhausted)
+        #expect(view.chariots[i].stats.driver.currentModifier == before[i].stats.driver.currentModifier - 1)
+        #expect(view.chariots[i].stats.team.fatigue == before[i].stats.team.fatigue)
+        #expect(view.chariots[other].stats.driver.currentModifier == before[other].stats.driver.currentModifier)
+    }
+
+    @Test func aMoveStillBeingPlottedKeepsItsOptions() async throws {
+        let (demo, start) = try await secondTurn(after: 0)
+        let preview = try await demo.preview([.brake(1)])
+        #expect(preview.stage.kind == "moving")
+        #expect(preview.stage.faction == start.stage.faction)
+        #expect(preview.phase?.remaining == 1)
+        #expect(!preview.options.isEmpty)
     }
 }

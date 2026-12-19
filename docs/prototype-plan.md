@@ -99,6 +99,8 @@ Decision (2026-12-09, ttt): top-down figures in faction colour (style A). Art in
 - Each counter fills one square and turns to face from car to team, so it follows the corners.
 - Wrecks keep their car's type and dead horses their team art; both are in the rules key.
 - `Public/js/figures.js` draws the rules figures from the board's counters, over `Public/img/arena-sand.webp`.
+- Replay bar: move steps (◀ ▶), game-turn jumps (⏪ ⏩, Shift+arrows) that land on the end of a turn, ⏮ / ⏭ (Home / End; ⏭ shows the final board without opening the results). Play holds an extra ~2 s at 1× (2 s ÷ √speed) at the end of each game turn.
+- Whose turn it is: a gold halo breathes under the active chariot (the mover, or a defender who must answer), in live play, replays and rewind. Steady under low motion; Settings, Show whose turn it is, hides it (per browser, default on).
 - Each player can switch to Chits in Settings: faction discs with an upright emblem and a notch for heading (openshark/circvs#6).
 
 ## Phones

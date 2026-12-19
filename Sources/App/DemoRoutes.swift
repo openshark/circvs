@@ -121,6 +121,44 @@ struct RaceView: Content {
     }
 }
 
+extension RaceView {
+    /// A plotted path, not yet committed. Once it spends the move, the trial race has drawn the next counter
+    /// or begun a new turn: none of that may show while the move can still be undone (5.2–5.5).
+    init(previewing path: [MoveAction], in race: Race) throws {
+        let trial = try race.preview(path)
+        self.init(trial, since: race.events.count)
+        guard let mover = race.currentPhase?.faction, trial.currentPhase?.faction != mover else { return }
+        let now = RaceView(race, since: race.events.count)
+        stage = Stage(kind: "plotted", faction: mover)
+        turn = now.turn
+        order = now.order
+        awaitingOrders = now.awaitingOrders
+        written = now.written
+        strainWritten = now.strainWritten
+        declared = now.declared
+        canStrain = false
+        options = []
+        attackOptions = []
+        weaponOptions = []
+        defenceOptions = []
+        recap = nil
+        if let end = events.lastIndex(of: .phaseEnded(mover)) {
+            eventCount -= events.count - (end + 1)
+            events = Array(events[...end])
+            dice = Array(dice[...end])
+        }
+        if trial.turn != race.turn {
+            for i in chariots.indices {
+                let before = race.chariot(chariots[i].faction).stats
+                // 8.4.4: a move that exhausts the team lowers both modifiers, and that does show.
+                let lost = before.driver.modifier - chariots[i].stats.driver.modifier
+                chariots[i].stats.driver.currentModifier = before.driver.currentModifier - lost
+                chariots[i].stats.team.fatigue = before.team.fatigue
+            }
+        }
+    }
+}
+
 struct StrainForecast: Content {
     var square: SquareID
     var points: Int
@@ -257,7 +295,7 @@ actor DemoRace {
 
     /// Where the plotted path leaves the chariot, and the legal next steps from there.
     func preview(_ path: [MoveAction]) throws -> RaceView {
-        RaceView(try race.preview(path), since: race.events.count)
+        try RaceView(previewing: path, in: race)
     }
 
     func route(from path: [MoveAction], to square: SquareID) throws -> RouteResponse {

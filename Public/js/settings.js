@@ -1,7 +1,7 @@
 /// Display preferences, kept per browser.
 const KEY = "circvs.settings";
 const DEFAULTS = {
-  expandCharts: true, showPaths: true, showClashes: true, allowUndo: true, showReach: true, showMarkers: false, turnAlerts: false,
+  expandCharts: true, showPaths: true, showClashes: true, allowUndo: true, showReach: true, showMarkers: false, turnHalo: true, turnAlerts: false,
   winnerScene: true, buildReveal: true,
   sound: false, volume: "60",
   diceStyle: "bone", arenaLook: "real", counterStyle: "figures", diceMotion: "cube", motion: "auto", onTimeout: "book", playback: "highlights", moveDelay: "2",
@@ -22,6 +22,7 @@ const APPLY = {
   showPaths: (on) => document.body.classList.toggle("hide-paths", !on),
   showClashes: (on) => document.body.classList.toggle("hide-clashes", !on),
   showMarkers: (on) => document.body.classList.toggle("show-markers", on),
+  turnHalo: (on) => document.body.classList.toggle("hide-turn-halo", !on),
   turnAlerts: (on) => { if (on && "Notification" in window && Notification.permission === "default") Notification.requestPermission(); },
   diceStyle: (style) => {
     document.body.classList.remove("dice-bone", "dice-enamel", "dice-bronze");
