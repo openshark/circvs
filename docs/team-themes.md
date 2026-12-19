@@ -10,7 +10,7 @@ Themes are flavour only. They never change a rule, a price or how a given bot ty
 
 | Part | Used for | Notes |
 |---|---|---|
-| Title and blurb | Pickers, the race entry page, standings | "Spartans: with your shield or on it" |
+| Title and blurb | The title shows wherever a team is listed (see "How it fits"); the blurb in pickers | "Spartans: with your shield or on it" |
 | Stable names | The stable name when one is built | A few per theme, such as "Agoge Stables" |
 | Patron names | Bot owners' display names | `*Leonidas` instead of "Brawler bot 2" |
 | Chariot names | The 🎲 button in setup and the stable builder; bots; replacements | 14 or more per theme, so a 5-chariot stable can replace its losses twice from the pool. Preset names are 12 characters or fewer |
@@ -80,7 +80,7 @@ The user dropped the fun pack (2026-12-19): no modern sports, motor racing, musi
 
 ## User themes
 
-**First version: entered by hand.** User themes are for signed-in players only, not guests. A signed-in player creates a theme with a title, 5 to 20 chariot names (24 characters each, the existing name limit), an optional motto (60 characters), and an emblem picked from the existing charges and fields. It belongs to its owner alone and can't be shared or copied by others: other players see only the names, exactly as if they had been typed into setup. Today nothing filters typed names, so a hand-entered theme adds no new risk; the report-a-problem link and admin tools cover abuse.
+**First version: entered by hand.** User themes are for signed-in players only, not guests. A signed-in player creates a theme with a title, 5 to 20 chariot names (24 characters each, the existing name limit), an optional motto (60 characters), and an emblem picked from the existing charges and fields. It belongs to its owner alone and can't be shared or copied by others: other players see its title and the names in play, never the full list. The title has the same 24-character limit as names. Today nothing filters typed names, so a hand-entered theme adds no new risk; the report-a-problem link and admin tools cover abuse.
 
 **Second version: generated names too.** The player types a concept ("Byzantine generals", "1970s disco"), and the server asks a language model for about 20 candidate names. The player gets an editable pick list; nothing is applied until they choose. It needs:
 
@@ -120,7 +120,7 @@ Database changes (none needed for presets alone):
 | `players` | `theme` (text, nullable): the player's default, set in the player menu, like the default logo |
 | `stables` | `theme` (text, nullable): this stable's theme, overriding the player's default, like a stable logo |
 | `user_themes` (new) | `id`, `player_id` (cascade on account deletion), `title`, `names` (JSON array), `motto`, `emblem` (JSON), `created_at` |
-| `race_results` | `theme` (text, nullable): what each chariot raced under, for records |
+| `race_results` | `theme` (text, nullable): what each chariot raced under, for records. `theme_title` (text, nullable): a custom theme's title at the time, so old results still show it; cleared when the account is deleted |
 
 A theme reference is a preset id (`spartans`) or `user:<uuid>`. A deleted user theme leaves the names already given to chariots; only the reference goes.
 
@@ -129,6 +129,8 @@ Casual races keep no stable, so the room member carries the theme chosen in setu
 ## How it fits
 
 **Setup and the stable builder.** A theme picker sits beside the name fields. Choosing a theme fills empty names from its pool and makes the 🎲 button draw from it; with no theme, the 🎲 keeps today's random Roman names. The stable name and motto fill the same way. Everything stays editable.
+
+**The theme name is always visible.** Wherever a team is listed, its theme's title shows as small secondary text by its name: `*Loki` with "Asgard" beside or under it. That covers the lobby, the race roster, the results, the season standings, the stable page and the bot card. It works the same for bots, preset themes and custom themes. On the board itself counters stay as they are, and the theme is in the counter's details. A team with no theme shows nothing.
 
 **Bots.** Each bot gets an unused theme, so no two bots in a race share one, and its type leans towards that theme's pairing (below). Its name becomes a patron name, and its chariots take names from the pool. A host setting turns bot themes **On** or **Off** (today's "Brawler bot 2" names). By-the-book races keep this too: no rule changes, and a filled lane's type is random there already.
 
@@ -154,7 +156,7 @@ Casual races keep no stable, so the room member carries the theme chosen in setu
 
 **Seasons.** A stable's theme is fixed when the stable is built. When a driver dies or a chariot is lost and the player buys a replacement, its name defaults to the next unused name in the pool; once the pool is used up, it reuses a dead chariot's name with "II" (Leonidas II). Season bots use themes instead of "Stable of Scorpus".
 
-**Leaderboard.** Results record the theme, so records can be broken down by preset theme ("best Spartan stable") next to the build codes. User themes are grouped as "Own theme", not by their text.
+**Leaderboard.** Results record the theme, so records can be broken down by preset theme ("best Spartan stable") next to the build codes. In that breakdown custom themes are grouped as "Custom", since each belongs to one player; a race's own results still show the title.
 
 **Later ideas, not in the first version.** Rivalries (themed bots that prefer to attack a rival theme, with a line of banter in the race log); host matchups for a whole race ("Gods against Mortals").
 
@@ -197,3 +199,4 @@ Per the standing rule, the same work updates:
 - **Gangsters and Outlaws, Lawmen (user, 2026-12-19):** both added.
 - **Bot types (user, 2026-12-19):** a theme leans a bot towards its paired type but never fixes it. It starts at 55/15/15/15.
 - **Names match types (user, 2026-12-19):** a bot's name suits its type, such as Heracles for a Brawler and Loki for a Daredevil.
+- **Theme name (user, 2026-12-19):** used and visible wherever a team is listed, custom themes included.
