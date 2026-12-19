@@ -123,6 +123,11 @@ function turnCards(list) {
   return shown.map((s) => resultCard(s.events, s.id, s.dice, { stacked: s.id !== newest, acked: true })).reverse().join("");
 }
 
+/// ttt: a runaway team ("Let it run") doesn't get the whole pause between moves, and one runaway straight after
+/// another plays with next to no wait.
+const RUNAWAY_PAUSE_MS = 600;
+const RUNAWAY_CHAIN_MS = 150;
+
 const placedBy = (events) => events.map((e) => Object.entries(e)[0]).find(([k]) => PLACED.includes(k))?.[1]._0;
 
 /// Frames for other people's moves in `fresh`: one per mover, or one per step and roll.
@@ -137,6 +142,9 @@ function playbackFrames(before, view, { events, dice }) {
   const moved = (i) => events.slice(0, i).some((e) => e.phaseEnded);
   const endOfTurn = (to) => { if (roundPause) frames.push({ round: true, from: to, to, cardFrom: to, turn, hold: roundPause }); };
   let from = 0, turn = before.turn;
+  // Runs before this batch, plus chariots that flipped in it: their team runs on from their next move.
+  const runaway = (f, at) => before.chariots.find((c) => c.faction === f)?.status === "runaway"
+    || events.slice(0, at).some((x) => x.flipped?._0 === f);
   events.forEach((e, i) => {
     if (e.turnStarted && moved(i)) endOfTurn(i);
     if (e.turnStarted) turn = e.turnStarted.turn;
@@ -146,6 +154,8 @@ function playbackFrames(before, view, { events, dice }) {
     const rolls = segment.some((_, j) => rolled(from + j));
     // A timed-out or away player's own moves play too: they never saw them happen.
     if (f && (!mine(view, f) || auto(i)) && (placedBy(segment) || rolls)) {
+      const first = frames.length;
+      const runs = runaway(f, from);
       if (settings.playback === "steps") {
         let cardFrom = from;
         for (let j = from; j < to; j++) {
@@ -154,7 +164,11 @@ function playbackFrames(before, view, { events, dice }) {
           if (rolled(j) || attack) cardFrom = j;
           if (moved || rolled(j) || attack) frames.push({ from, to: j + 1, cardFrom, card: `pb${base + cardFrom}`, faction: f, turn, hold: rolled(j) ? 1300 : attack ? 900 : 250 });
         }
-        if (frames.length) frames.at(-1).hold += pause;
+        if (frames.length > first) {
+          const last = frames.at(-1);
+          last.chained = last.hold;
+          last.hold += runs ? Math.min(pause, RUNAWAY_PAUSE_MS) : pause;
+        }
       } else {
         // Highlights stop on each attack, once it is settled, with both chariots marked.
         // An attack declared before this batch (the defender's answer came in it) counts from the start.
@@ -167,11 +181,16 @@ function playbackFrames(before, view, { events, dice }) {
           if (end > at && end < to) frames.push({ from, to: end, cardFrom: at, card: `pb${base + at}`, faction: f, turn,
             hold: Math.max(1500, pause) + (dice.slice(at, end).some((d) => d?.length) ? 800 : 0) });
         }
-        frames.push({ from, to, cardFrom: from, card: `pb${base + from}`, faction: f, turn, hold: pause + (rolls && pause ? 800 : 0) });
+        frames.push({ from, to, cardFrom: from, card: `pb${base + from}`, faction: f, turn,
+          hold: runs ? Math.min(pause, RUNAWAY_PAUSE_MS) + (rolls && pause ? 400 : 0) : pause + (rolls && pause ? 800 : 0),
+          chained: RUNAWAY_CHAIN_MS });
       }
+      if (runs) frames.slice(first).forEach((fr) => { fr.runaway = true; });
     }
     from = to;
   });
+  // A runaway's last frame followed straight away by another runaway's: barely a pause between them.
+  frames.forEach((fr, k) => { if (fr.runaway && frames[k + 1]?.runaway && fr.chained != null) fr.hold = Math.min(fr.hold, fr.chained); });
   // The draw comes once every Turn Speed is in, so a batch that ends a turn ends on the orders stage.
   if (view.stage.kind === "orders" && moved(events.length)) endOfTurn(events.length);
   return frames;
@@ -442,6 +461,7 @@ function renderRunawayStart(view, c) {
   panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span><span class="cap">${who(f)}</span> runaway team</h2>
     <p class="hint">Turn ${view.turn} · drawn ${ordinal(view.order.length)} of ${view.chariots.filter((x) => ["racing", "runaway"].includes(x.status)).length}</p>
     <p class="hint">The team runs at its full speed of ${Math.max(speed, 0)} MF, swerving only round chariots and wrecks. ${driver}</p>
+    <p class="hint">There is nothing to decide: it runs by itself in a few seconds.</p>
     <button id="go" type="button">Let it run</button></div>`;
   panel.querySelector("#go").addEventListener("click", () => api.begin(false, false).then(refresh).catch(fail));
 }
