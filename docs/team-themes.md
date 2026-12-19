@@ -12,7 +12,7 @@ Themes are flavour only. They never change a rule, a build, a price or a dice ro
 |---|---|---|
 | Title and blurb | Pickers, the race entry page, standings | "Spartans: with your shield or on it" |
 | Stable names | The stable name when one is built | A few per theme, such as "Agoge Stables" |
-| Patron names | Bot owners' display names | "Leonidas (Brawler bot)" instead of "Brawler bot 2" |
+| Patron names | Bot owners' display names | `*Leonidas` instead of "Brawler bot 2" |
 | Chariot names | The 🎲 button in setup and the stable builder; bots; replacements | 14 or more per theme, so a 5-chariot stable can replace its losses twice from the pool |
 | Emblem | The default generated logo | A charge and field colour from the existing emblem set (red, blue, green, purple, ochre, teal, slate, rust). An uploaded logo still wins |
 | Motto | One line on the race entry page and the stable page | Optional |
@@ -20,7 +20,7 @@ Themes are flavour only. They never change a rule, a build, a price or a dice ro
 
 **Faction colours stay as they are.** The eight lane colours are drawn by the rules and are how everyone tells chariots apart on the board, so a theme never recolours a counter. Its colour appears only in the emblem field and as an accent on its own stable page.
 
-**Bot icons stay as they are.** The bot icon standard (frame says bot, symbol says strategy) is unchanged. A themed bot shows its theme in its name and tooltip, not in its icon.
+**Bot icons stay as they are.** The bot icon standard (frame says bot, symbol says strategy) is unchanged. A themed bot shows its theme in its name and its bot card (see "How it fits"), not in its icon.
 
 **Chariot, not driver and horses.** A chariot stays one record (the 2026-12-13 ruling), so a theme gives each chariot one name, which covers its driver and horses too.
 
@@ -121,7 +121,11 @@ Casual races keep no stable, so the room member carries the theme chosen in setu
 
 **Setup and the stable builder.** A theme picker sits beside the name fields. Choosing a theme fills empty names from its pool and makes the 🎲 button draw from it; with no theme, the 🎲 keeps today's random Roman names. The stable name and motto fill the same way. Everything stays editable.
 
-**Bots.** When the host fills empty lanes, each bot gets a theme: one paired with its preset if a free one exists, otherwise any unused theme, so no two bots in a race share one. Its name becomes "*Patron* (*Preset* bot)", and its chariots take names from the pool. A host setting turns bot themes **On** or **Off** (today's "Brawler bot 2" names). By-the-book races keep this too: it is cosmetic.
+**Bots.** When the host fills empty lanes, each bot gets a theme: one paired with its preset if a free one exists, otherwise any unused theme, so no two bots in a race share one. Its name becomes a patron name, and its chariots take names from the pool. A host setting turns bot themes **On** or **Off** (today's "Brawler bot 2" names). By-the-book races keep this too: it is cosmetic.
+
+**Bot names.** A bot is marked by an asterisk in front of its name, and nothing else: `*Leonidas`. The asterisk goes on the owner name and on the chariot names, so it shows even where only one of them does. It is added when the name is shown, not stored, and a player's own name can't start with one. A player's chariot that a bot has taken over keeps its name and today's stand-in icon.
+
+**Bot card (proposed).** Since the name no longer says how a bot drives, clicking or tapping a bot's name or icon opens a small card: its strategy ("Brawler"), the one-line description already in `Public/js/bots.js`, its theme, and a link to a new Bots section on the controls rules page that covers every strategy. It works in the lobby, the race roster, the results and the season standings. There is no separate chariot page today: the roster row is where a chariot's numbers are shown, so the card opens from there. A tooltip alone isn't enough, because phones and tablets have none.
 
 **Seasons.** A stable's theme is fixed when the stable is built. When a driver dies or a chariot is lost and the player buys a replacement, its name defaults to the next unused name in the pool; once the pool is used up, it reuses a dead chariot's name with "II" (Leonidas II). Season bots use themes instead of "Stable of Scorpus".
 
@@ -134,6 +138,7 @@ Casual races keep no stable, so the room member carries the theme chosen in setu
 Per the standing rule, the same work updates:
 
 - **Rules page** (`Public/rules.html`, setup and season sections): a short note that themes only name things, with no effect on play. Seasons page (`rules-seasons.html`): replacement naming.
+- **Controls page** (`Public/rules-controls.html`): a new Bots section with each strategy and what the asterisk means.
 - **Rulings and variants page**: no entry, since themes change no rule. Say so in the PR.
 - **Host setup text** (`Public/js/hostsetup.js`): the bot themes setting and its help line.
 - **Stable builder and setup help text**: the theme picker.
@@ -145,7 +150,7 @@ Per the standing rule, the same work updates:
 
 ## Suggested order
 
-1. Preset themes in `themes.json`, the bot naming, and the host setting. Smallest slice, and bots benefit most. Before the presets ship, search every invented name (Kaiju especially) for clashes with existing characters or brands.
+1. Preset themes in `themes.json`, the bot naming and bot card, and the host setting. Smallest slice, and bots benefit most. Before the presets ship, search every invented name (Kaiju especially) for clashes with existing characters or brands.
 2. Theme picker in setup and the stable builder; player and stable defaults; results column.
 3. Season replacement naming and season bots.
 4. Hand-entered user themes.
@@ -157,8 +162,9 @@ Per the standing rule, the same work updates:
 - **User themes (user, 2026-12-19):** signed-in players only.
 - **Fun pack (user, 2026-12-19):** dropped for now.
 - **Names (user, 2026-12-19):** one name per chariot team. The driver and horses get no names of their own.
+- **Bot names (user, 2026-12-19):** short, with a simple mark such as an asterisk in front, and a quick way to look up the bot's strategy.
 
 ## Open choices
 
 1. **Generated names:** worth the cost of a model key and filtering, or keep hand-entered themes only?
-2. **Bot names:** "Leonidas (Brawler bot)" (proposed), or keep the preset first, "Brawler bot · Spartans"?
+2. **Bot card:** is a small card opened from the bot's name the right lookup (proposed), or a full page for each chariot?
