@@ -688,6 +688,19 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         #expect(race.events.contains(.wreckJump(.red, enduranceRoll: 1, enduranceLost: 1, roll: 6, total: 6, result: .none)))
     }
 
+    @Test func aFinishWhileAWreckFallsAfterTheLastMoveEndsTheRace() throws {
+        var race = try falling()
+        let blue = race.chariots.firstIndex { $0.faction == .blue }!
+        race.chariots[blue].cornersEntered = LapMarkers.total - 1
+        let corners = oval.segments.filter { $0.kind == .corner }.map(\.id)
+        race.chariots[blue].team = oval.squares(lane: 5, segment: corners[(LapMarkers.total - 1) % corners.count])[0].id
+        let finished = race.passedMarker(blue)
+        #expect(finished)
+        var dice = ScriptedDice([2, 2] + Array(repeating: 1, count: 20))
+        try race.defend(.hold, dice: &dice)
+        #expect(race.stage == .over && race.turn == 2)
+    }
+
     @Test func aRaceSavedUnderAFallingWreckStillTurns() throws {
         var race = try falling()
         #expect(race.stage == .orders && race.turn == 2)

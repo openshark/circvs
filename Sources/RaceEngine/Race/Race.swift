@@ -1458,6 +1458,12 @@ public struct Race: Codable, Sendable {
     mutating func advanceTurnIfDue() {
         guard turnDue == true, fallingWrecks.isEmpty, pendingWreckRam == nil else { return }
         turnDue = nil
+        // A finish while the wreck fell, such as a dodge over the line, made this the final turn (10.2).
+        if finalTurn != nil || contenders.isEmpty {
+            stage = .over
+            events.append(.raceOver(standings: standings))
+            return
+        }
         turn += 1
         for i in chariots.indices where chariots[i].status == .racing {
             let driver = chariots[i].stats.driver
