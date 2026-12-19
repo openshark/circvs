@@ -26,9 +26,9 @@ Themes are flavour only. They never change a rule, a build, a price or a dice ro
 
 ## Preset themes
 
-Fifteen ancient-world themes ship first; they fit the game's period. Eight "fun pack" themes are opt-in. None uses a real team, band, show, league or living person: the fun pack is built from generic genre words, not puns on real names, because the repo and site are public.
+All presets are historical: history, myth and legend. Fifteen are ancient-world, which fits the game's period. Aztec Eagles and Sons of the Sun (15th and 16th centuries) and Wild West are later eras, and a few legendary names elsewhere are medieval. None is a living person.
 
-### Ancient world
+### Historical
 
 | Theme | Bot pairing | Emblem | Motto | Chariot names |
 |---|---|---|---|---|
@@ -47,23 +47,15 @@ Fifteen ancient-world themes ship first; they fit the game's period. Eight "fun 
 | **Rising Sun** (Japan, myth and legend) | Daredevil | Wheel, purple | Fall seven times, rise eight | Amaterasu, Susanoo, Tsukuyomi, Yamato Takeru, Himiko, Jimmu, Hachiman, Raijin, Fujin, Tomoe Gozen, Benkei, Yoshitsune, Masakado, Kintaro |
 | **Three Kingdoms** (Korea) | Steady | Helmet, blue | Stand like the mountain | Jumong, Gwanggaeto, Jangsu, Eulji Mundeok, Yeon Gaesomun, Gyebaek, Kim Yusin, Seondeok, Jinheung, Geunchogo, Muyeol, Munmu, Dangun, Soseono |
 | **Kurukshetra** (India, the Mahabharata) | Veteran | Wheel, teal | Do the deed, not for the prize | Arjuna, Krishna, Karna, Bhima, Yudhishthira, Nakula, Sahadeva, Draupadi, Bhishma, Drona, Abhimanyu, Ashwatthama, Duryodhana, Chandragupta, Ashoka |
+| **Aztec Eagles** (Mexica) | Brawler | Tower, green | The sun must be fed | Itzcoatl, Moctezuma, Ahuitzotl, Tizoc, Axayacatl, Cuauhtemoc, Cuitlahuac, Tlacaelel, Nezahualcoyotl, Huitzilopochtli, Quetzalcoatl, Tezcatlipoca, Tlaloc, Coyolxauhqui |
+| **Sons of the Sun** (Inca) | Steady | Column, ochre | Four quarters, one road | Pachacuti, Tupac Yupanqui, Huayna Capac, Atahualpa, Huascar, Manco Capac, Mama Ocllo, Viracocha, Inti, Mama Quilla, Pachamama, Illapa, Rumiñawi, Quizquiz |
+| **Wild West** (frontier legends) | Daredevil | Horseshoe, rust | Ride hard, shoot straight | Wyatt Earp, Doc Holliday, Calamity Jane, Annie Oakley, Wild Bill, Billy the Kid, Jesse James, Belle Starr, Bass Reeves, Butch Cassidy, Sundance Kid, Buffalo Bill, Black Bart, Pony Express |
 
 Patron names for bots come from the same pool (a bot's owner is never also one of its own chariots). Circus Legends replaces today's season-bot lists (`SeasonBots.owners` and `chariotNames`), so nothing existing is lost.
 
-### Fun pack (opt-in)
+### Not in this version
 
-| Theme | Bot pairing | Motto | Chariot names |
-|---|---|---|---|
-| **Pit Lane** (motor racing) | Daredevil | Box, box, box | Slipstream, Apex, Chicane, Pit Stop, Full Throttle, Chequered, Torque, Downforce, Late Braker, Fastest Lap, Paddock, Pace Car, Pole Position, Hairpin |
-| **Sword and Sandal** (old epic films) | Veteran | Cast of thousands | The Centurion, The Tribune, The Senator's Son, The Masked Rider, The Slave Who Won, The Last Legion, The Vestal, The Lion Tamer, The Usurper, The Exile, The Champion, The Galley Slave, The Mad Emperor, The Gladiatrix |
-| **Garage Band** (rock) | Daredevil | One more encore | Power Chord, Encore, Feedback, Drum Solo, Roadie, Headliner, Soundcheck, Backbeat, Stage Dive, Bass Drop, Wall of Sound, Riff Raff, Tour Bus, Amp Stack |
-| **Sunday League** (team sports) | Brawler | It's a game of two halves | Hat Trick, Extra Time, Golden Goal, Underdog, Long Ball, Final Whistle, Away Kit, Benchwarmer, Comeback Kid, Half Time, Injury Time, Derby Day, Late Equaliser, Man of the Match |
-| **High Fantasy** (epic fantasy) | Brawler | Ride before the dawn | Dragonfire, Wyvern, Runeblade, Shadowfen, Thornwood, Highmoor, Frostfang, Ember Crown, Ironwood, Wolfsbane, The Exiled King, The Hedge Wizard, The Last Ranger, Bog Troll |
-| **Space Opera** (science fiction) | Daredevil | Faster than light | Starfighter, Nebula, Pulsar, Quasar, Ion Drive, Tractor Beam, Light Year, Red Giant, Supernova, Comet Tail, Gravity Well, Plasma Lance, Hyperlane, Star Cruiser |
-| **Desert World** (desert-planet sci-fi) | Steady | The sand remembers | Sandstorm, Mirage, Sirocco, Simoom, Scarab, Dust Devil, Salt Flat, Glass Sea, Dry Wind, Hammada, Caravan, Sun Blade, Nomad, Dune Strider |
-| **Capes** (superheroes) | Daredevil | Faster than a speeding chariot | Captain Velocity, Crimson Comet, Doctor Dash, Lady Lightning, Mighty Axle, The Iron Rein, Professor Pace, Turbo Titan, Kid Gallop, Madame Momentum, Mister Torque, Captain Canter, Silver Spur, Night Hoof |
-
-**Why genres, not franchises.** The Lord of the Rings, The Wheel of Time, Game of Thrones, Marvel, DC, Star Wars, Star Trek and Dune are copyrighted and trademarked, as are real F1 and NASCAR teams, pro clubs and named bands. Their character and place names are part of what is protected, and several are registered marks, so shipping them on a public site and in a public repo invites a takedown. The genre themes above give the same feel with invented names, picked to avoid each franchise's distinctive names and terms. A player can still type any name they like for their own chariots, as today, and could do the same in a hand-entered user theme.
+The user dropped the fun pack (2026-12-19): presets are historical only for now. Modern and fictional settings stay out of the presets for a second reason too. Real teams, bands and shows, and franchises such as The Lord of the Rings, Game of Thrones, Marvel, DC, Star Wars, Star Trek and Dune, are copyrighted or trademarked, character names included, and the site and repo are public. If a genre pack comes back later (fantasy, space opera, superheroes), it uses invented names only. A player can still type any name they like for their own chariots, as today, or in a hand-entered user theme.
 
 ## User themes
 
@@ -85,7 +77,7 @@ Preset themes are data, not database rows: one file, `Public/data/themes.json`, 
 {
   "id": "spartans",
   "title": "Spartans",
-  "pack": "ancient",
+  "era": "ancient",
   "blurb": "Raised for war, racing for Lacedaemon.",
   "mottos": ["With your shield or on it"],
   "stableNames": ["Agoge Stables", "House of Lacedaemon"],
@@ -113,7 +105,7 @@ Casual races keep no stable, so the room member carries the theme chosen in setu
 
 **Setup and the stable builder.** A theme picker sits beside the name fields. Choosing a theme fills empty names from its pool and makes the 🎲 button draw from it; with no theme, the 🎲 keeps today's random Roman names. The stable name and motto fill the same way. Everything stays editable.
 
-**Bots.** When the host fills empty lanes, each bot gets a theme: one paired with its preset if a free one exists, otherwise any unused theme, so no two bots in a race share one. Its name becomes "*Patron* (*Preset* bot)", and its chariots take names from the pool. A host setting chooses **Ancient**, **Ancient and fun pack**, or **Off** (today's "Brawler bot 2" names). By-the-book races keep this too: it is cosmetic.
+**Bots.** When the host fills empty lanes, each bot gets a theme: one paired with its preset if a free one exists, otherwise any unused theme, so no two bots in a race share one. Its name becomes "*Patron* (*Preset* bot)", and its chariots take names from the pool. A host setting turns bot themes **On** or **Off** (today's "Brawler bot 2" names). By-the-book races keep this too: it is cosmetic.
 
 **Seasons.** A stable's theme is fixed when the stable is built. When a driver dies or a chariot is lost and the player buys a replacement, its name defaults to the next unused name in the pool; once the pool is used up, it reuses a dead chariot's name with "II" (Leonidas II). Season bots use themes instead of "Stable of Scorpus".
 
@@ -137,16 +129,15 @@ Per the standing rule, the same work updates:
 
 ## Suggested order
 
-1. Preset ancient themes in `themes.json`, the bot naming, and the host setting. Smallest slice, and bots benefit most.
+1. Preset themes in `themes.json`, the bot naming, and the host setting. Smallest slice, and bots benefit most.
 2. Theme picker in setup and the stable builder; player and stable defaults; results column.
 3. Season replacement naming and season bots.
-4. Fun pack.
-5. Hand-entered user themes.
-6. Generated names, then leaderboard breakdowns once data builds up.
+4. Hand-entered user themes.
+5. Generated names, then leaderboard breakdowns once data builds up.
 
 ## Open choices
 
-1. **Fun pack:** ship it with the ancient themes, keep it opt-in behind the host setting, or leave it out for now? (Proposed: opt-in.)
+1. **Medieval names:** keep the few legendary medieval names (Rising Sun's Tomoe Gozen, Benkei, Yoshitsune), or ancient only? (Proposed: keep; Wild West already widens the era.)
 2. **Driver and horse names:** chariot names only (proposed, matching the one-record ruling), or also flavour names for the driver and the four horses?
 3. **User themes for guests:** signed-in only (proposed), or guests too for casual races?
 4. **Generated names:** worth the cost of a model key and filtering, or keep hand-entered themes only?
