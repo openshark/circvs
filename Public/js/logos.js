@@ -22,6 +22,7 @@ export function setRaceLogos(room) {
   race = {
     season: room.rules.stableEntries ? room.rules.season ?? "stable" : null,
     bots: Object.fromEntries(room.members.filter((m) => m.bot).map((m) => [m.id, `bot:${m.bot}`])),
+    themes: Object.fromEntries(room.members.filter((m) => m.theme).map((m) => [m.id, `theme:${m.theme.id}`])),
   };
 }
 
@@ -29,9 +30,10 @@ export function setRaceLogos(room) {
 export function raceLogo(owner) {
   if (!race || !owner) return "";
   const bot = race.bots[owner];
-  if (owner.startsWith("bot-")) return logo(bot ?? "bot:steady");
-  const own = logo(owner, { season: race.season });
-  // A bot with a stable, or standing in for a player who left: the team's own logo, marked with the bot's icon.
+  const filler = owner.startsWith("bot-"), theme = race.themes[owner];
+  if (filler && !theme) return logo(bot ?? "bot:steady");
+  const own = logo(filler ? theme : owner, { season: race.season });
+  // A themed bot, or one standing in for a player who left: the team's own logo, marked with the bot's icon.
   return bot ? `<span class="stand-in">${own}${logo(bot)}</span>` : own;
 }
 

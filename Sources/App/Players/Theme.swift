@@ -81,6 +81,9 @@ enum Themes {
             guard BotKind.presets.allSatisfy({ theme.names(for: $0).count >= 2 }) else {
                 throw Abort(.internalServerError, reason: "Theme \(theme.id) needs at least two names for each bot type")
             }
+            guard Emblem.charge(theme.emblem.charge) != nil, Emblem.fields.indices.contains(theme.emblem.field) else {
+                throw Abort(.internalServerError, reason: "Theme \(theme.id) has an emblem that can't be drawn")
+            }
         }
     }
 

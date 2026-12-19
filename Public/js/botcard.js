@@ -17,7 +17,7 @@ export const teamTheme = (owner) => themeTag(themeOf(owner));
 
 /// A bot's name opens its card; `html` is already escaped.
 export const botName = (html, { bot, theme, name }) => `<button type="button" class="bot-name" data-bot="${esc(bot)}" data-name="${esc(name)}"${
-  theme ? ` data-theme="${esc(theme.title)}"` : ""} aria-haspopup="dialog" title="How this bot drives">${html}</button>`;
+  theme ? ` data-theme="${esc(theme.title)}" data-emblem="${esc(theme.id)}"` : ""} aria-haspopup="dialog" title="How this bot drives">${html}</button>`;
 
 /// A race team's name: a bot's opens its card, a player's is plain text, even with a bot standing in.
 export function teamName(owner, html) {
@@ -25,14 +25,14 @@ export function teamName(owner, html) {
   return m?.bot && !m.left ? botName(html, m) : html;
 }
 
-function open({ bot, name, theme }) {
+function open({ bot, name, theme, emblem }) {
   const [kind, what] = BOTS[bot] ?? [];
   if (!kind) return;
   const card = document.createElement("dialog");
   card.className = "bot-card";
   card.setAttribute("aria-labelledby", "bot-card-name");
   card.innerHTML = `<header><img src="/api/logos/${encodeURIComponent(`bot:${bot}`)}" alt="">
-      <div><h2 id="bot-card-name">${esc(name)}</h2><p>${kind} bot${theme ? ` · ${esc(theme)}` : ""}</p></div></header>
+      <div><h2 id="bot-card-name">${esc(name)}</h2><p>${kind} bot${theme ? ` · ${esc(theme)}` : ""}</p></div>${emblem ? `<img class="emblem" src="/api/logos/${encodeURIComponent(`theme:${emblem}`)}" alt="">` : ""}</header>
     <p>${esc(what)}</p>
     <footer><a href="/rules/controls#bots" target="_blank" rel="noopener">All bot types</a>
       <form method="dialog"><button type="submit">Close</button></form></footer>`;

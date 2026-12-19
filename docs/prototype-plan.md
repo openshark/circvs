@@ -127,7 +127,7 @@ Decision (2026-12-15, ttt): the **Realistic** arena is the default board, replac
 
 Every player has a round logo beside their name: an uploaded picture, their Google picture, a Gravatar, or a generated emblem (the default). A stable can have its own, used in its races and standings. The server copies pictures, so other players' browsers never contact Google or Gravatar, and a Gravatar email is not stored.
 
-**Team themes** (design: [team-themes.md](team-themes.md); part one covers bots). `Public/data/themes.json` holds the presets; `Themes` loads it at start-up, and a missing or incomplete file stops the server. `Themes.pick` draws a theme no other team in the race has, then a type leaning its way, then a name for that type. For a type the host chose, it draws the theme by fit instead. The bot's name is stored with its asterisk, and `Theme.requireUnmarked` refuses one at the start of a player's, stable's or chariot's name. `Member.theme` carries the theme's ID and title, and `players.theme` keeps a season bot's. `RaceRules.botThemes` turns themes off for a race. `Public/js/botcard.js` draws the theme names and the bot card.
+**Team themes** (design: [team-themes.md](team-themes.md); part one covers bots). `Public/data/themes.json` holds the presets; `Themes` loads it at start-up, and a missing or incomplete file stops the server. `Themes.pick` draws a theme no other team in the race has, then a type leaning its way, then a name for that type. For a type the host chose, it draws the theme by fit instead. `Emblem` draws each theme's charge and field, served at `/api/logos/theme:<id>`; a themed player with no picture gets it in place of a generated emblem. The theme file can't name a charge that isn't drawn. Sheet: `docs/arena/theme-emblems.png`. The bot's name is stored with its asterisk, and `Theme.requireUnmarked` refuses one at the start of a player's, stable's or chariot's name. `Member.theme` carries the theme's ID and title, and `players.theme` keeps a season bot's. `RaceRules.botThemes` turns themes off for a race. `Public/js/botcard.js` draws the theme names and the bot card.
 
 **Bot icon standard.** Every bot icon, including any added later:
 
@@ -135,7 +135,7 @@ Every player has a round logo beside their name: an uploaded picture, their Goog
 2. **Symbol says strategy.** One symbol per bot kind for what it does on the track, never reused for another kind or as a player's emblem charge.
 3. **Colour says role.** Each preset has its own symbol colour. Stand-ins with no strategy of their own are grey. Colour is never the only difference.
 4. **Reads at 20 px.** One bold shape inside a circle of radius 17 in the 64-unit box, strokes of 3.5 or more, no letters.
-5. **Same everywhere.** A preset keeps one icon in every race, with its name and strategy as the tooltip. When a bot takes over a player's chariots, the player's logo stays and the bot's icon sits on its corner.
+5. **Same everywhere.** A preset keeps one icon in every race, with its name and strategy as the tooltip. When a bot takes over a player's chariots, the player's logo stays and the bot's icon sits on its corner. A themed bot shows its theme's emblem with its own icon on the corner in the same way.
 
 | Bot | Symbol | Strategy |
 |---|---|---|

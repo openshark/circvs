@@ -286,6 +286,8 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 .logos .logo:last-child { margin: 0; }
 #roster td.player { max-width: 15rem; overflow: hidden; text-overflow: ellipsis; }
 #roster .logo { width: 1.5em; height: 1.5em; margin-right: 0.35em; }
+#roster .stand-in .bot { width: 1em; height: 1em; margin: 0; }
+#roster .stand-in { margin-right: 0.25em; }
 .standings .logo { margin: 0; }
 :is(#panel, #results) .season-table td.with-logo { position: relative; padding-left: 2.9rem; }
 .with-logo > .logo { position: absolute; left: 0.4rem; top: 0.4rem; }
@@ -661,6 +663,7 @@ body.arena-real #panel .prep-art { background: url("/img/arena-sand.webp") 0 0 /
 .bot-card::backdrop { background: rgba(0, 0, 0, 0.55); }
 .bot-card header { padding: 0; gap: 0.75rem; }
 .bot-card header img { width: 3.25rem; height: 3.25rem; flex: none; }
+.bot-card .emblem { margin-left: auto; }
 .bot-card a { color: var(--label); }
 .bot-card h2 { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; }
 .bot-card header p { margin: 0.1rem 0 0; color: var(--muted); }

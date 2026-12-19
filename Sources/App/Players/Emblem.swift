@@ -29,21 +29,65 @@ enum Emblem {
         line("M20 40C14 28 20 18 28 16M44 40C50 28 44 18 36 16M22 44C28 49 36 49 42 44", 3.4)
             + solid("M18 24L11 21L15 29ZM46 24L53 21L49 29ZM19 33L11 33L18 39ZM45 33L53 33L46 39ZM24 18L19 11L28 13ZM40 18L45 11L36 13Z"),
     ]
-    private static let fields = [("#7c2f2a", "#5d211e"), ("#2f4a6b", "#22374f"), ("#3f5a3a", "#2e432b"), ("#5b3f68", "#432e4d"),
+    private static let chargeNames = ["wheel", "column", "amphora", "trident", "helmet", "tower", "horseshoe", "wreath"]
+
+    /// Kept out of `charges`: its length picks every player's emblem, so adding to it would redraw them all.
+    private static let themeCharges = [
+        "fang": solid("M16 19H48L45.5 26C45 35 43 42 39.5 49C36 43 34.5 36 34 28H30C29.5 36 28 43 24.5 49C21 42 19 35 18.5 26Z"),
+        "fin": solid("M17 40C26 36 31 26 43 13C40 24 42 33 47 40Z") + line("M15 47C19 43 23 43 27 47C31 51 35 51 39 47C42 44 46 44 49 47", 4),
+        "talon": solid("M20 15C28 24 28 38 17 49C20 38 19 27 13 20ZM34 15C42 24 42 38 31 49C34 38 33 27 27 20ZM48 15C56 24 56 38 45 49C48 38 47 27 41 20Z"),
+        "paw": solid("M32 31C39 31 45 39 43 44C41 49 36 46 32 46C28 46 23 49 21 44C19 39 25 31 32 31Z")
+            + #"<g fill="currentColor"><ellipse cx="17.5" cy="29" rx="4" ry="5.5"/><ellipse cx="27" cy="21" rx="4.2" ry="6"/><ellipse cx="37" cy="21" rx="4.2" ry="6"/><ellipse cx="46.5" cy="29" rx="4" ry="5.5"/></g>"#,
+        "sword": solid("M32 9L36 15V37H28V15Z") + line("M21 38H43", 5) + line("M32 40V49", 5) + #"<circle cx="32" cy="52" r="3.5" fill="currentColor"/>"#,
+        "tank": solid("M24 21H38L41 24H54V28H41V32H50L52 37H12L14 32H21V24Z") + line("M18 43H46", 9),
+        "hat": solid("M21 36C21 25 23 17 28 18C31 19 33 19 36 18C41 17 43 25 43 36ZM10 38C20 42 44 42 54 38C51 47 42 49 32 49C22 49 13 47 10 38Z"),
+        "badge": #"<circle cx="32" cy="32" r="19" fill="none" stroke="currentColor" stroke-width="3.5"/>"#
+            + solid("M32 17.5L35.6 27.1L45.8 27.5L37.8 33.9L40.5 43.7L32 38L23.5 43.7L26.2 33.9L18.2 27.5L28.4 27.1Z"),
+        "hammer": solid("M16 16H48L51 21V30L48 33H16L13 30V21Z") + line("M32 34V49", 6),
+        "pyramid": solid("M30.5 15V47H10ZM34 15L54 47H34Z"),
+        "temple": solid("M27 14H37V21H42V29H47V37H52V47H36V36H28V47H12V37H17V29H22V21H27Z"),
+        "skull": #"<path fill="currentColor" fill-rule="evenodd" d="M32 13C43 13 49 20 49 29C49 35 46 38 42 40V49H36V44H34V49H30V44H28V49H22V40C18 38 15 35 15 29C15 20 21 13 32 13ZM25 25A4.5 4.5 0 1 0 25 34A4.5 4.5 0 1 0 25 25ZM39 25A4.5 4.5 0 1 0 39 34A4.5 4.5 0 1 0 39 25Z"/>"#,
+        "robot": #"<path fill="currentColor" fill-rule="evenodd" d="M30 12H34V19H47V47H17V19H30ZM22 26V33H29V26ZM35 26V33H42V26ZM23 38V42H41V38ZM11 27H14.5V39H11ZM49.5 27H53V39H49.5Z"/>"#,
+        "saucer": solid("M22 28C22 13 42 13 42 28ZM10 34C10 28 54 28 54 34C54 41 43 43 32 43C21 43 10 41 10 34Z") + line("M22 47L19 51M32 48V52M42 47L45 51", 4),
+    ]
+
+    static func charge(_ name: String) -> String? {
+        themeCharges[name] ?? chargeNames.firstIndex(of: name).map { charges[$0] }
+    }
+
+    static let fields = [("#7c2f2a", "#5d211e"), ("#2f4a6b", "#22374f"), ("#3f5a3a", "#2e432b"), ("#5b3f68", "#432e4d"),
                                  ("#8a5a24", "#6a441a"), ("#2f5f5f", "#224747"), ("#4a4640", "#34312c"), ("#8c4a3a", "#6b372b")]
     private static let divisions = ["", "M32 0H64V64H32Z", "M0 32H64V64H0Z", "M32 0H64V32H32ZM0 32H32V64H0Z", "M0 0L64 64H0Z",
                                     "M0 64L32 30L64 64Z", "M22 0H42V64H22Z"]
 
-    static func svg(_ seed: String) -> String {
-        // FNV-1a: Swift's own hash changes with every launch.
-        var hash = seed.utf8.reduce(UInt64(14_695_981_039_346_656_037)) { ($0 ^ UInt64($1)) &* 1_099_511_628_211 }
-        hash ^= hash >> 32
-        func pick<T>(_ options: [T]) -> T {
+    private struct Pick {
+        var hash: UInt64
+
+        init(_ seed: String) {
+            // FNV-1a: Swift's own hash changes with every launch.
+            hash = seed.utf8.reduce(UInt64(14_695_981_039_346_656_037)) { ($0 ^ UInt64($1)) &* 1_099_511_628_211 }
+            hash ^= hash >> 32
+        }
+
+        mutating func callAsFunction<T>(_ options: [T]) -> T {
             defer { hash /= UInt64(options.count) }
             return options[Int(hash % UInt64(options.count))]
         }
+    }
+
+    static func svg(_ seed: String) -> String {
+        var pick = Pick(seed)
         let charge = pick(charges), field = pick(fields), division = pick(divisions)
-        return #"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><clipPath id="c"><circle cx="32" cy="32" r="32"/></clipPath><g clip-path="url(#c)">"#
+        return drawn(charge, field, division)
+    }
+
+    static func svg(_ theme: Theme) -> String {
+        var pick = Pick(theme.id)
+        return drawn(charge(theme.emblem.charge) ?? charges[0], fields[theme.emblem.field], pick(divisions))
+    }
+
+    private static func drawn(_ charge: String, _ field: (String, String), _ division: String) -> String {
+        #"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><clipPath id="c"><circle cx="32" cy="32" r="32"/></clipPath><g clip-path="url(#c)">"#
             + ##"<path fill="\##(field.0)" d="M0 0H64V64H0Z"/><path fill="\##(field.1)" d="\##(division)"/><g color="#f1e6cd">\##(charge)</g></g>"##
             + ##"<circle cx="32" cy="32" r="30.5" fill="none" stroke="#c99a4b" stroke-width="3"/></svg>"##
     }
