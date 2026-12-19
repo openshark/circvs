@@ -671,13 +671,15 @@ const target = (dir, steps) => dir?.at >= 0 ? steps.findIndex((s) => dir.at < s.
 
 async function step(dir) {
   if (dir === "live" && !rewind && skipPlayback()) return;
-  if (dir === "live") {
+  if (dir === "live" || dir === "end") {
+    // A replay's finish opens the results, unless ⏭ asked only for the final board.
+    const wasAt = rewind != null;
     rewind = null;
     rewindBar.classList.remove("looking", "behind");
     rewindBar.querySelector(".where").textContent = "";
     if (replayMode) setAutoplay(false);
-    await refresh(latest ?? undefined, true);
-    if (replayMode) await showResults(true);
+    if (wasAt || !replayMode) await refresh(latest ?? undefined, true);
+    if (replayMode && dir === "live") await showResults(true);
     return drawReplayBar();
   }
   if (!rewind) {
@@ -700,6 +702,25 @@ async function step(dir) {
   rewind.i = i;
   showStep();
 }
+
+/// ⏪ ⏩ jump by game turn, to the end of a turn, with every move of that turn on the board: forward from the
+/// middle of a turn goes to its end, back goes to the end of the turn before. Past the last turn is the finish.
+function turnJump(delta) {
+  const steps = rewind?.steps ?? timelineSteps;
+  if (!steps.length) return;
+  const i = rewind ? rewind.i : steps.length - 1;
+  const turn = steps[i].turn;
+  if (delta < 0) {
+    const j = steps.findLastIndex((s) => s.turn < turn);
+    return j < 0 ? step("start") : step({ i: j });
+  }
+  if (!rewind) return;
+  const atEnd = steps[i + 1]?.turn !== turn;
+  const j = steps.findLastIndex((s) => s.turn <= (atEnd ? turn + 1 : turn));
+  return j > i ? step({ i: j }) : step("end");
+}
+
+const turnEnds = (steps, i) => steps[i] && steps[i + 1]?.turn !== steps[i].turn;
 
 function watchMoment(e) {
   const at = e.target.closest("[data-watch]")?.dataset.watch;
@@ -772,7 +793,11 @@ function drawReplayBar() {
   replayBar.querySelector(".thumb").style.left = pct;
   replayBar.querySelector(".timeline").setAttribute("aria-valuenow", i + 1);
   const s = rewind?.steps[rewind.i];
-  replayBar.querySelector(".where").textContent = s ? `Turn ${s.turn} / ${latest.turn}` : "Finish";
+  const where = replayBar.querySelector(".where");
+  const ends = !!s && turnEnds(rewind.steps, rewind.i);
+  where.textContent = s ? `Turn ${s.turn} / ${latest.turn}${ends ? " · end" : ""}` : "Finish";
+  where.classList.toggle("turn-end", ends);
+  where.title = ends ? `End of turn ${s.turn}: every move of the turn is on the board` : "";
 }
 
 function drawReplayMarks(recap) {
@@ -795,11 +820,13 @@ function setAutoplay(on) {
   autoplay = null;
   replayBar.querySelector(".play").textContent = on ? "Pause" : "Play";
   if (!on) return;
+  // The end of each game turn holds a little longer, for a look at the whole turn: about 2 s more at 1×.
+  const hold = rewind && turnEnds(rewind.steps, rewind.i) ? 2000 / Math.sqrt(replaySpeed) : 0;
   autoplay = setTimeout(async () => {
     if (!rewind) return setAutoplay(false);
     await step(1).catch(fail);
     if (rewind && autoplay) setAutoplay(true);
-  }, 1600 / replaySpeed);
+  }, 1600 / replaySpeed + hold);
 }
 
 async function startReplay(code) {
@@ -839,7 +866,12 @@ replayBar.addEventListener("click", (e) => {
   const dir = e.target.closest("[data-step]")?.dataset.step;
   if (dir) {
     if (dir !== "start") setAutoplay(false);
-    return step(dir === "start" ? "start" : Number(dir)).catch(fail);
+    return step(["start", "end"].includes(dir) ? dir : Number(dir)).catch(fail);
+  }
+  const turn = e.target.closest("[data-turn]")?.dataset.turn;
+  if (turn) {
+    setAutoplay(false);
+    return turnJump(Number(turn))?.catch(fail);
   }
   if (e.target.closest(".play")) {
     if (autoplay) return setAutoplay(false);
@@ -869,7 +901,12 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
     e.preventDefault();
     setAutoplay(false);
-    step(e.key === "ArrowLeft" ? -1 : 1).catch(fail);
+    const delta = e.key === "ArrowLeft" ? -1 : 1;
+    (e.shiftKey ? turnJump(delta) : step(delta))?.catch(fail);
+  } else if (e.key === "Home" || e.key === "End") {
+    e.preventDefault();
+    if (e.key === "End") setAutoplay(false);
+    step(e.key === "Home" ? "start" : "end").catch(fail);
   }
 });
 
