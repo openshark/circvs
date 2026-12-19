@@ -130,7 +130,7 @@ function turnCards(list) {
   return shown.map((s) => resultCard(s.events, s.id, s.dice, { stacked: s.id !== newest, acked: true })).reverse().join("");
 }
 
-/// ttt: a runaway team ("Let it run") doesn't get the whole pause between moves, and one runaway straight after
+/// ttt: a runaway team doesn't get the whole pause between moves, and one runaway straight after
 /// another plays with next to no wait.
 const RUNAWAY_PAUSE_MS = 600;
 const RUNAWAY_CHAIN_MS = 150;
@@ -265,6 +265,7 @@ function drawFrame(before, view, { events, dice, prior, id }, fr) {
   const shown = resultCard(events.slice(fr.cardFrom, fr.to), fr.card, dice.slice(fr.cardFrom, fr.to), { acked: true });
   panel.innerHTML = `<div class="live-info">${shown}</div><div class="controls"><h2 class="faction-${fr.faction}"><span class="swatch"></span><span class="cap">${who(fr.faction)}</span> moves</h2>
     <p class="hint">Turn ${fr.turn} · ${esc(nameOf(view, fr.faction))}</p>
+    ${fr.runaway ? runawayRules(view, runawayLoad(view, events, fr)) : ""}
 </div>`;
 }
 
@@ -487,9 +488,9 @@ function renderOrders(view) {
 
 function renderAwaitingStart(view) {
   const f = view.stage.faction;
-  if (!mine(view, f)) return waiting(view, f, "to move");
   const c = view.chariots.find((x) => x.faction === f);
   if (c.status === "runaway") return renderRunawayStart(view, c);
+  if (!mine(view, f)) return waiting(view, f, "to move");
   const n = c.next;
   const dead = c.stats.team.horses.some((h) => h.damage >= h.speed);
   const writeS = view.optionals?.includes("voluntaryStraining");
@@ -514,19 +515,43 @@ function renderAwaitingStart(view) {
   panel.querySelector("#whip")?.addEventListener("click", () => begin(true));
 }
 
-/// 15.2: nothing to choose; the team runs at full speed and swerves round what is in its way.
+/// The driverless team rules (15, 16) that bear on this chariot, for players.
+function runawayRules(view, { dragging, emptyCar }) {
+  const bolts = track.squares.some((s) => s.coincident != null);
+  const hits = view.conditions?.weather === "mud" ? "a third of a die" : "half a die";
+  const rules = [
+    "Runs at full team speed, with no driver modifier.",
+    "Goes straight on. Only a chariot or wreck directly ahead makes it swerve: outside first, then inside.",
+    bolts && "Rolls a die as it enters the crossing: on a 1 or 6 it bolts onto the other leg.",
+    "With no way round, it runs over a wreck but stops behind a chariot.",
+    "Can't brake. Attacked, it defends at modifier 0: hold or evade.",
+    dragging ? `The dragged driver takes ${hits} of hits each time it moves, and dies if dragged over a wreck. Alive, he can still finish.`
+      : "With no driver, it takes no lap markers and leaves the track at the finish.",
+    emptyCar && "The empty car can flip in corners, and is wrecked on any wreck it runs over.",
+  ].filter(Boolean);
+  return `<p class="hint">No driver in control: it moves by itself.</p>
+    <ul class="hint runaway-rules">${rules.map((r) => `<li>${r}</li>`).join("")}</ul>
+    <p class="hint"><a href="/rules/advanced#runaways" target="_blank" rel="noopener">Driverless team rules</a></p>`;
+}
+
+/// What a runaway pulls as the move in `fr` begins. Roster snapshots leave it out, so it is read back from the
+/// latest view: neither a driver nor a car comes back once lost.
+function runawayLoad(view, events, fr) {
+  const f = fr.faction, c = view.chariots.find((x) => x.faction === f);
+  const go = events.findIndex((e, i) => i >= fr.from && placedBy([e]) === f);
+  const later = events.slice(go < 0 ? fr.from : go);
+  const lost = (test) => later.some((e) => { const [kind, p] = Object.entries(e)[0]; return p?._0 === f && test(kind, p); });
+  return {
+    dragging: c.dragging || lost((kind, p) => kind === "driverKilled" || kind === "onFoot" || kind === "cutLoose" && p.freed),
+    emptyCar: c.emptyCar || lost((kind) => kind === "carWrecked"),
+  };
+}
+
+/// The server moves a runaway by itself, so its start only waits while the race is paused.
 function renderRunawayStart(view, c) {
-  const f = c.faction;
-  const speed = c.stats.team.horses.reduce((t, h) => t + Math.max(h.speed - h.damage, 0), 0) - (c.stats.team.fatigue ?? 0);
-  const car = c.emptyCar ? " The empty car follows it and flips if the team takes a corner over the safe speed and the roll goes badly." : "";
-  const driver = (c.dragging ? "Your driver is dragged behind it and takes half a die of hits for the move."
-    : "No driver is with it, so it cannot place.") + car;
-  panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span><span class="cap">${who(f)}</span> runaway team</h2>
+  panel.innerHTML = top(view) + `<div class="controls"><h2 class="faction-${c.faction}"><span class="swatch"></span><span class="cap">${who(c.faction)}</span> runaway team</h2>
     <p class="hint">Turn ${view.turn} · drawn ${ordinal(view.order.length)} of ${view.chariots.filter((x) => ["racing", "runaway"].includes(x.status)).length}</p>
-    <p class="hint">The team runs at its full speed of ${Math.max(speed, 0)} MF, swerving only round chariots and wrecks. ${driver}</p>
-    <p class="hint">There is nothing to decide: it runs by itself in a few seconds.</p>
-    <button id="go" type="button">Let it run</button></div>`;
-  panel.querySelector("#go").addEventListener("click", () => api.begin(false, false).then(refresh).catch(fail));
+    ${runawayRules(view, c)}</div>`;
 }
 
 function renderDefence(view, a) {

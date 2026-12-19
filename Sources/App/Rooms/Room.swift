@@ -315,12 +315,7 @@ actor Room {
     private var watchers: [UUID: PlayerID] = [:]
     /// The longest a hold can last on top of the end-of-turn pause, so a stalled browser can't stop the race.
     static let holdLimit: TimeInterval = 60
-    /// ttt: a runaway team has nothing to decide (15.2), so it doesn't get the whole turn timer. It starts by itself
-    /// after this long, whether or not the race has a timer, unless its owner lets it run sooner.
-    static let runawaySeconds: TimeInterval = 3
-    /// One runaway straight after another: next to no wait.
-    static let runawayChainSeconds: TimeInterval = 0.5
-    /// Event ranges the server decided (timeouts, away players, bots): playback shows them even on the owner's screen.
+    /// Event ranges the server decided (timeouts, away players, bots, runaway teams): playback shows them even on the owner's screen.
     private var autoPlayed: [[Int]] = []
     private let clock: any TurnClock
     private(set) var pause: Pause?
@@ -663,13 +658,7 @@ actor Room {
 
     private func scheduleTimer() {
         let turn = rules.turnTimer ?? 0
-        guard pause == nil, let (key, players) = timedDecision() else {
-            timer = nil
-            held = nil
-            return
-        }
-        let runaway = key == "bets" ? nil : runawayDue()
-        guard turn > 0 || runaway != nil else {
+        guard turn > 0, pause == nil, let (key, players) = timedDecision() else {
             timer = nil
             held = nil
             return
@@ -683,8 +672,7 @@ actor Room {
             released = key
         }
         // Ruling: betting gets longer than one decision.
-        let seconds = key == "bets" ? Double(max(turn * Book.timerTurns, 60))
-            : runaway.map { $0 ? Self.runawayChainSeconds : Self.runawaySeconds } ?? Double(turn)
+        let seconds = key == "bets" ? Double(max(turn * Book.timerTurns, 60)) : Double(turn)
         startTimer(key, seconds: seconds)
     }
 
@@ -692,16 +680,10 @@ actor Room {
     func rigRace(_ body: @Sendable (inout Race) -> Void) {
         guard case .racing(var race) = phase else { return }
         body(&race)
+        playBots(&race)
         phase = .racing(race)
         timer = nil
         changed()
-    }
-
-    /// A player's runaway team waiting to be started: true when the move just before it was a runaway's too.
-    private func runawayDue() -> Bool? {
-        guard case .racing(let race) = phase, race.pendingWreckRam == nil, case .awaitingStart(let f) = race.stage,
-              race.chariot(f).status == .runaway else { return nil }
-        return race.lastMoveWasRunaway
     }
 
     /// Holds the decision's timer for the players whose browsers are open, until each reports its replay done.
@@ -736,6 +718,13 @@ actor Room {
     func resumeTimer() {
         timer = nil
         if let pause { schedulePauseEnd(pause) }
+        // A race saved before runaways ran by themselves may be waiting on one.
+        if case .racing(var race) = phase, case .awaitingStart(let f) = race.stage, race.chariot(f).status == .runaway {
+            playBots(&race)
+            phase = .racing(race)
+            changed()
+            return
+        }
         scheduleTimer()
         trackIdle()
     }
@@ -748,20 +737,6 @@ actor Room {
     private func expire(_ id: UUID) {
         guard timer?.id == id, case .racing(var race) = phase, let (key, players) = timedDecision() else { return }
         timer = nil
-        // Nothing was missed: the team starts as its owner would have started it, with no timeout counted.
-        if runawayDue() != nil {
-            let start = race.events.count
-            do { try race.beginMove(strain: false, dice: &dice) } catch {
-                Logger(label: "circvs.timer").error("Room \(code): \(error)")
-            }
-            race.landFallingWrecks(dice: &dice)
-            markAuto(from: start, race)
-            playBots(&race)
-            undoable = []
-            phase = .racing(race)
-            changed()
-            return
-        }
         if key == "bets" {
             defaultBets(players, race)
             closeSealedBets(&race)
@@ -984,7 +959,7 @@ actor Room {
             m.bot.map { (m.id, $0.driver) } ?? (m.away == true ? (m.id, timeoutDriver(m)) : nil)
         })
         let bots = Dictionary(uniqueKeysWithValues: race.chariots.compactMap { c in drivers[c.owner].map { (c.faction, $0) } })
-        guard !bots.isEmpty, book?.window != .pre, pause == nil else { return }
+        guard book?.window != .pre, pause == nil else { return }
         let start = race.events.count
         defer { markAuto(from: start, race) }
         do {
@@ -992,12 +967,26 @@ actor Room {
             for _ in 0..<5_000 {
                 book?.follow(race)
                 botsBet(&race)
-                guard try race.play(bots: bots, dice: &dice, limit: 1) else { break }
+                guard try runRunaway(&race) || race.play(bots: bots, dice: &dice, limit: 1) else { break }
                 undoable = []
             }
         } catch {
             Logger(label: "circvs.bots").error("Room \(code): \(error)")
         }
+    }
+
+    /// ttt: a runaway team runs by the rules alone (15.2), so it never waits for its owner. True if the race moved on.
+    private func runRunaway(_ race: inout Race) throws -> Bool {
+        guard race.pendingWreckRam == nil else { return false }
+        // With only dragged drivers left in the race, no Turn Speed comes in to start the turn.
+        if race.stage == .orders, race.awaitingOrders.isEmpty {
+            race.startTurnIfReady(dice: &dice)
+            return race.stage != .orders
+        }
+        guard case .awaitingStart(let f) = race.stage, race.chariot(f).status == .runaway else { return false }
+        try race.beginMove(strain: false, dice: &dice)
+        race.landFallingWrecks(dice: &dice)
+        return true
     }
 
     func checkCancel(by player: PlayerID) throws -> [PlayerID] {
@@ -1861,25 +1850,5 @@ actor RoomRegistry {
                          open: all.filter { $0.status == .open },
                          running: all.filter { $0.status == .setup || $0.status == .racing },
                          recent: try await directory?.recent() ?? [])
-    }
-}
-
-extension Race {
-    /// The last movement phase this game turn was a runaway team's own run, not a chariot's move that flipped.
-    var lastMoveWasRunaway: Bool {
-        guard let end = events.lastIndex(where: { if case .phaseEnded = $0 { true } else { false } }),
-              case .phaseEnded(let f) = events[end],
-              !events[end...].contains(where: { if case .turnStarted = $0 { true } else { false } }) else { return false }
-        let start = events[..<end].lastIndex(where: {
-            switch $0 { case .phaseEnded, .turnStarted: true; default: false }
-        }).map { $0 + 1 } ?? 0
-        let move = events[start..<end]
-        if move.contains(where: { if case .flipped(let g, _) = $0 { g == f } else { false } }) { return false }
-        return chariot(f).status == .runaway || move.contains {
-            switch $0 {
-            case .teamLeft(let g), .teamDown(let g): g == f
-            default: false
-            }
-        }
     }
 }
