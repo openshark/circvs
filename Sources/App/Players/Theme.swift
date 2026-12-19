@@ -15,12 +15,10 @@ struct Theme: Codable, Equatable, Sendable {
     var group: String
     var motto: String
     var emblem: Emblem
-    /// The bot type this theme leans towards; nil leans nowhere.
-    var bot: BotKind?
+    /// The bot type this theme leans towards.
+    var bot: BotKind
     /// Keyed by bot type: each name suits how that type drives.
     var names: [String: [String]]
-    /// Chariot names kept apart from the owners'.
-    var chariots: [String]?
 
     func names(for kind: BotKind) -> [String] { names[kind.rawValue] ?? [] }
 
@@ -30,14 +28,12 @@ struct Theme: Codable, Equatable, Sendable {
     static let lean = 55
 
     func weight(_ kind: BotKind) -> Int {
-        let others = BotKind.presets.count - 1
-        guard let bot else { return 100 / BotKind.presets.count }
-        return kind == bot ? Self.lean : (100 - Self.lean) / others
+        kind == bot ? Self.lean : (100 - Self.lean) / (BotKind.presets.count - 1)
     }
 
     /// Names for a bot's chariots, its type's first; never its own name.
     func chariotNames(for kind: BotKind, owner: String, dice: inout some Dice) -> [String] {
-        let pools = chariots.map { [$0] } ?? [names(for: kind), BotKind.presets.filter { $0 != kind }.flatMap(names(for:))]
+        let pools = [names(for: kind), BotKind.presets.filter { $0 != kind }.flatMap(names(for:))]
         return pools.flatMap { dice.shuffled($0) }.map(Theme.marked).filter { $0 != owner }
     }
 

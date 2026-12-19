@@ -26,7 +26,7 @@ Themes are flavour only. They never change a rule, a price or how a given bot ty
 
 ## Preset themes
 
-Presets come in two groups. **Historical** themes are drawn from history, myth and legend: fourteen are ancient-world, which fits the game's period, and Aztec Eagles, Sons of the Sun, the Mongol Horde and Wild Wild West come from later eras (13th to 19th century); a few legendary names in Rising Sun are medieval, and Britons and Gauls borrows from Arthurian legend. The Armory runs from myth to 1945, and Iron Beasts from the First World War to the early Cold War. The Law runs from medieval judges to the 1930s, with a few detectives from classic novels, Omerta covers 20th-century gangsters, and Buccaneers runs from the 16th to the 19th century; none names a serial killer. The mix of eras is deliberate. **Creatures and machines** are non-war themes: nature, folklore, robots and aliens. No preset names a living person, and none of these themes uses names from a film, show or brand (nothing from Jurassic Park, Twilight, The Walking Dead, Star Wars or Transformers). Robot names also avoid film and TV robots such as R2-D2, C-3PO, WALL-E, the Terminator and Bender, and alien names avoid E.T., the Xenomorph, the Predator, ALF and Marvin the Martian.
+Presets come in two groups. **Historical** themes are drawn from history, myth and legend: thirteen are ancient-world, which fits the game's period, and Aztec Eagles, Sons of the Sun, the Mongol Horde and Wild Wild West come from later eras (13th to 19th century); a few legendary names in Rising Sun are medieval, and Britons and Gauls borrows from Arthurian legend. The Armory runs from myth to 1945, and Iron Beasts from the First World War to the early Cold War. The Law runs from medieval judges to the 1930s, with a few detectives from classic novels, Omerta covers 20th-century gangsters, and Buccaneers runs from the 16th to the 19th century; none names a serial killer. The mix of eras is deliberate. **Creatures and machines** are non-war themes: nature, folklore, robots and aliens. No preset names a living person, and none of these themes uses names from a film, show or brand (nothing from Jurassic Park, Twilight, The Walking Dead, Star Wars or Transformers). Robot names also avoid film and TV robots such as R2-D2, C-3PO, WALL-E, the Terminator and Bender, and alien names avoid E.T., the Xenomorph, the Predator, ALF and Marvin the Martian.
 
 ### Historical
 
@@ -40,7 +40,6 @@ Presets come in two groups. **Historical** themes are drawn from history, myth a
 | **Britons and Gauls** | Brawler | Wheel, green | Scythes on the axles | Steady: Arthur, Galahad, Percival, Cymbeline; Brawler: Boudica, Vercingetorix, Brennus, Uther, Gawain; Veteran: Merlin, Morgana, Guinevere, Caratacus, Ambiorix; Daredevil: Lancelot, Mordred, Tristan, Epona |
 | **Carthage** | Veteran | Tower, teal | We will find a way, or make one | Steady: Dido, Tanit, Hasdrubal, Himilco; Brawler: Mago, Gisco, Bostar; Veteran: Hannibal, Hamilcar, Adherbal, Sophonisba; Daredevil: Maharbal, Hanno, Bomilcar |
 | **Furor Romanus** | Steady | Wreath, red | Veni, vidi, verti | Steady: Augustus, Antoninus, Aurelius, Vespasian, Hadrian, Claudius; Brawler: Trajan, Severus, Aurelian; Veteran: Tiberius, Livia, Constantine; Daredevil: Titus, Agrippina |
-| **Circus Legends** | Any | Wheel, rust | The crowd remembers | Owners are famous charioteers (Steady: Eutyches, Florus; Brawler: Fuscus, Hierax; Veteran: Diocles, Porphyrius; Daredevil: Scorpus, Crescens); chariots are the winds and stars already used by season bots (Boreas, Zephyrus, Notus, Sirius, Orion, Arcturus, Hesperus, Pegasus, Arion, Xanthus, Pyrois, Aethon, Phlegon, Eous) |
 | **Beasts of Myth** | Brawler | Trident, slate | Feed the crowd | Steady: Cerberus, Ladon, Gryphon; Brawler: Minotaur, Cyclops, Hydra, Typhon, Scylla; Veteran: Sphinx, Medusa, Basilisk, Manticore; Daredevil: Harpy, Chimera, Charybdis |
 | **Warring States** (China) | Veteran | Tower, red | Know the course and know yourself | Steady: Wang Jian, Wei Qing, Ying Zheng; Brawler: Bai Qi, Xiang Yu, Fu Hao; Veteran: Sun Wu, Wu Qi, Han Xin, Zhang Liang, Lü Zhi; Daredevil: Huo Qubing, Mulan, Liu Bang |
 | **Rising Sun** (Japan, myth and legend) | Daredevil | Wheel, purple | Fall seven times, rise eight | Steady: Amaterasu, Himiko, Jimmu; Brawler: Benkei, Kintaro, Masakado, Raijin; Veteran: Hachiman, Tsukuyomi, Takeru; Daredevil: Susanoo, Fujin, Yoshitsune, Tomoe Gozen |
@@ -56,7 +55,7 @@ Presets come in two groups. **Historical** themes are drawn from history, myth a
 | **Buccaneers** | Daredevil | Ship, teal | No prey, no pay | Steady: Dampier, Kidd, Stede Bonnet; Brawler: Blackbeard, Henry Morgan, Barbarossa, Mary Read; Veteran: Drake, Ching Shih, Bart Roberts, Grainne; Daredevil: Anne Bonny, Calico Jack, Sam Bellamy, Henry Every |
 | **The Law** (detectives and police, not western) | Steady | Badge, blue | The long arm of the lane | Steady: Eliot Ness, Robert Peel, Fielding, Sam Steele, Bao Zheng, Lestrade; Brawler: Frank Hamer, Petrosino, Javert; Veteran: Vidocq, Judge Dee, Dupin; Daredevil: Purvis, Bow Street |
 
-Patron names for bots come from the same pool (a bot's owner is never also one of its own chariots). Circus Legends replaces today's season-bot lists (`SeasonBots.owners` and `chariotNames`), so nothing existing is lost.
+Patron names for bots come from the same pool (a bot's owner is never also one of its own chariots). Season bots use the themes instead of their old name lists.
 
 ### Creatures and machines (non-war)
 
@@ -140,7 +139,6 @@ Casual races keep no stable, so the room member carries the theme chosen in setu
 | | Paired type | Each other type |
 |---|---|---|
 | Themed bot | 55% | 15% |
-| Theme paired with "Any" (Circus Legends) | 25% | 25% |
 
 - **Filled lanes and season bots:** the theme is drawn first, evenly, then the type by these weights. Today a filled lane's type is drawn evenly, and a season deals out the four types in turn. Pairings are spread almost evenly over the presets, so each type still turns up about a quarter of the time overall; keep it so when adding themes.
 - **The host adds a bot of a chosen type:** the type is fixed, and the theme is drawn by the same weights, so a Brawler is usually, not always, from a Brawler theme.
@@ -148,7 +146,6 @@ Casual races keep no stable, so the room member carries the theme chosen in setu
 
 **Names match the type.** Every preset name belongs to the type that suits its namesake: Heracles is a Brawler, Loki a Daredevil, Hannibal a Veteran, Augustus a Steady. Once a bot's type is drawn, its patron name comes from that type's names, so a Daredevil from Asgard is Loki, never Thor. Its chariots use the same type's names first, then the rest of the pool. The match is fixed data, checked by a test: every theme needs at least two names of each type. For players the grouping does nothing: the 🎲 draws from the whole pool.
 
-- **Circus Legends** groups its owners only. Its chariots are winds and stars, and suit any type.
 - The match is by reputation, so some are a matter of taste (a Nurse Shark is Steady). Swapping a name between types is a one-word edit.
 
 **Bot names.** A bot's name carries one mark, an asterisk in front, with no strategy text: `*Leonidas`. The asterisk goes on the owner name and on the chariot names, so it shows even where only one of them does. It is stored as part of the bot's name, since results and race lists show names with nothing to say whose they are, and a player's own name can't start with one. A player's chariot that a bot has taken over keeps its name and today's stand-in icon.
@@ -206,6 +203,7 @@ Per the standing rule, the same work updates:
 - **Furor Romanus motto (user, 2026-12-19):** a comic twist on "Veni, vidi, vici". *Verti* is "I turned" or "I overturned": I came, I saw, I flipped.
 - **Britons and Gauls (user, 2026-12-19):** more famous names, Arthurian ones included. Merlin moved here from Birds of Prey, which gained Sparrowhawk.
 - **Heroes of Greece (user, 2026-12-19):** cut. Its best-known names moved to Olympians and Spartans, replacing weaker ones, so Spartans now has heroes who were not from Sparta.
+- **Circus Legends (user, 2026-12-19):** cut, which brings the presets to 32. It was the only theme that leaned to no type and kept a separate chariot list, so both are gone.
 - **Bot types (user, 2026-12-19):** a theme leans a bot towards its paired type but never fixes it. It starts at 55/15/15/15.
 - **Names match types (user, 2026-12-19):** a bot's name suits its type, such as Heracles for a Brawler and Loki for a Daredevil.
 - **Theme name (user, 2026-12-19):** used and visible wherever a team is listed, custom themes included.

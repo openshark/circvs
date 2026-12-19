@@ -19,21 +19,21 @@ import VaporTesting
 
     @Test func everyThemeHasEnoughShortNamesForEachType() throws {
         try Themes.check()
-        #expect(Themes.all.count == 33 && Set(Themes.all.map(\.id)).count == 33)
+        #expect(Themes.all.count == 32 && Set(Themes.all.map(\.id)).count == 32)
         for theme in Themes.all {
-            let names = BotKind.presets.flatMap(theme.names(for:)) + (theme.chariots ?? [])
+            let names = BotKind.presets.flatMap(theme.names(for:))
             #expect(Set(theme.names.keys) == Set(BotKind.presets.map(\.rawValue)), "\(theme.id)")
             #expect(Set(names).count == names.count && names.allSatisfy { (1...13).contains($0.count) }, "\(theme.id)")
             // A bot rival and its five chariots.
             #expect(names.count >= 14 && (0..<8).contains(theme.emblem.field), "\(theme.id)")
-            #expect(theme.bot.map(BotKind.presets.contains) ?? (theme.id == "circus-legends"), "\(theme.id)")
+            #expect(BotKind.presets.contains(theme.bot), "\(theme.id)")
         }
     }
 
     @Test func weightsAddUpAndLeanToTheThemesType() throws {
         for theme in Themes.all {
             #expect(BotKind.presets.map(theme.weight).reduce(0, +) == 100)
-            for kind in BotKind.presets { #expect(theme.weight(kind) == (theme.bot == nil ? 25 : kind == theme.bot ? 55 : 15)) }
+            for kind in BotKind.presets { #expect(theme.weight(kind) == (kind == theme.bot ? 55 : 15)) }
         }
     }
 
@@ -90,7 +90,7 @@ import VaporTesting
         guard case .setup(let setup) = await room.snapshot.phase else { Issue.record("not in setup"); return }
         let names = setup.factions(of: bot.id).compactMap { setup.preparations[$0]?.name }
         #expect(names.count == 4 && Set(names).count == 4 && !names.contains(bot.name))
-        let known = Set((BotKind.presets.flatMap(theme.names(for:)) + (theme.chariots ?? [])).map(Theme.marked))
+        let known = Set(BotKind.presets.flatMap(theme.names(for:)).map(Theme.marked))
         #expect(Set(names).isSubset(of: known))
     }
 
