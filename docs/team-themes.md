@@ -195,5 +195,5 @@ Per the standing rule, the same work updates:
 - **Aliens and Famous Weapons (user, 2026-12-19):** both added. Colt 45, Fat Man and Excalibur are the user's picks. Colt 45 (a brand name) and Fat Man (the Nagasaki bomb) were questioned, and the user kept both.
 - **Tanks (user, 2026-12-19):** added.
 - **Gangsters and Outlaws, Lawmen (user, 2026-12-19):** both added.
-- **Bot types (user, 2026-12-19):** a theme leans a bot towards its paired type but never fixes it. The 55/15/15/15 split is the proposed starting point.
+- **Bot types (user, 2026-12-19):** a theme leans a bot towards its paired type but never fixes it. It starts at 55/15/15/15.
 - **Names match types (user, 2026-12-19):** a bot's name suits its type, such as Heracles for a Brawler and Loki for a Daredevil.
