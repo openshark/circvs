@@ -170,5 +170,5 @@ Per the standing rule, the same work updates:
 - **Bot card (user, 2026-12-19):** a small card opened from the bot's name, not a full page for each chariot.
 - **User theme names (user, 2026-12-19):** both hand-entered and generated. Hand-entered ships first.
 - **Robots (user, 2026-12-19):** a Robots theme replaces Kaiju.
-- **Aliens and Famous Weapons (user, 2026-12-19):** both added. Colt 45, Fat Man and Excalibur are the user's picks.
+- **Aliens and Famous Weapons (user, 2026-12-19):** both added. Colt 45, Fat Man and Excalibur are the user's picks. Colt 45 (a brand name) and Fat Man (the Nagasaki bomb) were questioned, and the user kept both.
 - **Tanks (user, 2026-12-19):** added.
