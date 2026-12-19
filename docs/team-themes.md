@@ -1,6 +1,6 @@
 # Team themes (design note)
 
-Status: design settled, not built. Issue: to be filed.
+Status: proposal, not built. All open choices are settled; next step is filing the issue.
 
 A **theme** gives a team an identity beyond a list of names: a stable name, a pool of chariot names, a default emblem, a motto, and, for bots, a driving style that fits. Bots get one automatically. Players can pick a preset theme, or enter their own.
 
@@ -77,7 +77,7 @@ The user dropped the fun pack (2026-12-19): no modern sports, motor racing, musi
 
 **First version: entered by hand.** User themes are for signed-in players only, not guests. A signed-in player creates a theme with a title, 5 to 20 chariot names (24 characters each, the existing name limit), an optional motto (60 characters), and an emblem picked from the existing charges and fields. It is private to its owner: other players see only the names, exactly as if they had been typed into setup. Today nothing filters typed names, so a hand-entered theme adds no new risk; the report-a-problem link and admin tools cover abuse.
 
-**Later: generated names.** The player types a concept ("Byzantine generals", "1970s disco"), and the server asks a language model for about 20 candidate names. The player gets an editable pick list; nothing is applied until they choose. It needs:
+**Second version: generated names too.** The player types a concept ("Byzantine generals", "1970s disco"), and the server asks a language model for about 20 candidate names. The player gets an editable pick list; nothing is applied until they choose. It needs:
 
 - A server-side call with the API key as a Fly secret, rate-limited per player (for example 10 generations a day), signed-in only.
 - A filter on the results: a word blocklist, no living real people, no team, band or show trademarks. The model is told the same, and the blocklist catches what it misses.
