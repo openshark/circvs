@@ -53,7 +53,7 @@ const LESSONS = [
   {
     id: "start", title: "Your chariot is drawn",
     during: ({ view, mine }) => view?.stage.kind === "awaitingStart" && view.stage.faction === mine.faction,
-    text: () => "Chariots move one at a time, in a random order each turn. <b>Move</b> runs at the speed you locked in. <b>Whip and move</b> adds a die of speed but costs the team endurance, which never comes back.",
+    text: () => "Chariots move one at a time, in a random order each turn, and a soft glow pulses under the one whose turn it is. <b>Move</b> runs at the speed you locked in. <b>Whip and move</b> adds a die of speed but costs the team endurance, which never comes back.",
     ring: ["#go", "#whip"],
   },
   {
@@ -160,7 +160,7 @@ export function initCoach({ panel, zoom, state }) {
     }
     if (s.view && s.mine?.status !== "racing") return draw({ title: "Your chariot is out", text: "The others race on without you. Watch the finish, or go back to the lobby and start another.", button: close });
     if (!left.length) return draw({ title: "That's every lesson", text: `Finish the race, and good luck. The rest is in ${rules}.`, button: close });
-    draw(s.busy ? { title: "The others are moving", text: "Watch them race. You'll get the next lesson when you need it." }
+    draw(s.busy ? { title: "The others are moving", text: "Watch them race: the glow shows whose turn it is. You'll get the next lesson when you need it." }
       : { title: "Keep racing", text: `Still to come, when the moment arises: ${left.map((l) => l.title.toLowerCase()).join(", ")}.` });
   }
 
