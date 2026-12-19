@@ -26,7 +26,7 @@ Themes are flavour only. They never change a rule, a build, a price or a dice ro
 
 ## Preset themes
 
-Presets come in two groups. **Historical** themes are drawn from history, myth and legend: fifteen are ancient-world, which fits the game's period, and Aztec Eagles, Sons of the Sun, the Mongol Horde and Wild West come from later eras (13th to 19th century); a few legendary names in Rising Sun are medieval. **Creatures** are non-war themes from nature and folklore. No preset names a living person, and no creature theme uses a film or brand's monster names (no Godzilla, King Kong or Jurassic Park names, nothing from Twilight or The Walking Dead).
+Presets come in two groups. **Historical** themes are drawn from history, myth and legend: fifteen are ancient-world, which fits the game's period, and Aztec Eagles, Sons of the Sun, the Mongol Horde and Wild West come from later eras (13th to 19th century); a few legendary names in Rising Sun are medieval. The mix of eras is deliberate (decided 2026-12-19). **Creatures** are non-war themes from nature and folklore. No preset names a living person, and no creature theme uses a film or brand's monster names (no Godzilla, King Kong or Jurassic Park names, nothing from Twilight or The Walking Dead).
 
 ### Historical
 
@@ -75,7 +75,7 @@ The user dropped the fun pack (2026-12-19): no modern sports, motor racing, musi
 
 ## User themes
 
-**First version: entered by hand.** A signed-in player creates a theme with a title, 5 to 20 chariot names (24 characters each, the existing name limit), an optional motto (60 characters), and an emblem picked from the existing charges and fields. It is private to its owner: other players see only the names, exactly as if they had been typed into setup. Today nothing filters typed names, so a hand-entered theme adds no new risk; the report-a-problem link and admin tools cover abuse.
+**First version: entered by hand.** User themes are for signed-in players only, not guests (decided 2026-12-19). A signed-in player creates a theme with a title, 5 to 20 chariot names (24 characters each, the existing name limit), an optional motto (60 characters), and an emblem picked from the existing charges and fields. It is private to its owner: other players see only the names, exactly as if they had been typed into setup. Today nothing filters typed names, so a hand-entered theme adds no new risk; the report-a-problem link and admin tools cover abuse.
 
 **Later: generated names.** The player types a concept ("Byzantine generals", "1970s disco"), and the server asks a language model for about 20 candidate names. The player gets an editable pick list; nothing is applied until they choose. It needs:
 
@@ -153,8 +153,6 @@ Per the standing rule, the same work updates:
 
 ## Open choices
 
-1. **Medieval names:** keep the few legendary medieval names (Rising Sun's Tomoe Gozen, Benkei, Yoshitsune), or ancient only? (Proposed: keep; Wild West already widens the era.)
-2. **Driver and horse names:** chariot names only (proposed, matching the one-record ruling), or also flavour names for the driver and the four horses?
-3. **User themes for guests:** signed-in only (proposed), or guests too for casual races?
-4. **Generated names:** worth the cost of a model key and filtering, or keep hand-entered themes only?
-5. **Bot names:** "Leonidas (Brawler bot)" (proposed), or keep the preset first, "Brawler bot · Spartans"?
+1. **Driver and horse names:** chariot names only (proposed, matching the one-record ruling), or also flavour names for the driver and the four horses?
+2. **Generated names:** worth the cost of a model key and filtering, or keep hand-entered themes only?
+3. **Bot names:** "Leonidas (Brawler bot)" (proposed), or keep the preset first, "Brawler bot · Spartans"?
