@@ -4,7 +4,7 @@ Status: proposal, not built. All open choices are settled; next step is filing t
 
 A **theme** gives a team an identity beyond a list of names: a stable name, a pool of chariot names, a default emblem, a motto, and, for bots, a driving style that fits. Bots get one automatically. Players can pick a preset theme, or enter their own.
 
-Themes are flavour only. They never change a rule, a build, a price or a dice roll, so they need no entry on the rulings page.
+Themes are flavour only. They never change a rule, a price or how a given bot type builds and drives; a bot's theme only makes one type more likely. So they need no entry on the rulings page.
 
 ## What a theme covers
 
@@ -16,7 +16,7 @@ Themes are flavour only. They never change a rule, a build, a price or a dice ro
 | Chariot names | The 🎲 button in setup and the stable builder; bots; replacements | 14 or more per theme, so a 5-chariot stable can replace its losses twice from the pool. Preset names are 12 characters or fewer |
 | Emblem | The default generated logo | A charge and field colour from the existing emblem set (red, blue, green, purple, ochre, teal, slate, rust). An uploaded logo still wins |
 | Motto | One line on the race entry page and the stable page | Optional |
-| Bot pairing | Which bot preset this theme suits | Spartans drive as Brawlers. Only a default: the host's preset choice wins |
+| Bot pairing | Which bot type this theme leans towards | Spartans are usually Brawlers, not always. The host's own choice of type wins |
 
 **Faction colours stay as they are.** The eight lane colours are drawn by the rules and are how everyone tells chariots apart on the board, so a theme never recolours a counter. Its colour appears only in the emblem field and as an accent on its own stable page.
 
@@ -126,7 +126,18 @@ Casual races keep no stable, so the room member carries the theme chosen in setu
 
 **Setup and the stable builder.** A theme picker sits beside the name fields. Choosing a theme fills empty names from its pool and makes the 🎲 button draw from it; with no theme, the 🎲 keeps today's random Roman names. The stable name and motto fill the same way. Everything stays editable.
 
-**Bots.** When the host fills empty lanes, each bot gets a theme: one paired with its preset if a free one exists, otherwise any unused theme, so no two bots in a race share one. Its name becomes a patron name, and its chariots take names from the pool. A host setting turns bot themes **On** or **Off** (today's "Brawler bot 2" names). By-the-book races keep this too: it is cosmetic.
+**Bots.** Each bot gets an unused theme, so no two bots in a race share one, and its type leans towards that theme's pairing (below). Its name becomes a patron name, and its chariots take names from the pool. A host setting turns bot themes **On** or **Off** (today's "Brawler bot 2" names). By-the-book races keep this too: it is cosmetic.
+
+**Which type a themed bot gets.** Every theme can turn up as any of the four types, but leans towards its own:
+
+| | Paired type | Each other type |
+|---|---|---|
+| Themed bot | 55% | 15% |
+| Theme paired with "Any" (Circus Legends) | 25% | 25% |
+
+- **Filled lanes and season bots:** the theme is drawn first, evenly, then the type by these weights. Today the type is drawn evenly. Pairings are spread almost evenly over the presets, so each type still turns up about a quarter of the time overall; keep it so when adding themes.
+- **The host adds a bot of a chosen type:** the type is fixed, and the theme is drawn by the same weights, so a Brawler is usually, not always, from a Brawler theme.
+- The draw uses the race's own dice, as filling lanes does today, and the weight is one number in the code, easy to tune.
 
 **Bot names.** A bot's name carries one mark, an asterisk in front, with no strategy text: `*Leonidas`. The asterisk goes on the owner name and on the chariot names, so it shows even where only one of them does. It is added when the name is shown, not stored, and a player's own name can't start with one. A player's chariot that a bot has taken over keeps its name and today's stand-in icon.
 
@@ -175,3 +186,4 @@ Per the standing rule, the same work updates:
 - **Aliens and Famous Weapons (user, 2026-12-19):** both added. Colt 45, Fat Man and Excalibur are the user's picks. Colt 45 (a brand name) and Fat Man (the Nagasaki bomb) were questioned, and the user kept both.
 - **Tanks (user, 2026-12-19):** added.
 - **Gangsters and Outlaws, Lawmen (user, 2026-12-19):** both added.
+- **Bot types (user, 2026-12-19):** a theme leans a bot towards its paired type but never fixes it. The 55/15/15/15 split is the proposed starting point.
