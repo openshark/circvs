@@ -376,7 +376,10 @@ extension Race {
     func strainPoints(_ action: MoveAction) -> Int {
         guard let mover = currentPhase?.faction else { return .max }
         var trial = scratch()
-        guard (try? trial.perform(action)) != nil, trial.chariot(mover).status == .racing else { return .max }
+        guard (try? trial.perform(action)) != nil else { return .max }
+        // 10.3: leaving the last stretch strains nobody.
+        if trial.chariot(mover).status == .finished { return 0 }
+        guard trial.chariot(mover).status == .racing else { return .max }
         return trial.currentPhase?.pendingCheck?.points ?? 0
     }
 
