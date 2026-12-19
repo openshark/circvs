@@ -13,7 +13,7 @@ Themes are flavour only. They never change a rule, a price or how a given bot ty
 | Title and blurb | The title shows wherever a team is listed (see "How it fits"); the blurb in pickers | "Spartans: with your shield or on it" |
 | Stable names | The stable name when one is built | A few per theme, such as "Agoge Stables" |
 | Patron names | Bot owners' display names | `*Leonidas` instead of "Brawler bot 2" |
-| Chariot names | The 🎲 button in setup and the stable builder; bots; replacements | 14 or more per theme, so a 5-chariot stable can replace its losses twice from the pool. Preset names are 12 characters or fewer |
+| Chariot names | The 🎲 button in setup and the stable builder; bots; replacements | 14 or more per theme, so a 5-chariot stable can replace its losses twice from the pool. Preset names are 12 characters or fewer, except Vercingetorix |
 | Emblem | The default generated logo | A charge and field colour from the existing emblem set (red, blue, green, purple, ochre, teal, slate, rust). An uploaded logo still wins |
 | Motto | One line on the race entry page and the stable page | Optional |
 | Bot pairing | Which bot type this theme leans towards | Spartans are usually Brawlers, not always. The host's own choice of type wins |
@@ -191,7 +191,7 @@ Per the standing rule, the same work updates:
 - **Fun pack (user, 2026-12-19):** dropped for now.
 - **Names (user, 2026-12-19):** one name per chariot team. The driver and horses get no names of their own.
 - **Bot names (user, 2026-12-19):** short, with a simple mark such as an asterisk in front, and a quick way to look up the bot's strategy.
-- **Short names (user, 2026-12-19):** names should be short. Presets apply this as 12 characters or fewer.
+- **Short names (user, 2026-12-19):** names should be short. Presets apply this as 12 characters or fewer, with one exception: Vercingetorix.
 - **Bot card (user, 2026-12-19):** a small card opened from the bot's name, not a full page for each chariot.
 - **User theme names (user, 2026-12-19):** both hand-entered and generated. Hand-entered ships first.
 - **Robots (user, 2026-12-19):** a Robots theme replaces Kaiju.
