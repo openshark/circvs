@@ -22,7 +22,7 @@ Themes are flavour only. They never change a rule, a build, a price or a dice ro
 
 **Bot icons stay as they are.** The bot icon standard (frame says bot, symbol says strategy) is unchanged. A themed bot shows its theme in its name and tooltip, not in its icon.
 
-**Chariot, not driver and horses.** A chariot stays one record (the 2026-12-13 ruling), so a theme names chariots. Separate driver and horse names are an open choice below.
+**Chariot, not driver and horses.** A chariot stays one record (the 2026-12-13 ruling), so a theme gives each chariot one name, which covers its driver and horses too.
 
 ## Preset themes
 
@@ -127,7 +127,7 @@ Casual races keep no stable, so the room member carries the theme chosen in setu
 
 **Leaderboard.** Results record the theme, so records can be broken down by preset theme ("best Spartan stable") next to the build codes. User themes are grouped as "Own theme", not by their text.
 
-**Later ideas, not in the first version.** Rivalries (themed bots that prefer to attack a rival theme, with a line of banter in the race log); host matchups for a whole race ("Gods against Mortals"); horse names; a theme gallery where players can share their user themes.
+**Later ideas, not in the first version.** Rivalries (themed bots that prefer to attack a rival theme, with a line of banter in the race log); host matchups for a whole race ("Gods against Mortals"); a theme gallery where players can share their user themes.
 
 ## Docs and pages to update when it is built
 
@@ -156,9 +156,9 @@ Per the standing rule, the same work updates:
 - **Eras (user, 2026-12-19):** no era restriction. A spread of mixed eras is better, so medieval and later names stay.
 - **User themes (user, 2026-12-19):** signed-in players only.
 - **Fun pack (user, 2026-12-19):** dropped for now.
+- **Names (user, 2026-12-19):** one name per chariot team. The driver and horses get no names of their own.
 
 ## Open choices
 
-1. **Driver and horse names:** chariot names only (proposed, matching the one-record ruling), or also flavour names for the driver and the four horses?
-2. **Generated names:** worth the cost of a model key and filtering, or keep hand-entered themes only?
-3. **Bot names:** "Leonidas (Brawler bot)" (proposed), or keep the preset first, "Brawler bot · Spartans"?
+1. **Generated names:** worth the cost of a model key and filtering, or keep hand-entered themes only?
+2. **Bot names:** "Leonidas (Brawler bot)" (proposed), or keep the preset first, "Brawler bot · Spartans"?
