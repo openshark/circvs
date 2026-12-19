@@ -199,6 +199,7 @@ Per the standing rule, the same work updates:
 - **Tanks (user, 2026-12-19):** added.
 - **Wild Wild West, The Law, Omerta (user, 2026-12-19):** these replace Wild West, Lawmen, and Gangsters and Outlaws, which overlapped. Every western figure, lawman or outlaw, is in Wild Wild West; the other two are not western. Dick Turpin, Ned Kelly, Rob Roy and Robin Hood were dropped.
 - **Pirates (user, 2026-12-19):** added. Blackbeard moved here.
+- **Bot pictures (user, 2026-12-19):** a themed bot shows its theme's emblem, with a bot indicator: its bot icon on the corner.
 - **Bot types (user, 2026-12-19):** a theme leans a bot towards its paired type but never fixes it. It starts at 55/15/15/15.
 - **Names match types (user, 2026-12-19):** a bot's name suits its type, such as Heracles for a Brawler and Loki for a Daredevil.
 - **Theme name (user, 2026-12-19):** used and visible wherever a team is listed, custom themes included.
