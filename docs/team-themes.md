@@ -26,7 +26,7 @@ Themes are flavour only. They never change a rule, a build, a price or a dice ro
 
 ## Preset themes
 
-Presets come in two groups. **Historical** themes are drawn from history, myth and legend: fifteen are ancient-world, which fits the game's period, and Aztec Eagles, Sons of the Sun, the Mongol Horde and Wild West come from later eras (13th to 19th century); a few legendary names in Rising Sun are medieval. Famous Weapons runs from myth to 1945. The mix of eras is deliberate. **Creatures and machines** are non-war themes: nature, folklore, robots and aliens. No preset names a living person, and none of these themes uses names from a film, show or brand (nothing from Jurassic Park, Twilight, The Walking Dead, Star Wars or Transformers). Robot names also avoid film and TV robots such as R2-D2, C-3PO, WALL-E, the Terminator and Bender, and alien names avoid E.T., the Xenomorph, the Predator, ALF and Marvin the Martian.
+Presets come in two groups. **Historical** themes are drawn from history, myth and legend: fifteen are ancient-world, which fits the game's period, and Aztec Eagles, Sons of the Sun, the Mongol Horde and Wild West come from later eras (13th to 19th century); a few legendary names in Rising Sun are medieval. Famous Weapons runs from myth to 1945, and Tanks from the First World War to the early Cold War. The mix of eras is deliberate. **Creatures and machines** are non-war themes: nature, folklore, robots and aliens. No preset names a living person, and none of these themes uses names from a film, show or brand (nothing from Jurassic Park, Twilight, The Walking Dead, Star Wars or Transformers). Robot names also avoid film and TV robots such as R2-D2, C-3PO, WALL-E, the Terminator and Bender, and alien names avoid E.T., the Xenomorph, the Predator, ALF and Marvin the Martian.
 
 ### Historical
 
@@ -52,6 +52,7 @@ Presets come in two groups. **Historical** themes are drawn from history, myth a
 | **Mongol Horde** | Daredevil | Horseshoe, slate | The steppe has no walls | Temujin, Jochi, Chagatai, Ogedei, Tolui, Subutai, Jebe, Mukhali, Borte, Hoelun, Batu, Kublai, Mongke, Khutulun, Sorghaghtani |
 | **Wild West** (frontier legends) | Daredevil | Horseshoe, rust | Ride hard, shoot straight | Wyatt Earp, Doc Holliday, Calamity, Annie Oakley, Wild Bill, The Kid, Jesse James, Belle Starr, Bass Reeves, Butch, Sundance Kid, Buffalo Bill, Black Bart, Pony Express |
 | **Famous Weapons** | Brawler | Trident, red | Sharpest on the corners | Excalibur, Colt 45, Fat Man, Durendal, Joyeuse, Tizona, Gungnir, Mjolnir, Gae Bulg, Kusanagi, Greek Fire, Longbow, Claymore, Brown Bess, Mons Meg, Big Bertha |
+| **Tanks** | Brawler | Tower, slate | Slow to turn, hard to stop | Landship, Big Willie, Whippet, Mark IV, Matilda, Valentine, Crusader, Churchill, Cromwell, Comet, Centurion, Stuart, Sherman, Pershing, Patton, T-34 |
 
 Patron names for bots come from the same pool (a bot's owner is never also one of its own chariots). Circus Legends replaces today's season-bot lists (`SeasonBots.owners` and `chariotNames`), so nothing existing is lost.
 
@@ -170,3 +171,4 @@ Per the standing rule, the same work updates:
 - **User theme names (user, 2026-12-19):** both hand-entered and generated. Hand-entered ships first.
 - **Robots (user, 2026-12-19):** a Robots theme replaces Kaiju.
 - **Aliens and Famous Weapons (user, 2026-12-19):** both added. Colt 45, Fat Man and Excalibur are the user's picks.
+- **Tanks (user, 2026-12-19):** added.
