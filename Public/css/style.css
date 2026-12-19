@@ -1600,4 +1600,6 @@ body.arena-real #board text.speed.lowered { fill: #8a3f0c; }
 #race-info .conditions .swatch { margin-right: 0.35rem; }
 body.motion-low .sky-banner { animation: none !important; }
 #panel .conditions-notes { margin: 0.35rem 0 0.6rem; padding-left: 1.1rem; font-size: 0.85rem; color: color-mix(in srgb, #4f9ad8 55%, var(--text)); }
+#panel .runaway-rules { margin: 0.35rem 0; padding-left: 1.1rem; }
+#panel .runaway-rules li { margin: 0.1rem 0; }
 #panel .conditions-notes li { margin: 0.15rem 0; }
