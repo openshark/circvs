@@ -26,7 +26,7 @@ Themes are flavour only. They never change a rule, a build, a price or a dice ro
 
 ## Preset themes
 
-Eleven ancient-world themes ship first; they fit the game's period. Four "fun pack" themes are opt-in. None uses a real team, band, show, league or living person: the fun pack is built from generic genre words, not puns on real names, because the repo and site are public.
+Fifteen ancient-world themes ship first; they fit the game's period. Eight "fun pack" themes are opt-in. None uses a real team, band, show, league or living person: the fun pack is built from generic genre words, not puns on real names, because the repo and site are public.
 
 ### Ancient world
 
@@ -43,6 +43,10 @@ Eleven ancient-world themes ship first; they fit the game's period. Four "fun pa
 | **Caesars** | Steady | Wreath, red | Hurry slowly | Augustus, Tiberius, Claudius, Vespasian, Titus, Trajan, Hadrian, Antoninus, Aurelius, Severus, Aurelian, Constantine, Livia, Agrippina |
 | **Circus Legends** | Any | Wheel, rust | The crowd remembers | Owners are famous charioteers (Scorpus, Diocles, Fuscus, Crescens, Porphyrius, Eutyches, Florus, Hierax); chariots are the winds and stars already used by season bots (Boreas, Zephyrus, Notus, Sirius, Orion, Arcturus, Hesperus, Pegasus, Arion, Xanthus, Pyrois, Aethon, Phlegon, Eous) |
 | **Beasts of Myth** | Brawler | Trident, slate | Feed the crowd | Cerberus, Minotaur, Hydra, Chimera, Medusa, Typhon, Scylla, Charybdis, Cyclops, Harpy, Manticore, Gryphon, Sphinx, Basilisk, Ladon |
+| **Warring States** (China) | Veteran | Tower, red | Know the course and know yourself | Ying Zheng, Bai Qi, Wang Jian, Sun Wu, Wu Qi, Xiang Yu, Liu Bang, Han Xin, Zhang Liang, Fu Hao, Lü Zhi, Wei Qing, Huo Qubing, Mulan |
+| **Rising Sun** (Japan, myth and legend) | Daredevil | Wheel, purple | Fall seven times, rise eight | Amaterasu, Susanoo, Tsukuyomi, Yamato Takeru, Himiko, Jimmu, Hachiman, Raijin, Fujin, Tomoe Gozen, Benkei, Yoshitsune, Masakado, Kintaro |
+| **Three Kingdoms** (Korea) | Steady | Helmet, blue | Stand like the mountain | Jumong, Gwanggaeto, Jangsu, Eulji Mundeok, Yeon Gaesomun, Gyebaek, Kim Yusin, Seondeok, Jinheung, Geunchogo, Muyeol, Munmu, Dangun, Soseono |
+| **Kurukshetra** (India, the Mahabharata) | Veteran | Wheel, teal | Do the deed, not for the prize | Arjuna, Krishna, Karna, Bhima, Yudhishthira, Nakula, Sahadeva, Draupadi, Bhishma, Drona, Abhimanyu, Ashwatthama, Duryodhana, Chandragupta, Ashoka |
 
 Patron names for bots come from the same pool (a bot's owner is never also one of its own chariots). Circus Legends replaces today's season-bot lists (`SeasonBots.owners` and `chariotNames`), so nothing existing is lost.
 
@@ -54,8 +58,12 @@ Patron names for bots come from the same pool (a bot's owner is never also one o
 | **Sword and Sandal** (old epic films) | Veteran | Cast of thousands | The Centurion, The Tribune, The Senator's Son, The Masked Rider, The Slave Who Won, The Last Legion, The Vestal, The Lion Tamer, The Usurper, The Exile, The Champion, The Galley Slave, The Mad Emperor, The Gladiatrix |
 | **Garage Band** (rock) | Daredevil | One more encore | Power Chord, Encore, Feedback, Drum Solo, Roadie, Headliner, Soundcheck, Backbeat, Stage Dive, Bass Drop, Wall of Sound, Riff Raff, Tour Bus, Amp Stack |
 | **Sunday League** (team sports) | Brawler | It's a game of two halves | Hat Trick, Extra Time, Golden Goal, Underdog, Long Ball, Final Whistle, Away Kit, Benchwarmer, Comeback Kid, Half Time, Injury Time, Derby Day, Late Equaliser, Man of the Match |
+| **High Fantasy** (epic fantasy) | Brawler | Ride before the dawn | Dragonfire, Wyvern, Runeblade, Shadowfen, Thornwood, Highmoor, Frostfang, Ember Crown, Ironwood, Wolfsbane, The Exiled King, The Hedge Wizard, The Last Ranger, Bog Troll |
+| **Space Opera** (science fiction) | Daredevil | Faster than light | Starfighter, Nebula, Pulsar, Quasar, Ion Drive, Tractor Beam, Light Year, Red Giant, Supernova, Comet Tail, Gravity Well, Plasma Lance, Hyperlane, Star Cruiser |
+| **Desert World** (desert-planet sci-fi) | Steady | The sand remembers | Sandstorm, Mirage, Sirocco, Simoom, Scarab, Dust Devil, Salt Flat, Glass Sea, Dry Wind, Hammada, Caravan, Sun Blade, Nomad, Dune Strider |
+| **Capes** (superheroes) | Daredevil | Faster than a speeding chariot | Captain Velocity, Crimson Comet, Doctor Dash, Lady Lightning, Mighty Axle, The Iron Rein, Professor Pace, Turbo Titan, Kid Gallop, Madame Momentum, Mister Torque, Captain Canter, Silver Spur, Night Hoof |
 
-Real-world packs (real F1 or NASCAR teams, pro clubs, named bands, TV shows) are left out on purpose. A player can still type any name they like for their own chariots, as today.
+**Why genres, not franchises.** The Lord of the Rings, The Wheel of Time, Game of Thrones, Marvel, DC, Star Wars, Star Trek and Dune are copyrighted and trademarked, as are real F1 and NASCAR teams, pro clubs and named bands. Their character and place names are part of what is protected, and several are registered marks, so shipping them on a public site and in a public repo invites a takedown. The genre themes above give the same feel with invented names, picked to avoid each franchise's distinctive names and terms. A player can still type any name they like for their own chariots, as today, and could do the same in a hand-entered user theme.
 
 ## User themes
 
