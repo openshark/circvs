@@ -61,7 +61,7 @@ struct MeResponse: Content {
     var apple: Bool
     /// false: Apple sign-in is not configured on this server.
     var appleSignIn: Bool
-    /// May end any race and hand over its chariots.
+    /// May open the admin page, end any race and hand over its chariots.
     var admin: Bool
 }
 
@@ -119,13 +119,15 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
             return await room.view(for: me.id, since: nil)
         }
         guard let track = Tracks.track(id: body.track ?? "oval") else { throw Abort(.badRequest, reason: "Unknown track") }
-        guard (body.turnTimer ?? 0) >= 0, (body.turnTimer ?? 0) <= 600 else { throw Abort(.badRequest, reason: "Turn timer is 0 to 600 seconds") }
-        guard (0...60).contains(body.roundPause ?? 0) else { throw Abort(.badRequest, reason: "End-of-turn pause is 0 to 60 seconds") }
+        let settings = req.application.siteSettings, longest = settings.int(.turnTimerMax), longestPause = settings.int(.roundPauseMax)
+        guard (0...longest).contains(body.turnTimer ?? 0) else { throw Abort(.badRequest, reason: "Turn timer is 0 to \(longest) seconds") }
+        guard (0...longestPause).contains(body.roundPause ?? 0) else { throw Abort(.badRequest, reason: "End-of-turn pause is 0 to \(longestPause) seconds") }
+        let book = body.byTheBook ?? false, timer = (body.turnTimer ?? 0) > 0 ? body.turnTimer : nil
         let rules = RaceRules(undo: body.undo ?? true, teams: body.teams ?? .byTheBook, ruleset: body.ruleset ?? .standard,
                               optionals: Set(body.optionals ?? []), walkAway: body.walkAway ?? .bot, fillLanes: body.fillLanes ?? false,
-                              turnTimer: (body.turnTimer ?? 0) > 0 ? body.turnTimer : nil, byTheBook: body.byTheBook ?? false,
+                              turnTimer: timer ?? (book ? settings.int(.bookTimer) : nil), byTheBook: book,
                               quick: body.quick ?? false, stableEntries: body.stableEntries ?? false,
-                              roundPause: body.roundPause ?? RaceRules.defaultRoundPause, botThemes: body.botThemes ?? true)
+                              roundPause: body.roundPause ?? settings.int(.roundPause), botThemes: body.botThemes ?? true)
         // Quick race: no field size up front; players join until the host starts, up to one per lane.
         let seats = rules.quick ? track.startPositions.count : body.seats ?? 8
         guard (2...8).contains(seats) else { throw Abort(.badRequest, reason: "2 to 8 players") }

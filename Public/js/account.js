@@ -139,7 +139,7 @@ export function renderUserMenu(header, me, { onError }) {
       <p class="hint">Where your new races and stables start. You can change it in each one.</p><div class="theme-slot"></div></details></section>
     <section class="logins"></section>
     <footer class="foot"></footer>
-    <nav class="site-links"><a href="/about" target="_blank" rel="noopener">About</a> <a href="/rules" target="_blank" rel="noopener">Rules</a> <a href="/news" target="_blank" rel="noopener">News</a> <a href="/leaderboard" target="_blank" rel="noopener">Leaderboard</a> <a href="/privacy" target="_blank" rel="noopener">Privacy</a>
+    <nav class="site-links">${me.admin ? `<a href="/admin">Admin</a> ` : ""}<a href="/about" target="_blank" rel="noopener">About</a> <a href="/rules" target="_blank" rel="noopener">Rules</a> <a href="/news" target="_blank" rel="noopener">News</a> <a href="/leaderboard" target="_blank" rel="noopener">Leaderboard</a> <a href="/privacy" target="_blank" rel="noopener">Privacy</a>
       <span>${reportLink()} or ${otherWays}</span></nav>
     <p class="delete"></p></div>`;
   (header.querySelector("#tools") ?? header).append(menu);

@@ -77,12 +77,13 @@ extension MeResponse {
         let logins = try await Identity.query(on: req.db).filter(\.$player.$id == id).filter(\.$kind != .guest).all()
         let google = logins.first { $0.kind == .google }
         let races = try await directory?.races(of: id.uuidString) ?? []
+        let passkeys = try await Passkey.query(on: req.db).filter(\.$player.$id == id).count()
         self.init(id: id.uuidString, name: player.name, theme: Themes[player.theme]?.tag, race: races.first, races: races,
-                  passkeys: try await Passkey.query(on: req.db).filter(\.$player.$id == id).count(),
+                  passkeys: passkeys,
                   google: google != nil, googleClientID: req.application.googleSignIn?.clientID,
                   googlePicture: google?.picture.flatMap(Logos.googleURL)?.string,
                   apple: logins.contains { $0.kind == .apple }, appleSignIn: req.application.appleSignIn != nil,
-                  admin: logins.contains { $0.isAdmin(at: req.application.adminDomain) })
+                  admin: Admins.source(player, logins: logins, passkeys: passkeys, domain: req.application.adminDomain) != nil)
     }
 }
 

@@ -53,6 +53,8 @@ public func configure(_ app: Application) async throws {
     app.migrations.add(AddStableSales())
     app.migrations.add(AddPlayerTheme())
     app.migrations.add(AddChosenThemes())
+    app.migrations.add(AddPlayerRole())
+    app.migrations.add(CreateSiteSettings())
     if let clientID = Environment.get("GOOGLE_CLIENT_ID") { app.googleSignIn = GoogleSignIn(clientID: clientID) }
     do {
         app.appleSignIn = try AppleSignIn(environment: Environment.get)
@@ -61,6 +63,9 @@ public func configure(_ app: Application) async throws {
         app.logger.error("Apple sign-in is off: APPLE_PRIVATE_KEY isn't a readable .p8 key")
     }
     try await app.autoMigrate()
+    let settings = SiteSettings()
+    try await settings.load(on: app.db, logger: app.logger)
+    app.siteSettings = settings
     app.http.server.configuration.shutdownTimeout = .seconds(3)
 
     try app.readPublicOrigin()

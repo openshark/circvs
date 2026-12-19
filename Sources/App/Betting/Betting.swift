@@ -76,7 +76,6 @@ struct Book: Codable, Sendable {
     static let botStake = 1_000
     /// Ruling: a racer who lets the timer run out stakes this on each of their chariots, if they can.
     static let defaultStake = 100
-    static let timerTurns = 3
 
     struct Bettor: Codable, Sendable, Hashable {
         var id: PlayerID

@@ -1,12 +1,15 @@
+import { site, pickTime } from "./site.js";
+
 /// Display preferences, kept per browser.
 const KEY = "circvs.settings";
 const DEFAULTS = {
   expandCharts: true, showPaths: true, showClashes: true, allowUndo: true, showReach: true, showMarkers: false, turnHalo: true, zoomAttacks: true, turnAlerts: false,
   winnerScene: true, buildReveal: true,
   sound: false, volume: "60",
-  diceStyle: "bone", arenaLook: "real", counterStyle: "figures", diceMotion: "cube", motion: "auto", onTimeout: "book", playback: "highlights", moveDelay: "2",
+  diceStyle: "bone", arenaLook: "real", counterStyle: "figures", diceMotion: "cube", motion: "auto", onTimeout: "book", playback: site.playback, moveDelay: String(site.moveDelay),
 };
 
+/// Only what this player has changed, so a new default reaches everyone else.
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { saved = {}; }
 export const settings = { ...DEFAULTS, ...saved };
@@ -41,10 +44,14 @@ const APPLY = {
   showReach: () => document.dispatchEvent(new Event("reachchange")),
 };
 
+const keep = (key, value) => {
+  settings[key] = saved[key] = value;
+  localStorage.setItem(KEY, JSON.stringify(saved));
+};
+
 /// For settings changed outside the menu, such as R for the reachability map.
 export function saveSetting(key, value) {
-  settings[key] = value;
-  localStorage.setItem(KEY, JSON.stringify(settings));
+  keep(key, value);
   for (const box of document.querySelectorAll(`[data-setting="${key}"]`)) box[box.type === "checkbox" ? "checked" : "value"] = value;
   APPLY[key]?.(value);
 }
@@ -57,10 +64,10 @@ export function initSettings(root) {
   for (const box of root.querySelectorAll("[data-setting]")) {
     const key = box.dataset.setting;
     const prop = box.type === "checkbox" ? "checked" : "value";
-    box[prop] = settings[key];
+    if (key === "moveDelay") pickTime(box, settings[key]);
+    else box[prop] = settings[key];
     box.addEventListener("change", () => {
-      settings[key] = box[prop];
-      localStorage.setItem(KEY, JSON.stringify(settings));
+      keep(key, box[prop]);
       APPLY[key]?.(box[prop]);
     });
   }

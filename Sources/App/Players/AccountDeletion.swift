@@ -23,7 +23,7 @@ enum AccountDeletion {
             try await RaceResult.query(on: db).filter(\.$player == id).set(\.$name, to: name).update()
             try await Passkey.query(on: db).filter(\.$player.$id == id).delete()
             try await Identity.query(on: db).filter(\.$player.$id == id).delete()
-            try await Player.query(on: db).filter(\.$id == id).set(\.$name, to: name).set(\.$theme, to: nil).update()
+            try await Player.query(on: db).filter(\.$id == id).set(\.$name, to: name).set(\.$theme, to: nil).set(\.$role, to: .regular).update()
         }
     }
 

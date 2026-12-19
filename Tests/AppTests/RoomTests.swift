@@ -44,6 +44,15 @@ extension Client {
         try await Identity(playerID: try #require(UUID(uuidString: me.id)), kind: .google, secretHash: UUID().uuidString).create(on: app.db)
         return self
     }
+
+    /// Signed up with a verified email at the admins' domain.
+    func admin() async throws -> Client {
+        let me = try await saved()
+        let login = Identity(playerID: try #require(UUID(uuidString: me.id)), kind: .google, secretHash: UUID().uuidString)
+        login.verifiedDomain = app.adminDomain
+        try await login.create(on: app.db)
+        return self
+    }
 }
 
 struct Empty: Encodable {}
@@ -452,21 +461,15 @@ struct Empty: Encodable {}
         }
     }
 
-    @Test func theOperatorListsAndEndsRacesWithTheToken() async throws {
-        setenv("ADMIN_TOKEN", "test-admin-token", 1)
+    @Test func anAdminListsPausesAndEndsRaces() async throws {
         try await withApp { app in
-            let ann = Client(app)
+            let ann = Client(app), cy = try await Client(app).admin()
             let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 2)))
-            var list: [AdminRace]?
-            try await app.testing().test(.GET, "api/admin/races") { res in #expect(res.status == .unauthorized) }
-            try await app.testing().test(.GET, "api/admin/races", beforeRequest: { req in
-                req.headers.add(name: "X-Admin-Token", value: "test-admin-token")
-            }, afterResponse: { res async throws in list = try res.content.decode([AdminRace].self) })
-            let race = try #require(list?.first { $0.summary.code == room.code })
+            let list = try #require(try await cy.call(.GET, "api/admin/races", as: [AdminRace].self))
+            let race = try #require(list.first { $0.summary.code == room.code })
             #expect(race.waitingOn.contains("host to start"))
-            try await app.testing().test(.POST, "api/admin/races/\(room.code)/stop", beforeRequest: { req in
-                req.headers.add(name: "X-Admin-Token", value: "test-admin-token")
-            }) { res in #expect(res.status == .noContent) }
+            try await cy.call(.POST, "api/admin/races/\(room.code)/pause", as: String.self, status: .conflict)
+            try await cy.call(.POST, "api/admin/races/\(room.code)/stop", as: String.self, status: .noContent)
             try await ann.call(.GET, "api/rooms/\(room.code)", status: .notFound)
         }
     }
@@ -498,17 +501,9 @@ struct Empty: Encodable {}
         }
     }
 
-    private func admin(_ app: Application) async throws -> Client {
-        let client = Client(app), me = try await client.saved()
-        let login = Identity(playerID: try #require(UUID(uuidString: me.id)), kind: .google, secretHash: UUID().uuidString)
-        login.verifiedDomain = app.adminDomain
-        try await login.create(on: app.db)
-        return client
-    }
-
     @Test func theHostOrAnAdminHandsOverAChariotWhichItsPlayerTakesBack() async throws {
         try await withApp { app in
-            let ann = Client(app), bo = Client(app), cy = try await admin(app)
+            let ann = Client(app), bo = Client(app), cy = try await Client(app).admin()
             let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 2, teams: .oneEach, walkAway: .retire)))
             let base = "api/rooms/\(room.code)", annID = room.you
             let boID = try #require(try await bo.call(.POST, "\(base)/join", Empty())).you
