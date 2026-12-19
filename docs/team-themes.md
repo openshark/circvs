@@ -69,11 +69,12 @@ Patron names for bots come from the same pool (a bot's owner is never also one o
 | **Big Cats** | Daredevil | Paw, rust | Nothing outruns the cheetah | Steady: Lynx, Ocelot, Snow Leopard; Brawler: Lion, Tiger, Jaguar, Sabretooth; Veteran: Leopard, Panther, Cougar; Daredevil: Cheetah, Caracal, Serval, Margay |
 | **The Hunger** (vampires) | Veteran | Fang, purple | Home before sunrise | Steady: Varney, Coffin Nail, Grave Mist; Brawler: Bathory, Bloodmoon, Sunless; Veteran: Dracula, Carmilla, Lord Ruthven, Nosferatu, Sanguine; Daredevil: Vesper, Velvet Fang, Crimson Kiss |
 | **Werewolves** | Brawler | Paw, slate | Run with the pack | Steady: Full Moon, Moonrise, Pack Leader; Brawler: Bloodhowl, Mangy, Lycan, Moonrunner, Hunger; Veteran: Lone Wolf, Silvertooth, Aconite; Daredevil: Howler, Rabid, Hackles |
+| **The Coven** (witches) | Veteran | Witch's hat, green | Something wheeled this way comes | Steady: Frau Holle, Cauldron, Toadstool, Grimalkin; Brawler: Baba Yaga, Black Annis, Peg Powler; Veteran: Hecate, Circe, Medea, Sycorax, Erichtho; Daredevil: Cutty Sark, Befana, Walpurga, Broomstick |
 | **Zombies** | Steady | Skull, green | Slow and steady wins the race | Steady: Shambler, Dawdler, Rigor Mortis, Rotfoot, Undead; Brawler: Deadweight, Knucklebones, Groaner; Veteran: Brains, Patient Zero, Lazarus; Daredevil: Second Wind, Lurcher, Last Breath |
 | **Robots** | Steady | Robot, slate | Oiled and ready | Steady: Clockwork, Automaton, Flywheel, Cog; Brawler: Talos, Piston, Tin Can; Veteran: Scrap Heap, Mainspring, Solenoid; Daredevil: Redline, Fast Gear, Turbine, Dynamo |
 | **Aliens** (UFO lore) | Daredevil | Saucer, teal | We come in first | Steady: Mothership, Crop Circle, Antenna; Brawler: Tractor Beam, Probe, Little Green; Veteran: Grey, Area 51, Roswell, Zeta; Daredevil: Warp, Saucer, Blip, Xylo |
 
-Themes have emblem charges of their own beside the eight that players' generated emblems use: fang, fin, talon, paw, sword, tank, hat, badge, hammer, pyramid, temple, skull, robot, saucer and ship. They follow the same rules: one bold shape, never reused as a bot symbol. Robots has a robot's head, not a cog, because a cog rim already means a bot.
+Themes have emblem charges of their own beside the eight that players' generated emblems use: fang, fin, talon, paw, sword, tank, hat, witch's hat, badge, hammer, pyramid, temple, skull, robot, saucer and ship. They follow the same rules: one bold shape, never reused as a bot symbol. Robots has a robot's head, not a cog, because a cog rim already means a bot.
 
 ### Not in this version
 
@@ -200,6 +201,7 @@ Per the standing rule, the same work updates:
 - **Wild Wild West, The Law, Omerta (user, 2026-12-19):** these replace Wild West, Lawmen, and Gangsters and Outlaws, which overlapped. Every western figure, lawman or outlaw, is in Wild Wild West; the other two are not western. Dick Turpin, Ned Kelly, Rob Roy and Robin Hood were dropped.
 - **Buccaneers (user, 2026-12-19):** added as Pirates, then renamed. Blackbeard moved here.
 - **The Hunger (user, 2026-12-19):** the new title of the Vampires theme. It is also the title of a 1983 vampire film.
+- **The Coven (user, 2026-12-19):** witches from myth, folklore and old literature. No one tried or killed in a real witch trial is named.
 - **Bot pictures (user, 2026-12-19):** a themed bot shows its theme's emblem, with a bot indicator: its bot icon on the corner.
 - **Furor Romanus motto (user, 2026-12-19):** a comic twist on "Veni, vidi, vici". *Verti* is "I turned" or "I overturned": I came, I saw, I flipped.
 - **Britons and Gauls (user, 2026-12-19):** more famous names, Arthurian ones included. Merlin moved here from Birds of Prey, which gained Sparrowhawk.

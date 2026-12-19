@@ -41,6 +41,7 @@ enum Emblem {
         "sword": solid("M32 9L36 15V37H28V15Z") + line("M21 38H43", 5) + line("M32 40V49", 5) + #"<circle cx="32" cy="52" r="3.5" fill="currentColor"/>"#,
         "tank": solid("M24 21H38L41 24H54V28H41V32H50L52 37H12L14 32H21V24Z") + line("M18 43H46", 9),
         "hat": solid("M21 36C21 25 23 17 28 18C31 19 33 19 36 18C41 17 43 25 43 36ZM10 38C20 42 44 42 54 38C51 47 42 49 32 49C22 49 13 47 10 38Z"),
+        "witchhat": solid("M21 37C26 29 28 20 30 11L44 16L37.5 20C38.5 27 40 32 43 37ZM10 44C19 39 45 39 54 44C45 52 19 52 10 44Z"),
         "badge": #"<circle cx="32" cy="32" r="19" fill="none" stroke="currentColor" stroke-width="3.5"/>"#
             + solid("M32 17.5L35.6 27.1L45.8 27.5L37.8 33.9L40.5 43.7L32 38L23.5 43.7L26.2 33.9L18.2 27.5L28.4 27.1Z"),
         "hammer": solid("M16 16H48L51 21V30L48 33H16L13 30V21Z") + line("M32 34V49", 6),
