@@ -66,7 +66,7 @@ Patron names for bots come from the same pool (a bot's owner is never also one o
 | **Sharks** | Brawler | Fin, blue | Keep moving or sink | Steady: Whale Shark, Nurse Shark, Lemon Shark, Blue Shark; Brawler: Great White, Bull Shark, Tiger Shark, Megalodon; Veteran: Hammerhead, Goblin Shark, Wobbegong, Thresher; Daredevil: Mako, Blacktip |
 | **Birds of Prey** | Veteran | Talon, ochre | Strike from above | Steady: Condor, Buzzard, Red Kite, Lammergeier; Brawler: Harpy Eagle, Golden Eagle, Gyrfalcon; Veteran: Osprey, Snowy Owl, Harrier, Kestrel; Daredevil: Peregrine, Goshawk, Merlin |
 | **Big Cats** | Daredevil | Paw, rust | Nothing outruns the cheetah | Steady: Lynx, Ocelot, Snow Leopard; Brawler: Lion, Tiger, Jaguar, Sabretooth; Veteran: Leopard, Panther, Cougar; Daredevil: Cheetah, Caracal, Serval, Margay |
-| **Vampires** | Veteran | Fang, purple | Home before sunrise | Steady: Varney, Coffin Nail, Grave Mist; Brawler: Bathory, Bloodmoon, Sunless; Veteran: Dracula, Carmilla, Lord Ruthven, Nosferatu, Belladonna; Daredevil: Vesper, Velvet Fang, Crimson Kiss |
+| **Vampires** | Veteran | Fang, purple | Home before sunrise | Steady: Varney, Coffin Nail, Grave Mist; Brawler: Bathory, Bloodmoon, Sunless; Veteran: Dracula, Carmilla, Lord Ruthven, Nosferatu, Sanguine; Daredevil: Vesper, Velvet Fang, Crimson Kiss |
 | **Werewolves** | Brawler | Paw, slate | Run with the pack | Steady: Full Moon, Moonrise, Pack Leader; Brawler: Bloodhowl, Mangy, Lycan, Moonrunner, Hunger; Veteran: Lone Wolf, Silvertooth, Aconite; Daredevil: Howler, Rabid, Hackles |
 | **Zombies** | Steady | Skull, green | Slow and steady wins the race | Steady: Shambler, Dawdler, Rigor Mortis, Rotfoot, Undead; Brawler: Deadweight, Knucklebones, Groaner; Veteran: Brains, Patient Zero, Lazarus; Daredevil: Second Wind, Lurcher, Last Breath |
 | **Robots** | Steady | Robot, slate | Oiled and ready | Steady: Clockwork, Automaton, Flywheel, Cog; Brawler: Talos, Piston, Tin Can; Veteran: Scrap Heap, Mainspring, Solenoid; Daredevil: Redline, Fast Gear, Turbine, Dynamo |
@@ -177,7 +177,7 @@ Per the standing rule, the same work updates:
 
 ## Suggested order
 
-1. Preset themes in `themes.json`, the bot naming and bot card, and the host setting. Smallest slice, and bots benefit most. The invented names were searched for clashes with existing characters and brands on 2026-12-19, and these were renamed: Overclock to Redline, Short Fuse to Fast Gear, Gearbox to Cog, Rust Bucket to Scrap Heap, Slowpoke to Dawdler, Bonerattler to Knucklebones, Moonfang to Moonrunner, Wolfsbane to Aconite, Gristle to Mangy, Glorp to Tractor Beam, Batwing to Vesper, The Count to Nosferatu, Nightshade to Belladonna, Feral to Rabid.
+1. Preset themes in `themes.json`, the bot naming and bot card, and the host setting. Smallest slice, and bots benefit most. The invented names were searched for clashes with existing characters and brands on 2026-12-19, and these were renamed: Overclock to Redline, Short Fuse to Fast Gear, Gearbox to Cog, Rust Bucket to Scrap Heap, Slowpoke to Dawdler, Bonerattler to Knucklebones, Moonfang to Moonrunner, Wolfsbane to Aconite, Gristle to Mangy, Glorp to Tractor Beam, Batwing to Vesper, The Count to Nosferatu, Nightshade to Sanguine, Feral to Rabid.
 2. Theme picker in setup and the stable builder; player and stable defaults; results column.
 3. Season replacement naming and season bots.
 4. Hand-entered user themes.
