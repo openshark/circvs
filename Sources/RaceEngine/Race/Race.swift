@@ -127,6 +127,31 @@ public struct StrainCheck: Codable, Sendable, Hashable {
     public var enduranceLost: Int
     /// The phase's lowest checked safe speed before this check, restored if a skid replaces it.
     public var checkedBefore: Int? = nil
+    /// What the points were worked out from, for the result card.
+    public var detail: StrainDetail? = nil
+}
+
+/// How a corner strain check came about, shown on its result card: the speed against the corner
+/// speed (weather included), then what was added to the dice to find the chart row.
+public struct StrainDetail: Codable, Sendable, Hashable {
+    /// The MFs judged against the corner speed (6.5.1.1, 7.3.1).
+    public var speed: Int
+    /// The Turn Speed written for this turn; nil when checked outside the chariot's own move.
+    public var turnSpeed: Int? = nil
+    public var strainAdded: Int? = nil
+    public var lashAdded: Int? = nil
+    /// 9.3.1: evasion MFs owed from an attack, counted toward the speed.
+    public var evasion: Int? = nil
+    public var lane: Int
+    /// The corner speed printed for the lane, and after weather (27.9.3: mud −3).
+    public var laneSpeed: Int
+    public var cornerSpeed: Int
+    public var mud: Bool? = nil
+    /// Added to the 3 dice: rain or mud (27.8.3, 27.9.2) and a lopsided car; then less CDM.
+    public var weatherRoll: Int? = nil
+    public var raining: Bool? = nil
+    public var lopsided: Int? = nil
+    public var modifier: Int? = nil
 }
 
 /// The rulebook's game layers; optional rules join a layer as they are built.
@@ -301,7 +326,7 @@ public enum RaceEvent: Codable, Sendable, Hashable {
     case stuck(Faction, enduranceLost: Int)
     /// `roll`, `result` and `column` are nil in a preview.
     case cornerStrain(Faction, square: SquareID, points: Int, enduranceLost: Int, roll: Int?, result: CornerStrainResult?,
-                      row: Int? = nil)
+                      row: Int? = nil, detail: StrainDetail? = nil)
     case forcedSideslip(Faction, team: SquareID, car: SquareID)
     case jostled(Faction, modifier: Int)
     case horseInjured(Faction, horse: Int, roll: Int, points: Int, dead: Bool, enduranceLost: Int)
@@ -870,6 +895,20 @@ public struct Race: Codable, Sendable {
         return (square, safe)
     }
 
+    /// The speed and corner speed behind a check, for its result card.
+    func strainDetail(_ square: Square, safe: Int, speed: Int? = nil, phase: MovementPhase?) -> StrainDetail {
+        let nz = { (n: Int) in n == 0 ? nil : n }
+        return StrainDetail(speed: speed ?? phase?.strainSpeed ?? 0, turnSpeed: phase?.turnSpeed,
+                            strainAdded: phase.flatMap { nz($0.strainAdded) }, lashAdded: phase.flatMap { nz($0.lashAdded) },
+                            evasion: phase?.evasionCarried.flatMap(nz), lane: square.lane,
+                            laneSpeed: square.safeSpeed ?? safe, cornerSpeed: safe, mud: weather?.mud == true ? true : nil)
+    }
+
+    /// Added to a corner strain roll before CDM: weather and a lopsided car (7.3.2).
+    public func strainRollBonus(_ c: RaceChariot) -> Int {
+        strainWeather(c) + (c.stats.car.lopsided ? 2 : 0)
+    }
+
     public func check(_ action: MoveAction) -> Failure? {
         guard let phase = currentPhase else { return .wrongStage }
         if phase.pendingCheck != nil { return .strainCheckPending }
@@ -951,7 +990,8 @@ public struct Race: Codable, Sendable {
     public func reach() -> [SquareID: ReachStep] {
         guard let phase = currentPhase else { return [:] }
         let faction = phase.faction
-        let modifier = chariot(faction).stats.driver.currentModifier
+        // The chart row is the roll plus weather and a lopsided car, less CDM.
+        let modifier = chariot(faction).stats.driver.currentModifier - strainRollBonus(chariot(faction))
         let start = chariot(faction).team
         typealias Node = (race: Race, square: SquareID, cost: Int, checks: Int, safe: Double)
         var map: [SquareID: ReachStep] = [:]
@@ -1075,7 +1115,8 @@ public struct Race: Codable, Sendable {
             strainLoss = max(points - phase.cornerStrainLoss, 0)
             phase.cornerStrainLoss += strainLoss
             phase.pendingCheck = StrainCheck(square: trigger.square.id, points: points, enduranceLost: strainLoss,
-                                             checkedBefore: phase.checkedSafeSpeed)
+                                             checkedBefore: phase.checkedSafeSpeed,
+                                             detail: strainDetail(trigger.square, safe: trigger.safe, phase: phase))
             phase.checkedSafeSpeed = trigger.safe
         }
         stage = .moving(phase)
@@ -1132,10 +1173,16 @@ public struct Race: Codable, Sendable {
         let roll = roll(3, &dice)
         let modifier = chariots[i].stats.driver.currentModifier
         let lopsided = chariots[i].stats.car.lopsided ? 2 : 0
-        let row = CornerStrainChart.row(roll: roll + strainWeather(chariots[i]) + lopsided, modifier: modifier)
+        let weatherRoll = strainWeather(chariots[i])
+        let row = CornerStrainChart.row(roll: roll + weatherRoll + lopsided, modifier: modifier)
         let result = CornerStrainChart.result(row: row, points: check.points)
+        var detail = check.detail
+        detail?.weatherRoll = weatherRoll == 0 ? nil : weatherRoll
+        detail?.raining = weather?.raining == true ? true : nil
+        detail?.lopsided = lopsided == 0 ? nil : lopsided
+        detail?.modifier = modifier
         events.append(.cornerStrain(faction, square: check.square, points: check.points,
-                                    enduranceLost: check.enduranceLost, roll: roll, result: result, row: row))
+                                    enduranceLost: check.enduranceLost, roll: roll, result: result, row: row, detail: detail))
         switch result {
         case .none:
             break

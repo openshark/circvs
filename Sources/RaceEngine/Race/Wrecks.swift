@@ -347,7 +347,8 @@ extension Race {
         checked = safe
         let points = speed - safe
         if (c.pendingCarCheck?.points ?? 0) < points {
-            chariots[i].pendingCarCheck = StrainCheck(square: square.id, points: points, enduranceLost: 0)
+            chariots[i].pendingCarCheck = StrainCheck(square: square.id, points: points, enduranceLost: 0,
+                                                      detail: strainDetail(square, safe: safe, speed: speed, phase: nil))
         }
     }
 
@@ -361,8 +362,10 @@ extension Race {
         let roll = roll(3, &dice)
         let row = CornerStrainChart.row(roll: roll, modifier: 0)
         let flipped = CornerStrainChart.result(row: row, points: check.points) == .flip
+        var detail = check.detail
+        detail?.modifier = 0
         events.append(.cornerStrain(chariots[i].faction, square: check.square, points: check.points, enduranceLost: 0,
-                                    roll: roll, result: flipped ? .flip : CornerStrainResult.none, row: row))
+                                    roll: roll, result: flipped ? .flip : CornerStrainResult.none, row: row, detail: detail))
         if flipped { wreckEmptyCar(i) }
     }
 

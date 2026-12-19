@@ -339,7 +339,7 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
 
     @Test func aLowRollKeepsTheCarUp() throws {
         let race = try intoTheCorner(dice: [1, 1, 1])
-        #expect(race.events.contains { if case .cornerStrain(.blue, _, _, 0, 3, .some(.none), _) = $0 { true } else { false } })
+        #expect(race.events.contains { if case .cornerStrain(.blue, _, _, 0, 3, .some(.none), _, _) = $0 { true } else { false } })
         #expect(race.chariot(.blue).emptyCar == true && race.fallingWrecks.isEmpty)
     }
 
@@ -1026,7 +1026,7 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         r.resolveStrainCheck(dice: &dice)
         var checks: [(square: SquareID, lost: Int)] = []
         for e in r.events {
-            if case .cornerStrain(_, let square, _, let lost, _, _, _) = e { checks.append((square, lost)) }
+            if case .cornerStrain(_, let square, _, let lost, _, _, _, _) = e { checks.append((square, lost)) }
         }
         #expect(checks.count == 1)
         // At the skid's square, two lanes in, with the lane change's endurance given back.
@@ -1220,7 +1220,7 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         let ram = try #require(r.events.firstIndex { if case .carRam = $0 { true } else { false } })
         let after = r.events[(ram + 1)...]
         #expect(after.contains { if case .forcedSideslip(.blue, _, _) = $0 { true } else { false } })
-        #expect(after.contains { if case .cornerStrain(.blue, _, 2, 2, _, _, _) = $0 { true } else { false } })
+        #expect(after.contains { if case .cornerStrain(.blue, _, 2, 2, _, _, _, _) = $0 { true } else { false } })
         #expect(r.currentPhase?.faction == .red && r.currentPhase?.pendingPush == nil)
     }
 

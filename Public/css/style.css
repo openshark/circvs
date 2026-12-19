@@ -485,6 +485,8 @@ button.attack { border-color: #ff6b5b; }
 .result-card details.chart tr.hit td, .result-card details.chart td.hit, .result-card details.chart th.hit { color: #1b1206; background: var(--label); font-weight: 700; }
 .result-card details.chart tr.hit-row td, .result-card details.chart tr.hit-row th { color: var(--text); }
 .result-card details.chart .hint { margin: 0.25rem 0 0; }
+.result-card .strain-working { margin: 0.25rem 0; font-size: 0.85rem; line-height: 1.35; }
+.result-card .strain-working .weather { color: var(--label); font-weight: 600; }
 
 /* Combat effects due on a chariot's next move */
 .next-tag { display: inline-block; padding: 0 0.3rem; border-radius: 3px; font-size: 0.68rem; font-weight: 700; color: #1b1206; background: var(--label); text-transform: none; }
