@@ -164,6 +164,7 @@ extension Race {
         chariots[i].emptyCar = emptyCar ? true : nil
         if !dragging, !emptyCar { chariots[i].car = chariots[i].team }
         chariots[i].pendingDrag = DragCheck(cutLoose: dragging, moved: false, turn: turn, trail: [], flippedAt: chariots[i].car)
+        events.append(.ranAway(chariots[i].faction, dragging: dragging, emptyCar: emptyCar))
     }
 
     /// 15.2.2: always at full team speed, with no driver to add a modifier.

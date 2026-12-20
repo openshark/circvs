@@ -380,6 +380,9 @@ public enum RaceEvent: Codable, Sendable, Hashable {
     case raceOver(standings: [Faction])
     case exhausted(Faction)
     case flipped(Faction, FlipCause)
+    /// 15, 16.7: the flipped chariot's team runs on by itself from where it stands, dragging its
+    /// driver or pulling its empty car, or neither (the car square is then the team's own).
+    case ranAway(Faction, dragging: Bool, emptyCar: Bool)
     case phaseEnded(Faction)
 }
 

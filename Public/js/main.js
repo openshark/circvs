@@ -258,7 +258,10 @@ function drawFrame(before, view, { events, dice, prior, id }, fr) {
       return { faction: t.faction, squares: old.at(-1) === t.squares[0] ? [...old, ...t.squares.slice(1)] : t.squares };
     })];
   const clashes = [...(turnAt < 0 ? before.clashes ?? [] : []), ...newClashes];
-  const chariots = before.chariots.map((c) => ({ ...c, team: at[c.faction].team, car: at[c.faction].car,
+  // A chariot that flipped in this batch takes its team's load (dragged driver, empty car) from the replay.
+  const loose = (c) => c.status === "racing" && at[c.faction].status === "runaway"
+    ? { dragging: at[c.faction].dragging, emptyCar: at[c.faction].emptyCar } : {};
+  const chariots = before.chariots.map((c) => ({ ...c, ...loose(c), team: at[c.faction].team, car: at[c.faction].car,
     status: c.status === "racing" ? at[c.faction].status : c.status,
     finishRemaining: at[c.faction].finishRemaining ?? c.finishRemaining, active: c.faction === fr.faction }));
   const attack = fr.round ? null : openAttack(events, fr.to, before.phase?.pendingAttack);

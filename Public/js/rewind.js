@@ -73,6 +73,12 @@ export function replay(lineUp, events, from, to, entersCorner = () => false, mar
       at[p._0].status = "flipped";
       at[p._0].dragging = true;
       at[p._0].emptyCar = p._1 === "pulledOut";
+    } else if (kind === "ranAway") {
+      // The team runs on from the moment its chariot flips, so it is on the board before it moves.
+      // Races logged before this event fall back to the flip above and its team's next move.
+      const c = at[p._0];
+      at[p._0] = { ...c, status: "runaway", dragging: p.dragging, emptyCar: p.emptyCar,
+        car: p.dragging || p.emptyCar ? c.car : c.team };
     } else if (kind === "carWrecked" || kind === "teamDown") {
       at[p._0].emptyCar = false;
     } else if (kind === "cutLoose" && p.freed || kind === "driverKilled") {
