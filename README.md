@@ -15,7 +15,7 @@ circvs is not affiliated with or endorsed by the publishers or rights holders of
 - **Something broke or looks wrong:** [open an issue](https://github.com/openshark/circvs/issues/new/choose). The race code and the version, at the bottom of the home page, help most.
 - **Questions, ideas and chat:** [Discussions](https://github.com/openshark/circvs/discussions).
 - **Security:** report it privately, as [SECURITY.md](SECURITY.md) says.
-- **No GitHub account:** email [ttt@openshark.com](mailto:ttt@openshark.com).
+- **No GitHub account:** email [circvs@openshark.com](mailto:circvs@openshark.com).
 
 ## Run it locally
 
