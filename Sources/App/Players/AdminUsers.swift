@@ -47,6 +47,23 @@ struct AdminUserDetails: Content {
     var races: [String]
     var seasons: [String]
     var stables: Int
+    /// The open recovery link, if any. Its token isn't known.
+    var recovery: Recovery?
+
+    struct Recovery: Content {
+        var expires: Date
+        var removePasskeys: Bool
+    }
+}
+
+struct NewRecoveryLink: Content {
+    var removePasskeys: Bool
+}
+
+struct MadeRecoveryLink: Content {
+    /// The only time it is shown.
+    var token: String
+    var details: AdminUserDetails
 }
 
 struct RoleRequest: Content {
@@ -128,7 +145,8 @@ extension Admins {
             devices: devices.count, lastSignIn: devices.compactMap(\.createdAt).max(),
             races: try await RaceMembership.query(on: db).filter(\.$player == id).filter(\.$active == true).sort(\.$joinedAt).all().map(\.race),
             seasons: try await Season.query(on: db).filter(\.$id ~~ entered).filter(\.$status != .finished).all().map(\.name).sorted(),
-            stables: try await Stable.query(on: db).filter(\.$player == id).count())
+            stables: try await Stable.query(on: db).filter(\.$player == id).count(),
+            recovery: try await RecoveryLink.open(for: id, on: db).map { .init(expires: $0.expiresAt, removePasskeys: $0.removePasskeys) })
     }
 
     static func setRole(_ role: Player.Role, of id: UUID, by req: Request) async throws -> AdminUserDetails {
@@ -166,6 +184,30 @@ extension Admins {
         }
         req.application.liveSockets.close(player: id)
         try req.noteAdmin("signed out \(player.name) (\(id)) everywhere")
+        return try await details(of: id, for: req)
+    }
+
+    static func makeRecoveryLink(for id: UUID, removePasskeys: Bool, by req: Request) async throws -> MadeRecoveryLink {
+        guard try id != req.player.requireID() else { throw Abort(.conflict, reason: "You're signed in, so you don't need a recovery link. Add a login from your player menu.") }
+        let token = [UInt8].random(count: 32).base64URLEncoded
+        let name = try await Ledger.locking([id], on: req.db) { db in
+            let account = try await account(id, on: db), name = account.player.name
+            guard !account.isGuest else { throw Abort(.conflict, reason: "\(name) is a guest with no login, so there is nothing to recover.") }
+            try await RecoveryLink.query(on: db).filter(\.$player.$id == id).delete()
+            try await RecoveryLink(player: id, token: token, removePasskeys: removePasskeys).create(on: db)
+            return name
+        }
+        try req.noteAdmin("made a recovery link for \(name) (\(id))\(removePasskeys ? ", which removes their old passkeys" : "")")
+        return MadeRecoveryLink(token: token, details: try await details(of: id, for: req))
+    }
+
+    static func cancelRecoveryLink(for id: UUID, by req: Request) async throws -> AdminUserDetails {
+        let name = try await Ledger.locking([id], on: req.db) { db in
+            guard let link = try await RecoveryLink.open(for: id, on: db) else { throw Abort(.notFound, reason: "There is no open recovery link to cancel") }
+            try await link.delete(on: db)
+            return try await account(id, on: db).player.name
+        }
+        try req.noteAdmin("cancelled the recovery link for \(name) (\(id))")
         return try await details(of: id, for: req)
     }
 

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>circvs recovery</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    #recover .stack { display: grid; gap: 0.5rem; width: 16rem; max-width: 100%; }
+    #recover .apple-button { display: flex; align-items: center; justify-content: center; gap: 0.5rem; height: 40px; background: #fff; color: #000; border-radius: 4px; text-decoration: none; font-weight: 500; }
+    #recover .apple-button svg { height: 1.05rem; margin-top: -0.15rem; }
+    #recover .error { color: #ff8a7d; }
+  </style>
+</head>
+<body class="rules-page about-page">
+  <header>
+    <h1><a href="/lobby">circvs</a></h1>
+    <p id="status">Recovery</p>
+    <a class="button" href="/lobby">Home</a>
+  </header>
+  <main class="about news">
+    <section id="recover" aria-live="polite"><p>Checking your link…</p></section>
+  </main>
+  <script type="module" src="/js/recover.js"></script>
+</body>
+</html>

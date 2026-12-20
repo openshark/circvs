@@ -127,6 +127,9 @@ import VaporTesting
             #expect(try await status(app, .POST, "api/passkeys/register").status == .tooManyRequests)
             #expect(try await status(app, .POST, "api/google").status == .tooManyRequests)
             #expect(try await status(app, .GET, "api/apple/start").status == .tooManyRequests)
+            for path in ["api/recover", "api/recover/check"] {
+                #expect(try await status(app, .POST, path, body: RecoveryRequest(token: "x")).status == .tooManyRequests)
+            }
             // A refused request leaves no guest behind.
             #expect(try await Player.query(on: app.db).count() == 2)
         }

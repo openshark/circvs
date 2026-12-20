@@ -183,6 +183,9 @@ Decision (2026-12-09, ttt): guest-first accounts that can be claimed later. Gett
   - Only the domain is kept, in `identities.verified_domain`, replaced at every sign-in. A passkey proves no domain, but a player with only a passkey can be given the role.
   - The Users tab lists players with a login, guests or both, 50 to a page, with a name search. Manage opens one player: logins, devices signed in, live races, open seasons and stables. Nothing records when a player was last seen, only when a device signed in and a passkey was last used.
   - From there an admin can give and take the role, rename (the usual name rules), remove a login, sign the player out on every device, and delete them (`AccountDeletion`, as from their own menu; the admin types the name). The server refuses: changing your own role or deleting yourself; demoting or deleting the last admin, from the player menu too; removing anyone's last login; signing out a guest, who could never come back; deleting a player in a live race.
+  - Recovery links (ttt, 2026-12-19; circvs has no passwords to reset): for a player who lost their login, Manage makes a one-time link, shown once. The admin checks who is asking and sends it; circvs sends nothing. `recovery_links` keeps only the token's SHA-256. A link lasts 24 hours, a new one cancels the last, and an admin can cancel an open one. Not for guests or for yourself.
+    - The link is `/recover#<token>`: what follows the # never reaches the server, its log or a link preview. The page names the player and asks before it spends the link (`POST /api/recover`), signs the browser in like a passkey does, then offers a passkey, Google or Apple. Both calls count as sign-ins for the rate limit.
+    - "Remove their old passkeys" waits until the player has another login: at once with Google or Apple, otherwise when they add one. Removing them sooner could leave a player with no login. It signs no device out; that is its own button.
   - Signing out deletes the player's guest tokens and closes their live sockets; the pages reconnect as a visitor.
   - The server log records each admin action and who did it. The latest 50 since the start are listed under the users (`AdminActions`, in memory). A deletion is recorded by ID only, not by name.
   - The first admin signs in with an email at the domain. Without one, set `role` to `admin` on their `players` row, and give them a login.
@@ -248,7 +251,7 @@ Issue found in the 2026-12-16 security pass. `Sources/App/Limits.swift` keeps to
 | `LIMIT_API_PER_SECOND`, `LIMIT_API_BURST` | 20, 60 | Every `/api` request per address, except logos |
 | `LIMIT_LOGOS_PER_SECOND`, `LIMIT_LOGOS_BURST` | 50, 300 | Logo pictures; a lobby page asks for dozens at once |
 | `LIMIT_CREATES_PER_MINUTE` | 10 | New races per address |
-| `LIMIT_SIGNINS_PER_MINUTE` | 10 | Passkey, Google and Apple sign-ins started per address |
+| `LIMIT_SIGNINS_PER_MINUTE` | 10 | Passkey, Google and Apple sign-ins started, and recovery links opened, per address |
 | `LIMIT_GUESTS_PER_HOUR` | 30 | New guest players per address |
 | `LIMIT_SOCKETS_PER_ADDRESS` | 40 | Open live connections, race and lobby together |
 | `MAX_HOSTED_RACES` | 3 | Unfinished races one player hosts |

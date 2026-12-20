@@ -57,7 +57,7 @@ import VaporTesting
             let member = try await Client(app).signedUp()
             let before = try await Player.query(on: app.db).count()
             let routes = app.routes.all.filter { $0.path.map(\.description).starts(with: ["api", "admin"]) }
-            #expect(routes.count >= 15)
+            #expect(routes.count >= 17)
             for route in routes {
                 let path = route.path.map { $0.description.hasPrefix(":") ? UUID().uuidString : $0.description }.joined(separator: "/")
                 try await member.call(route.method, path, as: String.self, status: .forbidden)

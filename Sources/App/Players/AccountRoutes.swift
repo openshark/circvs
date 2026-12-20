@@ -161,12 +161,13 @@ func signIn(with login: ExternalLogin, on req: Request, directory: RaceDirectory
         player.role = .admin
         try await player.update(on: db)
     }
+    try await RecoveryLink.loginAdded(to: id, on: req.db)
     if seeds { req.logger.notice("\(player.name) (\(id)) starts as an admin: a new login at \(req.application.adminDomain)") }
     return player
 }
 
 /// Points this device at `account`.
-private func signIn(to account: Player, on req: Request, directory: RaceDirectory?) async throws {
+func signIn(to account: Player, on req: Request, directory: RaceDirectory?) async throws {
     let device = try req.player
     guard try account.requireID() != device.requireID() else { return }
     try await absorb(device, into: account, on: req, directory: directory)
@@ -211,6 +212,7 @@ func accountRoutes(_ app: Application, directory: RaceDirectory?) {
         }
         try await Passkey(id: body.id.asString(), playerID: id, publicKey: credential.publicKey, signCount: credential.signCount)
             .create(on: req.db)
+        try await RecoveryLink.loginAdded(to: id, on: req.db)
         return try await MeResponse(player, on: req, directory: directory)
     }
 
@@ -263,15 +265,19 @@ func accountRoutes(_ app: Application, directory: RaceDirectory?) {
     }
 }
 
+/// Live race state names players by ID; moving it between players isn't supported.
+func requireCanSignIn(to account: Player, on req: Request, directory: RaceDirectory?) async throws {
+    let device = try req.player.requireID()
+    guard try device != account.requireID(), try await !isClaimed(device, on: req.db) else { return }
+    if let race = try await directory?.current(device.uuidString) { throw SignInConflict.inRace(race) }
+}
+
 /// A guest signing in on this device: an unclaimed guest's finished races move to the account and the guest
 /// is removed. A claimed player stays as it is, to sign back into later.
 private func absorb(_ guest: Player, into account: Player, on req: Request, directory: RaceDirectory?) async throws {
     let from = try guest.requireID(), to = try account.requireID()
     guard try await !isClaimed(from, on: req.db) else { return }
-    // Live race state names players by ID; moving it between players isn't supported.
-    if let race = try await directory?.current(from.uuidString) {
-        throw SignInConflict.inRace(race)
-    }
+    try await requireCanSignIn(to: account, on: req, directory: directory)
     try await Ledger.locking([from, to], on: req.db) { db in
         let raceIDs = try await RaceMembership.query(on: db).filter(\.$player == from).all().map(\.race)
             + RaceResult.query(on: db).filter(\.$player == from).all().map(\.race)

@@ -46,10 +46,10 @@ function manage(details, onChange) {
   const dialog = document.createElement("dialog");
   dialog.className = "user-card admin";
   dialog.setAttribute("aria-labelledby", "user-card-name");
-  let busy = false;
+  let busy = false, madeLink = null;
 
   function draw() {
-    const { user: u, logins, devices, lastSignIn, races, seasons, stables } = details;
+    const { user: u, logins, devices, lastSignIn, races, seasons, stables, recovery } = details;
     const guest = !logins.length;
     const facts = [
       ["Role", u.role],
@@ -74,6 +74,15 @@ function manage(details, onChange) {
       <p class="actions">${guest || u.you ? "" : `<button type="button" data-do="role">${u.role === "admin" ? "Make regular" : "Make admin"}</button>`}
         ${guest ? "" : `<button type="button" data-do="signout"${devices ? "" : " disabled"}>Sign out everywhere</button>`}</p>
       ${guest ? `<p class="hint">A guest can't be an admin, and signing one out would lose the player for good.</p>` : ""}
+      ${guest || u.you ? "" : `<h3>Recovery link</h3>
+      <p class="hint">For a player who lost their login. It signs one browser in as ${esc(u.name)}, once. Make sure it's really them, then send it to them privately; circvs doesn't send it.</p>
+      ${madeLink ? `<div class="made"><input readonly value="${esc(madeLink)}" aria-label="Recovery link"> <button type="button" data-do="copy">Copy</button></div>
+        <p class="hint" role="status">Copy it now: it isn't shown again.</p>` : ""}
+      ${recovery ? `<p>${madeLink ? "It" : "A link is open and"} works until ${new Date(recovery.expires).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}${recovery.removePasskeys ? ", and removes their old passkeys" : ""}.
+        <button type="button" data-do="cancel-link">Cancel link</button></p>` : ""}
+      <form data-form="recovery"><label class="check"><input type="checkbox" name="passkeys"> Remove their old passkeys once they add a new login</label>
+        <button type="submit">${recovery ? "Make a new link" : "Make a recovery link"}</button></form>
+      ${recovery ? `<p class="hint">A new link cancels this one.</p>` : ""}`}
       ${u.you ? "" : `<h3>Delete</h3>
       <p class="hint">Removes their name, logins, logo and stables for good, and takes them out of seasons still running. Races they finished stay, as “Deleted player”.</p>
       <form data-form="delete"><label>Type <b>${esc(u.name)}</b> to confirm <input name="name" required autocomplete="off"></label>
@@ -112,6 +121,16 @@ function manage(details, onChange) {
           return after;
         });
       }
+    } else if (button?.dataset.do === "copy") {
+      const field = button.parentElement.querySelector("input");
+      field.select();
+      navigator.clipboard?.writeText(field.value).then(() => { button.textContent = "Copied"; }, () => {});
+    } else if (button?.dataset.do === "cancel-link") {
+      act(async () => {
+        const after = await api.admin.cancelRecoveryLink(u.id);
+        madeLink = null;
+        return after;
+      });
     } else if (button?.dataset.do === "login") {
       const { login, kind } = button.dataset;
       if (confirm(`Remove this ${kind} login from ${u.name}? They can't sign in with it again. Devices already signed in stay signed in.`)) act(() => api.admin.removeLogin(u.id, login));
@@ -123,7 +142,15 @@ function manage(details, onChange) {
   });
   dialog.addEventListener("submit", (e) => {
     e.preventDefault();
-    const { form } = e.target.dataset, name = e.target.elements.name.value, { id } = details.user;
+    const { form } = e.target.dataset, name = e.target.elements.name?.value, { id } = details.user;
+    if (form === "recovery") {
+      const passkeys = e.target.elements.passkeys.checked;
+      return act(async () => {
+        const made = await api.admin.makeRecoveryLink(id, passkeys);
+        madeLink = `${location.origin}/recover#${made.token}`;
+        return made.details;
+      });
+    }
     if (form === "rename") act(() => api.admin.renameUser(id, name));
     else act(() => api.admin.deleteUser(id, name));
   });

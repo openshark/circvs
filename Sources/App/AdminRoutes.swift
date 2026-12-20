@@ -54,6 +54,8 @@ func adminRoutes(_ app: Application, registry: RoomRegistry, demos: DemoRaces) {
     user.put("role") { try await Admins.setRole(try $0.content.decode(RoleRequest.self).role, of: try target($0), by: $0) }
     user.put("name") { try await Admins.rename(try target($0), to: try $0.content.decode(RenameRequest.self).name, by: $0) }
     user.post("signout") { try await Admins.signOutEverywhere(try target($0), by: $0) }
+    user.post("recovery") { try await Admins.makeRecoveryLink(for: try target($0), removePasskeys: try $0.content.decode(NewRecoveryLink.self).removePasskeys, by: $0) }
+    user.delete("recovery") { try await Admins.cancelRecoveryLink(for: try target($0), by: $0) }
     user.delete("logins", ":login") { try await Admins.removeLogin($0.parameters.get("login") ?? "", of: try target($0), by: $0) }
     user.delete { req -> HTTPStatus in
         // The typed name, so a slip on the wrong row deletes nobody.
