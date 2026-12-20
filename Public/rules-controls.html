@@ -109,9 +109,9 @@
         <li>A safe habit: plot up to a risky corner or attack, send that with Move so far, then decide.</li>
       </ul>
       <h3 id="timers">Timers and replays</h3>
-      <p>With a turn timer, each decision has its own countdown. It doesn't run while your screen is still replaying the other chariots' moves or showing the field before the first turn, or during the end-of-turn pause, which counts down to the next turn. It starts in full once the decision is in front of you, so the replay and the pause never use up your time or count as a missed countdown. Skipping the replay (<kbd>Esc</kbd>) or pressing <b>Next turn</b> starts it sooner. If a browser stops answering, its countdown starts anyway after a minute, plus the end-of-turn pause.</p>
-      <p><b>Pause</b> freezes the whole race for everyone: turn timers, bots, the replay of moves already made and the end-of-turn countdown all wait until it resumes. Each player has two pauses in a race; the number on the button is how many you have left.</p>
-      <p>A runaway team needs nothing from its owner. It moves as soon as it is drawn, with no button and no timer, and while it moves the panel lists the rules it runs by. You still choose its defence when it is attacked. The first time a team runs off, its rules stay up for 5 seconds; <kbd>Esc</kbd> cuts that short. After that, replays give it at most 0.6 seconds of your <b>Pause between moves</b>, and one runaway straight after another plays with next to no pause.</p>
+      <p>With a turn timer, each decision has its own countdown. It doesn't run while your screen is still replaying the other chariots' moves or showing the field before the first turn, or during the end-of-turn pause, which counts down to the next turn. It starts in full once the decision is in front of you, so the replay and the pause never use up your time or count as a missed countdown. Skipping the replay (<kbd>Esc</kbd>) or pressing <b>Next turn</b> starts it sooner. If a browser stops answering, its countdown starts anyway after <span data-site="holdLimit" data-unit="second">60 seconds</span>, plus the end-of-turn pause.</p>
+      <p><b>Pause</b> freezes the whole race for everyone: turn timers, bots, the replay of moves already made and the end-of-turn countdown all wait until it resumes. A player's pause lasts up to <span data-site="pauseLength" data-unit="minute">10 minutes</span>. Each player's pauses in a race: <span data-site="pausesPerPlayer">2</span>; the number on the button is how many you have left.</p>
+      <p>A runaway team needs nothing from its owner. It moves as soon as it is drawn, with no button and no timer, and while it moves the panel lists the rules it runs by. You still choose its defence when it is attacked. The first time a team runs off, its rules stay up for <span data-site="runawayFirst" data-unit="second">5 seconds</span>; <kbd>Esc</kbd> cuts that short. After that, replays give it at most <span data-site="runawayPause" data-unit="second">0.6 seconds</span> of your <b>Pause between moves</b>, and one runaway straight after another plays with next to no pause.</p>
       <h3 id="results">After the race</h3>
       <p>When a race ends, its results page comes up under the winner scene. It puts the whole race on one screen:</p>
       <ul>
@@ -140,19 +140,19 @@
         <li>A season race is ended by the season's host, from the season's page, even when another player hosts that race; that player can't end it. A race ended early doesn't count for the season. More in <a href="/rules/seasons#season-host">The season's host</a>.</li>
         <li>The host can also hand a player's chariots over, from Race info. A bot then drives them. If the player had stopped answering, the choice the host made for players who leave applies instead. In a season race, only the chariots of a player who has stopped answering can be handed over.</li>
         <li>Either way, a player can open the race again and take back any chariot still racing.</li>
-        <li>circvs admins can end any race and hand over chariots in it.</li>
+        <li>circvs admins can end any race and hand over chariots in it. They also set the defaults for timers and pauses; the times on this page are the ones in force now.</li>
         <h3 id="by-the-book">By the book or casual</h3>
       <p>A host can make a race <b>By the book</b>. It then follows the book's reaction-time rules exactly, in every game, and fixes the house options to the book's. Otherwise the race is <b>casual</b> and the host's options apply. Race info shows which it is.</p>
       <table class="keys">
         <thead><tr><th></th><th>Casual</th><th>By the book</th></tr></thead>
         <tbody>
-          <tr><td>Turn timer</td><td data-label="Casual">Off, or 5 seconds to 2 minutes; 20 seconds unless the host changes it.</td><td data-label="Book">Always on. The book says 5 seconds, which can be harsh over the internet, so the host can pick a longer one.</td></tr>
+          <tr><td>Turn timer</td><td data-label="Casual">Off, or up to <span data-site="turnTimerMax" data-unit="second">10 minutes</span>; <span data-site="turnTimer" data-unit="second" data-zero="off">20 seconds</span> unless the host changes it.</td><td data-label="Book">Always on. The book says 5 seconds, which can be harsh over the internet, so the host can pick a longer one; host setup starts on <span data-site="bookTimer" data-unit="second">5 seconds</span>.</td></tr>
           <tr><td>When time runs out</td><td data-label="Casual">Your choice under <b>When my time runs out</b> in Settings decides: by the book, or a bot of your pick. A chariot barred from straining is held to the corner's safe speed. Defences have a timer too.</td><td data-label="Book">A missed Turn Speed repeats your last one, or the fastest you can now manage. A missed move runs straight ahead at your Turn Speed, with no attacks. Defences and chart checks have no timer.</td></tr>
           <tr><td>Two timeouts in a row</td><td colspan="2">You're marked away, and your decisions are made at once, in the same way, until you come back.</td></tr>
           <tr><td>Undo and reachability map</td><td data-label="Casual">On unless the host turns them off: take back steps that only moved your chariot, and see every square your move can reach. Click ahead and the cheapest route fills in, with its strain odds.</td><td data-label="Book">Off. Each step is sent as you take it and is final. No Move so far, no plotting ahead and no route or strain forecast, because squares may not be counted out ahead.</td></tr>
           <tr><td>Empty lanes</td><td data-label="Casual">The host picks the teams: one each, equal teams, or the book's share. Spare lanes stay empty unless the host fills them with bots; a Quick race always does.</td><td data-label="Book">None: every lane is filled, and a roll-off decides who gets the extra teams.</td></tr>
           <tr><td>A player who leaves</td><td data-label="Casual">The host's choice under <b>If a player leaves</b>: a Steady bot takes over (the default), hold speed, coast, or retire.</td><td data-label="Book">Their chariots miss every countdown, as above, but never stay parked at 0.</td></tr>
-          <tr><td>A player who stops answering</td><td data-label="Casual">In a timed race, after 5 minutes of waiting on them, they count as gone, and the host's choice for a player who leaves applies: a bot (the one picked in their Settings, or Steady), Hold speed, Coast or Retire.</td><td data-label="Book">The same 5 minutes, then their chariots miss every countdown.</td></tr>
+          <tr><td>A player who stops answering</td><td data-label="Casual">In a timed race, after <span data-site="abandonAfter" data-unit="minute">5 minutes</span> of waiting on them, they count as gone, and the host's choice for a player who leaves applies: a bot (the one picked in their Settings, or Steady), Hold speed, Coast or Retire.</td><td data-label="Book">The same <span data-site="abandonAfter" data-unit="minute">5 minutes</span>, then their chariots miss every countdown.</td></tr>
           <tr><td>The host hands a chariot over</td><td data-label="Casual">Any player's, to a Steady bot. For a player marked away, the host's <b>If a player leaves</b> choice applies instead.</td><td data-label="Book">Only a player marked away, and no bot drives: the chariot misses every countdown.</td></tr>
         </tbody>
       </table>
@@ -166,6 +166,7 @@
       </nav>
     </article>
   <script type="module" src="/js/figures.js"></script>
+  <script type="module" src="/js/sitevalues.js"></script>
   </main>
 </body>
 </html>

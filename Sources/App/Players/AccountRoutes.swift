@@ -77,12 +77,13 @@ extension MeResponse {
         let logins = try await Identity.query(on: req.db).filter(\.$player.$id == id).filter(\.$kind != .guest).all()
         let google = logins.first { $0.kind == .google }
         let races = try await directory?.races(of: id.uuidString) ?? []
+        let passkeys = try await Passkey.query(on: req.db).filter(\.$player.$id == id).count()
         self.init(id: id.uuidString, name: player.name, theme: Themes[player.theme]?.tag, race: races.first, races: races,
-                  passkeys: try await Passkey.query(on: req.db).filter(\.$player.$id == id).count(),
+                  passkeys: passkeys,
                   google: google != nil, googleClientID: req.application.googleSignIn?.clientID,
                   googlePicture: google?.picture.flatMap(Logos.googleURL)?.string,
                   apple: logins.contains { $0.kind == .apple }, appleSignIn: req.application.appleSignIn != nil,
-                  admin: logins.contains { $0.isAdmin(at: req.application.adminDomain) })
+                  admin: player.role == .admin && (passkeys > 0 || !logins.isEmpty))
     }
 }
 
@@ -145,19 +146,28 @@ func signIn(with login: ExternalLogin, on req: Request, directory: RaceDirectory
         return known.player
     }
     let player = try req.player
-    guard try await Identity.query(on: req.db).filter(\.$player.$id == player.requireID()).filter(\.$kind == login.kind).count() == 0 else {
+    let id = try player.requireID(), others = try await Identity.query(on: req.db).filter(\.$player.$id == id).filter(\.$kind != .guest).all()
+    guard !others.contains(where: { $0.kind == login.kind }) else {
         throw SignInConflict.otherLogin(login.kind)
     }
-    let identity = Identity(playerID: try player.requireID(), kind: login.kind, secretHash: hash, picture: login.picture)
+    let identity = Identity(playerID: id, kind: login.kind, secretHash: hash, picture: login.picture)
     identity.email = login.email
     identity.name = login.name
     identity.verifiedDomain = login.verifiedDomain
-    try await identity.create(on: req.db)
+    let seeds = Admins.seeds(login.verifiedDomain, others: others, at: req.application.adminDomain)
+    try await req.db.transaction { db in
+        try await identity.create(on: db)
+        guard seeds, player.role != .admin else { return }
+        player.role = .admin
+        try await player.update(on: db)
+    }
+    try await RecoveryLink.loginAdded(to: id, on: req.db)
+    if seeds { req.logger.notice("\(player.name) (\(id)) starts as an admin: a new login at \(req.application.adminDomain)") }
     return player
 }
 
 /// Points this device at `account`.
-private func signIn(to account: Player, on req: Request, directory: RaceDirectory?) async throws {
+func signIn(to account: Player, on req: Request, directory: RaceDirectory?) async throws {
     let device = try req.player
     guard try account.requireID() != device.requireID() else { return }
     try await absorb(device, into: account, on: req, directory: directory)
@@ -202,6 +212,7 @@ func accountRoutes(_ app: Application, directory: RaceDirectory?) {
         }
         try await Passkey(id: body.id.asString(), playerID: id, publicKey: credential.publicKey, signCount: credential.signCount)
             .create(on: req.db)
+        try await RecoveryLink.loginAdded(to: id, on: req.db)
         return try await MeResponse(player, on: req, directory: directory)
     }
 
@@ -254,15 +265,19 @@ func accountRoutes(_ app: Application, directory: RaceDirectory?) {
     }
 }
 
+/// Live race state names players by ID; moving it between players isn't supported.
+func requireCanSignIn(to account: Player, on req: Request, directory: RaceDirectory?) async throws {
+    let device = try req.player.requireID()
+    guard try device != account.requireID(), try await !isClaimed(device, on: req.db) else { return }
+    if let race = try await directory?.current(device.uuidString) { throw SignInConflict.inRace(race) }
+}
+
 /// A guest signing in on this device: an unclaimed guest's finished races move to the account and the guest
 /// is removed. A claimed player stays as it is, to sign back into later.
 private func absorb(_ guest: Player, into account: Player, on req: Request, directory: RaceDirectory?) async throws {
     let from = try guest.requireID(), to = try account.requireID()
     guard try await !isClaimed(from, on: req.db) else { return }
-    // Live race state names players by ID; moving it between players isn't supported.
-    if let race = try await directory?.current(from.uuidString) {
-        throw SignInConflict.inRace(race)
-    }
+    try await requireCanSignIn(to: account, on: req, directory: directory)
     try await Ledger.locking([from, to], on: req.db) { db in
         let raceIDs = try await RaceMembership.query(on: db).filter(\.$player == from).all().map(\.race)
             + RaceResult.query(on: db).filter(\.$player == from).all().map(\.race)

@@ -803,6 +803,7 @@ body.motion-low #panel .host-setup .switch::after { transition: none; }
 #user-menu .tiles dt { order: 2; font-size: 0.65rem; color: var(--muted); white-space: nowrap; }
 #user-menu .tiles dd { margin: 0; font-size: 1.05rem; font-weight: 600; line-height: 1.2rem; }
 #user-menu .tiles .swatch { margin: 0; }
+#user-menu .foot a { color: var(--label); }
 #user-menu .logins .hint { margin-bottom: 0.7rem; }
 #user-menu .stack { display: grid; gap: 0.5rem; }
 #user-menu .stack button { width: 100%; }

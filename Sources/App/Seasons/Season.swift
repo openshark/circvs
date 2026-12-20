@@ -194,11 +194,6 @@ enum Seasons {
     /// Standings points, the tie-break on coins: the place values of the Experience Point Chart (23.1).
     static let placePoints = [1: 14, 2: 8, 3: 4, 4: 1]
 
-    /// Ruling: how long the host alone may start the next race, from the end of the last one.
-    static let hostGrace: TimeInterval = 10 * 60
-    /// Longer before the first race, whose start closes the season to new players.
-    static let firstRaceGrace: TimeInterval = 24 * 60 * 60
-
     static func find(_ id: UUID?, on db: any Database) async throws -> Season {
         guard let id, let season = try await Season.find(id, on: db) else { throw Abort(.notFound, reason: "No such season") }
         return season
@@ -239,7 +234,7 @@ enum Seasons {
         }
     }
 
-    static func view(_ season: Season, for me: UUID, on db: any Database) async throws -> SeasonView {
+    static func view(_ season: Season, for me: UUID, settings: SiteSettings = SiteSettings(), on db: any Database) async throws -> SeasonView {
         let seasonID = try season.requireID()
         let entrants = try await SeasonEntrant.query(on: db).filter(\.$season == seasonID).sort(\.$joinedAt).all()
         let ids: [UUID] = entrants.map(\.player) + [season.host]
@@ -294,8 +289,8 @@ enum Seasons {
         let now = Date()
         var othersStartIn: Double?
         if season.status != .finished, live == nil {
-            let from = races.last.map { (byCode[$0.race]?.endedAt ?? $0.createdAt ?? now).addingTimeInterval(hostGrace) }
-                ?? (season.createdAt ?? now).addingTimeInterval(firstRaceGrace)
+            let from = races.last.map { (byCode[$0.race]?.endedAt ?? $0.createdAt ?? now).addingTimeInterval(settings.seconds(.hostGrace)) }
+                ?? (season.createdAt ?? now).addingTimeInterval(settings.seconds(.firstRaceGrace))
             othersStartIn = max(from.timeIntervalSince(now), 0)
         }
         return SeasonView(id: seasonID, name: season.name, host: season.host, hostName: names[season.host] ?? "?",
@@ -329,7 +324,7 @@ enum Seasons {
     /// fit to race is seated with their fittest (22.4), and may switch it or add a second (20.2.2) before the start. Bots fill the empty lanes.
     static func next(_ season: Season, by opener: Player, registry: RoomRegistry, on db: any Database) async throws -> Room {
         let openerID = try opener.requireID(), seasonID = try season.requireID()
-        let view = try await view(season, for: openerID, on: db)
+        let view = try await view(season, for: openerID, settings: registry.settings, on: db)
         if season.host != openerID {
             guard let me = view.standings.first(where: { $0.player == openerID }), !me.bankrupt else {
                 throw Abort(.forbidden, reason: "Only players in the season can start its races")
@@ -351,8 +346,8 @@ enum Seasons {
             if try await !Stables.fittest(1, of: entrant.player, season: seasonID, on: db).isEmpty { canRace.insert(entrant.player) }
         }
 
-        let rules = RaceRules(teams: .oneEach, ruleset: .advanced, walkAway: .bot, fillLanes: true, turnTimer: RaceRules.defaultSeconds,
-                              stableEntries: true, chariotsEach: 2, season: seasonID)
+        let rules = RaceRules(teams: .oneEach, ruleset: .advanced, walkAway: .bot, fillLanes: true, turnTimer: registry.settings.defaultTurnTimer,
+                              stableEntries: true, chariotsEach: 2, season: seasonID, roundPause: registry.settings.int(.roundPause))
         // A room's host must race in it. The season's host comes last when someone else opens: they may be away.
         let others = people.map(\.player).filter { $0.id != openerID }
         let order = [opener] + others.filter { $0.id != season.host } + others.filter { $0.id == season.host }
@@ -469,12 +464,12 @@ func seasonRoutes(_ app: Application, registry: RoomRegistry) {
         let me = try await req.account
         let season = try await Seasons.create(by: me, try req.content.decode(CreateSeasonRequest.self),
                                               forming: req.application.limits.settings.hostedSeasons, on: req.db)
-        return try await Seasons.view(season, for: try me.requireID(), on: req.db)
+        return try await Seasons.view(season, for: try me.requireID(), settings: registry.settings, on: req.db)
     }
     let one = api.grouped(":id")
     one.get { req -> SeasonView in
         let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
-        return try await Seasons.view(season, for: try req.player.requireID(), on: req.db)
+        return try await Seasons.view(season, for: try req.player.requireID(), settings: registry.settings, on: req.db)
     }
     one.get("ledger") { req -> LedgerView in
         let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
@@ -484,7 +479,7 @@ func seasonRoutes(_ app: Application, registry: RoomRegistry) {
         let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
         let bettor = (try? req.content.decode(JoinSeasonRequest.self))?.bettor ?? false
         try await Seasons.join(season, try await req.account, bettor: bettor, on: req.db)
-        return try await Seasons.view(season, for: try req.player.requireID(), on: req.db)
+        return try await Seasons.view(season, for: try req.player.requireID(), settings: registry.settings, on: req.db)
     }
     one.get("loans") { req -> [LoanView] in
         let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
@@ -516,7 +511,7 @@ func seasonRoutes(_ app: Application, registry: RoomRegistry) {
         let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
         let me = try await req.account.requireID()
         try await Seasons.handOver(season, by: me, to: try req.content.decode(SeasonHostRequest.self).to, on: req.db)
-        return try await Seasons.view(season, for: me, on: req.db)
+        return try await Seasons.view(season, for: me, settings: registry.settings, on: req.db)
     }
 
     let index = app.directory.publicDirectory + "index.html"

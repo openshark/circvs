@@ -13,6 +13,7 @@ import { loadThemes } from "./themes.js";
 import { replaySteps, replay, openAttack, PLACED } from "./rewind.js";
 import { renderSeasons, renderSeason } from "./season.js";
 import { initSettings, settings } from "./settings.js";
+import { site, ms } from "./site.js";
 import { zoomable, phone } from "./zoom.js";
 import { playEvents, playSound } from "./sound.js";
 import { initTabs } from "./tabs.js";
@@ -132,10 +133,11 @@ function turnCards(list) {
 
 /// ttt: a runaway team doesn't get the whole pause between moves, and one runaway straight after
 /// another plays with next to no wait.
-const RUNAWAY_PAUSE_MS = 600;
-const RUNAWAY_CHAIN_MS = 150;
+const RUNAWAY_PAUSE_MS = ms("runawayPause");
+const RUNAWAY_CHAIN_MS = ms("runawayChain");
 /// ttt: the first time a team runs off, its rules stay up long enough to read.
-const RUNAWAY_FIRST_MS = 5000;
+const RUNAWAY_FIRST_MS = ms("runawayFirst");
+const ROLL_EXTRA_MS = ms("rollExtra");
 const RAN_KEY = "circvs.ranOff";
 const ranOff = new Set();
 
@@ -184,7 +186,7 @@ function playbackFrames(before, view, { events, dice }) {
           const moved = PLACED.includes(Object.keys(events[j])[0]);
           const attack = !!events[j].attacked;
           if (rolled(j) || attack) cardFrom = j;
-          if (moved || rolled(j) || attack) frames.push({ from, to: j + 1, cardFrom, card: `pb${base + cardFrom}`, faction: f, turn, hold: rolled(j) ? 1300 : attack ? 900 : 250 });
+          if (moved || rolled(j) || attack) frames.push({ from, to: j + 1, cardFrom, card: `pb${base + cardFrom}`, faction: f, turn, hold: ms(rolled(j) ? "stepRoll" : attack ? "stepAttack" : "stepMove") });
         }
         if (frames.length > first) {
           const last = frames.at(-1);
@@ -201,10 +203,10 @@ function playbackFrames(before, view, { events, dice }) {
           const end = settled < 0 || settled > to ? to : settled;
           const at = Math.max(j, 0);
           if (end > at && end < to) frames.push({ from, to: end, cardFrom: at, card: `pb${base + at}`, faction: f, turn,
-            hold: Math.max(1500, pause) + (dice.slice(at, end).some((d) => d?.length) ? 800 : 0) });
+            hold: Math.max(ms("attackHold"), pause) + (dice.slice(at, end).some((d) => d?.length) ? ROLL_EXTRA_MS : 0) });
         }
         frames.push({ from, to, cardFrom: from, card: `pb${base + from}`, faction: f, turn,
-          hold: runs ? Math.min(pause, RUNAWAY_PAUSE_MS) + (rolls && pause ? 400 : 0) : pause + (rolls && pause ? 800 : 0),
+          hold: runs ? Math.min(pause, RUNAWAY_PAUSE_MS) + (rolls && pause ? ROLL_EXTRA_MS / 2 : 0) : pause + (rolls && pause ? ROLL_EXTRA_MS : 0),
           chained: RUNAWAY_CHAIN_MS });
       }
       if (runs) frames.slice(first).forEach((fr) => { fr.runaway = true; });
@@ -285,7 +287,7 @@ function drawFrame(before, view, { events, dice, prior, id }, fr) {
 }
 
 /// Your own decision with under this long on the clock cuts playback short.
-const URGENT_MS = 10000;
+const URGENT_MS = ms("urgentSkip");
 
 /// The end-of-turn pause counts down where it says when the next turn starts.
 const roundLeft = (ms) => { const s = Math.max(1, Math.ceil(ms / 1000)); return `${s} second${s === 1 ? "" : "s"}`; };
@@ -1210,13 +1212,12 @@ function drawTimer() {
     : "<b>You're marked away.</b> Your decisions are made for you as soon as each one comes up.";
   awayBanner.querySelector(".back").textContent = mine.left ? "Take them back" : "I'm back";
 }
-const TICK_SECONDS = 5;
 let ticked = null;
 function tick(left) {
   const second = Math.ceil(left);
   if (second === ticked) return;
   ticked = second;
-  if (second >= 1 && second <= TICK_SECONDS && !room?.pause) playSound("tick");
+  if (second >= 1 && second <= site.tickSeconds && !room?.pause) playSound("tick");
 }
 /// The same countdown beside the decision's buttons, when this browser has one to make.
 function drawCountdown() {
