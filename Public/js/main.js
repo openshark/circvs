@@ -2,6 +2,7 @@ import { api, SOCKETS_FULL, socketRetry, socketsFull } from "./api.js";
 import { drawTrack, setStartPhase } from "./track.js";
 import { drawChariots, drawWrecks, drawCombat, markClash, drawHistory, drawLapMarkers, renderRoster, ordinal, nextTags, speedBreakdown } from "./chariots.js";
 import { MovePlotter } from "./plotter.js";
+import { FootPlotter } from "./footplotter.js";
 import { resultCard, attackLine, loadTables, allCharts } from "./events.js";
 import { raceLog } from "./racelog.js";
 import { playDice, initDicePreview, markPlayed } from "./dice.js";
@@ -602,6 +603,32 @@ function renderDefence(view, a) {
   }));
 }
 
+/// 16.2: the dragged driver's one chance to cut free, or to hang on hoping his team carries him over the line.
+function renderCutLoose(view, ask) {
+  const f = ask.faction;
+  if (!mine(view, f)) return waiting(view, f, "decides: cut free or hang on");
+  const hits = view.conditions?.weather === "mud" ? "a third of a die" : "half a die";
+  const odds = ask.chance >= 1 ? "certain" : ask.chance <= 0 ? "no chance" : `${Math.round(ask.chance * 100)}%`;
+  panel.innerHTML = top(view, f) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span><span class="cap">${who(f)}</span>'s driver is dragged</h2>
+    <p>Cutting free needs <b>${ask.need} or less</b> on 2 dice (${odds}): his ${ask.hitsLeft} hits left, plus his driver modifier.</p>
+    <ul class="hint">
+      <li><b>Cut free:</b> freed, he's dragged as far as the roll, then he's on foot and you send him for cover from next turn. Failing, he stays dragged.</li>
+      <li><b>Hang on:</b> this is his only chance to cut free. Dragged, he takes ${hits} of hits each time his team moves and dies if dragged over a wreck. Alive when his team crosses the line, he still places.</li>
+    </ul>
+    <p class="hint"><a href="/rules/advanced#runaways" target="_blank" rel="noopener">Dragged driver rules</a></p>
+    <div class="actions"><button type="button" data-cut="true">Cut free</button><button type="button" data-cut="false">Hang on</button></div></div>`;
+  panel.querySelectorAll("[data-cut]").forEach((b) => b.addEventListener("click", () => {
+    api.cutLoose(f, b.dataset.cut === "true").then(refresh).catch(fail);
+  }));
+}
+
+/// 17.6: every driver on foot moves at once, after the turn; this player has none to send.
+function renderFootWaiting(view) {
+  const owners = [...new Set(view.footMoves.map((a) => nameOf(view, a.faction)))];
+  panel.innerHTML = top(view, null) + `<div class="controls"><h2>Drivers on foot</h2>
+    <p class="hint">${view.footMoves.map((a) => who(a.faction)).join(", ")}: on foot, about to run. Waiting for ${owners.join(", ")}.</p></div>`;
+}
+
 /// Distance along the course: half laps done, then position in the current segment.
 function progress(c) {
   const sq = track.squares[c.team];
@@ -681,6 +708,8 @@ function raceState(view) {
 function waitingOnMe(view) {
   const defender = (view.phase?.pendingAttack ?? view.wreckRam)?.defender;
   if (defender) return mine(view, defender) ? ["defence", `d${view.eventCount}`] : [null];
+  if (view.cutLoose) return mine(view, view.cutLoose.faction) ? ["dragged driver", `c${view.eventCount}`] : [null];
+  if (view.footMoves?.length) return view.footMoves.some((a) => mine(view, a.faction)) ? ["driver on foot", `f${view.turn}`] : [null];
   if (view.stage.kind === "orders") {
     return view.awaitingOrders.some((f) => mine(view, f)) ? ["Turn Speeds", `o${view.turn}`] : [null];
   }
@@ -702,6 +731,8 @@ function closeIn(view) {
   const attacked = view.wreckRam ?? view.phase?.pendingAttack;
   if (attacked) {
     if (mine(view, attacked.defender)) zoom.frame([attacked.defender, view.stage.faction].map(chariot).filter(Boolean).flatMap((c) => [c.team, c.car]));
+  } else if (view.footMoves?.some((a) => mine(view, a.faction))) {
+    zoom.frame([view.footMoves.find((a) => mine(view, a.faction)).square], 3);
   } else if (view.stage.kind === "moving" && mine(view, view.stage.faction)) {
     const mover = chariot(view.stage.faction);
     zoom.frame([...ahead(track, mover.team, view.phase.remaining), mover.car]);
@@ -774,6 +805,12 @@ async function refresh(view, instant = false) {
   if (sky) status.prepend(sky);
   if (view.stage.kind === "over") renderOver(view);
   else if (view.wreckRam) renderDefence(view, view.wreckRam);
+  else if (view.cutLoose) renderCutLoose(view, view.cutLoose);
+  else if (view.footMoves?.length) {
+    const ask = view.footMoves.find((a) => mine(view, a.faction));
+    if (!ask) renderFootWaiting(view);
+    else plotter = new FootPlotter({ board, panel, track, view, ask, top, onCommitted: refresh, onError: fail });
+  }
   else if (view.stage.kind === "orders") renderOrders(view);
   else if (view.stage.kind === "awaitingStart") renderAwaitingStart(view);
   else if (view.phase.pendingAttack) renderDefence(view, view.phase.pendingAttack);

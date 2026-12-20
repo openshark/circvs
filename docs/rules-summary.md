@@ -57,7 +57,7 @@ Half-laps are tracked with markers on the centre wall. When the last stretch is 
 
 ## Advanced game (layer 2)
 
-Flipped chariots leave a **wreck** that lands per a 2d6 scatter table; **runaway teams** keep running at full speed; the **dragged driver** takes damage until cut free, then runs for the wall on foot and can be run down. Running over wrecks has its own chart. Driver wounds roll on a **critical hits** table. A 5-second move timer keeps the pace up.
+Flipped chariots leave a **wreck** that lands per a 2d6 scatter table; **runaway teams** keep running at full speed; the **dragged driver** takes damage until cut free (his owner can choose to hang on instead), then is sent on foot by his owner, trying to climb the wall, and can be run down. Running over wrecks has its own chart. Driver wounds roll on a **critical hits** table. A 5-second move timer keeps the pace up.
 
 ## Campaign (layer 3)
 

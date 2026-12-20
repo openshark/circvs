@@ -194,6 +194,12 @@ class AdvancedMixin:
             self.expect("onFoot", c.f, "16.2", lambda e, want=want: self.set_foot(e) and self.ok(
                 "16.2", e["square"] == want, "%s freed at %s, want %s along %s" % (c.f, e["square"], want, path)))
 
+    def on_heldOn(self, kind, b):
+        """16.2: the owner chose not to try cutting free (ttt, 2026-12-20): no dice, and he stays dragged."""
+        c = self.c[b["_0"]]
+        self.ok("16.2", c.dragged and not self.faces(), "%s held on, dragging %s, dice %s" % (c.f, c.dragged, self.faces()))
+        c.cut_loose_turn = self.turn
+
     def set_foot(self, e):
         self.foot[e["_0"]] = {"sq": e["square"], "turn": self.turn}
         return True

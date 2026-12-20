@@ -6,6 +6,19 @@ public protocol BotDriver: Sendable {
     func start(_ race: Race, for faction: Faction) -> (strain: Bool, boost: Bool)
     func move(_ race: Race, for faction: Faction) -> BotMove
     func defend(_ race: Race, for faction: Faction) -> Defence
+    /// 16.2: try to cut free (true) or hang on.
+    func cutLoose(_ race: Race, for faction: Faction) -> Bool
+    /// 17.2: the squares the driver on foot runs through this end of turn.
+    func footPath(_ race: Race, for faction: Faction) -> [SquareID]
+}
+
+public extension BotDriver {
+    /// The automatic choice: always try.
+    func cutLoose(_ race: Race, for faction: Faction) -> Bool { true }
+    /// The automatic run for the nearer wall.
+    func footPath(_ race: Race, for faction: Faction) -> [SquareID] {
+        race.footDrivers.first { $0.faction == faction }.map(race.autoFootPath) ?? []
+    }
 }
 
 public enum BotMove: Sendable, Hashable {
@@ -338,6 +351,8 @@ public struct StyleBot: BotDriver {
 
 public enum BotDecision: Sendable, Hashable {
     case orders, start, move, defend
+    /// 16.2, 17.2
+    case cutLoose, footMove
 }
 
 public struct BotStuck: Error, Sendable {
@@ -438,6 +453,8 @@ extension Race {
     /// The next choice the race waits on, and whose it is.
     public var nextDecision: (Faction, BotDecision)? {
         if let ram = pendingWreckRam { return (ram.defender, .defend) }
+        if let f = awaitingCutLoose { return (f, .cutLoose) }
+        if let f = awaitingFootMoves.first { return (f, .footMove) }
         switch stage {
         case .orders: return awaitingOrders.first.map { ($0, .orders) }
         case .awaitingStart(let f): return (f, .start)
@@ -453,7 +470,7 @@ extension Race {
     public mutating func play(bots: [Faction: any BotDriver], dice: inout some Dice, limit: Int = 5000) throws -> Bool {
         var acted = false
         for _ in 0..<limit {
-            if stage == .orders, pendingWreckRam == nil {
+            if stage == .orders, pendingWreckRam == nil, !awaitingDriverChoice {
                 let waiting = awaitingOrders.filter { bots[$0] != nil }
                 for f in waiting {
                     let (speed, strain) = bots[f]!.turnSpeed(self, for: f)
@@ -461,7 +478,13 @@ extension Race {
                     acted = true
                 }
                 startTurnIfReady(dice: &dice)
-                if stage == .orders, pendingWreckRam == nil { return acted }
+                if stage == .orders, pendingWreckRam == nil, !awaitingDriverChoice { return acted }
+                continue
+            }
+            // 17.6: drivers on foot all move at once, so bots send theirs without waiting on people's.
+            if pendingWreckRam == nil, awaitingCutLoose == nil, let f = awaitingFootMoves.first(where: { bots[$0] != nil }) {
+                try decide(bots[f]!, f, .footMove, dice: &dice)
+                acted = true
                 continue
             }
             guard let (f, decision) = nextDecision, let bot = bots[f] else { return acted }
@@ -475,6 +498,12 @@ extension Race {
     mutating func decide(_ bot: any BotDriver, _ f: Faction, _ decision: BotDecision, dice: inout some Dice) throws {
         switch decision {
         case .orders: return
+        case .cutLoose:
+            try chooseCutLoose(bot.cutLoose(self, for: f), for: f, by: chariot(f).owner, dice: &dice)
+        case .footMove:
+            let path = bot.footPath(self, for: f)
+            do { try sendOnFoot(path, for: f, by: chariot(f).owner, dice: &dice) }
+            catch { try sendOnFoot([], for: f, by: chariot(f).owner, dice: &dice) }
         case .start:
             let (strain, boost) = bot.start(self, for: f)
             do { try beginMove(strain: strain && !has(.voluntaryStraining), boost: boost, dice: &dice) }

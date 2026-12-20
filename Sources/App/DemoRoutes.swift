@@ -37,6 +37,10 @@ struct RaceView: Content {
     var wrecks: [Wreck]
     var footDrivers: [FootDriver]
     var wreckRam: Attack?
+    /// 16.2: a dragged driver whose owner chooses whether to try cutting free.
+    var cutLoose: CutLooseAsk?
+    /// 17.2: drivers on foot waiting to be sent this end of turn.
+    var footMoves: [FootAsk]
     var phase: MovementPhase?
     var canStrain: Bool
     var options: [MoveOption]
@@ -94,6 +98,15 @@ struct RaceView: Content {
         wrecks = race.wrecks
         footDrivers = race.footDrivers
         wreckRam = race.pendingWreckRam
+        cutLoose = race.awaitingCutLoose.map { f in
+            let need = race.cutLooseTarget(f)
+            return CutLooseAsk(faction: f, need: need, chance: Self.chance(twoDiceAtMost: need), hitsLeft: race.chariot(f).stats.driver.hitsLeft)
+        }
+        footMoves = race.awaitingCutLoose != nil ? [] : race.awaitingFootMoves.compactMap { f in
+            guard let d = race.footDriverDue(f) else { return nil }
+            return FootAsk(faction: f, square: d.square, steps: race.footSteps(f), options: race.footOptions(f, after: []) ?? [],
+                           auto: race.autoFootPath(d))
+        }
         phase = race.currentPhase
         if case .awaitingStart(let f) = race.stage { canStrain = race.canStrain(f) } else { canStrain = false }
         options = race.options()
@@ -126,7 +139,31 @@ struct RaceView: Content {
     }
 }
 
+struct CutLooseAsk: Content {
+    var faction: Faction
+    /// Two dice at or under this free him.
+    var need: Int
+    var chance: Double
+    var hitsLeft: Int
+}
+
+struct FootAsk: Content {
+    var faction: Faction
+    var square: SquareID
+    var steps: Int
+    /// The first step's squares.
+    var options: [FootOption]
+    /// The automatic run for the wall, as a timeout would send him.
+    var auto: [SquareID]
+}
+
 extension RaceView {
+    static func chance(twoDiceAtMost n: Int) -> Double {
+        var hits = 0
+        for a in 1...6 { for b in 1...6 where a + b <= n { hits += 1 } }
+        return Double(hits) / 36
+    }
+
     /// A plotted path, not yet committed. Once it spends the move, the trial race has drawn the next counter
     /// or begun a new turn: none of that may show while the move can still be undone (5.2–5.5).
     init(previewing path: [MoveAction], in race: Race) throws {
@@ -220,6 +257,22 @@ struct AttackRequest: Content {
     var kind: AttackKind
     var target: AttackTarget
     var approach: Approach?
+}
+
+/// 16.2: try to cut free (true) or hang on.
+struct CutLooseRequest: Content {
+    var faction: Faction
+    var cut: Bool
+}
+
+/// 17.2: the squares a driver on foot runs through this end of turn.
+struct FootRequest: Content {
+    var faction: Faction
+    var path: [SquareID]
+}
+
+struct FootOptionsResponse: Content {
+    var options: [FootOption]
 }
 
 struct DefendRequest: Content {

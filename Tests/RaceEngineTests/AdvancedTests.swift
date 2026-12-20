@@ -1372,3 +1372,143 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         #expect(s.pointsSpent == 36 && !s.isValid)
     }
 }
+
+/// 16.2 "can attempt" and 17.2 "as he desires": the owner's choices, with the automatic ones for bots and timeouts.
+@Suite struct DriverChoiceTests {
+    /// Red flips on a wreck in a race where owners choose for their drivers.
+    private func flippedWithChoices() throws -> Race {
+        var race = try flippedRed()
+        race.driverChoices = true
+        return race
+    }
+
+    @Test func theRaceWaitsForTheCutFreeChoice() throws {
+        var race = try flippedWithChoices()
+        var none = ScriptedDice([])
+        race.landFallingWrecks(dice: &none)
+        #expect(race.awaitingCutLoose == .red)
+        #expect(race.nextDecision! == (.red, .cutLoose))
+        #expect(race.chariot(.red).pendingDrag != nil)
+        #expect(throws: Race.Failure.notYourFaction(.blue)) { try race.chooseCutLoose(true, for: .blue, by: "p", dice: &none) }
+    }
+
+    @Test func choosingToCutFreeRollsAsBefore() throws {
+        var race = try flippedWithChoices()
+        var dice = ScriptedDice([2, 2, 2, 2])
+        try race.chooseCutLoose(true, for: .red, by: "p", dice: &dice)
+        #expect(race.events.contains(.cutLoose(.red, roll: 4, total: 4, freed: true)))
+        #expect(race.awaitingCutLoose == nil)
+    }
+
+    @Test func hangingOnSkipsTheRoll() throws {
+        var race = try flippedWithChoices()
+        let hits = race.chariot(.red).stats.driver.hitsLeft
+        // Only the wreck's landing roll: no cutting free, and the team didn't move after the flip (16.3).
+        var dice = ScriptedDice([3, 3])
+        try race.chooseCutLoose(false, for: .red, by: "p", dice: &dice)
+        #expect(race.events.contains(.heldOn(.red)))
+        #expect(!race.events.contains { if case .cutLoose = $0 { true } else { false } })
+        #expect(race.chariot(.red).dragging == true)
+        #expect(race.chariot(.red).stats.driver.hitsLeft == hits)
+        #expect(race.fallingWrecks.isEmpty)
+    }
+
+    @Test func noKnifeMeansNoChoice() throws {
+        var race = try flippedWithChoices()
+        var unarmed = Arms()
+        unarmed.smallKnife = false
+        race.chariots[race.index(of: .red)].stats.driver.arms = unarmed
+        #expect(race.awaitingCutLoose == nil)
+    }
+
+    @Test func theTargetCountsTheDriverModifier() throws {
+        var race = try flippedWithChoices()
+        race.chariots[race.index(of: .red)].stats.driver.currentModifier = -2
+        #expect(race.cutLooseTarget(.red) == race.chariot(.red).stats.driver.hitsLeft - 2)
+    }
+
+    @Test func botsTakeTheAutomaticChoices() throws {
+        var race = try flippedWithChoices()
+        let bot = StyleBot(build: .walkAway, lane: nil)
+        var dice = ScriptedDice([2, 2, 2, 2])
+        try race.decide(bot, .red, .cutLoose, dice: &dice)
+        #expect(race.events.contains(.cutLoose(.red, roll: 4, total: 4, freed: true)))
+    }
+
+    /// Red's driver on foot in lane 2, due to move at the end of turn 3.
+    private func onFoot(at square: SquareID = sq(2, 10), heading: Bool? = nil) -> Race {
+        var race = Race(track: oval, chariots: [chariot(.red, lane: 4, at: 2)], turn: 3)
+        race.driverChoices = true
+        race.footDrivers = [FootDriver(faction: .red, square: square, movesFrom: 3, wallHeading: heading)]
+        race.footMovesDue = 3
+        return race
+    }
+
+    @Test func theRaceWaitsForDriversOnFootBeforeSpeedsAreWritten() throws {
+        var race = onFoot()
+        #expect(race.awaitingFootMoves == [.red])
+        #expect(race.nextDecision! == (.red, .footMove))
+        #expect(throws: Race.Failure.driverChoicePending) { try race.submitTurnSpeed(5, for: .red, by: "p") }
+    }
+
+    @Test func heGoesWhereHisOwnerSendsHim() throws {
+        var race = onFoot()
+        let here = sq(2, 10)
+        // 7 hits: 4 squares. Out to lane 3, back a square, and on again.
+        let lane3 = try #require(oval.beside(here, side: .outside).first { $0.span.contains(oval.square(here).span.mid) }).id
+        let path = [lane3, oval.square(lane3).previous!, lane3]
+        var none = ScriptedDice([])
+        try race.sendOnFoot(path, for: .red, by: "p", dice: &none)
+        #expect(race.footDrivers.first?.square == lane3)
+        #expect(race.events.contains(.ranForCover(.red, path: path)))
+        #expect(race.awaitingFootMoves.isEmpty && race.footMovesDue == nil)
+    }
+
+    @Test func heCanStandStill() throws {
+        var race = onFoot()
+        var none = ScriptedDice([])
+        try race.sendOnFoot([], for: .red, by: "p", dice: &none)
+        #expect(race.footDrivers.first?.square == sq(2, 10))
+    }
+
+    @Test func noDiagonalsAndNoMoreSquaresThanHisHits() throws {
+        var race = onFoot()
+        var none = ScriptedDice([])
+        let diagonal = oval.square(sq(1, 10)).next
+        #expect(throws: Race.Failure.noSquare) { try race.sendOnFoot([diagonal], for: .red, by: "p", dice: &none) }
+        var at = sq(2, 10), far: [SquareID] = []
+        for _ in 0..<5 { at = oval.square(at).next; far.append(at) }
+        #expect(throws: Race.Failure.noSquare) { try race.sendOnFoot(far, for: .red, by: "p", dice: &none) }
+    }
+
+    @Test func eachSquareAlongTheWallIsAClimbAndHeCannotTurnBack() throws {
+        var race = onFoot(at: sq(1, 10))
+        let back = oval.square(sq(1, 10)).previous!
+        let options = try #require(race.footOptions(.red, after: []))
+        #expect(options.contains(FootOption(square: back, climb: true)))
+        #expect(options.contains(FootOption(square: sq(1, 11), climb: true)))
+        #expect(race.footOptions(.red, after: [back])?.contains { $0.square == sq(1, 10) } == false)
+        var dice = ScriptedDice([1, 3])
+        try race.sendOnFoot([back, oval.square(back).previous!], for: .red, by: "p", dice: &dice)
+        #expect(race.events.filter { if case .climbedWall = $0 { true } else { false } }.count == 2)
+        #expect(race.footDrivers.first?.wallHeading == false)
+    }
+
+    @Test func theAutomaticRunMatchesTheOldOne() throws {
+        // As heRunsForTheNearerWallAndClimbsOnAnEvenRoll: lane 2 → lane 1, then along the wall: odd, then even.
+        var race = onFoot()
+        var dice = ScriptedDice([3, 4])
+        try race.decide(StyleBot(build: .walkAway, lane: nil), .red, .footMove, dice: &dice)
+        #expect(race.events.contains(.climbedWall(.red, roll: 4, escaped: true)))
+        #expect(race.footDrivers.isEmpty)
+    }
+
+    @Test func aSavedRaceKeepsTheChoices() throws {
+        var race = onFoot()
+        var none = ScriptedDice([])
+        race.footPlans[.blue] = []
+        let copy = try JSONDecoder().decode(Race.self, from: JSONEncoder().encode(race))
+        #expect(copy.driverChoices == true && copy.footPlans == [.blue: []])
+        try race.sendOnFoot([], for: .red, by: "p", dice: &none)
+    }
+}

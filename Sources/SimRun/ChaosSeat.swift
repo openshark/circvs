@@ -70,6 +70,20 @@ final class ChaosSeat {
             }
         case .move:
             return move(&race, dice: &dice)
+        case .cutLoose:
+            let cut = chance(50)
+            return attempt(&race, "cut loose \(cut)") { try $0.chooseCutLoose(cut, for: faction, by: $0.chariot(faction).owner, dice: &dice) }
+        case .footMove:
+            guard let d = race.footDriverDue(faction) else { return false }
+            // A random walk, sometimes one step too many or a reversal along the wall, as a client could send.
+            var path: [SquareID] = [], at = d.square
+            for _ in 0..<(race.footSteps(faction) + (chance(10) ? 1 : 0)) {
+                let options = race.footStepOptions(from: at, heading: chance(10) ? nil : d.wallHeading)
+                guard !options.isEmpty, chance(85) else { break }
+                at = pick(options)
+                path.append(at)
+            }
+            return attempt(&race, "on foot \(path)") { try $0.sendOnFoot(path, for: faction, by: $0.chariot(faction).owner, dice: &dice) }
         }
     }
 
@@ -110,7 +124,7 @@ func playWild(_ race: inout Race, wild: [Faction: ChaosSeat], bots: [Faction: Lo
     let others = bots.filter { wild[$0.key] == nil }
     for _ in 0..<20_000 {
         guard race.stage != .over else { return }
-        if race.stage == .orders, race.pendingWreckRam == nil {
+        if race.stage == .orders, race.pendingWreckRam == nil, !race.awaitingDriverChoice {
             for f in race.awaitingOrders {
                 guard let seat = wild[f] else { continue }
                 let (speed, strain) = seat.order(race)

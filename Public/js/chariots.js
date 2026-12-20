@@ -232,7 +232,7 @@ export function drawWrecks(svg, track, wrecks = [], drivers = [], chariots = [])
     const g = el("g", { class: `on-foot faction-${d.faction}`, transform: `translate(${x} ${y})` });
     g.dataset.id = d.square;
     g.innerHTML = badge(d.faction);
-    g.prepend(el("title", {}, `${whoText(d.faction)}'s driver on foot, running for the wall; a chariot that runs him down loses a die of MFs`));
+    g.prepend(el("title", {}, `${whoText(d.faction)}'s driver on foot, running for cover; a chariot that runs him down loses a die of MFs`));
     layer.append(g);
   }
   for (const w of wrecks) {
