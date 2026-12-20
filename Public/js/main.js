@@ -20,7 +20,7 @@ import { initTabs } from "./tabs.js";
 import { initCoach, ahead } from "./coach.js";
 import { announce } from "./alerts.js";
 import { raceInfo } from "./raceinfo.js";
-import { setConditions, skyBadge, conditionsSection, setCornerSpeeds, announceWeather } from "./conditions.js";
+import { setConditions, skyBadge, conditionsSection, setCornerSpeeds, weatherBanner, drawSkyBoard, skyStrip } from "./conditions.js";
 import { report, reportContext } from "./report.js";
 import { problemContext } from "./problem.js";
 import { setChariotNames, who } from "./names.js";
@@ -71,7 +71,6 @@ let latest = null;
 /// The view the board last showed in full: where playback starts from.
 let drawn = null;
 /// The weather as last shown, for the banner when it changes.
-let skyNow = null;
 /// Set while other chariots' moves play back; Skip or Esc ends it.
 let playback = null;
 let me = null;
@@ -108,10 +107,10 @@ function takeNewEvents(view) {
   const start = view.eventCount - view.events.length;
   const from = seen == null ? view.events.length : Math.max(seen - start, 0);
   const fresh = view.events.slice(from);
-  // A change of weather gets a banner; the first load of a race just shows the sky.
-  const sky = ({ rain: "rain", mud: "mud", clear: "clear", unsettled: "clear" })[view.conditions?.weather] ?? null;
-  if (seen != null && fresh.length) announceWeather(board.closest("#board-wrap"), fresh, skyNow);
-  skyNow = sky;
+  if (!replayMode) {
+    const [f, who] = skyFocus(view);
+    weatherBanner(board.closest("#board-wrap"), room?.code ?? `demo${track?.id}`, view.conditions, f, who);
+  }
   seen = view.eventCount;
   const dice = view.dice.slice(from);
   // The cards before this batch, for the end-of-turn pause: a new turn clears them.
@@ -403,6 +402,9 @@ function show(view) {
   setStartPhase(board, inStart);
   drawLapMarkers(board, track, view.markers);
   showConditions(view);
+  const [f, who] = skyFocus(view);
+  drawSkyBoard(board, track, view, f, who);
+  skyStrip(board.closest("#board-wrap"), view.conditions, f, who);
   drawChariots(board, track, view.chariots);
   drawWrecks(board, track, view.wrecks, view.footDrivers, view.chariots);
   drawHistory(board, track, view.trails, view.clashes, (view.declared ?? []).filter((d) => d.turn === view.turn));
@@ -413,6 +415,14 @@ function show(view) {
     ...c, lane: track.squares[c.team].lane, chariot: c.stats, place: view.standings.indexOf(c.faction) + 1 || null,
     drawn: view.order.indexOf(c.faction) + 1 || null, rank: ranks.get(c.faction),
   })));
+}
+
+/// Whose strain and skid the weather shows: your chariot, or the mover's when watching.
+function skyFocus(view) {
+  const own = watching() ? null : view.chariots.find((c) => c.status === "racing" && mine(view, c.faction));
+  if (own) return [own.faction, online() ? "You" : nameOf(view, own.faction)];
+  const f = view.stage.faction;
+  return f ? [f, nameOf(view, f)] : [null, ""];
 }
 
 /// Weather on the board: mud lowers the corner labels, and the track takes a wet or muddy tint.

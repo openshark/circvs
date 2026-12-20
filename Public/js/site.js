@@ -6,7 +6,7 @@ const FALLBACK = {
   "holdLimit": 60, "betTimerTurns": 3, "betTimerMin": 60, "abandonAfter": 5, "pauseLength": 10, "pausesPerPlayer": 2, "hostGrace": 10, "firstRaceGrace": 24,
   "runawayFirst": 5, "runawayPause": 0.6, "runawayChain": 0.15, "attackHold": 1.5, "rollExtra": 0.8,
   "stepRoll": 1.3, "stepAttack": 0.9, "stepMove": 0.25, "urgentSkip": 10,
-  "revealCard": 15, "winnerCard": 8, "weatherBanner": 6, "tickSeconds": 5
+  "revealCard": 15, "winnerCard": 8, "weatherBanner": 10, "tickSeconds": 5
 };
 
 async function load() {

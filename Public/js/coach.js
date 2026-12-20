@@ -56,9 +56,9 @@ const LESSONS = [
     during: ({ view, mine }) => ["rain", "mud"].includes(view?.conditions?.weather) && view.chariots.some((c) => c.faction === mine?.faction),
     text: ({ view, mine }) => {
       const c = view.conditions;
-      return `The coloured badge by the race name shows the weather. ${c.weather === "mud" ? "In <b>mud</b> teams are 2 slower and every corner is <b>3 slower</b>: the board shows the lowered safe speeds." : "In <b>rain</b> teams are 1 slower."} Corner strain rolls are rougher (yours: 3 dice ${strainTerms(mine.faction, c)}), and a lane change may skid one lane further (${skidText(mine.faction, c) || "not for a heavy car"}). Click the badge for the details.`;
+      return `The weather board on the spina shows the weather all race, with its modifiers and restrictions. ${c.weather === "mud" ? "In <b>mud</b> teams are 2 slower and every corner is <b>3 slower</b>: the board shows the lowered safe speeds." : "In <b>rain</b> teams are 1 slower."} Corner strain rolls are rougher (yours: 3 dice ${strainTerms(mine.faction, c)}), and a lane change may skid one lane further (${skidText(mine.faction, c) || "not for a heavy car"}). Click the board for the details.`;
     },
-    ring: ["#status .sky"],
+    ring: ["#status .sky", "#sky-strip"],
   },
   {
     id: "start", title: "Your chariot is drawn",
