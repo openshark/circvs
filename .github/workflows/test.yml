@@ -3,6 +3,9 @@ run-name: test ${{ inputs.commit || github.sha }}
 on:
   pull_request:
     branches: [main]
+  # scripts/ci.sh skips a commit that already passed, so this run saves a deploy the wait.
+  push:
+    branches: [main]
   # scripts/deploy.sh runs it on the exact commit it deploys.
   workflow_dispatch:
     inputs:
