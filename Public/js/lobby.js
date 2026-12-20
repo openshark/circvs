@@ -74,7 +74,7 @@ export function renderHome(panel, me, { onError }) {
       </div>
     </div>
     <footer class="site-foot"><span>circvs is an independent fan project. <a class="version" href="/news"></a></span>
-      <nav><a href="/about">About</a> <a href="/rules">Rules</a> <a href="/news">News</a> <a href="/leaderboard">Leaderboard</a> <a href="/privacy">Privacy</a> <a href="https://github.com/openshark/circvs" rel="noopener">Source code (AGPL)</a> ${reportLink()} <a href="mailto:ttt@openshark.com">Feedback</a></nav></footer></div>`;
+      <nav><a href="/about">About</a> <a href="/rules">Rules</a> <a href="/news">News</a> <a href="/leaderboard">Leaderboard</a> <a href="/privacy">Privacy</a> <a href="https://github.com/openshark/circvs" rel="noopener">Source code (AGPL)</a> ${reportLink()} <a href="mailto:circvs@openshark.com">Feedback</a></nav></footer></div>`;
   latestNews().then((news) => fillSlot(panel.querySelector('[data-slot="lobby-top"]'), news)).catch(() => {});
   showVersion(panel.querySelector(".site-foot .version"));
   panel.querySelector("#open-charts").addEventListener("click", () => document.querySelector("#charts-button")?.click());
