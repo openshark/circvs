@@ -176,24 +176,40 @@ struct FakeAuthenticator {
         #expect(Admins.domain(of: "ann@openshark.com", verified: false) == nil)
         #expect(Admins.domain(of: nil, verified: true) == nil)
         let login = Identity(playerID: UUID(), kind: .google, secretHash: "x")
-        #expect(!login.isAdmin(at: "") && !login.isAdmin(at: "openshark.com"))
+        #expect(Admins.seeds("openshark.com", others: [login], at: "openshark.com"))
+        for (domain, at) in [(nil, "openshark.com"), ("example.com", "openshark.com"), (nil, ""), ("", "")] as [(String?, String)] {
+            #expect(!Admins.seeds(domain, others: [], at: at))
+        }
         login.verifiedDomain = "openshark.com"
-        #expect(login.isAdmin(at: "openshark.com") && !login.isAdmin(at: "example.com") && !login.isAdmin(at: ""))
+        #expect(!Admins.seeds("openshark.com", others: [login], at: "openshark.com"), "a second login there doesn't undo a demotion")
     }
 
-    @Test func adminFollowsTheLastSignIn() async throws {
+    @Test func aNewLoginAtTheDomainMakesAnAdminOnlyOnce() async throws {
         try await withApp { app in
-            // The credential stands for the domain Google vouches for.
+            // The credential stands for the Google account, then the domain Google vouches for.
             app.googleSignIn = GoogleSignIn(clientID: "test") { _, token in
-                GoogleProfile(subject: "ann", verifiedDomain: token == "none" ? nil : token)
+                let parts = token.split(separator: " ").map(String.init)
+                return GoogleProfile(subject: parts[0], verifiedDomain: parts.count > 1 ? parts[1] : nil)
             }
-            let ann = Client(app)
+            func google(_ client: Client, _ credential: String) async throws -> MeResponse {
+                try #require(try await client.call(.POST, "api/google", GoogleSignInRequest(credential: credential), as: MeResponse.self))
+            }
+            let ann = Client(app), bo = Client(app), cy = Client(app)
             #expect(try await ann.saved().admin == false)
-            for (domain, admin) in [("none", false), ("openshark.com", true), ("example.com", false), ("openshark.com", true), ("none", false)] {
-                let me = try await ann.call(.POST, "api/google", GoogleSignInRequest(credential: domain), as: MeResponse.self)
-                #expect(me?.admin == admin, "\(domain)")
-                #expect(try await ann.call(.GET, "api/me", as: MeResponse.self)?.admin == admin)
-            }
+            let me = try await google(ann, "ann openshark.com"), id = try #require(UUID(uuidString: me.id))
+            #expect(me.admin)
+            try await ann.call(.GET, "api/admin/races", as: [AdminRace].self)
+            #expect(try await google(ann, "ann").admin, "the role stays without the domain")
+
+            #expect(try await google(bo, "bo example.com").admin == false)
+            #expect(try await google(bo, "bo openshark.com").admin == false, "only a new login counts")
+            #expect(try await google(cy, "cy").admin == false)
+
+            // Demoted, then signed in again, here and on a new device.
+            try await Player.query(on: app.db).filter(\.$id == id).set(\.$role, to: .regular).update()
+            #expect(try await google(ann, "ann openshark.com").admin == false)
+            let phone = try await google(Client(app), "ann openshark.com")
+            #expect(phone.id == me.id && !phone.admin)
         }
     }
 

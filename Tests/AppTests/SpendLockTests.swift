@@ -142,4 +142,25 @@ struct SpendLockTests {
             }
         }
     }
+
+    @Test func twoAdminsLeavingAtOnceLeaveOne() async throws {
+        try await withApp { app in
+            for _ in 0..<5 {
+                try await Player.query(on: app.db).set(\.$role, to: .regular).update()
+                var admins: [Player] = []
+                for _ in 0..<2 {
+                    let admin = try await player(app)
+                    admin.role = .admin
+                    try await admin.update(on: app.db)
+                    try await Identity(playerID: admin.requireID(), kind: .google, secretHash: UUID().uuidString).create(on: app.db)
+                    admins.append(admin)
+                }
+                let leaving = admins
+                #expect(try await together(2, app) { i, db in
+                    try await AccountDeletion.delete(leaving[i], registry: RoomRegistry(store: RaceStore(db: db), directory: RaceDirectory(db: db)), on: db)
+                } == 1)
+                #expect(try await Player.query(on: app.db).filter(\.$role == .admin).count() == 1)
+            }
+        }
+    }
 }

@@ -3,7 +3,6 @@ import { esc, since } from "./adminformat.js";
 
 const $ = (id) => document.getElementById(id);
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" }) : "–");
-const roleText = (u) => (u.admin === "domain" ? `admin (${esc(u.emailDomain)})` : u.role);
 
 /// The Users tab. Returns what draws it.
 export function initAdminUsers({ onError }) {
@@ -18,7 +17,7 @@ export function initAdminUsers({ onError }) {
       onError(null);
       if (page > found.pages) { page = found.pages; return draw(); }
       rows.innerHTML = found.users.map((u) => `<tr><td>${esc(u.name)}${u.you ? ' <span class="hint">(you)</span>' : ""}</td>
-        <td>${u.logins.join(", ") || "Guest"}</td><td>${esc(u.emailDomain ?? "–")}</td><td>${roleText(u)}</td><td>${day(u.created)}</td>
+        <td>${u.logins.join(", ") || "Guest"}</td><td>${esc(u.emailDomain ?? "–")}</td><td>${u.role}</td><td>${day(u.created)}</td>
         <td><button type="button" data-id="${u.id}" aria-label="Manage ${esc(u.name)}">Manage</button></td></tr>`).join("")
         || `<tr><td colspan="6" class="hint">No one found.</td></tr>`;
       $("user-total").textContent = `${found.total} player${found.total === 1 ? "" : "s"}${found.pages > 1 ? `, page ${found.page} of ${found.pages}` : ""}`;
@@ -51,9 +50,9 @@ function manage(details, onChange) {
 
   function draw() {
     const { user: u, logins, devices, lastSignIn, races, seasons, stables } = details;
-    const guest = !logins.length, domain = u.admin === "domain";
+    const guest = !logins.length;
     const facts = [
-      ["Role", roleText(u)],
+      ["Role", u.role],
       ["Joined", day(u.created)],
       ["Signed in", devices ? `on ${devices} device${devices === 1 ? "" : "s"}, last ${since(lastSignIn)}` : "nowhere"],
       ["Races", races.map((code) => `<a href="/r/${code}">${code}</a>`).join(", ") || "none now"],
@@ -67,16 +66,15 @@ function manage(details, onChange) {
       <h3>Logins</h3>
       ${guest ? `<p class="hint">None: a guest, known only by their browser's cookie.</p>` : `<ul class="logins">${logins.map((l) => `<li><span>${l.kind}${l.emailDomain ? ` (${esc(l.emailDomain)})` : ""}
         <span class="hint">added ${day(l.added)}${l.lastUsed ? `, used ${since(l.lastUsed)}` : ""}</span></span>
-        ${logins.length > 1 && !(domain && l.emailDomain === u.emailDomain) ? `<button type="button" data-do="login" data-login="${esc(l.id)}" data-kind="${l.kind}">Remove</button>` : ""}</li>`).join("")}</ul>`}
+        ${logins.length > 1 ? `<button type="button" data-do="login" data-login="${esc(l.id)}" data-kind="${l.kind}">Remove</button>` : ""}</li>`).join("")}</ul>`}
       <h3>Name</h3>
       <form data-form="rename"><input name="name" value="${esc(u.name)}" maxlength="24" required autocomplete="off" aria-label="New name"> <button type="submit">Rename</button></form>
       <p class="hint">Finished races keep the old name.</p>
       <h3>Access</h3>
-      <p class="actions">${guest || domain || u.you ? "" : `<button type="button" data-do="role">${u.role === "admin" ? "Make regular" : "Make admin"}</button>`}
+      <p class="actions">${guest || u.you ? "" : `<button type="button" data-do="role">${u.role === "admin" ? "Make regular" : "Make admin"}</button>`}
         ${guest ? "" : `<button type="button" data-do="signout"${devices ? "" : " disabled"}>Sign out everywhere</button>`}</p>
-      ${guest ? `<p class="hint">A guest can't be an admin, and signing one out would lose the player for good.</p>`
-        : domain ? `<p class="hint">An admin through their email, so the role can't be changed and the player can't be deleted here.</p>` : ""}
-      ${domain || u.you ? "" : `<h3>Delete</h3>
+      ${guest ? `<p class="hint">A guest can't be an admin, and signing one out would lose the player for good.</p>` : ""}
+      ${u.you ? "" : `<h3>Delete</h3>
       <p class="hint">Removes their name, logins, logo and stables for good, and takes them out of seasons still running. Races they finished stay, as “Deleted player”.</p>
       <form data-form="delete"><label>Type <b>${esc(u.name)}</b> to confirm <input name="name" required autocomplete="off"></label>
         <button type="submit" class="danger" disabled>Delete player</button></form>`}`;

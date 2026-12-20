@@ -10,8 +10,6 @@ struct AdminUser: Content {
     /// Only the verified part after the @ is kept.
     var emailDomain: String?
     var role: Player.Role
-    /// What makes them an admin; nil for a regular player.
-    var admin: Admins.Source?
     var created: Date?
     var you: Bool
 }
@@ -59,7 +57,7 @@ extension Admins {
     static let pageSize = 50
     static let noSuchPlayer = Abort(.notFound, reason: "No such player")
 
-    private static let hasLogin: SQLQueryString = """
+    static let hasLogin: SQLQueryString = """
         (EXISTS (SELECT 1 FROM identities WHERE identities.player_id = players.id AND identities.kind <> 'guest')
             OR EXISTS (SELECT 1 FROM passkeys WHERE passkeys.player_id = players.id))
         """
@@ -69,7 +67,7 @@ extension Admins {
 
     /// Admins first, then the newest. Bots and deleted players have nothing to sign in with, so they match no kind.
     static func users(_ query: AdminUserQuery, for req: Request) async throws -> AdminUsers {
-        let me = try req.player.requireID(), domain = req.application.adminDomain
+        let me = try req.player.requireID()
         let found = Player.query(on: req.db)
         switch query.kind ?? .signedIn {
         case .signedIn: found.filter(.sql(embed: "\(hasLogin)"))
@@ -81,17 +79,14 @@ extension Admins {
             let pattern = "%" + search.map { "%_!".contains($0) ? "!\($0)" : String($0) }.joined() + "%"
             found.filter(.sql(embed: "LOWER(players.name) LIKE LOWER(\(bind: pattern)) ESCAPE '!'"))
         }
-        found.sort(.sql(embed: """
-            CASE WHEN \(hasLogin) AND (players.role = 'admin' OR (\(bind: domain) <> '' AND EXISTS (SELECT 1 FROM identities
-                WHERE identities.player_id = players.id AND identities.verified_domain = \(bind: domain)))) THEN 0 ELSE 1 END
-            """)).sort(\.$createdAt, .descending).sort(\.$id)
+        found.sort(.sql(embed: "CASE WHEN players.role = 'admin' THEN 0 ELSE 1 END")).sort(\.$createdAt, .descending).sort(\.$id)
         let page = try await found.page(withIndex: max(1, query.page ?? 1), size: pageSize)
 
         let ids = try page.items.map { try $0.requireID() }
         let logins = Dictionary(grouping: try await Identity.query(on: req.db).filter(\.$player.$id ~~ ids).filter(\.$kind != .guest).all(), by: \.$player.id)
         let passkeys = Dictionary(grouping: try await Passkey.query(on: req.db).filter(\.$player.$id ~~ ids).all(), by: \.$player.id)
         return AdminUsers(users: zip(ids, page.items).map { id, player in
-            Account(id: id, player: player, logins: logins[id] ?? [], passkeys: passkeys[id] ?? []).user(for: me, domain: domain)
+            Account(id: id, player: player, logins: logins[id] ?? [], passkeys: passkeys[id] ?? []).user(for: me)
         }, total: page.metadata.total, page: page.metadata.page, pages: max(1, page.metadata.pageCount))
     }
 
@@ -104,13 +99,11 @@ extension Admins {
 
         var isGuest: Bool { logins.isEmpty && passkeys.isEmpty }
 
-        func source(_ domain: String) -> Source? { Admins.source(player, logins: logins, passkeys: passkeys.count, domain: domain) }
-
-        func user(for me: UUID, domain: String) -> AdminUser {
+        func user(for me: UUID) -> AdminUser {
             let keys = passkeys.isEmpty ? [] : [passkeys.count == 1 ? "Passkey" : "\(passkeys.count) passkeys"]
             return AdminUser(id: id, name: player.name, logins: logins.map { $0.kind.rawValue.capitalized }.sorted() + keys,
-                             emailDomain: (logins.first { $0.isAdmin(at: domain) } ?? logins.first { $0.verifiedDomain != nil })?.verifiedDomain,
-                             role: player.role, admin: source(domain), created: player.createdAt, you: id == me)
+                             emailDomain: logins.compactMap(\.verifiedDomain).first,
+                             role: player.role, created: player.createdAt, you: id == me)
         }
     }
 
@@ -128,7 +121,7 @@ extension Admins {
         let devices = try await Identity.query(on: db).filter(\.$player.$id == id).filter(\.$kind == .guest).all()
         let entered = try await SeasonEntrant.query(on: db).filter(\.$player == id).all().map(\.season)
         return AdminUserDetails(
-            user: account.user(for: try req.player.requireID(), domain: req.application.adminDomain),
+            user: account.user(for: try req.player.requireID()),
             logins: try account.logins.map {
                 .init(id: try $0.requireID().uuidString, kind: $0.kind.rawValue.capitalized, emailDomain: $0.verifiedDomain, added: $0.createdAt)
             } + account.passkeys.map { .init(id: try $0.requireID(), kind: "Passkey", added: $0.createdAt, lastUsed: $0.lastUsedAt) },
@@ -140,17 +133,15 @@ extension Admins {
 
     static func setRole(_ role: Player.Role, of id: UUID, by req: Request) async throws -> AdminUserDetails {
         guard try id != req.player.requireID() else { throw Abort(.conflict, reason: "You can't change your own role. Ask another admin.") }
-        let account = try await account(id, on: req.db), player = account.player
-        guard !account.isGuest else { throw Abort(.conflict, reason: "\(player.name) is a guest. Only a player with a login can be an admin.") }
-        guard account.source(req.application.adminDomain) != .domain else {
-            throw Abort(.conflict, reason: "\(player.name) is an admin through their \(req.application.adminDomain) email, so their role can't be changed here.")
-        }
-        if player.role != role {
-            let old = player.role
+        let (name, old) = try await locking(id, on: req.db) { db in
+            let account = try await account(id, on: db), player = account.player, old = player.role
+            guard !account.isGuest else { throw Abort(.conflict, reason: "\(player.name) is a guest. Only a player with a login can be an admin.") }
+            if role == .regular { try await requireAnother(than: player, on: db) }
             player.role = role
-            try await player.update(on: req.db)
-            try req.noteAdmin("changed the role of \(player.name) (\(id)) from \(old.rawValue) to \(role.rawValue)")
+            try await player.update(on: db)
+            return (player.name, old)
         }
+        if old != role { try req.noteAdmin("changed the role of \(name) (\(id)) from \(old.rawValue) to \(role.rawValue)") }
         return try await details(of: id, for: req)
     }
 
@@ -179,14 +170,10 @@ extension Admins {
     }
 
     static func removeLogin(_ login: String, of id: UUID, by req: Request) async throws -> AdminUserDetails {
-        let domain = req.application.adminDomain
         let (name, kind) = try await Ledger.locking([id], on: req.db) { db in
             let account = try await account(id, on: db), name = account.player.name
             let identity = account.logins.first { $0.id?.uuidString == login }, passkey = account.passkeys.first { $0.id == login }
             guard identity != nil || passkey != nil else { throw Abort(.notFound, reason: "\(name) has no such login") }
-            guard identity?.isAdmin(at: domain) != true else {
-                throw Abort(.conflict, reason: "\(name) is an admin through this login, so it can't be removed here.")
-            }
             guard account.logins.count + account.passkeys.count > 1 else {
                 throw Abort(.conflict, reason: "That is \(name)'s only login. Without it they couldn't sign in again.")
             }
@@ -201,9 +188,6 @@ extension Admins {
     static func delete(_ id: UUID, typed: String, by req: Request, registry: RoomRegistry, demos: DemoRaces) async throws {
         guard try id != req.player.requireID() else { throw Abort(.conflict, reason: "You can't delete yourself here. Use your player menu.") }
         let account = try await account(id, on: req.db), name = account.player.name
-        guard account.source(req.application.adminDomain) != .domain else {
-            throw Abort(.conflict, reason: "\(name) is an admin through their \(req.application.adminDomain) email, so they can't be deleted here.")
-        }
         guard typed.trimmingCharacters(in: .whitespacesAndNewlines) == name else {
             throw Abort(.badRequest, reason: "That isn't this player's name. Type \(name) to delete them.")
         }

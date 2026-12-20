@@ -11,9 +11,11 @@ enum AccountDeletion {
         let seasons = try await unfinishedSeasons(of: id, on: db)
         let races = try await raceCodes(of: id, on: db)
         try await requireNoLiveRace(id, named: byAdmin ? old : nil, races: races, on: db)
+        try await Admins.requireAnother(than: player, on: db)
 
         try await registry.forget(id.uuidString, in: races)
-        try await Ledger.locking([id], on: db) { db in
+        try await Admins.locking(id, on: db) { db in
+            if let now = try await Player.find(id, on: db) { try await Admins.requireAnother(than: now, on: db) }
             try await Season.query(on: db).filter(\.$host == id).filter(\.$name == Seasons.defaultName(host: old))
                 .set(\.$name, to: Seasons.defaultName(host: name)).update()
             for season in seasons { try await leave(season.requireID(), id, on: db) }

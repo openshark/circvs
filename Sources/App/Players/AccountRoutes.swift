@@ -83,7 +83,7 @@ extension MeResponse {
                   google: google != nil, googleClientID: req.application.googleSignIn?.clientID,
                   googlePicture: google?.picture.flatMap(Logos.googleURL)?.string,
                   apple: logins.contains { $0.kind == .apple }, appleSignIn: req.application.appleSignIn != nil,
-                  admin: Admins.source(player, logins: logins, passkeys: passkeys, domain: req.application.adminDomain) != nil)
+                  admin: player.role == .admin && (passkeys > 0 || !logins.isEmpty))
     }
 }
 
@@ -146,14 +146,22 @@ func signIn(with login: ExternalLogin, on req: Request, directory: RaceDirectory
         return known.player
     }
     let player = try req.player
-    guard try await Identity.query(on: req.db).filter(\.$player.$id == player.requireID()).filter(\.$kind == login.kind).count() == 0 else {
+    let id = try player.requireID(), others = try await Identity.query(on: req.db).filter(\.$player.$id == id).filter(\.$kind != .guest).all()
+    guard !others.contains(where: { $0.kind == login.kind }) else {
         throw SignInConflict.otherLogin(login.kind)
     }
-    let identity = Identity(playerID: try player.requireID(), kind: login.kind, secretHash: hash, picture: login.picture)
+    let identity = Identity(playerID: id, kind: login.kind, secretHash: hash, picture: login.picture)
     identity.email = login.email
     identity.name = login.name
     identity.verifiedDomain = login.verifiedDomain
-    try await identity.create(on: req.db)
+    let seeds = Admins.seeds(login.verifiedDomain, others: others, at: req.application.adminDomain)
+    try await req.db.transaction { db in
+        try await identity.create(on: db)
+        guard seeds, player.role != .admin else { return }
+        player.role = .admin
+        try await player.update(on: db)
+    }
+    if seeds { req.logger.notice("\(player.name) (\(id)) starts as an admin: a new login at \(req.application.adminDomain)") }
     return player
 }
 

@@ -1,13 +1,11 @@
 import Fluent
-import SQLKit
+import FluentSQL
 import Vapor
 
-/// Who may use the admin page: a player with a login and either the admin role or a verified email at one domain,
-/// from ADMIN_EMAIL_DOMAIN; empty means no domain counts.
+/// Who may use the admin page: a player with the admin role and a login. A new login with a verified email at
+/// ADMIN_EMAIL_DOMAIN gives the role, once; empty means no domain does.
 enum Admins {
     static let defaultDomain = "openshark.com"
-
-    enum Source: String, Codable, Sendable { case role, domain }
 
     /// The domain of an email its provider vouches for, else nil.
     static func domain(of email: String?, verified: Bool) -> String? {
@@ -16,17 +14,30 @@ enum Admins {
         return domain.isEmpty ? nil : domain
     }
 
-    /// What makes this player an admin; nil if nothing does. `logins` are theirs, guest tokens ignored.
-    static func source(_ player: Player, logins: [Identity], passkeys: Int, domain: String) -> Source? {
-        let logins = logins.filter { $0.kind != .guest }
-        if logins.contains(where: { $0.isAdmin(at: domain) }) { return .domain }
-        return player.role == .admin && (passkeys > 0 || !logins.isEmpty) ? .role : nil
+    static func isAdmin(_ player: Player, on db: any Database) async throws -> Bool {
+        guard player.role == .admin else { return false }
+        return try await isClaimed(player.requireID(), on: db)
     }
 
-    static func source(_ player: Player, domain: String, on db: any Database) async throws -> Source? {
-        let id = try player.requireID()
-        return source(player, logins: try await Identity.query(on: db).filter(\.$player.$id == id).filter(\.$kind != .guest).all(),
-                      passkeys: try await Passkey.query(on: db).filter(\.$player.$id == id).count(), domain: domain)
+    /// Whether a login being added makes its player an admin. `others` are the player's logins so far: one at the domain
+    /// already had its chance, and the role may have been taken away since.
+    static func seeds(_ domain: String?, others: [Identity], at adminDomain: String) -> Bool {
+        !adminDomain.isEmpty && domain == adminDomain && !others.contains { $0.verifiedDomain == adminDomain }
+    }
+
+    /// Runs `body` with every admin's row held, so two admins can't each remove the other and leave none.
+    static func locking<T: Sendable>(_ player: UUID, on db: any Database,
+                                     _ body: @escaping @Sendable (any Database) async throws -> T) async throws -> T {
+        let admins = try await Player.query(on: db).filter(\.$role == .admin).all().compactMap(\.id)
+        return try await Ledger.locking(Set(admins + [player]), on: db, body)
+    }
+
+    static func requireAnother(than player: Player, on db: any Database) async throws {
+        guard try await isAdmin(player, on: db) else { return }
+        guard try await Player.query(on: db).filter(\.$role == .admin).filter(\.$id != player.requireID())
+            .filter(.sql(embed: "\(hasLogin)")).count() > 0 else {
+            throw Abort(.conflict, reason: "That would leave circvs with no admin. Make another player an admin first.")
+        }
     }
 }
 
@@ -50,6 +61,19 @@ struct AddPlayerRole: AsyncMigration {
     }
 }
 
+/// Once: until now the domain alone made an admin, with no role saved.
+struct SeedDomainAdmins: AsyncMigration {
+    let domain: String
+
+    func prepare(on db: Database) async throws {
+        guard !domain.isEmpty else { return }
+        let players = try await Identity.query(on: db).filter(\.$kind != .guest).filter(\.$verifiedDomain == domain).all().map(\.$player.id)
+        try await Player.query(on: db).filter(\.$id ~~ players).set(\.$role, to: .admin).update()
+    }
+
+    func revert(on db: Database) async throws {}
+}
+
 private struct AdminDomainKey: StorageKey {
     typealias Value = String
 }
@@ -61,13 +85,9 @@ extension Application {
     }
 }
 
-extension Identity {
-    func isAdmin(at domain: String) -> Bool { !domain.isEmpty && verifiedDomain == domain }
-}
-
 extension Request {
     var isAdmin: Bool {
-        get async throws { try await Admins.source(player, domain: application.adminDomain, on: db) != nil }
+        get async throws { try await Admins.isAdmin(player, on: db) }
     }
 }
 

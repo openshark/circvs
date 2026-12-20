@@ -30,7 +30,7 @@ import VaporTesting
 
     // MARK: Roles
 
-    @Test func aRoleOrTheDomainMakesAnAdminButNeverAGuest() async throws {
+    @Test func theRoleMakesAnAdminButNeverAGuest() async throws {
         try await withApp { app in
             let guest = Client(app), member = try await Client(app).signedUp(), key = Client(app), staff = try await Client(app).admin()
             try await guest.saved()
@@ -49,10 +49,6 @@ import VaporTesting
             try await Passkey(id: "k", playerID: id(me(key)), publicKey: [1], signCount: 0).create(on: app.db)
             #expect(try await me(key).admin)
             try await key.call(.GET, "api/admin/races", as: [AdminRace].self)
-            // No admin domain, no domain admins.
-            app.adminDomain = ""
-            #expect(try await !me(staff).admin)
-            #expect(try await me(member).admin)
         }
     }
 
@@ -80,22 +76,21 @@ import VaporTesting
             func role(_ client: Client, _ id: String, _ role: Player.Role, _ status: HTTPStatus = .ok) async throws -> AdminUser? {
                 try await client.call(.PUT, "api/admin/users/\(id)/role", RoleRequest(role: role), as: AdminUserDetails.self, status: status)?.user
             }
-            #expect(try await role(staff, boID, .admin)?.admin == .role)
+            #expect(try await role(staff, boID, .admin)?.role == .admin)
             #expect(try await me(bo).admin)
-            // Not your own, not a domain admin's, not a guest's.
+            // Not your own, not a guest's.
             _ = try await role(bo, boID, .regular, .conflict)
-            _ = try await role(bo, staffID, .regular, .conflict)
             _ = try await role(bo, guestID, .admin, .conflict)
             _ = try await role(bo, UUID().uuidString, .admin, .notFound)
 
             let list = try #require(try await staff.call(.GET, "api/admin/users", as: AdminUsers.self))
             #expect(list.total == 2 && Set(list.users.map(\.id.uuidString)) == [staffID, boID], "no guests")
             let own = try #require(list.users.first { $0.you })
-            #expect(own.admin == .domain && own.emailDomain == app.adminDomain && own.logins == ["Google"] && own.role == .regular)
+            #expect(own.logins == ["Google"] && own.role == .admin)
             let name = try await me(bo).name.lowercased()
             #expect(try await staff.call(.GET, "api/admin/users?name=\(name)", as: AdminUsers.self)?.users.map(\.id.uuidString) == [boID])
 
-            #expect(try await role(staff, boID, .regular)?.admin == nil)
+            #expect(try await role(staff, boID, .regular)?.role == .regular)
             #expect(try await !me(bo).admin)
         }
     }
@@ -103,9 +98,49 @@ import VaporTesting
     @Test func aDeletedAccountLosesItsRole() async throws {
         try await withApp { app in
             let bo = try await Client(app).signedUp(), boID = try await id(me(bo))
+            _ = try await Client(app).admin()
             try await Player.query(on: app.db).filter(\.$id == boID).set(\.$role, to: .admin).update()
             try await bo.call(.DELETE, "api/me", as: String.self, status: .noContent)
             #expect(try await Player.find(boID, on: app.db)?.role == .regular)
+        }
+    }
+
+    @Test func theLastAdminStays() async throws {
+        try await withApp { app in
+            let ann = try await Client(app).admin(), bo = try await Client(app).admin(), annID = try await id(me(ann)), boID = try await id(me(bo))
+            // A guest with the role is no admin.
+            try await Client(app).saved()
+            try await Player.query(on: app.db).filter(\.$id !~ [annID, boID]).set(\.$role, to: .admin).update()
+            // Each takes the other's role at once: one must fail.
+            async let first = try? ann.call(.PUT, "api/admin/users/\(boID)/role", RoleRequest(role: .regular), as: String.self, status: nil)
+            async let second = try? bo.call(.PUT, "api/admin/users/\(annID)/role", RoleRequest(role: .regular), as: String.self, status: nil)
+            _ = await (first, second)
+            let left = try await [me(ann), me(bo)].filter(\.admin)
+            #expect(left.count == 1)
+            let last = left.first?.id == annID.uuidString ? ann : bo, lastID = try await id(me(last))
+            try await last.call(.DELETE, "api/me", as: String.self, status: .conflict)
+            #expect(try await me(last).admin)
+            try await Client(app).admin()
+            try await last.call(.DELETE, "api/me", as: String.self, status: .noContent)
+            #expect(try await Player.find(lastID, on: app.db)?.role == .regular)
+        }
+    }
+
+    @Test func theMigrationKeepsTheDomainsAdmins() async throws {
+        try await withApp { app in
+            var ids: [UUID] = []
+            for (i, domain) in ["openshark.com", "example.com", nil].enumerated() {
+                let player = Player(name: "P\(i)")
+                try await player.create(on: app.db)
+                let login = Identity(playerID: try player.requireID(), kind: .google, secretHash: "\(i)")
+                login.verifiedDomain = domain
+                try await login.create(on: app.db)
+                ids.append(try player.requireID())
+            }
+            try await SeedDomainAdmins(domain: "").prepare(on: app.db)
+            #expect(try await Player.query(on: app.db).filter(\.$role == .admin).count() == 0)
+            try await SeedDomainAdmins(domain: "openshark.com").prepare(on: app.db)
+            #expect(try await Player.query(on: app.db).filter(\.$role == .admin).all().map(\.id) == [ids[0]])
         }
     }
 
@@ -133,7 +168,7 @@ import VaporTesting
             let first = try await list("kind=guests"), second = try await list("kind=guests&page=2")
             #expect(first.total == Admins.pageSize + 1 && first.pages == 2 && first.users.count == Admins.pageSize && second.users.count == 1)
             #expect(Set((first.users + second.users).map(\.id)).count == first.total && first.users.allSatisfy { $0.logins.isEmpty })
-            #expect(try await list("kind=all").users.first?.admin == .domain, "admins first")
+            #expect(try await list("kind=all").users.first?.role == .admin, "admins first")
             #expect(try await list("name=bo_1").total == 1)
             #expect(try await list("name=b_1").total == 0, "_ is only an underscore")
             #expect(try await list("name=%25").total == 1)
@@ -208,7 +243,6 @@ import VaporTesting
                 try await client.call(.DELETE, "api/admin/users/\(target.id)", RenameRequest(name: typed ?? target.name), as: String.self, status: status)
             }
             try await delete(bossMe, as: boss, .conflict)
-            try await delete(staffMe, as: boss, .conflict)
             try await delete(boMe, as: boss, typed: "Someone else", .badRequest)
             let room = try #require(try await bo.call(.POST, "api/rooms", CreateRoomRequest(seats: 2)))
             try await delete(boMe, as: boss, .conflict)
@@ -217,7 +251,8 @@ import VaporTesting
             try await boss.call(.POST, "api/admin/races/\(room.code)/stop", Empty(), as: String.self, status: .noContent)
             try await delete(boMe, as: boss, .noContent)
             try await delete(guestMe, as: boss, .noContent)
-            for target in [boMe, guestMe] {
+            try await delete(staffMe, as: boss, .noContent)
+            for target in [boMe, guestMe, staffMe] {
                 #expect(try await Player.find(id(target), on: app.db)?.name == AccountDeletion.name)
                 try await delete(target, as: boss, .notFound)
             }
@@ -240,10 +275,10 @@ import VaporTesting
         }
     }
 
-    @Test func aLoginIsRemovedButNeverTheLastOrAnAdminsDomainLogin() async throws {
+    @Test func aLoginIsRemovedButNeverTheLast() async throws {
         try await withApp { app in
             let staff = try await Client(app).admin(), bo = try await Client(app).signedUp()
-            let boID = try await id(me(bo)), staffID = try await id(me(staff))
+            let boID = try await id(me(bo))
             func logins(_ player: UUID) async throws -> [AdminUserDetails.Login] {
                 try #require(try await staff.call(.GET, "api/admin/users/\(player)", as: AdminUserDetails.self)).logins
             }
@@ -252,6 +287,7 @@ import VaporTesting
             }
             let google = try #require(try await logins(boID).first)
             _ = try await remove(google.id, of: boID, .conflict)
+            let staffID = try await id(me(staff))
             for (key, player) in [("a", boID), ("b", boID), ("s", staffID)] {
                 try await Passkey(id: key, playerID: player, publicKey: [1], signCount: 0).create(on: app.db)
             }
@@ -259,9 +295,6 @@ import VaporTesting
             #expect(try await remove("a", of: boID) == ["Google", "Passkey"])
             #expect(try await remove(google.id, of: boID) == ["Passkey"])
             _ = try await remove("b", of: boID, .conflict)
-            let domainLogin = try #require(try await logins(staffID).first { $0.emailDomain == app.adminDomain })
-            _ = try await remove(domainLogin.id, of: staffID, .conflict)
-            #expect(try await logins(staffID).count == 2)
         }
     }
 

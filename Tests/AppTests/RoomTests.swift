@@ -1,4 +1,5 @@
 @testable import App
+import Fluent
 @testable import RaceEngine
 import Testing
 import VaporTesting
@@ -12,14 +13,14 @@ final class Client: @unchecked Sendable {
 
     @discardableResult
     func call<T: Decodable>(_ method: HTTPMethod, _ path: String, _ body: (some Encodable)? = Optional<String>.none,
-                            as: T.Type = RoomView.self, status: HTTPStatus = .ok) async throws -> T? {
+                            as: T.Type = RoomView.self, status: HTTPStatus? = .ok) async throws -> T? {
         var result: T?
         try await app.testing().test(method, path, beforeRequest: { req in
             if let cookie { req.headers.replaceOrAdd(name: .cookie, value: cookie) }
             if let body { try req.content.encode(body, as: .json) }
         }, afterResponse: { res async throws in
             if let set = res.headers.setCookie?[GuestMiddleware.cookie] { self.cookie = "\(GuestMiddleware.cookie)=\(set.string)" }
-            #expect(res.status == status, "\(method) \(path): \(res.body.string)")
+            if let status { #expect(res.status == status, "\(method) \(path): \(res.body.string)") }
             if res.status == .ok, T.self != String.self { result = try res.content.decode(T.self) }
         })
         return result
@@ -45,12 +46,12 @@ extension Client {
         return self
     }
 
-    /// Signed up with a verified email at the admins' domain.
+    /// Signed up, with the admin role.
+    @discardableResult
     func admin() async throws -> Client {
-        let me = try await saved()
-        let login = Identity(playerID: try #require(UUID(uuidString: me.id)), kind: .google, secretHash: UUID().uuidString)
-        login.verifiedDomain = app.adminDomain
-        try await login.create(on: app.db)
+        _ = try await signedUp()
+        let me = try #require(try await call(.GET, "api/me", as: MeResponse.self)), id = try #require(UUID(uuidString: me.id))
+        try await Player.query(on: app.db).filter(\.$id == id).set(\.$role, to: .admin).update()
         return self
     }
 }

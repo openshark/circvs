@@ -16,7 +16,7 @@ final class Player: Model, Content, @unchecked Sendable {
     /// A season's bot rival, with no login.
     @OptionalField(key: "bot") var bot: BotKind?
     @OptionalField(key: "theme") var theme: String?
-    /// Counts only with a login: ask `Admins.source`, not this.
+    /// Counts only with a login: ask `Admins.isAdmin`, not this.
     @Field(key: "role") var role: Role
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     @Children(for: \.$player) var identities: [Identity]
