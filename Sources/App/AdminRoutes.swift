@@ -7,11 +7,30 @@ struct AdminRace: Content {
     var updated: Date
 }
 
+struct AlertsView: Content {
+    /// ntfy, discord or slack; nil when alerts are off.
+    var channel: String?
+    var email: Bool
+}
+
 func adminRoutes(_ app: Application, registry: RoomRegistry, demos: DemoRaces) {
     app.get("admin") { req in try await req.fileio.asyncStreamFile(at: app.directory.publicDirectory + "admin/index.html") }
     // Never saves a player: a stranger's request is refused and leaves nothing behind.
     let admin = app.grouped("api", "admin").grouped(GuestMiddleware(saving: .never), AdminMiddleware())
     admin.get("errors") { _ in RecentErrors.shared.view }
+    admin.get("alerts") { req in AlertsView(channel: req.application.alertChannel?.kind.rawValue, email: req.application.alertChannel?.email != nil) }
+    admin.post("alerts", "test") { req -> HTTPStatus in
+        guard let alerts = req.application.alerts else { throw Abort(.conflict, reason: "Alerts are off: ALERT_URL isn't set.") }
+        do {
+            try await alerts.test(by: try req.player.name)
+        } catch {
+            req.logger.warning("Test alert failed: \(String(reflecting: error))")
+            // Under 500, so a broken channel doesn't also raise an alert.
+            throw Abort(.failedDependency, reason: "The alert didn't go through. The server log has why.")
+        }
+        try req.noteAdmin("sent a test alert")
+        return .noContent
+    }
     admin.get("races") { _ in await registry.adminList() }
     admin.post("races", ":code", "stop") { req -> HTTPStatus in
         let code = req.parameters.get("code") ?? ""

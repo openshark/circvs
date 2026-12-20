@@ -24,7 +24,15 @@ func routes(_ app: Application) async throws {
     let store = RaceStore(db: app.db)
     // Made before any request: two first sockets at once could each make one.
     _ = app.liveSockets
-    app.lifecycle.use(CleanStop(store: store))
+    let runs = ServerRuns(db: app.db)
+    let lastStop = try await runs.start(version: version.description)
+    if case .unclean(let started, let before) = lastStop {
+        app.logger.warning("The run before this one (\(before), started \(started)) didn't stop cleanly")
+    }
+    app.lifecycle.use(CleanStop(store: store, runs: runs))
+    if let alerts = app.alerts {
+        Task { await alerts.started(version.description, after: lastStop) }
+    }
     let demos = DemoRaces(store: store), registry = RoomRegistry(store: store, directory: RaceDirectory(db: app.db), clock: app.turnClock,
                                                                   limits: app.limits.settings, settings: app.siteSettings)
     let restored = (rooms: try await registry.restore(), demos: try await demos.restore())

@@ -53,9 +53,16 @@ extension Application {
 /// The limits here and `shutdownTimeout` together stay under `kill_timeout` in fly.toml.
 struct CleanStop: LifecycleHandler {
     let store: RaceStore
+    var runs: ServerRuns?
 
     func shutdownAsync(_ app: Application) async {
         await app.liveSockets.closeAll()
         await store.flush(within: .seconds(3))
+        // Last, so a stop cut short by Fly counts as a crash at the next start.
+        do {
+            try await runs?.stop()
+        } catch {
+            app.logger.warning("Couldn't record a clean stop: \(error)")
+        }
     }
 }

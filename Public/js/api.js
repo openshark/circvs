@@ -39,6 +39,8 @@ export const api = {
   admin: {
     races: () => call("GET", "/api/admin/races"),
     errors: () => call("GET", "/api/admin/errors"),
+    alerts: () => call("GET", "/api/admin/alerts"),
+    testAlert: () => call("POST", "/api/admin/alerts/test", {}),
     race: (code, action) => call("POST", `/api/admin/races/${code}/${action}`),
     settings: () => call("GET", "/api/admin/settings"),
     changeSettings: (changes) => call("PUT", "/api/admin/settings", { changes }),

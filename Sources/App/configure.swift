@@ -57,6 +57,7 @@ public func configure(_ app: Application) async throws {
     app.migrations.add(CreateSiteSettings())
     app.migrations.add(SeedDomainAdmins(domain: app.adminDomain))
     app.migrations.add(CreateRecoveryLinks())
+    app.migrations.add(CreateServerRuns())
     if let clientID = Environment.get("GOOGLE_CLIENT_ID") { app.googleSignIn = GoogleSignIn(clientID: clientID) }
     do {
         app.appleSignIn = try AppleSignIn(environment: Environment.get)
@@ -71,6 +72,13 @@ public func configure(_ app: Application) async throws {
     app.http.server.configuration.shutdownTimeout = .seconds(3)
 
     try app.readPublicOrigin()
+    if let channel = AlertChannel(url: Environment.get("ALERT_URL"), email: Environment.get("ALERT_EMAIL"),
+                                  link: app.publicOrigin.map { "\($0)/admin#errors" }) {
+        app.useAlerts(channel)
+        app.logger.notice("Alerts go to \(channel.kind.rawValue)\(channel.email == nil ? "" : " and email")")
+    } else if Environment.get("ALERT_URL") != nil {
+        app.logger.warning("ALERT_URL isn't an https address, so alerts are off")
+    }
     // Outside the error middleware, so error responses carry the headers too.
     app.middleware.use(SecurityHeadersMiddleware(origin: app.publicOrigin, production: app.environment == .production), at: .beginning)
     app.middleware.use(ServerErrorMiddleware())
