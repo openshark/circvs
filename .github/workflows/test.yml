@@ -1,7 +1,12 @@
 name: test
 run-name: test ${{ inputs.commit || github.sha }}
-# Started by scripts/deploy.sh. Pull requests are tested locally until the alpha is out (docs/prototype-plan.md: CI).
 on:
+  pull_request:
+    branches: [main]
+  # scripts/ci.sh skips a commit that already passed, so this run saves a deploy the wait.
+  push:
+    branches: [main]
+  # scripts/deploy.sh runs it on the exact commit it deploys.
   workflow_dispatch:
     inputs:
       commit:
@@ -9,6 +14,10 @@ on:
         required: false
 permissions:
   contents: read
+# A new push to a PR replaces its running tests.
+concurrency:
+  group: test-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 jobs:
   test:
     runs-on: ubuntu-latest
