@@ -132,6 +132,21 @@ import VaporTesting
             let annRows = rows.filter { $0.player == players[0].id }
             let stats = try await App.stats(for: players[0].id!, on: app.db)
             #expect(stats.races == 1 && stats.wins == (annRows.contains { $0.place == 1 } ? 1 : 0))
+
+            // Ann's history: her race with its field, winner and a settled bet of hers.
+            let bet = BetRecord()
+            bet.race = summary.code; bet.bettor = ann; bet.market = "win"; bet.selections = [winner.rawValue]
+            bet.stake = 100; bet.timing = "before"; bet.odds = 3; bet.payout = 300
+            try await bet.create(on: app.db)
+            let history = try await History.view(for: players[0].id!, on: app.db)
+            #expect(history.name == "Ann" && history.guest && history.seasons.isEmpty)
+            let line = try #require(history.races.first { $0.code == summary.code })
+            #expect(history.races.count == 1 && line.field == 4 && line.track == record.track && line.trackID == Tracks.oval.id)
+            #expect(line.mine.count == annRows.count && line.mine.allSatisfy { $0.buildCode == "b1111" })
+            #expect(line.won == annRows.contains { $0.place == 1 } && line.place == annRows.compactMap(\.place).min())
+            #expect(line.winner == winnerRow.name && line.season == nil && line.money == nil && line.ruleset == .standard && !line.byTheBook)
+            #expect(line.bets == .init(placed: 1, won: 1, staked: 100, returned: 300, sideBets: 0, sideBetsWon: 0))
+            #expect(try await History.view(for: players[1].id!, on: app.db).races.first?.bets == nil)
         } catch {
             try await app.asyncShutdown()
             throw error

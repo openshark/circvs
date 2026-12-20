@@ -1604,3 +1604,31 @@ body.motion-low .sky-banner { animation: none !important; }
 #panel .runaway-rules { margin: 0.35rem 0; padding-left: 1.1rem; }
 #panel .runaway-rules li { margin: 0.1rem 0; }
 #panel .conditions-notes li { margin: 0.15rem 0; }
+
+/* Race history page */
+main.about.history { max-width: 80rem; }
+main.history .history-filters { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: center; margin-top: 0.6rem; }
+main.history .history-filters label { max-width: 100%; display: flex; gap: 0.4rem; align-items: center; white-space: nowrap; }
+main.history .history-filters select { min-width: 0; max-width: 22rem; }
+main.history .history-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.6rem; margin-top: 0.8rem; }
+main.history .tile { display: flex; flex-direction: column; padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-radius: 6px; }
+main.history .tile b { font-size: 1.5rem; color: var(--label); font-variant-numeric: tabular-nums; white-space: nowrap; }
+main.history .tile span { font-size: 0.85rem; }
+main.history .tile small { color: var(--muted); font-size: 0.75rem; }
+main.history .history-splits { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.4rem 1.4rem; }
+main.history .split { min-width: 0; }
+main.history .build-code { display: inline-block; max-width: 6rem; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+main.history a .build-code { text-decoration: underline; }
+main.history .split h3 { font-size: 0.9rem; color: var(--muted); margin: 0.8rem 0 0.2rem; }
+main.history .table-scroll { overflow-x: auto; }
+main.history table.board { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+main.history table.board :is(th, td) { padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; white-space: nowrap; }
+main.history table.board th { color: var(--muted); font-weight: 600; }
+main.history table.board .num { text-align: right; font-variant-numeric: tabular-nums; }
+main.history table.board a:not(.button) { color: var(--label); }
+main.history table.board small { color: var(--muted); }
+main.history .history-log tr.won td:first-child { box-shadow: inset 3px 0 0 #d8b24a; }
+main.history .history-log .links .button { padding: 0.15rem 0.5rem; font-size: 0.8rem; }
+main.history .dot { display: inline-block; width: 0.7em; height: 0.7em; margin-right: 0.4em; border-radius: 50%; background: var(--faction); border: 1px solid var(--on); vertical-align: -0.05em; }
+main.history .history-pager { display: flex; gap: 0.6rem; align-items: center; justify-content: center; }
+#panel .record a { color: var(--label); }
