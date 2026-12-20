@@ -4,7 +4,7 @@ An online chariot race for 2 to 8 players, in the browser. Lock in your speed in
 
 **Play it at [circvs.openshark.com](https://circvs.openshark.com).** No sign-up needed.
 
-circvs is in alpha. Expect rough edges, and changes between releases. The [News page](https://circvs.openshark.com/news) lists what's new.
+circvs is in beta. Expect the odd rough edge, changes between releases, and data wipes: races, records and even players may be reset before 1.0. The [News page](https://circvs.openshark.com/news) lists what's new.
 
 ## An independent fan project
 
