@@ -81,7 +81,7 @@ import VaporTesting
         let line = try #require(String(contentsOf: file, encoding: .utf8).split(separator: "\n").first { $0.contains("createRoom:") })
         let sent = try #require(line.components(separatedBy: "\"/api/rooms\"").last)
         let fields = Mirror(reflecting: CreateRoomRequest()).children.compactMap(\.label)
-        #expect(fields.contains("botThemes"))
+        #expect(fields.contains("roundPause"))
         for field in fields where !["stableEntries", "firstRace"].contains(field) {
             #expect(sent.contains(try Regex("\\b\(field)\\b")), "\(field)")
         }

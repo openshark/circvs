@@ -136,7 +136,7 @@ Casual races keep no stable, so the room member carries the theme, from the play
 
 **The theme name is always visible.** Wherever a team is listed, its theme's title shows as small secondary text by its name: `*Loki` with "Asgard" beside or under it. That covers the lobby, the race roster, the results, the season standings, the stable page and the bot card. It works the same for bots, preset themes and custom themes. On the board itself counters stay as they are, and the theme is in the counter's details. A team with no theme shows nothing.
 
-**Bots.** Each bot gets an unused theme, so no two bots in a race share one, and its type leans towards that theme's pairing (below). Its name becomes a patron name, and its chariots take names from the pool. A host setting turns bot themes **On** or **Off** (today's "Brawler bot 2" names). By-the-book races keep this too: no rule changes, and a filled lane's type is random there already.
+**Bots.** Each bot gets an unused theme, so no two bots in a race share one, and its type leans towards that theme's pairing (below). Its name becomes a patron name, and its chariots take names from the pool. Bot themes are always on (ttt, 2026-12-19). By-the-book races have them too: no rule changes, and a filled lane's type is random there already.
 
 **Which type a themed bot gets.** Every theme can turn up as any of the four types, but leans towards its own:
 
@@ -169,7 +169,7 @@ Per the standing rule, the same work updates:
 - **Rules page** (`Public/rules.html`, setup and season sections): a short note that themes only name things, with no effect on play. Seasons page (`rules-seasons.html`): replacement naming.
 - **Controls page** (`Public/rules-controls.html`): a new Bots section with each strategy and what the asterisk means.
 - **Rulings and variants page**: no entry, since themes change no rule. Say so in the PR.
-- **Host setup text** (`Public/js/hostsetup.js`): the bot themes setting and its help line.
+- **Host setup text** (`Public/js/hostsetup.js`): the help line on filling empty lanes. There is no setting for bot themes.
 - **Stable builder and setup help text**: the theme picker.
 - **Player menu**: default theme next to the default logo.
 - **Walkthrough** (issue 51): the setup step shows the theme picker.

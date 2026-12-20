@@ -67,17 +67,14 @@ import VaporTesting
         #expect(Themes.pick(taken: Set(Themes.all.map(\.id)), dice: &dice) == nil)
     }
 
-    @Test func fillersGetThemesOfTheirOwnUnlessTheHostTurnsThemOff() async throws {
+    @Test func fillersGetThemesOfTheirOwn() async throws {
         try await withApp { app in
-            for on in [true, false] {
-                let ann = Client(app)
-                let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(quick: true, botThemes: on)))
-                #expect(room.rules.botThemes == on)
-                let bots = try #require(try await ann.call(.POST, "api/rooms/\(room.code)/start", Empty())).members.filter { $0.filler == true }
-                #expect(bots.count == 7 && Set(bots.map(\.name)).count == 7)
-                #expect(Set(bots.compactMap(\.theme)).count == (on ? 7 : 0))
-                #expect(bots.allSatisfy { $0.name.hasPrefix("*") == on })
-            }
+            let ann = Client(app)
+            let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(quick: true)))
+            let bots = try #require(try await ann.call(.POST, "api/rooms/\(room.code)/start", Empty())).members.filter { $0.filler == true }
+            #expect(bots.count == 7 && Set(bots.map(\.name)).count == 7)
+            #expect(Set(bots.compactMap(\.theme)).count == 7)
+            #expect(bots.allSatisfy { $0.name.hasPrefix("*") })
         }
     }
 

@@ -15,7 +15,6 @@ struct CreateRoomRequest: Content {
     var quick: Bool?
     var stableEntries: Bool?
     var roundPause: Int?
-    var botThemes: Bool?
     /// The guided race: ignores the other fields, adds its bots and starts.
     var firstRace: Bool?
 }
@@ -125,7 +124,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
                               optionals: Set(body.optionals ?? []), walkAway: body.walkAway ?? .bot, fillLanes: body.fillLanes ?? false,
                               turnTimer: (body.turnTimer ?? 0) > 0 ? body.turnTimer : nil, byTheBook: body.byTheBook ?? false,
                               quick: body.quick ?? false, stableEntries: body.stableEntries ?? false,
-                              roundPause: body.roundPause ?? RaceRules.defaultRoundPause, botThemes: body.botThemes ?? true)
+                              roundPause: body.roundPause ?? RaceRules.defaultRoundPause)
         // Quick race: no field size up front; players join until the host starts, up to one per lane.
         let seats = rules.quick ? track.startPositions.count : body.seats ?? 8
         guard (2...8).contains(seats) else { throw Abort(.badRequest, reason: "2 to 8 players") }
