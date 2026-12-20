@@ -147,6 +147,7 @@ import VaporTesting
             #expect(line.winner == winnerRow.name && line.season == nil && line.money == nil && line.ruleset == .standard && !line.byTheBook)
             #expect(line.bets == .init(placed: 1, won: 1, staked: 100, returned: 300, sideBets: 0, sideBetsWon: 0))
             #expect(try await History.view(for: players[1].id!, on: app.db).races.first?.bets == nil)
+            #expect(try await History.view(for: UUID(), on: app.db).name == nil)
         } catch {
             try await app.asyncShutdown()
             throw error
