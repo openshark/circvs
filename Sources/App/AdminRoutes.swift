@@ -28,7 +28,7 @@ func adminRoutes(_ app: Application, registry: RoomRegistry, demos: DemoRaces) {
             // Under 500, so a broken channel doesn't also raise an alert.
             throw Abort(.failedDependency, reason: "The alert didn't go through. The server log has why.")
         }
-        try req.noteAdmin("sent a test alert")
+        try await req.noteAdmin(.testAlert)
         return .noContent
     }
     admin.get("races") { _ in await registry.adminList() }
