@@ -28,6 +28,13 @@ final class Player: Model, Content, @unchecked Sendable {
         role = .regular
     }
 
+    static func checkedName(_ typed: String) throws -> String {
+        let name = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name.fits(24) else { throw Abort(.badRequest, reason: "Names are 1 to 24 characters") }
+        try Theme.requireUnmarked(name)
+        return name
+    }
+
     static let visitorID = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
 
     /// Stands in for someone with no player yet; never saved.

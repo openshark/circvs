@@ -6,11 +6,11 @@ import Vapor
 enum AccountDeletion {
     static let name = "Deleted player"
 
-    static func delete(_ player: Player, registry: RoomRegistry, on db: any Database) async throws {
+    static func delete(_ player: Player, byAdmin: Bool = false, registry: RoomRegistry, on db: any Database) async throws {
         let id = try player.requireID(), old = player.name
         let seasons = try await unfinishedSeasons(of: id, on: db)
         let races = try await raceCodes(of: id, on: db)
-        try await requireNoLiveRace(id, races: races, on: db)
+        try await requireNoLiveRace(id, named: byAdmin ? old : nil, races: races, on: db)
 
         try await registry.forget(id.uuidString, in: races)
         try await Ledger.locking([id], on: db) { db in
@@ -45,14 +45,15 @@ enum AccountDeletion {
             + SeasonRace.query(on: db).filter(\.$season ~~ seasons).all().map(\.race))
     }
 
-    /// Live race state names players by ID and waits on them.
-    private static func requireNoLiveRace(_ player: UUID, races: Set<String>, on db: any Database) async throws {
+    /// Live race state names players by ID and waits on them. `name` is for an admin's eyes; nil speaks to the player.
+    private static func requireNoLiveRace(_ player: UUID, named name: String?, races: Set<String>, on db: any Database) async throws {
         let live = [Room.Status.open, .setup, .racing].map(\.rawValue)
         let season = Set(try await SeasonRace.query(on: db).filter(\.$race ~~ races).all().map(\.race))
         for race in try await RaceRecord.query(on: db).filter(\.$id ~~ races).filter(\.$status ~~ live).all() {
             let code = try race.requireID()
             guard season.contains(code) || race.players?.contains(player.uuidString) == true else { continue }
-            throw Abort(.conflict, reason: "You're still in race \(code). Delete your account once it has ended.")
+            throw Abort(.conflict, reason: name.map { "\($0) is still in race \(code). End it first." }
+                ?? "You're still in race \(code). Delete your account once it has ended.")
         }
     }
 

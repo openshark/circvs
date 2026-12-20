@@ -79,10 +79,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     api.get("me") { req in try await MeResponse(try req.player, on: req, directory: registry.directory) }
     api.patch("me") { req -> MeResponse in
         let p = try req.player
-        let name = try req.content.decode(RenameRequest.self).name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name.fits(24) else { throw Abort(.badRequest, reason: "Names are 1 to 24 characters") }
-        try Theme.requireUnmarked(name)
-        p.name = name
+        p.name = try Player.checkedName(try req.content.decode(RenameRequest.self).name)
         try await p.save(on: req.db)
         return try await MeResponse(p, on: req, directory: registry.directory)
     }
@@ -97,7 +94,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     api.post("rooms", ":code", "stop") { req in
         let code = try req.parameters.require("code"), me = try req.player.member.id, admin = try await req.isAdmin
         try await registry.stop(code, by: me, admin: admin)
-        if admin { req.logger.notice("Admin \(me) ended race \(code.uppercased())") }
+        if admin { try req.noteAdmin("ended race \(code.uppercased())") }
         return HTTPStatus.noContent
     }
     api.get("lobby") { req in try await registry.lobby(for: try req.player.member.id) }

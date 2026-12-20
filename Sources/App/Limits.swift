@@ -189,7 +189,7 @@ struct RouteLimitMiddleware: AsyncMiddleware {
 extension WebSocket {
     /// Counts the socket against its client's cap. False: over it, and the socket is closing.
     func admit(_ req: Request) async -> Bool {
-        guard req.application.liveSockets.add(self) else {
+        guard req.application.liveSockets.add(self, player: try? req.player.requireID()) else {
             try? await close(code: .goingAway)
             return false
         }

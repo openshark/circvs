@@ -1,16 +1,12 @@
 import { api } from "./api.js";
 import { openAccount, renderUserMenu } from "./account.js";
 import { initAdminSettings } from "./adminsettings.js";
+import { initAdminUsers } from "./adminusers.js";
+import { esc, since } from "./adminformat.js";
 
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const $ = (id) => document.getElementById(id);
 const rows = $("race-rows"), error = $("error");
 const STALE_MIN = 30;
-
-export const since = (iso) => {
-  const min = Math.round((Date.now() - Date.parse(iso)) / 60000);
-  return min < 1 ? "just now" : min < 60 ? `${min} min ago` : min < 2880 ? `${Math.round(min / 60)} h ago` : `${Math.round(min / 1440)} days ago`;
-};
 
 function show(err) {
   error.hidden = !err;
@@ -83,36 +79,6 @@ rows.addEventListener("click", (e) => {
   if (code && confirm(`End race ${code} for everyone in it? It can't be resumed.`)) api.admin.race(code, "stop").then(draw).catch(show);
 });
 
-// MARK: Users
-
-const search = $("user-search");
-let asked = 0;
-
-async function drawUsers() {
-  const ask = ++asked;
-  try {
-    const { users, total } = await api.admin.users(search.value.trim());
-    if (ask !== asked) return;
-    show(null);
-    $("user-rows").innerHTML = users.map((u) => `<tr><td>${esc(u.name)}${u.you ? ' <span class="hint">(you)</span>' : ""}</td>
-      <td>${u.logins.join(", ")}</td><td>${esc(u.emailDomain ?? "–")}</td>
-      <td>${u.admin === "domain" ? `admin (${esc(u.emailDomain)})` : u.role}</td>
-      <td>${u.admin === "domain" || u.you ? "" : `<button type="button" data-role="${u.role === "admin" ? "regular" : "admin"}" data-id="${u.id}" data-name="${esc(u.name)}">${u.role === "admin" ? "Make regular" : "Make admin"}</button>`}</td></tr>`).join("")
-      || `<tr><td colspan="5" class="hint">No one by that name.</td></tr>`;
-    $("user-total").textContent = total > users.length ? `Showing ${users.length} of ${total}. Search to find the rest.` : `${total} player${total === 1 ? "" : "s"}`;
-  } catch (err) { show(err); }
-}
-
-let typing;
-search.addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(drawUsers, 250); });
-$("user-rows").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-role]");
-  if (!b) return;
-  const { role, id, name } = b.dataset;
-  if (!confirm(role === "admin" ? `Make ${name} an admin? They can then open this page, change every setting and make other admins.` : `Make ${name} a regular player?`)) return;
-  api.admin.setRole(id, role).then(drawUsers).catch(show);
-});
-
 // MARK: Start
 
 async function start() {
@@ -129,7 +95,7 @@ async function start() {
   }
   $("admin").hidden = false;
   openers["tab-settings"] = initAdminSettings($("panel-settings"), { onError: show });
-  openers["tab-users"] = drawUsers;
+  openers["tab-users"] = initAdminUsers({ onError: show });
   select(tabs.find((t) => t.id === `tab-${location.hash.slice(1)}`) ?? tabs[0]);
   draw();
   setInterval(draw, 15000);

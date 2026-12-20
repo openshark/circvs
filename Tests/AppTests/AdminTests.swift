@@ -61,7 +61,7 @@ import VaporTesting
             let member = try await Client(app).signedUp()
             let before = try await Player.query(on: app.db).count()
             let routes = app.routes.all.filter { $0.path.map(\.description).starts(with: ["api", "admin"]) }
-            #expect(routes.count >= 9)
+            #expect(routes.count >= 15)
             for route in routes {
                 let path = route.path.map { $0.description.hasPrefix(":") ? UUID().uuidString : $0.description }.joined(separator: "/")
                 try await member.call(route.method, path, as: String.self, status: .forbidden)
@@ -78,7 +78,7 @@ import VaporTesting
             let staff = try await Client(app).admin(), bo = try await Client(app).signedUp(), guest = Client(app)
             let staffID = try await me(staff).id, boID = try await me(bo).id, guestID = try await guest.saved("Gus").id
             func role(_ client: Client, _ id: String, _ role: Player.Role, _ status: HTTPStatus = .ok) async throws -> AdminUser? {
-                try await client.call(.PUT, "api/admin/users/\(id)/role", RoleRequest(role: role), as: AdminUser.self, status: status)
+                try await client.call(.PUT, "api/admin/users/\(id)/role", RoleRequest(role: role), as: AdminUserDetails.self, status: status)?.user
             }
             #expect(try await role(staff, boID, .admin)?.admin == .role)
             #expect(try await me(bo).admin)
@@ -106,6 +106,162 @@ import VaporTesting
             try await Player.query(on: app.db).filter(\.$id == boID).set(\.$role, to: .admin).update()
             try await bo.call(.DELETE, "api/me", as: String.self, status: .noContent)
             #expect(try await Player.find(boID, on: app.db)?.role == .regular)
+        }
+    }
+
+    // MARK: Users
+
+    @Test func theListFiltersSearchesAndPages() async throws {
+        try await withApp { app in
+            let staff = try await Client(app).admin(), bo = try await Client(app).signedUp()
+            try await bo.saved("Bo_100%")
+            for i in 1...Admins.pageSize + 1 {
+                let guest = Player(name: "Guest \(i)")
+                try await guest.create(on: app.db)
+                try await Identity(playerID: guest.requireID(), kind: .guest, secretHash: "g\(i)").create(on: app.db)
+            }
+            let bot = Player(name: "Bot")
+            bot.bot = .steady
+            try await bot.create(on: app.db)
+            try await Player(name: AccountDeletion.name).create(on: app.db)
+
+            func list(_ query: String) async throws -> AdminUsers {
+                try #require(try await staff.call(.GET, "api/admin/users?\(query)", as: AdminUsers.self))
+            }
+            #expect(try await list("").total == 2)
+            #expect(try await list("kind=all").total == Admins.pageSize + 3, "no bots or deleted players")
+            let first = try await list("kind=guests"), second = try await list("kind=guests&page=2")
+            #expect(first.total == Admins.pageSize + 1 && first.pages == 2 && first.users.count == Admins.pageSize && second.users.count == 1)
+            #expect(Set((first.users + second.users).map(\.id)).count == first.total && first.users.allSatisfy { $0.logins.isEmpty })
+            #expect(try await list("kind=all").users.first?.admin == .domain, "admins first")
+            #expect(try await list("name=bo_1").total == 1)
+            #expect(try await list("name=b_1").total == 0, "_ is only an underscore")
+            #expect(try await list("name=%25").total == 1)
+            #expect(try await list("name=guest%2051&kind=all").total == 1)
+        }
+    }
+
+    @Test func detailsShowLoginsRacesAndStables() async throws {
+        try await withApp { app in
+            let staff = try await Client(app).admin(), bo = try await Client(app).signedUp(), boID = try await id(me(bo))
+            try await Passkey(id: "k", playerID: boID, publicKey: [1], signCount: 0).create(on: app.db)
+            let room = try #require(try await bo.call(.POST, "api/rooms", CreateRoomRequest(seats: 2)))
+            try await Stable(player: boID, season: nil, name: "Reds").create(on: app.db)
+            let season = Season(host: boID, name: "Spring", racesPlanned: 3)
+            try await season.create(on: app.db)
+            try await SeasonEntrant(season: season.requireID(), player: boID).create(on: app.db)
+            let seen = try #require(try await staff.call(.GET, "api/admin/users/\(boID)", as: AdminUserDetails.self))
+            #expect(seen.user.id == boID && seen.user.created != nil && seen.logins.map(\.kind) == ["Google", "Passkey"])
+            #expect(seen.devices == 1 && seen.lastSignIn != nil && seen.races == [room.code] && seen.seasons == ["Spring"] && seen.stables == 1)
+            try await staff.call(.GET, "api/admin/users/\(UUID())", as: String.self, status: .notFound)
+        }
+    }
+
+    @Test func signingOutEverywhereEndsEverySessionAndKeepsTheAccount() async throws {
+        try await withApp { app in
+            let staff = try await Client(app).admin(), bo = try await Client(app).signedUp(), guest = Client(app)
+            let boID = try await id(me(bo)), guestID = try await guest.saved().id
+            try await Identity(playerID: boID, kind: .guest, secretHash: GuestMiddleware.hash("phone")).create(on: app.db)
+            let phone = Client(app)
+            phone.cookie = "\(GuestMiddleware.cookie)=phone"
+            #expect(try await id(me(phone)) == boID)
+
+            let after = try #require(try await staff.call(.POST, "api/admin/users/\(boID)/signout", Empty(), as: AdminUserDetails.self))
+            #expect(after.devices == 0 && after.logins.count == 1)
+            for client in [bo, phone] { #expect(try await id(me(client)) == Player.visitorID) }
+            #expect(try await Player.find(boID, on: app.db) != nil)
+            // They could never come back.
+            try await staff.call(.POST, "api/admin/users/\(guestID)/signout", Empty(), as: String.self, status: .conflict)
+            #expect(try await me(guest).id == guestID)
+        }
+    }
+
+    @Test func signingOutClosesThatPlayersLiveSockets() async throws {
+        try await withApp { app in
+            let staff = try await Client(app).admin(), bo = try await Client(app).signedUp(), ann = try await Client(app).signedUp()
+            try await app.server.start(address: .hostname("127.0.0.1", port: 0))
+            let port = try #require(app.http.server.shared.localAddress?.port)
+            func open(_ client: Client) async throws -> EventLoopFuture<Void> {
+                let closed = app.eventLoopGroup.next().makePromise(of: Void.self)
+                try await WebSocket.connect(to: "ws://127.0.0.1:\(port)/api/lobby/live", headers: ["Cookie": try #require(client.cookie)],
+                                            on: app.eventLoopGroup) { ws in ws.onClose.cascade(to: closed) }.get()
+                return closed.futureResult
+            }
+            let boClosed = try await open(bo), annClosed = try await open(ann)
+            while app.liveSockets.count < 2 { try await Task.sleep(for: .milliseconds(5)) }
+            try await staff.call(.POST, "api/admin/users/\(id(me(bo)))/signout", Empty(), as: AdminUserDetails.self)
+            try await boClosed.get()
+            while app.liveSockets.count > 1 { try await Task.sleep(for: .milliseconds(5)) }
+            #expect(app.liveSockets.count == 1, "another player's stays open")
+            await app.liveSockets.closeAll()
+            try await annClosed.get()
+            await app.server.shutdown()
+        }
+    }
+
+    @Test func anAdminDeletesAPlayer() async throws {
+        try await withApp { app in
+            let staff = try await Client(app).admin(), boss = try await Client(app).signedUp(), bo = try await Client(app).signedUp(), guest = Client(app)
+            let staffMe = try await me(staff), bossMe = try await me(boss), boMe = try await me(bo), guestMe = try await guest.saved()
+            try await Player.query(on: app.db).filter(\.$id == id(bossMe)).set(\.$role, to: .admin).update()
+            func delete(_ target: MeResponse, as client: Client, typed: String? = nil, _ status: HTTPStatus) async throws {
+                try await client.call(.DELETE, "api/admin/users/\(target.id)", RenameRequest(name: typed ?? target.name), as: String.self, status: status)
+            }
+            try await delete(bossMe, as: boss, .conflict)
+            try await delete(staffMe, as: boss, .conflict)
+            try await delete(boMe, as: boss, typed: "Someone else", .badRequest)
+            let room = try #require(try await bo.call(.POST, "api/rooms", CreateRoomRequest(seats: 2)))
+            try await delete(boMe, as: boss, .conflict)
+            #expect(try await Player.find(id(boMe), on: app.db)?.name == boMe.name)
+
+            try await boss.call(.POST, "api/admin/races/\(room.code)/stop", Empty(), as: String.self, status: .noContent)
+            try await delete(boMe, as: boss, .noContent)
+            try await delete(guestMe, as: boss, .noContent)
+            for target in [boMe, guestMe] {
+                #expect(try await Player.find(id(target), on: app.db)?.name == AccountDeletion.name)
+                try await delete(target, as: boss, .notFound)
+            }
+            #expect(try await id(me(bo)) == Player.visitorID)
+            #expect(app.adminActions.recent.allSatisfy { !$0.did.contains(boMe.name) }, "a deleted player's name isn't kept")
+        }
+    }
+
+    @Test func anAdminRenamesByTheUsualRules() async throws {
+        try await withApp { app in
+            let staff = try await Client(app).admin(), bo = try await Client(app).signedUp(), boID = try await me(bo).id
+            func rename(_ name: String, _ status: HTTPStatus = .ok) async throws -> String? {
+                try await staff.call(.PUT, "api/admin/users/\(boID)/name", RenameRequest(name: name), as: AdminUserDetails.self, status: status)?.user.name
+            }
+            for bad in ["", "   ", String(repeating: "x", count: 25)] { _ = try await rename(bad, .badRequest) }
+            #expect(try await rename("  Bo Better ") == "Bo Better")
+            #expect(try await me(bo).name == "Bo Better")
+            #expect(app.adminActions.recent.count == 1 && app.adminActions.recent[0].did.contains("to Bo Better"))
+            #expect(try await staff.call(.GET, "api/admin/actions", as: [AdminActions.Entry].self)?.count == 1)
+        }
+    }
+
+    @Test func aLoginIsRemovedButNeverTheLastOrAnAdminsDomainLogin() async throws {
+        try await withApp { app in
+            let staff = try await Client(app).admin(), bo = try await Client(app).signedUp()
+            let boID = try await id(me(bo)), staffID = try await id(me(staff))
+            func logins(_ player: UUID) async throws -> [AdminUserDetails.Login] {
+                try #require(try await staff.call(.GET, "api/admin/users/\(player)", as: AdminUserDetails.self)).logins
+            }
+            func remove(_ login: String, of player: UUID, _ status: HTTPStatus = .ok) async throws -> [String]? {
+                try await staff.call(.DELETE, "api/admin/users/\(player)/logins/\(login)", as: AdminUserDetails.self, status: status)?.logins.map(\.kind)
+            }
+            let google = try #require(try await logins(boID).first)
+            _ = try await remove(google.id, of: boID, .conflict)
+            for (key, player) in [("a", boID), ("b", boID), ("s", staffID)] {
+                try await Passkey(id: key, playerID: player, publicKey: [1], signCount: 0).create(on: app.db)
+            }
+            _ = try await remove("s", of: boID, .notFound)
+            #expect(try await remove("a", of: boID) == ["Google", "Passkey"])
+            #expect(try await remove(google.id, of: boID) == ["Passkey"])
+            _ = try await remove("b", of: boID, .conflict)
+            let domainLogin = try #require(try await logins(staffID).first { $0.emailDomain == app.adminDomain })
+            _ = try await remove(domainLogin.id, of: staffID, .conflict)
+            #expect(try await logins(staffID).count == 2)
         }
     }
 

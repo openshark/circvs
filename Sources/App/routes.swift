@@ -39,7 +39,9 @@ func routes(_ app: Application) async throws {
     seasonRoutes(app, registry: registry)
     clientErrorRoutes(app)
     leaderboardRoutes(app)
-    adminRoutes(app, registry: registry)
+    adminRoutes(app, registry: registry, demos: demos)
+    // Made before any request, as above.
+    _ = app.adminActions
 
     app.get("api", "tables") { _ in
         TablesView(lash: LashFactorChart.table, carRam: CarDamageTable.bands, wheel: WheelDamageChart.bands,
