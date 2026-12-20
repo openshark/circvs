@@ -133,7 +133,7 @@ Asked for: Wacky Races, Racer X, Speed Buggy, Speed Racer. **Risk: high. None of
 | Speed Buggy | 1973 | Warner Bros. (Hanna-Barbera) | Character names protected |
 | Speed Racer / Mach GoGoGo (Racer X, Mach 5) | 1967 | Tatsunoko Production | SPEED RACER is a registered trademark; licensing lawsuits as late as 2012; 2008 film |
 
-Safer option, the genre without the characters: **Rally Toons**, a field of archetypes from "wacky race" cartoons. Lean Daredevil, motto "And they're off!". Names: Dirty Dealer, Mud Hog, Rocket Gran, Sir Snooty, Steam Bucket, Tin Lizzie, Swamp Rat, Lucky Hare, Twin Turbos, Boulder Bros, Flying Crate, Snoozer, Mystery Man, Road Hog. Avoid anything that maps one-to-one onto a Wacky Races car (cave racers, a gangster car, a pink compact, a villain with a snickering dog): copying the whole cast is where an homage becomes infringement. Clash-check every name.
+Safer option, the genre without the characters: **Rally Toons**, a field of archetypes from "wacky race" cartoons. Lean Daredevil, motto "And they're off!". Names: Dirty Dealer, Mud Hog, Rocket Gran, Sir Snooty, Steam Bucket, Tin Lizzie, Swamp Rat, Lucky Hare, Twin Turbos, Boulder Bros, Flying Crate, Sleepy Joe, Mystery Man, Road Hog. Avoid anything that maps one-to-one onto a Wacky Races car (cave racers, a gangster car, a pink compact, a villain with a snickering dog): copying the whole cast is where an homage becomes infringement. Clash-check every name.
 
 ### Famous people
 
