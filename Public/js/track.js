@@ -185,14 +185,16 @@ export function drawTrack(svg, track) {
     const cls = ["square", `seg-${sq.segment}`, sq.lane % 2 ? "lane-odd" : "lane-even"];
     if (sq.isStart) cls.push("start");
     const path = el("path", { d: shapePath(sq.shape), class: cls.join(" "), "data-id": sq.id });
-    path.append(el("title", {}, `Lane ${sq.lane} · ${sq.segment} ${sq.index + 1}` +
-      (sq.safeSpeed ? ` · safe speed ${sq.safeSpeed}` : "")));
+    const where = `Lane ${sq.lane} · ${sq.segment} ${sq.index + 1}`;
+    // conditions.js lowers the safe speeds in mud, from data-safe.
+    path.append(el("title", sq.safeSpeed ? { "data-safe": sq.safeSpeed, "data-base": where } : {},
+      where + (sq.safeSpeed ? ` · safe speed ${sq.safeSpeed}` : "")));
     (sq.isStart ? startBoxes : squares).append(path);
 
     const run = track.squares.filter((o) => o.lane === sq.lane && o.segment === sq.segment);
     if (sq.safeSpeed && (sq.index === 0 || sq.index === run.length - 1)) {
       const [x, y] = shapeCenter(sq.shape);
-      labels.append(el("text", { x, y, class: "speed" }, sq.safeSpeed));
+      labels.append(el("text", { x, y, class: "speed", "data-safe": sq.safeSpeed }, sq.safeSpeed));
     }
   }
   for (const start of track.startPositions) {

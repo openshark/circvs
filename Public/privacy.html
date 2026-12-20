@@ -19,7 +19,7 @@
         <li>circvs keeps what it needs to run your races, and nothing for ads. It has no ads, no trackers and no analytics.</li>
         <li>You can play without giving a name, an email address or an account.</li>
         <li>You can <a href="#delete">delete your player</a> yourself.</li>
-        <li><b>circvs is in alpha. Races, records, stables and seasons may be wiped during the alpha</b>, so don't count on them lasting.</li>
+        <li><b>circvs is in beta. Races, records, stables and seasons may be wiped during the beta, and so, if we have to, may players and their sign-ins</b>, so don't count on them lasting.</li>
       </ul>
     </section>
 
@@ -27,11 +27,11 @@
       <h2>What circvs keeps</h2>
       <ul>
         <li><b>A cookie.</b> Your first action, such as joining a race, creates a player and one cookie, <code>circvs_guest</code>. It holds a random code that says this browser is you. It lasts a year and is used for nothing else.</li>
-        <li><b>Your player.</b> The name and team logo you pick, and when the player was made.</li>
+        <li><b>Your player.</b> The name, team logo and team theme you pick, and when the player was made.</li>
         <li><b>Your play.</b> Races, moves, results, bets, stables, seasons and loans.</li>
         <li><b>Settings.</b> Display and sound choices stay in your browser and aren't sent.</li>
       </ul>
-      <p>Your name, logo and race results are public: anyone who opens the lobby or a race can see them.</p>
+      <p>Your name, logo, theme and race results are public: anyone who opens the lobby or a race can see them.</p>
     </section>
 
     <section>
@@ -39,7 +39,7 @@
       <ul>
         <li><b>Google:</b> a scrambled form of your Google account number, the address of your Google picture, and the part of your email address after the @ (such as gmail.com) if Google has verified it. The full address isn't kept.</li>
         <li><b>Apple:</b> a scrambled form of your Apple account number, and the email address and name Apple sends. With Hide My Email, that is Apple's stand-in address. If Apple has verified the address, the part after the @ is also kept on its own.</li>
-        <li>Other players see none of this, except your Google picture if you choose it as your logo. The part after the @ is only used to recognize the people who run circvs.</li>
+        <li>Other players see none of this, except your Google picture if you choose it as your logo. The people who run circvs can see which logins a player uses and the part after the @. They also use that part once, when you add the login: an address at their own domain makes the player an admin.</li>
         <li><b>Passkey:</b> its public key and when it was last used. Your fingerprint or face never leaves your device.</li>
         <li><b>Gravatar logo:</b> the email address you type is used once to find the picture, then forgotten.</li>
       </ul>
@@ -53,17 +53,19 @@
         <li><b>Apple</b> and <b>GitHub</b> hear from your browser only when you follow a link to them. Problem reports on GitHub are public.</li>
       </ul>
       <p>The server uses your network address for a short while to limit floods of requests, and doesn't store it in the database. When something breaks in your browser, it sends an error report to the server's log with your player name, the race, the page and your browser type.</p>
+      <p>When something breaks on the server, the first lines of the error go to the site's owner through a notification service, so it can be fixed quickly. They can include a race code or a player ID, but not your email address.</p>
     </section>
 
     <section id="delete">
       <h2>Delete your account</h2>
       <p>Open your player menu and choose <b>Delete my account</b>, or <b>Delete this player</b> if you never added a login. It works once your races have ended, and it can't be undone.</p>
       <ul>
-        <li><b>Removed:</b> your name, logo, logins, passkeys and stables, and the cookies on all your devices.</li>
+        <li><b>Removed:</b> your name, logo, team theme, logins, passkeys and stables, and the cookies on all your devices.</li>
         <li><b>Left:</b> finished races stay for the people you raced, with “Deleted player” in place of your name. So do the bets and coins that belong to their seasons.</li>
         <li><b>Seasons still running:</b> you leave them. If you host one, the next player takes over.</li>
         <li><b>Backups and logs:</b> daily database backups are kept for about five days, so your data is in those until they expire. Error reports already in the server's log aren't changed.</li>
       </ul>
+      <p>The people who run circvs can also rename a player, remove a login, sign a player out or delete a player, for example one with an abusive name. If you lose your login, they can make a one-time recovery link that signs a browser in as you; it works for a day and only a scrambled form of it is kept. Deleting removes and leaves the same things. circvs keeps a log of what they did, when, and to which player, so admins can check each other's work. It names players as they are now: a deleted player shows only as “Deleted player”, and the names they had before an admin renamed them are removed from it. The server's log also notes each action and, except for a deletion, the player's name.</p>
       <p>Your passkey stays in your device's password manager, and Google or Apple may still list circvs among your connected apps. Remove it there too if you like.</p>
       <p>Questions, or a request you can't do yourself? <a href="/colophon#code">Get in touch</a>.</p>
     </section>

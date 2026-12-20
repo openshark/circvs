@@ -40,6 +40,20 @@ import VaporTesting
         try await app.asyncShutdown()
     }
 
+    @Test func productionNeedsItsDatabase() async throws {
+        let app = try await Application.make(.production)
+        #expect(throws: Abort.self) { try app.databaseURL(nil) }
+        #expect(throws: Abort.self) { try app.databaseURL("") }
+        #expect(try app.databaseURL("postgres://db/circvs") == "postgres://db/circvs")
+        try await app.asyncShutdown()
+    }
+
+    @Test(arguments: [Environment.development, .testing]) func onlyProductionNeedsADatabase(_ environment: Environment) async throws {
+        let app = try await Application.make(environment)
+        #expect(try app.databaseURL(nil) == nil)
+        try await app.asyncShutdown()
+    }
+
     @Test func everyResponseCarriesTheHeaders() async throws {
         try await withApp(origin: "https://circvs.example.com") { app async throws in
             for path in ["health", "js/main.js", "about", "api/tracks", "api/nowhere", "nowhere"] {
@@ -72,6 +86,18 @@ import VaporTesting
         for page in pages {
             let html = try String(contentsOf: page, encoding: .utf8)
             for tag in html.matches(of: /<script[^>]*>/) { #expect(tag.output.contains("src="), "\(page.lastPathComponent)") }
+        }
+    }
+
+    /// `createRoom` in api.js names its fields one by one, so a house option left out is silently the default.
+    @Test func theBrowserSendsEveryHouseOption() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Public/js/api.js").standardized
+        let line = try #require(String(contentsOf: file, encoding: .utf8).split(separator: "\n").first { $0.contains("createRoom:") })
+        let sent = try #require(line.components(separatedBy: "\"/api/rooms\"").last)
+        let fields = Mirror(reflecting: CreateRoomRequest()).children.compactMap(\.label)
+        #expect(fields.contains("roundPause"))
+        for field in fields where !["stableEntries", "firstRace"].contains(field) {
+            #expect(sent.contains(try Regex("\\b\(field)\\b")), "\(field)")
         }
     }
 

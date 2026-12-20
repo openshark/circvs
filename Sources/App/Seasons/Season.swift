@@ -125,6 +125,7 @@ struct SeasonView: Content, Equatable {
         var player: UUID
         var name: String
         var bot: BotKind?
+        var theme: ThemeTag?
         var stable: String
         var bettor: Bool
         var bankrupt: Bool
@@ -193,11 +194,6 @@ enum Seasons {
     /// Standings points, the tie-break on coins: the place values of the Experience Point Chart (23.1).
     static let placePoints = [1: 14, 2: 8, 3: 4, 4: 1]
 
-    /// Ruling: how long the host alone may start the next race, from the end of the last one.
-    static let hostGrace: TimeInterval = 10 * 60
-    /// Longer before the first race, whose start closes the season to new players.
-    static let firstRaceGrace: TimeInterval = 24 * 60 * 60
-
     static func find(_ id: UUID?, on db: any Database) async throws -> Season {
         guard let id, let season = try await Season.find(id, on: db) else { throw Abort(.notFound, reason: "No such season") }
         return season
@@ -205,13 +201,16 @@ enum Seasons {
 
     static func defaultName(host: String) -> String { "\(host)'s season" }
 
-    static func create(by player: Player, _ request: CreateSeasonRequest, on db: any Database) async throws -> Season {
+    static func create(by player: Player, _ request: CreateSeasonRequest, forming: Int = 0, on db: any Database) async throws -> Season {
         let name = request.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard name.fits(40) else { throw Abort(.badRequest, reason: "Season names are up to 40 characters") }
         let races = request.races ?? Season.bookLength
         guard (1...Season.bookLength).contains(races) else { throw Abort(.badRequest, reason: "1 to \(Season.bookLength) races") }
         let bots = request.bots ?? SeasonBots.most
         guard (0...SeasonBots.most).contains(bots) else { throw Abort(.badRequest, reason: "Up to \(SeasonBots.most) bots") }
+        if forming > 0, try await Season.query(on: db).filter(\.$host == player.requireID()).filter(\.$status == .forming).count() >= forming {
+            throw Abort(.conflict, reason: "You already host \(forming) seasons that haven't started. Start one first.")
+        }
         let season = Season(host: try player.requireID(), name: name.isEmpty ? defaultName(host: player.name) : name, racesPlanned: races, bots: bots)
         try await season.create(on: db)
         try await join(season, player, on: db)
@@ -235,7 +234,7 @@ enum Seasons {
         }
     }
 
-    static func view(_ season: Season, for me: UUID, on db: any Database) async throws -> SeasonView {
+    static func view(_ season: Season, for me: UUID, settings: SiteSettings = SiteSettings(), on db: any Database) async throws -> SeasonView {
         let seasonID = try season.requireID()
         let entrants = try await SeasonEntrant.query(on: db).filter(\.$season == seasonID).sort(\.$joinedAt).all()
         let ids: [UUID] = entrants.map(\.player) + [season.host]
@@ -243,6 +242,7 @@ enum Seasons {
         var names: [UUID: String] = [:]
         for p in players { if let id = p.id { names[id] = p.name } }
         let bots = Dictionary(players.compactMap { p in p.bot.flatMap { bot in p.id.map { ($0, bot) } } }, uniquingKeysWith: { a, _ in a })
+        let themes = Dictionary(players.compactMap { p in p.theme.flatMap { theme in p.id.map { ($0, theme) } } }, uniquingKeysWith: { a, _ in a })
         let races = try await SeasonRace.query(on: db).filter(\.$season == seasonID).sort(\.$number).all()
         let records = try await RaceRecord.query(on: db).filter(\.$id ~~ races.map(\.race)).all()
         let byCode = Dictionary(records.compactMap { r in r.id.map { ($0, r) } }, uniquingKeysWith: { a, _ in a })
@@ -268,7 +268,7 @@ enum Seasons {
             let ready: Int = stable?.entries.filter { !$0.outOfAction }.count ?? 0
             let points: Int = places.map { placePoints[$0] ?? 0 }.reduce(0, +)
             standings.append(SeasonView.Standing(
-                player: entrant.player, name: names[entrant.player] ?? "?", bot: bots[entrant.player], stable: stable?.name ?? "", bettor: entrant.bettor, bankrupt: entrant.bankrupt, coins: coins,
+                player: entrant.player, name: names[entrant.player] ?? "?", bot: bots[entrant.player], theme: stable.flatMap { Themes[$0.theme ?? themes[entrant.player]]?.tag }, stable: stable?.name ?? "", bettor: entrant.bettor, bankrupt: entrant.bankrupt, coins: coins,
                 ready: ready, starts: mine.count, wins: places.filter { $0 == 1 }.count,
                 placed: places.filter { (2...4).contains($0) }.count, points: points))
         }
@@ -289,8 +289,8 @@ enum Seasons {
         let now = Date()
         var othersStartIn: Double?
         if season.status != .finished, live == nil {
-            let from = races.last.map { (byCode[$0.race]?.endedAt ?? $0.createdAt ?? now).addingTimeInterval(hostGrace) }
-                ?? (season.createdAt ?? now).addingTimeInterval(firstRaceGrace)
+            let from = races.last.map { (byCode[$0.race]?.endedAt ?? $0.createdAt ?? now).addingTimeInterval(settings.seconds(.hostGrace)) }
+                ?? (season.createdAt ?? now).addingTimeInterval(settings.seconds(.firstRaceGrace))
             othersStartIn = max(from.timeIntervalSince(now), 0)
         }
         return SeasonView(id: seasonID, name: season.name, host: season.host, hostName: names[season.host] ?? "?",
@@ -324,7 +324,7 @@ enum Seasons {
     /// fit to race is seated with their fittest (22.4), and may switch it or add a second (20.2.2) before the start. Bots fill the empty lanes.
     static func next(_ season: Season, by opener: Player, registry: RoomRegistry, on db: any Database) async throws -> Room {
         let openerID = try opener.requireID(), seasonID = try season.requireID()
-        let view = try await view(season, for: openerID, on: db)
+        let view = try await view(season, for: openerID, settings: registry.settings, on: db)
         if season.host != openerID {
             guard let me = view.standings.first(where: { $0.player == openerID }), !me.bankrupt else {
                 throw Abort(.forbidden, reason: "Only players in the season can start its races")
@@ -346,14 +346,14 @@ enum Seasons {
             if try await !Stables.fittest(1, of: entrant.player, season: seasonID, on: db).isEmpty { canRace.insert(entrant.player) }
         }
 
-        let rules = RaceRules(teams: .oneEach, ruleset: .advanced, walkAway: .bot, fillLanes: true, turnTimer: RaceRules.defaultSeconds,
-                              stableEntries: true, chariotsEach: 2, season: seasonID)
+        let rules = RaceRules(teams: .oneEach, ruleset: .advanced, walkAway: .bot, fillLanes: true, turnTimer: registry.settings.defaultTurnTimer,
+                              stableEntries: true, chariotsEach: 2, season: seasonID, roundPause: registry.settings.int(.roundPause))
         // A room's host must race in it. The season's host comes last when someone else opens: they may be away.
         let others = people.map(\.player).filter { $0.id != openerID }
         let order = [opener] + others.filter { $0.id != season.host } + others.filter { $0.id == season.host }
         var room: Room?
         for player in order where try canRace.contains(player.requireID()) {
-            let open = { try await registry.create(track: Tracks.oval, host: player.member, seats: 8, rules: rules) }
+            let open = { try await registry.create(track: Tracks.oval, host: player.member(in: rules, on: db), seats: 8, rules: rules) }
             // The opener hears why they can't host (too many races, say); anyone else is passed over.
             room = player.id == openerID ? try await open() : try? await open()
             if room != nil { break }
@@ -387,7 +387,7 @@ enum Seasons {
             var seated = false
             // No chariot fit to race: this one is sat out (20.2.1), betting only.
             if !fit.isEmpty {
-                if await !room.isMember(id.uuidString) { try? await registry.join(room, player.member) }
+                if await !room.isMember(id.uuidString) { try? await registry.join(room, player.member(in: room.rules, on: db)) }
                 seated = await room.isMember(id.uuidString)
                 if seated { try await room.enter(fit, by: id.uuidString) }
             }
@@ -462,13 +462,14 @@ func seasonRoutes(_ app: Application, registry: RoomRegistry) {
     api.get { req in try await Seasons.list(for: try req.player.requireID(), on: req.db) }
     app.grouped("api", "seasons").grouped(RouteLimitMiddleware.creates, GuestMiddleware()).post { req -> SeasonView in
         let me = try await req.account
-        let season = try await Seasons.create(by: me, try req.content.decode(CreateSeasonRequest.self), on: req.db)
-        return try await Seasons.view(season, for: try me.requireID(), on: req.db)
+        let season = try await Seasons.create(by: me, try req.content.decode(CreateSeasonRequest.self),
+                                              forming: req.application.limits.settings.hostedSeasons, on: req.db)
+        return try await Seasons.view(season, for: try me.requireID(), settings: registry.settings, on: req.db)
     }
     let one = api.grouped(":id")
     one.get { req -> SeasonView in
         let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
-        return try await Seasons.view(season, for: try req.player.requireID(), on: req.db)
+        return try await Seasons.view(season, for: try req.player.requireID(), settings: registry.settings, on: req.db)
     }
     one.get("ledger") { req -> LedgerView in
         let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
@@ -478,7 +479,7 @@ func seasonRoutes(_ app: Application, registry: RoomRegistry) {
         let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
         let bettor = (try? req.content.decode(JoinSeasonRequest.self))?.bettor ?? false
         try await Seasons.join(season, try await req.account, bettor: bettor, on: req.db)
-        return try await Seasons.view(season, for: try req.player.requireID(), on: req.db)
+        return try await Seasons.view(season, for: try req.player.requireID(), settings: registry.settings, on: req.db)
     }
     one.get("loans") { req -> [LoanView] in
         let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
@@ -510,7 +511,7 @@ func seasonRoutes(_ app: Application, registry: RoomRegistry) {
         let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
         let me = try await req.account.requireID()
         try await Seasons.handOver(season, by: me, to: try req.content.decode(SeasonHostRequest.self).to, on: req.db)
-        return try await Seasons.view(season, for: me, on: req.db)
+        return try await Seasons.view(season, for: me, settings: registry.settings, on: req.db)
     }
 
     let index = app.directory.publicDirectory + "index.html"

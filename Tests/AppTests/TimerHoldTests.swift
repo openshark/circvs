@@ -55,7 +55,7 @@ import Vapor
     @Test func aStalledBrowserHoldsTheTimerOnlySoLong() async throws {
         let clock = ManualClock()
         let (room, _) = try await racing(clock)
-        let limit = Room.holdLimit + Double(RaceRules.defaultRoundPause)
+        let limit = SiteSettings().seconds(.holdLimit) + Double(RaceRules.defaultRoundPause)
         await clock.advance(by: limit - 0.1)
         #expect(await room.view(for: "p1", since: nil).timerLeft == nil)
         await clock.advance(by: 0.2)

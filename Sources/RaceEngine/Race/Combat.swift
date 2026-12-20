@@ -524,6 +524,8 @@ extension Race {
         }
         let points = speed - safe
         loseEndurance(i, points)
-        strainCheck(i, StrainCheck(square: square.id, points: points, enduranceLost: points), dice: &dice)
+        let own = currentPhase.flatMap { $0.faction == c.faction ? $0 : nil }
+        strainCheck(i, StrainCheck(square: square.id, points: points, enduranceLost: points,
+                                   detail: strainDetail(square, safe: safe, speed: speed, phase: own)), dice: &dice)
     }
 }

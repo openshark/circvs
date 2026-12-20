@@ -376,6 +376,9 @@ class OptionalMixin:
                 self.expect("wheelDamaged", v.f, "27.2", lambda x, v=v: self.swerve_damage(v, x), required=False)
         elif r == "sideslip" and not dfn.dead_horse():
             self.expect_forced_sideways(dfn, 2, "27.2", swerve_side=away)
+        elif r in ("eyeWound", "blowback"):
+            # 27.2.1 6-8 and 12: straight ahead through the next two turns.
+            (dfn if r == "eyeWound" else att).straight_through = self.turn + 2
         elif r == "blinded":
             # 27.2.1 11: half the team speed, fixed, until a 5 or 6.
             dfn.blind_speed = dfn.team_speed() // 2

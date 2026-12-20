@@ -47,6 +47,8 @@ struct PrepareRequest: Content {
 struct MeResponse: Content {
     var id: PlayerID
     var name: String
+    /// Their default, for races and stables that don't set another.
+    var theme: ThemeTag?
     /// The oldest of `races`.
     var race: String?
     var races: [String]
@@ -58,7 +60,7 @@ struct MeResponse: Content {
     var apple: Bool
     /// false: Apple sign-in is not configured on this server.
     var appleSignIn: Bool
-    /// May end any race and hand over its chariots.
+    /// May open the admin page, end any race and hand over its chariots.
     var admin: Bool
 }
 
@@ -67,7 +69,7 @@ struct RenameRequest: Content {
 }
 
 extension Player {
-    var member: Member { Member(id: id!.uuidString, name: name, bot: bot) }
+    var member: Member { Member(id: id!.uuidString, name: name, bot: bot, theme: Themes[theme]?.tag) }
 }
 
 func roomRoutes(_ app: Application, registry: RoomRegistry) {
@@ -76,9 +78,14 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     api.get("me") { req in try await MeResponse(try req.player, on: req, directory: registry.directory) }
     api.patch("me") { req -> MeResponse in
         let p = try req.player
-        let name = try req.content.decode(RenameRequest.self).name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name.fits(24) else { throw Abort(.badRequest, reason: "Names are 1 to 24 characters") }
-        p.name = name
+        p.name = try Player.checkedName(try req.content.decode(RenameRequest.self).name)
+        try await p.save(on: req.db)
+        return try await MeResponse(p, on: req, directory: registry.directory)
+    }
+
+    api.put("me", "theme") { req -> MeResponse in
+        let p = try req.player, theme = try Themes.chosen(try req.content.decode(ThemeRequest.self).theme)
+        p.theme = Themes[theme]?.id
         try await p.save(on: req.db)
         return try await MeResponse(p, on: req, directory: registry.directory)
     }
@@ -86,7 +93,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     api.post("rooms", ":code", "stop") { req in
         let code = try req.parameters.require("code"), me = try req.player.member.id, admin = try await req.isAdmin
         try await registry.stop(code, by: me, admin: admin)
-        if admin { req.logger.notice("Admin \(me) ended race \(code.uppercased())") }
+        if admin { try await req.noteAdmin(.endRace, race: code.uppercased()) }
         return HTTPStatus.noContent
     }
     api.get("lobby") { req in try await registry.lobby(for: try req.player.member.id) }
@@ -108,17 +115,19 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
             return await room.view(for: me.id, since: nil)
         }
         guard let track = Tracks.track(id: body.track ?? "oval") else { throw Abort(.badRequest, reason: "Unknown track") }
-        guard (body.turnTimer ?? 0) >= 0, (body.turnTimer ?? 0) <= 600 else { throw Abort(.badRequest, reason: "Turn timer is 0 to 600 seconds") }
-        guard (0...60).contains(body.roundPause ?? 0) else { throw Abort(.badRequest, reason: "End-of-turn pause is 0 to 60 seconds") }
+        let settings = req.application.siteSettings, longest = settings.int(.turnTimerMax), longestPause = settings.int(.roundPauseMax)
+        guard (0...longest).contains(body.turnTimer ?? 0) else { throw Abort(.badRequest, reason: "Turn timer is 0 to \(longest) seconds") }
+        guard (0...longestPause).contains(body.roundPause ?? 0) else { throw Abort(.badRequest, reason: "End-of-turn pause is 0 to \(longestPause) seconds") }
+        let book = body.byTheBook ?? false, timer = (body.turnTimer ?? 0) > 0 ? body.turnTimer : nil
         let rules = RaceRules(undo: body.undo ?? true, teams: body.teams ?? .byTheBook, ruleset: body.ruleset ?? .standard,
                               optionals: Set(body.optionals ?? []), walkAway: body.walkAway ?? .bot, fillLanes: body.fillLanes ?? false,
-                              turnTimer: (body.turnTimer ?? 0) > 0 ? body.turnTimer : nil, byTheBook: body.byTheBook ?? false,
+                              turnTimer: timer ?? (book ? settings.int(.bookTimer) : nil), byTheBook: book,
                               quick: body.quick ?? false, stableEntries: body.stableEntries ?? false,
-                              roundPause: body.roundPause ?? RaceRules.defaultRoundPause)
+                              roundPause: body.roundPause ?? settings.int(.roundPause))
         // Quick race: no field size up front; players join until the host starts, up to one per lane.
         let seats = rules.quick ? track.startPositions.count : body.seats ?? 8
         guard (2...8).contains(seats) else { throw Abort(.badRequest, reason: "2 to 8 players") }
-        let me = try req.player.member
+        let me = try await req.player.member(in: rules, on: req.db)
         let room = try await registry.create(track: track, host: me, seats: seats, rules: rules)
         return await room.view(for: me.id, since: nil)
     }
@@ -135,15 +144,23 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     room.post("join") { req in
         try await handle(req) { room, me in
             guard await room.welcomes(me) else { throw Abort(.forbidden, reason: "Only the season's racers can join this race. You can still watch it.") }
-            try await registry.join(room, try req.player.member)
+            try await registry.join(room, try await req.player.member(in: room.rules, on: req.db))
+            return await room.view(for: me, since: nil)
+        }
+    }
+    room.post("theme") { req in
+        try await handle(req) { room, me in
+            try await room.setTheme(Themes[try Themes.chosen(try req.content.decode(ThemeRequest.self).theme)], by: me)
             return await room.view(for: me, since: nil)
         }
     }
     room.post("entry") { req in
         try await handle(req) { room, me in
             let player = try req.player.requireID()
-            let season = await room.rules.season
-            let picks = try await Stables.pick(try req.content.decode(EntryRequest.self).entries ?? [], of: player, season: season, on: req.db)
+            let rules = await room.rules
+            let ids = try req.content.decode(EntryRequest.self).entries ?? []
+            guard ids.count <= rules.chariotsEach ?? 1 else { throw Abort(.badRequest, reason: "Up to \(rules.chariotsEach ?? 1) chariots each") }
+            let picks = try await Stables.pick(ids, of: player, season: rules.season, on: req.db)
             try await registry.requireFree(picks.map(\.id), of: me, except: room.code)
             try await room.enter(picks, by: me)
             return await room.view(for: me, since: nil)
@@ -196,7 +213,10 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     }
     room.post("handover") { req in
         try await handle(req) { room, me in
-            try await room.handOver(try req.content.decode(HandOverRequest.self).player, by: me, admin: try await req.isAdmin)
+            let player = try req.content.decode(HandOverRequest.self).player, admin = try await req.isAdmin
+            try await room.handOver(player, by: me, admin: admin)
+            // A host handing over in their own race isn't an admin action.
+            if admin, room.host != me { try await req.noteAdmin(.handOver, target: UUID(uuidString: player), race: room.code) }
             return await room.view(for: me, since: nil)
         }
     }

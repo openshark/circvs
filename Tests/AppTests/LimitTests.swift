@@ -31,11 +31,10 @@ import VaporTesting
     }
 
     private func status(_ app: Application, _ method: HTTPMethod, _ path: String, from address: String = "203.0.113.1",
-                        token: String? = nil, body: (any Content)? = nil) async throws -> (status: HTTPStatus, headers: HTTPHeaders, body: String) {
+                        body: (any Content)? = nil) async throws -> (status: HTTPStatus, headers: HTTPHeaders, body: String) {
         var result: (HTTPStatus, HTTPHeaders, String) = (.ok, [:], "")
         try await app.testing().test(method, path, beforeRequest: { req in
             req.headers.replaceOrAdd(name: "Fly-Client-IP", value: address)
-            if let token { req.headers.replaceOrAdd(name: "X-Admin-Token", value: token) }
             if let body { try req.content.encode(body, as: .json) }
         }, afterResponse: { res async in result = (res.status, res.headers, res.body.string) })
         return result
@@ -128,26 +127,12 @@ import VaporTesting
             #expect(try await status(app, .POST, "api/passkeys/register").status == .tooManyRequests)
             #expect(try await status(app, .POST, "api/google").status == .tooManyRequests)
             #expect(try await status(app, .GET, "api/apple/start").status == .tooManyRequests)
+            for path in ["api/recover", "api/recover/check"] {
+                #expect(try await status(app, .POST, path, body: RecoveryRequest(token: "x")).status == .tooManyRequests)
+            }
             // A refused request leaves no guest behind.
             #expect(try await Player.query(on: app.db).count() == 2)
         }
-    }
-
-    @Test func onlyWrongAdminTokensCount() async throws {
-        let app = try await Application.make(.testing)
-        app.limits = frozen(settings { $0.adminFailuresPerMinute = 2 })
-        adminRoutes(app, registry: RoomRegistry(), token: "right")
-        do {
-            for _ in 0..<5 { #expect(try await status(app, .GET, "api/admin/races", token: "right").status == .ok) }
-            for _ in 0..<2 { #expect(try await status(app, .GET, "api/admin/races", token: "wrong").status == .unauthorized) }
-            #expect(try await status(app, .GET, "api/admin/races", token: "wrong").status == .tooManyRequests)
-            #expect(try await status(app, .GET, "api/admin/races", token: "right").status == .tooManyRequests)
-            #expect(try await status(app, .GET, "api/admin/races", from: "203.0.113.2", token: "right").status == .ok)
-        } catch {
-            try await app.asyncShutdown()
-            throw error
-        }
-        try await app.asyncShutdown()
     }
 
     // MARK: Races and sockets
@@ -161,6 +146,18 @@ import VaporTesting
             try await Client(app).call(.POST, "api/rooms", CreateRoomRequest(seats: 2))
             try await ann.call(.POST, "api/rooms/\(first.code)/cancel", Empty(), as: String.self, status: .noContent)
             try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 2))
+        }
+    }
+
+    @Test func aPlayerHostsAFewSeasonsThatHaventStarted() async throws {
+        try await withApp(settings { $0.hostedSeasons = 2 }) { app in
+            let ann = try await Client(app).signedUp()
+            let first = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 1, bots: 0), as: SeasonView.self))
+            try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 1, bots: 0), as: SeasonView.self)
+            try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 1, bots: 0), as: SeasonView.self, status: .conflict)
+            try await Client(app).signedUp().call(.POST, "api/seasons", CreateSeasonRequest(races: 1, bots: 0), as: SeasonView.self)
+            try await Season.query(on: app.db).filter(\.$id == first.id).set(\.$status, to: .running).update()
+            try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 1, bots: 0), as: SeasonView.self)
         }
     }
 

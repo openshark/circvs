@@ -55,6 +55,8 @@ struct RaceView: Content {
     var strainWritten: [String]
     var optionals: [OptionalRule]
     var weather: Weather?
+    /// Weather and other public conditions that bear on every move.
+    var conditions: Conditions?
     var trails: [Trail]
     /// Faction name → starting squares; empty for races begun before this was recorded.
     var lineUp: [String: Placement]
@@ -84,6 +86,7 @@ struct RaceView: Content {
         lineUp = Dictionary(uniqueKeysWithValues: race.lineUp.map { ($0.key.rawValue, $0.value) })
         written = Dictionary(uniqueKeysWithValues: race.chariots.compactMap { c in race.writtenSpeed(c.faction).map { (c.faction.rawValue, $0) } })
         weather = race.weather
+        conditions = race.conditions()
         optionals = race.ruleset == .advanced ? race.optionals.sorted { $0.rawValue < $1.rawValue } : []
         let shown = written
         strainWritten = race.strainOrders.map(\.rawValue).filter { shown[$0] != nil }.sorted()
@@ -113,10 +116,50 @@ struct RaceView: Content {
         eventCount = race.events.count
         self.outcome = outcome
         forecasts = events.compactMap { event in
-            guard case .cornerStrain(let f, let square, let points, let lost, nil, nil, _) = event else { return nil }
-            let odds = CornerStrainChart.odds(points: points, modifier: race.chariot(f).stats.driver.currentModifier)
+            guard case .cornerStrain(let f, let square, let points, let lost, nil, nil, _, _) = event else { return nil }
+            // The chart row is the roll plus weather and a lopsided car, less CDM.
+            let c = race.chariot(f)
+            let odds = CornerStrainChart.odds(points: points, modifier: c.stats.driver.currentModifier - race.strainRollBonus(c))
             return StrainForecast(square: square, points: points, enduranceLost: lost,
                                   flipChance: odds[.flip] ?? 0, effectChance: 1 - (odds[.none] ?? 0))
+        }
+    }
+}
+
+extension RaceView {
+    /// A plotted path, not yet committed. Once it spends the move, the trial race has drawn the next counter
+    /// or begun a new turn: none of that may show while the move can still be undone (5.2–5.5).
+    init(previewing path: [MoveAction], in race: Race) throws {
+        let trial = try race.preview(path)
+        self.init(trial, since: race.events.count)
+        guard let mover = race.currentPhase?.faction, trial.currentPhase?.faction != mover else { return }
+        let now = RaceView(race, since: race.events.count)
+        stage = Stage(kind: "plotted", faction: mover)
+        turn = now.turn
+        order = now.order
+        awaitingOrders = now.awaitingOrders
+        written = now.written
+        strainWritten = now.strainWritten
+        declared = now.declared
+        canStrain = false
+        options = []
+        attackOptions = []
+        weaponOptions = []
+        defenceOptions = []
+        recap = nil
+        if let end = events.lastIndex(of: .phaseEnded(mover)) {
+            eventCount -= events.count - (end + 1)
+            events = Array(events[...end])
+            dice = Array(dice[...end])
+        }
+        if trial.turn != race.turn {
+            for i in chariots.indices {
+                let before = race.chariot(chariots[i].faction).stats
+                // 8.4.4: a move that exhausts the team lowers both modifiers, and that does show.
+                let lost = before.driver.modifier - chariots[i].stats.driver.modifier
+                chariots[i].stats.driver.currentModifier = before.driver.currentModifier - lost
+                chariots[i].stats.team.fatigue = before.team.fatigue
+            }
         }
     }
 }
@@ -257,7 +300,7 @@ actor DemoRace {
 
     /// Where the plotted path leaves the chariot, and the legal next steps from there.
     func preview(_ path: [MoveAction]) throws -> RaceView {
-        RaceView(try race.preview(path), since: race.events.count)
+        try RaceView(previewing: path, in: race)
     }
 
     func route(from path: [MoveAction], to square: SquareID) throws -> RouteResponse {

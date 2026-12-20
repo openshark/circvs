@@ -132,6 +132,32 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         #expect(lashes > 0)
     }
 
+    @Test func allButDaredevilSlowForAMuddyCorner() {
+        let team = Tracks.oval.squares(lane: 4, segment: "home").last!.id
+        let red = RaceChariot(faction: .red, owner: "p",
+                              stats: Chariot(faction: .red, driver: Driver(modifier: 0, hits: 7), car: Car(type: .normal),
+                                             team: Team(speeds: [8, 8, 8, 8], endurance: 60)),
+                              team: team, car: Tracks.oval.square(team).previous!)
+        var race = Race(track: Tracks.oval, chariots: [red], turn: 3)
+        race.ruleset = .advanced
+        race.optionals = [.weather]
+        func speed(_ kind: BotKind, _ weather: Weather) -> Int {
+            race.weather = weather
+            return kind.driver.turnSpeed(race, for: .red).speed
+        }
+        let dry = Weather(), rain = Weather(raining: true), mud = Weather(raining: true, mud: true)
+        // Lane 4 is safe at 15, or 12 in mud.
+        #expect([dry, rain, mud].map { speed(.steady, $0) } == [15, 14, 11])
+        for kind in [BotKind.brawler, .veteran] { #expect([dry, rain, mud].map { speed(kind, $0) } == [17, 15, 12], "\(kind)") }
+        #expect([dry, rain, mud].map { speed(.daredevil, $0) } == [18, 18, 18])
+    }
+
+    @Test func aRougherRollShrinksTheRiskTaken() {
+        #expect(StyleBot.tolerated(3, modifier: 1, rougher: 0) == 3)
+        #expect(StyleBot.tolerated(3, modifier: 1, rougher: 1) == 2)
+        #expect(StyleBot.tolerated(2, modifier: 0, rougher: 4) == 0)
+    }
+
     @Test func steadyNeverStrains() throws {
         let race = try botRace(Tracks.oval, kinds: Array(repeating: .steady, count: 4), seed: 11)
         #expect(race.stage == .over)
@@ -271,6 +297,42 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
     @Test func aBarredBotWritesNoMoreThanTheBendsSafeSpeed() {
         #expect(BotKind.daredevil.driver.turnSpeed(inTurnOne(modifier: 0), for: .red).speed == 11)
         #expect(BotKind.daredevil.driver.turnSpeed(inTurnOne(modifier: -1), for: .red).speed == 8)
+    }
+
+    @Test(arguments: BotKind.allCases)
+    func aBotCrossesTheLineWithMFsToSpare(_ kind: BotKind) throws {
+        let team = Tracks.oval.squares(lane: 4, segment: "back")[31].id
+        var red = RaceChariot(faction: .red, owner: "p",
+                              stats: Chariot(faction: .red, driver: Driver(modifier: 0, hits: 7), car: Car(type: .normal),
+                                             team: Team(speeds: [5, 4, 4, 5], endurance: 40)),
+                              team: team, car: Tracks.oval.square(team).previous!)
+        red.cornersEntered = LapMarkers.total - 1
+        red.lastSpeed = 12
+        var markers = LapMarkers()
+        (markers.dolphins, markers.eggs) = (0, 1)
+        var race = Race(track: Tracks.oval, chariots: [red], turn: 2, markers: markers)
+        var dice = SeededDice(seed: 1)
+        try race.play(bots: [.red: kind.driver], dice: &dice)
+        let moves = race.events.compactMap { if case .moved(_, let action, _, _) = $0 { action } else { nil } }
+        #expect(moves == [.forward, .forward, .forward])
+        #expect(race.chariot(.red).status == .finished && race.finalTurn == 2)
+        #expect(try #require(race.chariot(.red).finishRemaining) > 0)
+    }
+
+    @Test(arguments: BotKind.presets)
+    func theCornerPastTheLineDoesNotSlowABot(_ kind: BotKind) {
+        // Lane 1 is safe at 8; the team can write 18.
+        func speed(cornersEntered: Int) -> Int {
+            let team = Tracks.oval.squares(lane: 1, segment: "back")[28].id
+            var red = RaceChariot(faction: .red, owner: "p",
+                                  stats: Chariot(faction: .red, driver: Driver(modifier: 0, hits: 7), car: Car(type: .normal),
+                                                 team: Team(speeds: [5, 4, 4, 5], endurance: 40)),
+                                  team: team, car: Tracks.oval.square(team).previous!)
+            red.cornersEntered = cornersEntered
+            return kind.driver.turnSpeed(Race(track: Tracks.oval, chariots: [red], turn: 2), for: .red).speed
+        }
+        #expect(speed(cornersEntered: LapMarkers.total - 1) == 18)
+        #expect(speed(cornersEntered: 1) < 12)
     }
 
     @Test func aTimeoutRepeatsAWrittenZeroButAWalkAwayDoesNot() throws {

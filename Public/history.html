@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Race history · circvs</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="rules-page about-page">
+  <header>
+    <h1><a href="/lobby">circvs</a></h1>
+    <p id="status">Race history</p>
+    <a class="button" href="/lobby">Home</a>
+  </header>
+  <main class="about history">
+    <section class="lede">
+      <h2 id="title">Your race history</h2>
+      <p>Every race you finished, casual and season. A race is a win if any of your chariots won it. The filters change the totals, the breakdowns and the log together.</p>
+      <p id="guest-note" class="hint" hidden>You're racing as a guest, so this history lives in this browser. Sign in from the player menu on the home page to keep it.</p>
+      <form id="filters" class="history-filters">
+        <label>Track <select name="track"><option value="">All tracks</option></select></label>
+        <label>Rules <select name="rules"><option value="">All rules</option><option value="standard">Basic Game</option><option value="advanced">Advanced Game</option><option value="book">By the book</option></select></label>
+        <label>Kind <select name="kind"><option value="">Casual and season</option><option value="casual">Casual</option><option value="season">Season</option></select></label>
+        <label>Team build <select name="build"><option value="">All builds</option></select></label>
+      </form>
+    </section>
+    <section aria-label="Totals"><div id="tiles" class="history-tiles"><p>Loading…</p></div></section>
+    <section id="money-section" hidden><h2>Money and betting</h2><div id="money" class="history-tiles"></div></section>
+    <section><h2>Breakdowns</h2><div id="splits" class="history-splits"></div></section>
+    <section><h2>Race log</h2>
+      <div class="table-scroll"><table class="board history-log">
+        <thead><tr><th>Date</th><th>Race</th><th>Track</th><th>Rules</th><th>Your chariot</th><th>Build</th><th class="num">Place</th><th>How it ended</th><th>Winner</th><th class="num">Money</th><th></th></tr></thead>
+        <tbody id="log"><tr><td colspan="11">Loading…</td></tr></tbody>
+      </table></div>
+      <p id="pager" class="history-pager" hidden><button type="button" data-page="-1">Newer</button> <span></span> <button type="button" data-page="1">Older</button></p>
+    </section>
+    <section id="seasons-section" hidden><h2>Seasons</h2>
+      <div class="table-scroll"><table class="board">
+        <thead><tr><th>Season</th><th>Stable</th><th class="num">Standing</th><th class="num">Coins</th><th class="num">Starts</th><th class="num">Wins</th><th>Races</th></tr></thead>
+        <tbody id="seasons"></tbody>
+      </table></div>
+    </section>
+  </main>
+  <script type="module" src="/js/history.js"></script>
+</body>
+</html>

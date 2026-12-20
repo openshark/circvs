@@ -120,6 +120,7 @@ class Chariot:
         self.status = "racing"
         self.no_strain_through = 0
         self.no_inside_through = 0
+        self.straight_through = 0
         self.exhausted = self.endurance <= 0
         self.corners = 0
         self.last_speed = 0
@@ -339,14 +340,26 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
         speed = (p["cap"] if p["cap"] is not None else self.avail()) + p["evasion"]
         dead = set()
 
+        def ahead_shut(team, nxt, checked, end):
+            if self.occupied(nxt, c.f) is not None:
+                return True
+            trig = None if self.finishing(c, team, nxt) else self.strain_trigger(c, [nxt, team], speed, checked)
+            return bool(trig) and (self.strain_banned(c) or end <= 0)
+
         def spends(team, car, left, end, checked, loss):
             if (team, car, left, end, checked, loss) in dead:
                 return False
             nxt = self.t.sq[team]["next"]
-            moves = [] if self.occupied(nxt, c.f) is not None else [(nxt, team, 1)] + [
-                (t, self.t.car_behind(t, car), 2 if side == "inside" else 1)
-                for side in ("outside", "inside") if side == "outside" or c.no_inside_through < self.turn
-                for t in [self.t.lane_change_target(team, side)] if t is not None]
+            sides = [side for side in ("outside", "inside") if side == "outside" or c.no_inside_through < self.turn]
+            # 27.2.1 6-8: dazed, it leaves the lane only when straight ahead is no way on, and outside where it can.
+            if c.straight_through >= self.turn and not ahead_shut(team, nxt, checked, end):
+                sides = []
+            changes = [(t, self.t.car_behind(t, car), 2 if side == "inside" else 1)
+                       for side in sides for t in [self.t.lane_change_target(team, side)] if t is not None]
+            if c.straight_through >= self.turn and changes and sides[0] == "outside" \
+                    and not (changes[0][1] is None or self.occupied(changes[0][0], c.f) or self.occupied(changes[0][1], c.f)):
+                changes = changes[:1]
+            moves = [] if self.occupied(nxt, c.f) is not None else [(nxt, team, 1)] + changes
             for t, ncar, cost in moves:
                 if cost > left or ncar is None or self.occupied(t, c.f) or self.occupied(ncar, c.f):
                     continue

@@ -339,7 +339,7 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
 
     @Test func aLowRollKeepsTheCarUp() throws {
         let race = try intoTheCorner(dice: [1, 1, 1])
-        #expect(race.events.contains { if case .cornerStrain(.blue, _, _, 0, 3, .some(.none), _) = $0 { true } else { false } })
+        #expect(race.events.contains { if case .cornerStrain(.blue, _, _, 0, 3, .some(.none), _, _) = $0 { true } else { false } })
         #expect(race.chariot(.blue).emptyCar == true && race.fallingWrecks.isEmpty)
     }
 
@@ -688,6 +688,19 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         #expect(race.events.contains(.wreckJump(.red, enduranceRoll: 1, enduranceLost: 1, roll: 6, total: 6, result: .none)))
     }
 
+    @Test func aFinishWhileAWreckFallsAfterTheLastMoveEndsTheRace() throws {
+        var race = try falling()
+        let blue = race.chariots.firstIndex { $0.faction == .blue }!
+        race.chariots[blue].cornersEntered = LapMarkers.total - 1
+        let corners = oval.segments.filter { $0.kind == .corner }.map(\.id)
+        race.chariots[blue].team = oval.squares(lane: 5, segment: corners[(LapMarkers.total - 1) % corners.count])[0].id
+        let finished = race.passedMarker(blue)
+        #expect(finished)
+        var dice = ScriptedDice([2, 2] + Array(repeating: 1, count: 20))
+        try race.defend(.hold, dice: &dice)
+        #expect(race.stage == .over && race.turn == 2)
+    }
+
     @Test func aRaceSavedUnderAFallingWreckStillTurns() throws {
         var race = try falling()
         #expect(race.stage == .orders && race.turn == 2)
@@ -988,6 +1001,19 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         #expect(oval.square(r.chariot(.red).team).lane == 6)
     }
 
+    @Test func aBotCountsTheSkidALaneChangeRisks() throws {
+        var r = try movingPast([], speed: 4)
+        r.chariots[0].team = oval.squares(lane: 7, segment: "home")[10].id
+        r.chariots[0].car = oval.square(r.chariots[0].team).previous!
+        r.optionals = [.weather]
+        #expect(r.strainPoints(.laneChange(.outside)) == 0)
+        r.weather = Weather(raining: true)
+        // One lane out is lane 8; a skid from there hits the wall.
+        #expect(r.strainPoints(.laneChange(.outside)) == .max)
+        #expect(r.strainPoints(.laneChange(.outside), dry: true) == 0)
+        #expect(r.strainPoints(.laneChange(.inside)) == 0)
+    }
+
     @Test func aSkidOffAWreckJumpsIt() throws {
         var r = try movingPast([], speed: 1)
         r.optionals = [.weather]
@@ -1013,12 +1039,32 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         r.resolveStrainCheck(dice: &dice)
         var checks: [(square: SquareID, lost: Int)] = []
         for e in r.events {
-            if case .cornerStrain(_, let square, _, let lost, _, _, _) = e { checks.append((square, lost)) }
+            if case .cornerStrain(_, let square, _, let lost, _, _, _, _) = e { checks.append((square, lost)) }
         }
         #expect(checks.count == 1)
         // At the skid's square, two lanes in, with the lane change's endurance given back.
         #expect(checks.first.map { oval.square($0.square).lane } == 2)
         #expect(r.chariot(.red).stats.team.endurance == endurance - (checks.first?.lost ?? 0))
+    }
+
+    @Test func aMuddyStrainCheckRecordsItsSpeedsAndModifiers() throws {
+        var r = try movingPast([], speed: 18)
+        r.chariots[0].team = oval.squares(lane: 6, segment: "home").last!.id
+        r.chariots[0].car = oval.square(r.chariots[0].team).previous!
+        r.chariots[0].stats.driver.currentModifier = 1
+        r.optionals = [.weather]
+        r.weather = Weather(raining: true, mud: true)
+        var dice = ScriptedDice([2, 2, 2] + Array(repeating: 3, count: 30))
+        try r.commit([.forward], dice: &dice)
+        var checks: [(points: Int, roll: Int?, row: Int?, detail: StrainDetail?)] = []
+        for e in r.events {
+            if case .cornerStrain(_, _, let points, _, let roll, _, let row, let detail) = e { checks.append((points, roll, row, detail)) }
+        }
+        #expect(checks.count == 1)
+        let check = try #require(checks.first)
+        #expect(check.points == 1 && check.roll == 6 && check.row == 8)
+        #expect(check.detail == StrainDetail(speed: 18, turnSpeed: 18, lane: 6, laneSpeed: 20, cornerSpeed: 17, mud: true,
+                                             weatherRoll: 3, raining: true, modifier: 1))
     }
 
     @Test func rainRoughensTheCornerStrainRoll() {
@@ -1027,6 +1073,19 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         #expect(r.strainWeather(r.chariot(.red)) == 2)
         r.weather = Weather(raining: true, mud: true)
         #expect(r.strainWeather(r.chariot(.red)) == 3)
+    }
+
+    @Test func conditionsShowRainAndWhatItDoes() {
+        var r = race()
+        r.weather = Weather(raining: true, rainCorners: [.red: 0, .blue: 0])
+        let c = r.conditions()
+        #expect(c?.weather == "rain" && c?.teamSpeedDrop == 1 && c?.cornerSpeedDrop == 0)
+        #expect(r.turn == 1 && c?.stopCheckTurn == 2 && c?.cornersToMud == 3)
+        #expect(c?.chariots["red"]?.weather == r.strainWeather(r.chariot(.red)))
+        r.weather = Weather(raining: true, mud: true)
+        #expect(r.conditions()?.cornerSpeedDrop == 3 && r.conditions()?.teamSpeedDrop == 2 && r.conditions()?.cornersToMud == nil)
+        r.weather = Weather(raining: false, mud: false, unsettled: true, lapChecked: 2)
+        #expect(r.conditions()?.weather == "unsettled" && r.conditions()?.rerollLap == 3)
     }
 }
 
@@ -1207,7 +1266,7 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         let ram = try #require(r.events.firstIndex { if case .carRam = $0 { true } else { false } })
         let after = r.events[(ram + 1)...]
         #expect(after.contains { if case .forcedSideslip(.blue, _, _) = $0 { true } else { false } })
-        #expect(after.contains { if case .cornerStrain(.blue, _, 2, 2, _, _, _) = $0 { true } else { false } })
+        #expect(after.contains { if case .cornerStrain(.blue, _, 2, 2, _, _, _, _) = $0 { true } else { false } })
         #expect(r.currentPhase?.faction == .red && r.currentPhase?.pendingPush == nil)
     }
 

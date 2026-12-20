@@ -24,14 +24,21 @@ final class RecentErrors: Sendable {
     private let keep: Int
     private let started: Date
     private let state = NIOLockedValueBox((total: 0, entries: [Entry]()))
+    private let observer = NIOLockedValueBox<(@Sendable (String) -> Void)?>(nil)
 
     init(keep: Int = 50, started: Date = Date()) {
         self.keep = keep
         self.started = started
     }
 
+    /// Called with each error as it is added, such as to send an alert.
+    func onAdd(_ observe: @escaping @Sendable (String) -> Void) {
+        observer.withLockedValue { $0 = observe }
+    }
+
     func add(_ text: String, at now: Date = Date()) {
         let text = String(text.prefix(2_000))
+        defer { observer.withLockedValue { $0 }?(text) }
         state.withLockedValue { state in
             state.total += 1
             var entry = Entry(first: now, last: now, count: 1, text: text)

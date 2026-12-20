@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="google-site-verification" content="GH767pY2J1uaxqUaLacM3RtSRicthtGIZrh_KRxUZCk" />
   <title>circvs</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -14,7 +15,7 @@
     <p id="status">Loading track…</p>
     <span id="turn-timer" hidden><span class="left"></span></span>
     <span id="rewind" hidden><button type="button" data-step="start" title="First move of the race">⏮</button><button type="button" data-step="-1" title="Previous move">◀</button><span class="where"></span><button type="button" data-step="1" title="Next move">▶</button><button type="button" data-step="live" title="Jump to now (Esc)">Live</button></span>
-    <span id="replay" hidden><button type="button" data-step="start" title="First move">⏮</button><button type="button" data-step="-1" title="Previous move (←)">◀</button><button type="button" class="play" title="Play or pause (space)">Pause</button><button type="button" data-step="1" title="Next move (→)">▶</button><select class="speed" aria-label="Replay speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select><span class="timeline" role="slider" tabindex="0" aria-label="Replay position"><span class="track"></span><span class="done"></span><span class="marks"></span><span class="thumb"></span></span><span class="where"></span><button type="button" class="results" title="The race on one page">Results</button><button type="button" class="share" title="Copy the replay link">Share</button></span>
+    <span id="replay" hidden><button type="button" data-step="start" title="First move (Home)">⏮&#xFE0E;</button><button type="button" data-turn="-1" title="Previous game turn (Shift+←)">⏪&#xFE0E;</button><button type="button" data-step="-1" title="Previous move (←)">◀&#xFE0E;</button><button type="button" class="play" title="Play or pause (space)">Pause</button><button type="button" data-step="1" title="Next move (→)">▶&#xFE0E;</button><button type="button" data-turn="1" title="Next game turn (Shift+→)">⏩&#xFE0E;</button><button type="button" data-step="end" title="The finish (End)">⏭&#xFE0E;</button><select class="speed" aria-label="Replay speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select><span class="timeline" role="slider" tabindex="0" aria-label="Replay position"><span class="track"></span><span class="done"></span><span class="marks"></span><span class="thumb"></span></span><span class="where"></span><button type="button" class="results" title="The race on one page">Results</button><button type="button" class="share" title="Copy the replay link">Share</button></span>
     <button id="menu-button" type="button" aria-expanded="false" aria-controls="tools">Menu</button>
     <div id="tools">
     <button id="pause-race" type="button" hidden title="Freeze the timers for everyone">Pause</button>
@@ -31,6 +32,8 @@
           <label>Counters <select data-setting="counterStyle"><option value="figures">Figures</option><option value="chits">Chits</option></select></label>
           <label>Arena <select data-setting="arenaLook"><option value="real">Realistic</option><option value="sand">Sunlit sand</option><option value="evening">Evening arena</option></select></label>
           <label title="An emblem beside each chariot, larger when zoomed out"><input type="checkbox" data-setting="showMarkers"> Faction markers</label>
+          <label title="A soft glow that pulses under the chariot whose move or decision it is (steady when Motion is Low)"><input type="checkbox" data-setting="turnHalo"> Show whose turn it is</label>
+          <label title="During an attack, close in on the attacker and the chariot under attack, then back out to the whole track. A view you zoomed yourself is kept."><input type="checkbox" data-setting="zoomAttacks"> Zoom in on attacks</label>
           <label><input type="checkbox" data-setting="showPaths"> Chariot paths</label>
           <label><input type="checkbox" data-setting="showClashes"> Ram and lash badges</label>
           <label><input type="checkbox" data-setting="expandCharts"> Expand charts in results</label></div></details>

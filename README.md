@@ -4,7 +4,7 @@ An online chariot race for 2 to 8 players, in the browser. Lock in your speed in
 
 **Play it at [circvs.openshark.com](https://circvs.openshark.com).** No sign-up needed.
 
-circvs is in alpha. Expect rough edges, and changes between releases. The [News page](https://circvs.openshark.com/news) lists what's new.
+circvs is in beta. Expect the odd rough edge, changes between releases, and data wipes: races, records and even players may be reset before 1.0. The [News page](https://circvs.openshark.com/news) lists what's new.
 
 ## An independent fan project
 
@@ -15,7 +15,7 @@ circvs is not affiliated with or endorsed by the publishers or rights holders of
 - **Something broke or looks wrong:** [open an issue](https://github.com/openshark/circvs/issues/new/choose). The race code and the version, at the bottom of the home page, help most.
 - **Questions, ideas and chat:** [Discussions](https://github.com/openshark/circvs/discussions).
 - **Security:** report it privately, as [SECURITY.md](SECURITY.md) says.
-- **No GitHub account:** email [ttt@openshark.com](mailto:ttt@openshark.com).
+- **No GitHub account:** email [circvs@openshark.com](mailto:circvs@openshark.com).
 
 ## Run it locally
 

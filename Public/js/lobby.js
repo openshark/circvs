@@ -13,6 +13,8 @@ import * as figures from "./counters.js";
 import * as chits from "./chits.js";
 import { renderHostWait, renderSeasonsPanel, renderStablePicker } from "./season.js";
 import { logo, raceLogo } from "./logos.js";
+import { teamName, teamTheme } from "./botcard.js";
+import { rename, themePicker, wireThemePicker } from "./themes.js";
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -56,6 +58,7 @@ export function renderHome(panel, me, { onError }) {
       <div class="home-col col-past">
         <section class="home-card"><h2>History</h2>
           <h3>Your record</h3><p id="record" class="record">…</p>
+          <p class="hint"><a href="/history">Your race history</a>: every race, stats, bets and seasons</p>
           <h3>Running now</h3><ul id="running" class="races"></ul>
           <h3>Recent results</h3><ul id="recent" class="races"></ul></section>
         <section class="home-card"><h2>How to play</h2>
@@ -72,7 +75,7 @@ export function renderHome(panel, me, { onError }) {
       </div>
     </div>
     <footer class="site-foot"><span>circvs is an independent fan project. <a class="version" href="/news"></a></span>
-      <nav><a href="/about">About</a> <a href="/rules">Rules</a> <a href="/news">News</a> <a href="/leaderboard">Leaderboard</a> <a href="/privacy">Privacy</a> <a href="https://github.com/openshark/circvs" rel="noopener">Source code (AGPL)</a> ${reportLink()} <a href="mailto:ttt@openshark.com">Feedback</a></nav></footer></div>`;
+      <nav><a href="/about">About</a> <a href="/rules">Rules</a> <a href="/news">News</a> <a href="/leaderboard">Leaderboard</a> <a href="/privacy">Privacy</a> <a href="https://github.com/openshark/circvs" rel="noopener">Source code (AGPL)</a> ${reportLink()} <a href="mailto:circvs@openshark.com">Feedback</a></nav></footer></div>`;
   latestNews().then((news) => fillSlot(panel.querySelector('[data-slot="lobby-top"]'), news)).catch(() => {});
   showVersion(panel.querySelector(".site-foot .version"));
   panel.querySelector("#open-charts").addEventListener("click", () => document.querySelector("#charts-button")?.click());
@@ -95,10 +98,11 @@ export function renderHome(panel, me, { onError }) {
   api.stats().then((s) => {
     newcomer = s.races === 0;
     offerFirstRace();
-    panel.querySelector("#record").textContent = s.races === 0 ? "No finished races yet. Your record builds as you race."
-      : [`${s.races} ${s.races === 1 ? "race" : "races"}`, `${s.wins} ${s.wins === 1 ? "win" : "wins"}`,
+    const record = panel.querySelector("#record");
+    record.innerHTML = s.races === 0 ? "No finished races yet. Your record builds as you race."
+      : `<a href="/history">${[`${s.races} ${s.races === 1 ? "race" : "races"}`, `${s.wins} ${s.wins === 1 ? "win" : "wins"}`,
         s.averageFinish != null ? `average finish ${s.averageFinish.toFixed(1).replace(/\.0$/, "")}` : null,
-        s.favouriteFaction ? `favourite faction ${s.favouriteFaction}` : null].filter(Boolean).join(" · ");
+        s.favouriteFaction ? `favourite faction ${s.favouriteFaction}` : null].filter(Boolean).join(" · ")}</a>`;
   }).catch(onError);
   renderHostSetup(panel.querySelector("#host"), { onError });
   panel.querySelector("#join").addEventListener("submit", (e) => {
@@ -106,7 +110,7 @@ export function renderHome(panel, me, { onError }) {
     const code = String(new FormData(e.target).get("code")).trim().toUpperCase();
     if (code) location.href = `/r/${code}`;
   });
-  const endButton = (r, hosting) => hosting || me?.admin
+  const endButton = (r, hosting) => (hosting && !r.season) || me?.admin
     ? `<button type="button" class="danger" data-stop="${r.code}" title="End this race for everyone in it">End</button>` : "";
   panel.addEventListener("click", (e) => {
     const code = e.target.closest("[data-stop]")?.dataset.stop;
@@ -189,8 +193,8 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
   panel.innerHTML = `<div class="controls wide"><h2>Race ${room.code}</h2>
     <p class="hint">Share this link: <a href="${link}">${link}</a> <button type="button" id="copy">Copy</button></p>
     <ol class="members">${room.members.map((m) =>
-      `<li>${raceLogo(m.id)}${esc(m.name)}${m.id === room.host ? " (host)" : ""}${m.id === me.id ? " · you" : ""}${m.bot
-        ? ` <span class="bot-tag" title="${esc(BOTS[m.bot]?.[1] ?? "")}">bot</span>${isHost && m.id.startsWith("bot-") ? ` <button type="button" class="remove-bot" data-id="${esc(m.id)}" aria-label="Remove ${esc(m.name)}">×</button>` : ""}`
+      `<li>${raceLogo(m.id)}${teamName(m.id, esc(m.name))}${teamTheme(m.id)}${m.id === room.host ? " (host)" : ""}${m.id === me.id ? " · you" : ""}${m.bot
+        ? `${isHost && m.id.startsWith("bot-") ? ` <button type="button" class="remove-bot" data-id="${esc(m.id)}" aria-label="Remove ${esc(m.name)}">×</button>` : ""}`
         : ""}</li>`).join("")}</ol>
     ${isHost && room.members.length < room.seats ? `<form id="add-bot" class="add-bot"><label>Fill a seat with <select name="kind">${PRESET_BOTS.map((k) =>
       `<option value="${k}" title="${esc(BOTS[k][1])}">${BOTS[k][0]}</option>`).join("")}</select></label> <button type="submit">Add a bot</button>
@@ -198,6 +202,7 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
     <p class="hint">${quick ? `${room.members.length} in, room for ${room.seats - room.members.length} more.` : `${room.members.length} of ${room.seats} players.`} ${room.rules.byTheBook ? "By the book. " : ""}${room.rules.ruleset === "advanced" ? `Advanced game${room.rules.optionals?.length ? ` with ${room.rules.optionals.length} optional rule${room.rules.optionals.length === 1 ? "" : "s"}` : ""}` : "Standard game"}. ${teams}Undo is ${room.rules.undo ? "allowed" : "off"}. ${room.rules.fillLanes && !quick ? "Empty lanes fill with bots. " : ""}${room.rules.turnTimer ? `Turn timer: ${TIMERS[room.rules.turnTimer] ?? `${room.rules.turnTimer} s`}. ` : ""}If a player leaves: ${(WALK_AWAY[room.rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[0].toLowerCase()}.</p>
     ${room.rules.season ? `<p class="hint">A <a href="/s/${room.rules.season}">season</a> race.</p>` : ""}
     ${joined && room.rules.stableEntries ? `<div id="stable-picks"></div>` : ""}
+    ${joined && !room.rules.season ? themePicker(room.members.find((m) => m.id === me.id).theme?.id) : ""}
     ${joined ? nameForm(me) : canJoin(room) ? `<button type="button" id="join">Join this race</button>` : `<p class="hint">Only the season's racers take part. You can watch from here once it starts.</p>`}
     ${isHost ? `<button type="button" id="start" ${room.members.length >= fewest ? "" : "disabled"}>Start the race</button>
       <button type="button" id="cancel">Cancel the race</button>`
@@ -227,6 +232,7 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
   panel.querySelector("#cancel")?.addEventListener("click", () => {
     if (confirm("Cancel this race for everyone in it?")) api.cancel().then(toLobby).catch(onError);
   });
+  wireThemePicker(panel, (id) => api.setTheme(id).then(onChange).catch(onError));
   wireName(panel, onError, async () => { await api.join(); await onChange(); });
   const picks = panel.querySelector("#stable-picks");
   if (picks) renderStablePicker(picks, room, me, { onError, onChange }).catch(onError);
@@ -266,10 +272,12 @@ function chariotArt(faction, type = "normal") {
 
 const buildLine = (p) => `Driver +${p.driver} · ${p.car[0].toUpperCase()}${p.car.slice(1)} · Speed ${p.teamSpeed} · Endurance ${p.endurance}`;
 let selected = null;
+/// The race and theme the chariot names were last filled for.
+let named = {};
 
 function renderWatchingSetup(panel, setup, names) {
   const rows = [...setup.entrants].sort((a, b) => a.lane - b.lane).map((e) => `<li class="faction-${e.faction}${e.submitted ? " done" : ""}"><span class="swatch"></span>
-    ${raceLogo(e.owner)}${esc(names[e.owner] ?? e.owner)} · lane ${e.lane}<span class="state">${e.submitted ? "ready" : "choosing"}</span></li>`).join("");
+    ${raceLogo(e.owner)}${teamName(e.owner, esc(names[e.owner] ?? e.owner))}${teamTheme(e.owner)} · lane ${e.lane}<span class="state">${e.submitted ? "ready" : "choosing"}</span></li>`).join("");
   panel.innerHTML = `<div class="controls setup"><h2>Watching: chariots being prepared</h2>
     <p class="hint">Builds are secret until every chariot is ready; the race starts then.</p>
     <ul class="entrants">${rows}</ul></div>`;
@@ -288,7 +296,7 @@ function showBudget(form, spent, total, { problems = [], note }) {
 }
 
 /// 3.6: each of your factions spends four preparation points, secretly.
-export function renderSetup(panel, room, me, names, { onError, onChange }) {
+export function renderSetup(panel, room, me, names, { onError, onChange, onTheme = api.setTheme }) {
   const setup = room.setup;
   // Another player's submit re-renders this screen; keep what is half chosen.
   const kept = Object.fromEntries([...panel.querySelectorAll("form.prep")].map((f) => [f.dataset.faction, Object.fromEntries(new FormData(f))]));
@@ -297,6 +305,7 @@ export function renderSetup(panel, room, me, names, { onError, onChange }) {
   const pending = mine.filter((e) => !e.submitted);
   if (!pending.some((e) => e.faction === selected)) selected = pending[0]?.faction ?? null;
   const detailed = setup.detailed === true;
+  const theme = room.members.find((m) => m.id === me.id).theme?.id ?? null;
   const stored = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const last = stored(LAST_BUILD);
   const lastSpec = stored(LAST_SPEC);
@@ -321,7 +330,7 @@ export function renderSetup(panel, room, me, names, { onError, onChange }) {
         <button type="submit" class="ready">Ready</button>
       </div></form>`).join("");
   const status = setup.entrants.map((e) => `<li class="faction-${e.faction}${e.submitted ? " done" : ""}"><span class="swatch"></span>
-    ${raceLogo(e.owner)}${esc(names[e.owner] ?? e.owner)} · lane ${e.lane}<span class="state">${e.submitted ? "ready" : "choosing"}</span></li>`).join("");
+    ${raceLogo(e.owner)}${teamName(e.owner, esc(names[e.owner] ?? e.owner))}${teamTheme(e.owner)} · lane ${e.lane}<span class="state">${e.submitted ? "ready" : "choosing"}</span></li>`).join("");
   const tabs = mine.map((e) => {
     const p = setup.yours?.[e.faction];
     return `<button type="button" role="tab" class="prep-tab faction-${e.faction}${e.submitted ? " done" : ""}" data-faction="${e.faction}"
@@ -331,9 +340,10 @@ export function renderSetup(panel, room, me, names, { onError, onChange }) {
   }).join("");
   const others = setup.entrants.filter((e) => e.owner !== me.id);
   const waiting = [...new Set(others.filter((e) => !e.submitted).map((e) => esc(names[e.owner] ?? e.owner)))];
-  panel.innerHTML = `<div class="controls wide setup"><h2>Prepare your chariots</h2>
+  panel.innerHTML = `<div class="controls wide setup"${theme ? ` data-names-from="${esc(theme)}"` : ""}><h2>Prepare your chariots</h2>
     <p class="hint">${detailed ? `Spend up to 32 points on each chariot off the ${spec.chart("spec", "Specification Chart")}. Nothing is rolled: you race what you buy.` : "Spend exactly 4 points on each chariot."} Others see your choices only once everyone is ready.
       ${others.length ? (waiting.length ? `Still choosing: ${waiting.join(", ")}.` : "Everyone else is ready.") : ""}</p>
+    ${pending.length && !room.rules?.season ? themePicker(theme) : ""}
     <div class="prep-tabs" role="tablist">${tabs}</div>
     <div class="setup-cards">${cards}</div>
     ${pending.length ? "" : `<p>Your chariots are ready. ${waiting.length ? `Waiting for ${waiting.join(", ")}.` : ""}</p>`}</div>`;
@@ -344,11 +354,22 @@ export function renderSetup(panel, room, me, names, { onError, onChange }) {
       for (const f of panel.querySelectorAll("form.prep")) f.hidden = f.dataset.faction !== selected;
     });
   }
-  const ranges = setupRanges();
-  for (const form of panel.querySelectorAll("form.prep")) {
+  wireThemePicker(panel, (id) => onTheme(id).then(onChange).catch(onError));
+  const forms = [...panel.querySelectorAll("form.prep")];
+  for (const form of forms) {
     for (const [key, value] of Object.entries(kept[form.dataset.faction] ?? {})) {
       if (form.elements[key]) form.elements[key].value = value;
     }
+  }
+  if (named.race !== room.code) named = { race: room.code, theme: null };
+  if (named.theme !== theme) {
+    const inputs = forms.map((f) => f.elements.name);
+    const taken = Object.values(setup.yours ?? {}).map((p) => p?.name).filter(Boolean);
+    rename(inputs.map((i) => i.value), named.theme, theme, { blank: true, taken }).forEach((n, i) => { inputs[i].value = n; });
+    named.theme = theme;
+  }
+  const ranges = setupRanges();
+  for (const form of forms) {
     const tab = panel.querySelector(`.prep-tab[data-faction="${form.dataset.faction}"]`);
     const lane = mine.find((e) => e.faction === form.dataset.faction).lane;
     if (detailed) {

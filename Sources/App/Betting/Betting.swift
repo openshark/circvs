@@ -76,7 +76,6 @@ struct Book: Codable, Sendable {
     static let botStake = 1_000
     /// Ruling: a racer who lets the timer run out stakes this on each of their chariots, if they can.
     static let defaultStake = 100
-    static let timerTurns = 3
 
     struct Bettor: Codable, Sendable, Hashable {
         var id: PlayerID
@@ -124,6 +123,9 @@ struct Book: Codable, Sendable {
     func check(_ slips: [BetSlip], by id: PlayerID, own: Set<Faction>, field: Set<Faction>) throws {
         guard let window else { throw Abort(.conflict, reason: "Betting is closed") }
         guard !slips.isEmpty else { throw Abort(.badRequest, reason: "Place at least one bet") }
+        guard Set(slips.map { [$0.market] + $0.selections.map(\.rawValue) }).count == slips.count else {
+            throw Abort(.badRequest, reason: "One bet per chariot")
+        }
         for slip in slips {
             guard let market = Markets.all[slip.market] else { throw Abort(.badRequest, reason: "Unknown bet \(slip.market)") }
             guard market.validate(slip.selections, field: field) else { throw Abort(.badRequest, reason: "Pick a chariot in the race") }

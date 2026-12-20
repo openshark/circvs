@@ -90,7 +90,7 @@ import VaporTesting
             let rows = try await RaceResult.query(on: app.db).filter(\.$race == summary.code).all()
             #expect(rows.count == 4)
             let botRows = rows.filter { $0.entrant == "bot:steady" }
-            #expect(botRows.count == 2 && botRows.allSatisfy { $0.player == nil } && Set(botRows.map(\.name)) == ["Steady bot", "Steady bot 2"])
+            #expect(botRows.count == 2 && botRows.allSatisfy { $0.player == nil } && Set(botRows.map(\.name)) == Set(summary.players.suffix(2)))
             #expect(Set(rows.compactMap(\.player)) == Set(players.compactMap(\.id)))
             #expect(rows.filter { $0.place == 1 }.map(\.faction) == [winner.rawValue])
             #expect(rows.filter { $0.fate == .finished }.count == 1 && rows.filter { $0.fate == .driverKilled }.count == 1)
@@ -106,7 +106,7 @@ import VaporTesting
             let winnerRow = try #require(rows.first { $0.place == 1 })
             #expect(record.winner == winnerRow.player?.uuidString ?? "bot:steady")
             let past = try #require(try await directory.recent().first { $0.code == summary.code })
-            #expect(past.players == ["Ann", "Bo", "Steady bot", "Steady bot"] && past.winner == "\(winnerRow.name) (\(winnerRow.faction))")
+            #expect(past.players.prefix(2) == ["Ann", "Bo"] && Set(past.players) == Set(summary.players) && past.winner == "\(winnerRow.name) (\(winnerRow.faction))")
 
             // A late summary can't take the win away, even while the finish is still being recorded.
             for status in [Room.Status.finished, .racing] {
@@ -132,6 +132,22 @@ import VaporTesting
             let annRows = rows.filter { $0.player == players[0].id }
             let stats = try await App.stats(for: players[0].id!, on: app.db)
             #expect(stats.races == 1 && stats.wins == (annRows.contains { $0.place == 1 } ? 1 : 0))
+
+            // Ann's history: her race with its field, winner and a settled bet of hers.
+            let bet = BetRecord()
+            bet.race = summary.code; bet.bettor = ann; bet.market = "win"; bet.selections = [winner.rawValue]
+            bet.stake = 100; bet.timing = "before"; bet.odds = 3; bet.payout = 300
+            try await bet.create(on: app.db)
+            let history = try await History.view(for: players[0].id!, on: app.db)
+            #expect(history.name == "Ann" && history.guest && history.seasons.isEmpty)
+            let line = try #require(history.races.first { $0.code == summary.code })
+            #expect(history.races.count == 1 && line.field == 4 && line.track == record.track && line.trackID == Tracks.oval.id)
+            #expect(line.mine.count == annRows.count && line.mine.allSatisfy { $0.buildCode == "b1111" })
+            #expect(line.won == annRows.contains { $0.place == 1 } && line.place == annRows.compactMap(\.place).min())
+            #expect(line.winner == winnerRow.name && line.season == nil && line.money == nil && line.ruleset == .standard && !line.byTheBook)
+            #expect(line.bets == .init(placed: 1, won: 1, staked: 100, returned: 300, sideBets: 0, sideBetsWon: 0))
+            #expect(try await History.view(for: players[1].id!, on: app.db).races.first?.bets == nil)
+            #expect(try await History.view(for: UUID(), on: app.db).name == nil)
         } catch {
             try await app.asyncShutdown()
             throw error

@@ -6,7 +6,9 @@ import { brief } from "./events.js";
 import { badge } from "./emblems.js";
 import { health } from "./health.js";
 import { raceLogo } from "./logos.js";
+import { teamName, teamTheme, themeOf } from "./botcard.js";
 import { whoText } from "./names.js";
+import { strainTerms, roughStrain, skidText } from "./conditions.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -26,7 +28,7 @@ function details(e) {
   const { team, car, driver } = e.stats;
   const left = (h) => Math.max(h.speed - h.damage, 0);
   return [
-    `${e.stats.name ? `${e.stats.name} · ` : ""}${e.faction} · ${e.ownerName ?? e.owner}`,
+    `${e.stats.name ? `${e.stats.name} · ` : ""}${e.faction} · ${e.ownerName ?? e.owner}${themeOf(e.owner) ? ` · ${themeOf(e.owner).title}` : ""}`,
     `Endurance ${team.endurance} of ${team.startingEndurance}${team.fatigue ? `, ${team.fatigue} tired` : ""}`,
     `Driver ${driver.hits - driver.hitsTaken} of ${driver.hits} hits left, modifier ${driver.modifier}, CDM ${driver.currentModifier}`,
     `Horses ${team.horses.map((h) => `${left(h)}/${h.speed}`).join(" ")}`,
@@ -34,6 +36,8 @@ function details(e) {
     `Whip ${driver.hasWhip ? (driver.longWhip ? "long" : "yes") : "none"}`,
     ...(driver.arms ? [`Arms: ${[driver.arms.dust && "dust", driver.arms.knife && "knife", driver.arms.spear && "spear", driver.arms.smallKnife && "small knife"].filter(Boolean).join(", ") || "none"}`] : []),
     ...(driver.daze?.blindSpeed != null ? [`Blinded: Turn Speed held at ${driver.daze.blindSpeed}`] : []),
+    ...(roughStrain(e.faction) ? [`Corner strain roll: 3 dice ${strainTerms(e.faction)}`] : []),
+    ...(skidText(e.faction) ? [`Lane change: ${skidText(e.faction)}`] : []),
     `Lap ${lapOf(e)} of 3`,
   ].join("\n");
 }
@@ -114,6 +118,8 @@ export function drawChariots(svg, track, entrants) {
     g.append(el("title", {}, details(e)));
     const heading = (Math.atan2(ty - cy, tx - cx) * 180) / Math.PI;
     const look = lookOf(e.stats);
+    const halo = haloFor(e, [cx, cy], [tx, ty], heading);
+    if (halo) g.append(halo);
     g.append(counter(art().car(e.faction, look, heading), cx, cy, heading, "car", e.car), counter(art().team(look, heading), tx, ty, heading, "team", e.team));
     const done = lapOf(e) - 1;
     if (done) {
@@ -141,6 +147,27 @@ export function drawChariots(svg, track, entrants) {
     layer.append(g);
   }
   svg.append(layer);
+}
+
+/// The halo under a chariot: both sides of an attack being settled (`e.clash` is "attacker" or "defender"),
+/// otherwise whose turn it is.
+function haloFor(e, car, team, heading) {
+  if (e.clash) return turnHalo(car, team, heading, `clash-halo ${e.clash}`);
+  return e.active ? turnHalo(car, team, heading) : null;
+}
+
+/// Whose turn it is: a soft halo under the car and team that breathes slowly (steady when motion is low).
+function turnHalo([cx, cy], [tx, ty], heading, kind = "turn-halo") {
+  const [mx, my] = [(cx + tx) / 2, (cy + ty) / 2];
+  const w = Math.hypot(tx - cx, ty - cy) + 1;
+  return el("rect", { class: kind, x: mx - w / 2, y: my - 0.46, width: w, height: 0.92, rx: 0.46,
+    transform: `rotate(${heading} ${mx} ${my})` });
+}
+
+/// Marks both chariots of `attack` (or none) on `chariots`, for drawChariots.
+export function markClash(chariots, attack) {
+  for (const c of chariots) c.clash = c.faction === attack?.defender ? "defender" : c.faction === attack?.attacker ? "attacker" : null;
+  return chariots;
 }
 
 /// Finishers park in their lane straight on past the finish line, not round the corner; a later finisher in the same lane queues behind.
@@ -183,6 +210,8 @@ function runaway(track, e) {
   const g = el("g", { class: `chariot runaway faction-${e.faction}${e.active ? " active" : ""}` });
   const what = e.emptyCar ? `, pulling its empty car${e.dragging ? " with the driver tangled on it" : ""}` : e.dragging ? ", dragging its driver" : "";
   g.append(el("title", {}, `${whoText(e.faction)} runaway team${what} · ${e.ownerName ?? e.owner}`));
+  const halo = haloFor(e, [cx, cy], [tx, ty], heading);
+  if (halo) g.append(halo);
   if (e.emptyCar) g.append(counter(art().car(e.faction, lookOf(e.stats), heading), cx, cy, heading, "car", e.car));
   g.append(counter(art().team({ horses: lookOf(e.stats).horses }, heading), tx, ty, heading, "team", e.team));
   if (e.dragging) {
@@ -357,7 +386,7 @@ export function renderRoster(table, entrants) {
     const cells = [
       `<span title="Currently in lane ${e.lane}">${e.lane}</span>`,
       e.drawn ? `<span class="draw-badge" title="Drawn ${ordinal(e.drawn)} to move this turn">${e.drawn}</span>` : "",
-      `<span class="swatch" title="${e.faction}"></span>${raceLogo(e.owner)}${c?.name ? `<span class="chariot-name">${esc(c.name)}</span> ` : ""}${esc(e.ownerName ?? e.owner)}`,
+      `<span class="swatch" title="${e.faction}"></span>${raceLogo(e.owner)}${c?.name ? `<span class="chariot-name">${esc(c.name)}</span> ` : ""}${teamName(e.owner, esc(e.ownerName ?? e.owner))}${teamTheme(e.owner)}`,
       c ? driverCell(c.driver) : "–",
       c ? `<span class="car-type car-${c.car.type}" title="${c.car.type}">${CAR_LETTER[c.car.type]}</span>` : "–",
       c ? horsesCell(c.team) : "–",

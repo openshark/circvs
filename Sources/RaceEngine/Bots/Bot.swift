@@ -38,10 +38,10 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
 
     public var summary: String {
         switch self {
-        case .steady: "Light car, keeps to corner safe speeds and its lane. Never whips or attacks."
-        case .brawler: "Heavy car, keeps to safe speeds and its lane, whips only within them or when it has no speed left, and attacks anyone it draws level with."
-        case .veteran: "Light car, whips and takes corners up to 2 over the safe speed. Lashes rivals' horses into corners they are about to take near the limit, otherwise rams horses on the straights and lashes drivers in the corners."
-        case .daredevil: "Light car, flat out and whipping, takes corners up to 3 over the safe speed, and cuts to the inside lane in corners."
+        case .steady: "Light car, heads for lane 6 and keeps to corner safe speeds. Never whips or attacks. Extra careful in the wet."
+        case .brawler: "Heavy car, keeps its lane, takes corners up to 2 over the safe speed, whips only within that or when it has no speed left, and attacks anyone it draws level with."
+        case .veteran: "Light car, whips when no corner is in reach, and takes corners up to 2 over the safe speed. Lashes rivals' horses into corners they are about to take near the limit, otherwise rams horses on the straights and lashes drivers in the corners."
+        case .daredevil: "Normal car, flat out and whipping, takes corners up to 3 over the safe speed, and cuts to the inside lane in corners. Ignores the weather."
         case .holding: "Repeats its last Turn Speed in its lane."
         case .coasting: "Slows each turn and stays in its lane."
         case .book: "Repeats the last Turn Speed and drives straight ahead with no attacks; defences go uncontested."
@@ -50,20 +50,21 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
 
     public var driver: any BotDriver {
         switch self {
-        // Measured in Advanced fields of two each: whippers on slower teams, and whip-free builds that spend the whip's points on horses, give every preset a share of wins.
+        // Tuned for even wins with `SimRun probe`, oval and Figure 8; a change to one preset moves them all.
         case .steady:
-            StyleBot(build: Preparation(driver: 2, car: .light, teamSpeed: 2, endurance: 0), lane: nil,
+            StyleBot(build: Preparation(driver: 2, car: .light, teamSpeed: 2, endurance: 0), lane: 6, wetMargin: 1,
                      spec: Spec(horses: [6, 5, 5, 6], driver: 1, hits: 8, whip: .none, leftWheel: 8, rightWheel: 8, endurance: 20), wheelCaution: 4)
         case .brawler:
-            StyleBot(build: Preparation(driver: 0, car: .heavy, teamSpeed: 2, endurance: 0), lane: nil, whip: .always, attacks: .any, risk: 0,
-                     spec: Spec(horses: [7, 5, 5, 6], driver: 1, hits: 6, whip: .none, leftWheel: 8, rightWheel: 8, endurance: 20), wheelCaution: 4,
-                     armedSpec: .armed(Spec(horses: [6, 4, 4, 5], driver: 0, hits: 4, whip: .none, leftWheel: 6, rightWheel: 6, endurance: 20,
-                                            rightBlades: .long), spear: true))
+            StyleBot(build: Preparation(driver: 0, car: .heavy, teamSpeed: 2, endurance: 0), lane: nil, whip: .always, attacks: .any, risk: 2,
+                     spec: Spec(horses: [6, 5, 5, 6], driver: 1, hits: 8, whip: .none, leftWheel: 8, rightWheel: 8, endurance: 20), wheelCaution: 4,
+                     armedSpec: .armed(Spec(horses: [7, 5, 5, 6], driver: 1, hits: 2, whip: .none, leftWheel: 6, rightWheel: 6, endurance: 20),
+                                       spear: true))
         case .veteran:
-            StyleBot(build: Preparation(driver: 2, car: .light, teamSpeed: 1, endurance: 1), lane: nil, whip: .always, attacks: .tactical, risk: 2, wheelCaution: 4,
+            StyleBot(build: Preparation(driver: 2, car: .light, teamSpeed: 1, endurance: 1), lane: nil, whip: .straights, attacks: .tactical, risk: 2, wheelCaution: 4,
                      armedSpec: Spec(horses: [6, 5, 4, 5], driver: 1, hits: 4, whip: .long, leftWheel: 8, rightWheel: 8, endurance: 20))
         case .daredevil:
-            StyleBot(build: Preparation(driver: 1, car: .light, teamSpeed: 1, endurance: 2), lane: nil, whip: .always, risk: 3, cutsInside: true,
+            StyleBot(build: Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1), lane: nil, whip: .always, risk: 3, cutsInside: true, ignoresWeather: true,
+                     spec: Spec(horses: [6, 4, 4, 5], driver: 1, hits: 6, whip: .regular, leftWheel: 8, rightWheel: 8, endurance: 30),
                      armedSpec: .armed(Spec(horses: [6, 5, 4, 5], driver: 1, hits: 4, whip: .regular, leftWheel: 8, rightWheel: 6, endurance: 20),
                                        dust: true, knife: true))
         case .holding: StyleBot(build: .walkAway, lane: nil, speed: .hold)
@@ -106,6 +107,11 @@ struct CornerCapped: BotDriver {
     }
 }
 
+extension RaceChariot {
+    /// The next corner it enters is the finish.
+    var onLastLeg: Bool { cornersEntered == LapMarkers.total - 1 && wrongWay != true }
+}
+
 extension Race {
     /// Lowest safe speed under a chariot barred from straining; nil if it may strain or is on a straight.
     public func barredCornerSpeed(_ faction: Faction) -> Int? {
@@ -131,6 +137,10 @@ public struct StyleBot: BotDriver {
     var risk: Int? = 0
     var speed = Speed.fast
     var cutsInside = false
+    /// Judges corners and lane changes by the dry speeds and odds, and gets caught out.
+    var ignoresWeather = false
+    /// MFs its Turn Speed stays under the safe speed in the wet; in mud only until it is in the corner, or it falls too far behind.
+    var wetMargin = 0
     /// False holds against every attack (no contest).
     var contest = true
     var throwsWeapons = true
@@ -158,7 +168,31 @@ public struct StyleBot: BotDriver {
         guard let risk else { return nil }
         // 7.3.3: a barred chariot can't corner over the safe speed, so any excess is braked off.
         if race.isStrainBanned(faction) { return 0 }
-        return race.chariot(faction).stats.team.endurance < Self.reserve ? 0 : risk
+        let c = race.chariot(faction)
+        guard c.stats.team.endurance >= Self.reserve else { return 0 }
+        let rougher = race.strainRollBonus(c) - (ignoresWeather ? race.strainWeather(c) : 0)
+        return Self.tolerated(risk, modifier: c.stats.driver.currentModifier, rougher: rougher)
+    }
+
+    /// The most points no likelier to go wrong on the rougher roll than `risk` is on the plain one.
+    static func tolerated(_ risk: Int, modifier: Int, rougher: Int) -> Int {
+        guard rougher > 0, risk > 0 else { return risk }
+        func calm(_ points: Int, _ modifier: Int) -> Double { CornerStrainChart.odds(points: points, modifier: modifier)[.none] ?? 0 }
+        let plain = calm(risk, modifier)
+        return (1...risk).last { calm($0, modifier - rougher) >= plain } ?? 0
+    }
+
+    private func margin(_ race: Race, _ c: RaceChariot) -> Int {
+        guard let w = race.weather, w.mud ? race.track.square(c.team).safeSpeed == nil : w.raining else { return 0 }
+        return wetMargin
+    }
+
+    private func isSafe(_ race: Race, _ c: RaceChariot, at speed: Int, ahead: Int) -> Bool {
+        race.isSafe(c, at: speed, ahead: ahead, dry: ignoresWeather)
+    }
+
+    private func strainPoints(_ race: Race, _ action: MoveAction) -> Int {
+        race.strainPoints(action, dry: ignoresWeather)
     }
 
     public func prepare(_ setup: RaceSetup, for faction: Faction) -> Preparation {
@@ -182,7 +216,10 @@ public struct StyleBot: BotDriver {
         }
         var s = min(wanted, top)
         if nursing(c) { s = min(s, 13) }
-        if let risk = risk(race, faction) { while s > 0, !race.isSafe(c.team, at: s - risk, ahead: s) { s -= 1 } }
+        if let risk = risk(race, faction) {
+            let margin = margin(race, c)
+            while s > 0, !isSafe(race, c, at: s + margin - risk, ahead: s) { s -= 1 }
+        }
         return (s, wantsWhip(race, faction, speed: s))
     }
 
@@ -203,9 +240,9 @@ public struct StyleBot: BotDriver {
         case .always:
             // A whip adds up to six, which must stay within the risk at every corner it could reach.
             guard let risk = risk(race, faction) else { return true }
-            return race.isSafe(race.chariot(faction).team, at: speed + 6 - risk, ahead: speed + 6)
+            return isSafe(race, race.chariot(faction), at: speed + 6 - risk, ahead: speed + 6)
         // A whip adds up to six; only when no corner can come of it.
-        case .straights: return race.isSafe(race.chariot(faction).team, at: 99, ahead: speed + 6)
+        case .straights: return isSafe(race, race.chariot(faction), at: 99, ahead: speed + 6)
         }
     }
 
@@ -224,7 +261,7 @@ public struct StyleBot: BotDriver {
         let c = race.chariot(faction)
         let here = race.track.square(c.team).lane
         var prefer: [MoveAction] = []
-        if let lane {
+        if let lane, !c.onLastLeg {
             let target = min(lane, race.track.laneCount)
             if here > target { prefer.append(.laneChange(.inside)) }
             if here < target { prefer.append(.laneChange(.outside)) }
@@ -233,7 +270,7 @@ public struct StyleBot: BotDriver {
         if cutsInside, race.currentPhase?.remaining == 2, let risk = risk(race, faction),
            let dive = race.options().first(where: { $0.action == .laneChange(.inside) }),
            race.track.square(dive.team).safeSpeed != nil, race.track.square(race.track.square(dive.team).next).safeSpeed == nil,
-           (1...max(risk, 1)).contains(race.strainPoints(.laneChange(.inside))), risk >= 1 {
+           (1...max(risk, 1)).contains(strainPoints(race, .laneChange(.inside))), risk >= 1 {
             prefer.append(.laneChange(.inside))
         }
         prefer += [.forward, .laneChange(.outside), .laneChange(.inside), .sideslip(.outside), .sideslip(.inside)]
@@ -246,7 +283,7 @@ public struct StyleBot: BotDriver {
             if whip == .never || !race.canStrain(faction) { return .steps(brakes + legal) }
         }
         guard let risk = risk(race, faction) else { return .steps(legal) }
-        let calm = legal.filter { race.strainPoints($0) <= risk }
+        let calm = legal.filter { strainPoints(race, $0) <= risk }
         return .steps(calm + legal.filter { !calm.contains($0) })
     }
 
@@ -285,7 +322,7 @@ public struct StyleBot: BotDriver {
               let mine = race.order.firstIndex(of: mover), let theirs = race.order.firstIndex(of: defender),
               theirs > mine else { return false }
         let pushed = d.lastSpeed + 2
-        return !race.isSafe(d.team, at: pushed, ahead: pushed)
+        return !race.isSafe(d, at: pushed, ahead: pushed)
     }
 
     public func defend(_ race: Race, for faction: Faction) -> Defence {
@@ -326,12 +363,13 @@ extension Race {
         }
     }
 
-    /// Every square `ahead` steps along the lane from `from` takes `speed` without strain.
-    func isSafe(_ from: SquareID, at speed: Int, ahead: Int) -> Bool {
-        var id = from
+    /// Every square `ahead` steps along the chariot's lane, up to the finish line, takes `speed` without strain.
+    func isSafe(_ c: RaceChariot, at speed: Int, ahead: Int, dry: Bool = false) -> Bool {
+        var id = c.team
         for n in 0...max(ahead, 0) {
             if n > 0 { id = track.square(id).next }
-            if let safe = safeSpeed(track.square(id)), safe < speed { return false }
+            if n > 0, c.onLastLeg, enteringCorner(c, team: id) { return true }
+            if let safe = dry ? track.square(id).safeSpeed : safeSpeed(track.square(id)), safe < speed { return false }
         }
         return true
     }
@@ -373,11 +411,26 @@ extension Race {
     }
 
     /// Corner strain points the step would cost; an illegal step, or one that flips the chariot, counts as the worst.
-    func strainPoints(_ action: MoveAction) -> Int {
+    /// In the wet a lane change counts the skid it risks (27.8.4); `dry` judges as if the weather were clear.
+    func strainPoints(_ action: MoveAction, dry: Bool = false) -> Int {
         guard let mover = currentPhase?.faction else { return .max }
         var trial = scratch()
-        guard (try? trial.perform(action)) != nil, trial.chariot(mover).status == .racing else { return .max }
-        return trial.currentPhase?.pendingCheck?.points ?? 0
+        if dry { trial.weather = nil }
+        guard (try? trial.perform(action)) != nil else { return .max }
+        // 10.3: leaving the last stretch strains nobody.
+        if trial.chariot(mover).status == .finished { return 0 }
+        guard trial.chariot(mover).status == .racing else { return .max }
+        return max(trial.currentPhase?.pendingCheck?.points ?? 0, trial.skidPoints())
+    }
+
+    /// What the pending skid would cost if it happened: a wall flips the chariot, and an inward slide can strain it.
+    private func skidPoints() -> Int {
+        guard let phase = currentPhase, let side = phase.pendingSkid else { return 0 }
+        let c = chariot(phase.faction)
+        if isWall(track.square(c.team), side) { return .max }
+        guard side == .inside, let target = sideslipTarget(from: c.team, side: side), let car = carSquare(behind: target, from: c),
+              let trigger = strainTrigger(team: target.id, car: car, phase: phase) else { return 0 }
+        return phase.strainSpeed - trigger.safe
     }
 
     /// The next choice the race waits on, and whose it is.

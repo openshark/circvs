@@ -1,7 +1,9 @@
 import Fluent
+import FluentSQL
 import Vapor
 
-/// Admins are players signed in with a verified email at one domain, from ADMIN_EMAIL_DOMAIN; empty means nobody.
+/// Who may use the admin page: a player with the admin role and a login. A new login with a verified email at
+/// ADMIN_EMAIL_DOMAIN gives the role, once; empty means no domain does.
 enum Admins {
     static let defaultDomain = "openshark.com"
 
@@ -10,6 +12,32 @@ enum Admins {
         guard verified, let email, let at = email.lastIndex(of: "@"), at != email.startIndex else { return nil }
         let domain = email[email.index(after: at)...].lowercased()
         return domain.isEmpty ? nil : domain
+    }
+
+    static func isAdmin(_ player: Player, on db: any Database) async throws -> Bool {
+        guard player.role == .admin else { return false }
+        return try await isClaimed(player.requireID(), on: db)
+    }
+
+    /// Whether a login being added makes its player an admin. `others` are the player's logins so far: one at the domain
+    /// already had its chance, and the role may have been taken away since.
+    static func seeds(_ domain: String?, others: [Identity], at adminDomain: String) -> Bool {
+        !adminDomain.isEmpty && domain == adminDomain && !others.contains { $0.verifiedDomain == adminDomain }
+    }
+
+    /// Runs `body` with every admin's row held, so two admins can't each remove the other and leave none.
+    static func locking<T: Sendable>(_ player: UUID, on db: any Database,
+                                     _ body: @escaping @Sendable (any Database) async throws -> T) async throws -> T {
+        let admins = try await Player.query(on: db).filter(\.$role == .admin).all().compactMap(\.id)
+        return try await Ledger.locking(Set(admins + [player]), on: db, body)
+    }
+
+    static func requireAnother(than player: Player, on db: any Database) async throws {
+        guard try await isAdmin(player, on: db) else { return }
+        guard try await Player.query(on: db).filter(\.$role == .admin).filter(\.$id != player.requireID())
+            .filter(.sql(embed: "\(hasLogin)")).count() > 0 else {
+            throw Abort(.conflict, reason: "That would leave circvs with no admin. Make another player an admin first.")
+        }
     }
 }
 
@@ -23,6 +51,29 @@ struct AddVerifiedDomains: AsyncMigration {
     }
 }
 
+struct AddPlayerRole: AsyncMigration {
+    func prepare(on db: Database) async throws {
+        try await db.schema(Player.schema).field("role", .string, .required, .sql(.default(Player.Role.regular.rawValue))).update()
+    }
+
+    func revert(on db: Database) async throws {
+        try await db.schema(Player.schema).deleteField("role").update()
+    }
+}
+
+/// Once: until now the domain alone made an admin, with no role saved.
+struct SeedDomainAdmins: AsyncMigration {
+    let domain: String
+
+    func prepare(on db: Database) async throws {
+        guard !domain.isEmpty else { return }
+        let players = try await Identity.query(on: db).filter(\.$kind != .guest).filter(\.$verifiedDomain == domain).all().map(\.$player.id)
+        try await Player.query(on: db).filter(\.$id ~~ players).set(\.$role, to: .admin).update()
+    }
+
+    func revert(on db: Database) async throws {}
+}
+
 private struct AdminDomainKey: StorageKey {
     typealias Value = String
 }
@@ -34,16 +85,16 @@ extension Application {
     }
 }
 
-extension Identity {
-    func isAdmin(at domain: String) -> Bool { !domain.isEmpty && verifiedDomain == domain }
-}
-
 extension Request {
     var isAdmin: Bool {
-        get async throws {
-            let domain = application.adminDomain
-            return try await Identity.query(on: db).filter(\.$player.$id == player.requireID()).filter(\.$kind != .guest).all()
-                .contains { $0.isAdmin(at: domain) }
-        }
+        get async throws { try await Admins.isAdmin(player, on: db) }
+    }
+}
+
+/// After GuestMiddleware, which finds the player.
+struct AdminMiddleware: AsyncMiddleware {
+    func respond(to req: Request, chainingTo next: any AsyncResponder) async throws -> Response {
+        guard try await req.isAdmin else { throw Abort(.forbidden, reason: "This page is for admins. Sign in with an admin's account.") }
+        return try await next.respond(to: req)
     }
 }

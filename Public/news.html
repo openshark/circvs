@@ -17,13 +17,104 @@
   <main class="about news">
     <section class="lede">
       <h2>News</h2>
-      <p>What's new on the site, newest first. circvs is in alpha: expect rough edges. When you hit one, <a href="https://github.com/openshark/circvs/issues/new?template=bug_report.yml" target="_blank" rel="noopener" data-report="form">report it on GitHub</a> or write to <a data-report="mail" href="mailto:ttt@openshark.com">ttt@openshark.com</a>.</p>
+      <p>What's new on the site, newest first. circvs is in beta: expect the odd rough edge. When you hit one, <a href="https://github.com/openshark/circvs/issues/new?template=bug_report.yml" target="_blank" rel="noopener" data-report="form">report it on GitHub</a> or write to <a data-report="mail" href="mailto:circvs@openshark.com">circvs@openshark.com</a>.</p>
       <p class="running" id="running-version" hidden></p>
     </section>
 
     <section>
       <h2>Releases</h2>
       <!-- Newest first; the top entry's number must match VERSION. The home page shows its teaser (two short lines on a phone). How to release: docs/prototype-plan.md#releases -->
+      <article class="release" id="v0.2.0">
+        <h3>0.2.0 <time datetime="2026-12-20">20 December 2026</time> <span class="tag">Beta</span></h3>
+        <p class="teaser">circvs is now in beta. Races and players may still be wiped.</p>
+        <p>The alpha opened on 17 December. Twelve releases later, the rulebook is fully in, sixty thousand test races have shaken out the rules bugs we could find, and the site is ready for more racers. Thank you to everyone who raced, broke things and told us about it.</p>
+
+        <h4>What beta means</h4>
+        <ul class="features">
+          <li><b>Your data may still be wiped.</b> During the beta we may reset races, seasons, stables, results and the leaderboard, and, if we have to, players and their sign-ins too. Enjoy your records, but don't count on them lasting until 1.0. We'll warn you here first whenever we can.</li>
+          <li><b>Things will still change.</b> Rules fixes, new looks and new features keep coming, and a ruling may change if a better reading turns up. Releases are numbered 0.2.x until 1.0.</li>
+          <li><b>Rough edges are expected.</b> If something looks wrong, it probably is. Please tell us.</li>
+        </ul>
+
+        <h4>What's in the game</h4>
+        <ul class="features">
+          <li><b>The whole rulebook.</b> The Basic and Advanced Games, every optional rule, weather and mud, and the oval and Figure 8 tracks. Play strictly by the book, or casually with undo and a route preview that shows where you can reach.</li>
+          <li><b>Online races.</b> Host or join from the home page, race in several at once, each in its own tab, and watch or replay anyone's race.</li>
+          <li><b>Bots and themed teams.</b> Steady, Brawler, Veteran and Daredevil fill empty lanes as themed teams, from Spartans to Clankers, and take over for a player who leaves if the host allows it.</li>
+          <li><b>Seasons.</b> Ten races with one stable of chariots, with injuries and money that carry over, bets, side bets, loans, skullduggery, and bot rivals with purses of their own. Seasons need a sign-in.</li>
+          <li><b>Results and records.</b> A results page for every race, a leaderboard by player, bot and team build, and your own race history.</li>
+          <li><b>Rules you can read.</b> <a href="/rules">Six rules pages</a> with worked examples, and a <a href="/rules/rulings">rulings page</a> for every call circvs makes where the rulebook is unclear.</li>
+          <li><b>Your look.</b> Choose the counters, arena and dice, and a team logo and theme.</li>
+          <li><b>Sign-in.</b> Play as a guest, or keep your player with a passkey, Google or Apple. You can delete your account at any time.</li>
+        </ul>
+
+        <h4>Behind the scenes</h4>
+        <ul class="features">
+          <li><b>We hear about problems fast.</b> The server tells us straight away when something breaks or restarts unexpectedly.</li>
+          <li><b>Backups we've tested.</b> The database is backed up daily, and we've practised restoring it and rolling back a bad release.</li>
+          <li><b>Open source.</b> The <a href="https://github.com/openshark/circvs" rel="noopener">code</a> is free to read, change and share under the AGPL.</li>
+        </ul>
+
+        <h4>How to help</h4>
+        <ul class="features">
+          <li><b>Report a problem</b> from the home page, the player menu or Race info. It opens a <a href="https://github.com/openshark/circvs/issues/new?template=bug_report.yml" target="_blank" rel="noopener" data-report="form">GitHub issue</a> with the race and version filled in.</li>
+          <li><b>Share ideas and questions</b> on <a href="https://github.com/openshark/circvs/discussions" rel="noopener">GitHub Discussions</a>.</li>
+          <li><b>No GitHub account?</b> Write to <a data-report="mail" href="mailto:circvs@openshark.com">circvs@openshark.com</a>.</li>
+        </ul>
+      </article>
+      <article class="release" id="v0.1.11">
+        <h3>0.1.11 <time datetime="2026-12-19">19 December 2026</time></h3>
+        <p class="teaser">Your race history: every race you've finished, with your record, bets and seasons.</p>
+        <ul class="features">
+          <li><b>Your race history.</b> <a href="/history">See every race you've finished</a>, with your win rate, streaks, average finish, bets and seasons. Filter it by track, rules, casual or season, and team build. Each race links to its results and replay. Open it from the home page or your player menu.</li>
+          <li><b>A safer start.</b> The server now checks its database is set up before it opens, so a setup mistake can't show you an empty site.</li>
+        </ul>
+      </article>
+      <article class="release" id="v0.1.10">
+        <h3>0.1.10 <time datetime="2026-12-19">19 December 2026</time></h3>
+        <p class="teaser">A new address for questions and feedback, and faster word to us when something breaks.</p>
+        <ul class="features">
+          <li><b>New email address.</b> Write to us at <a data-report="mail" href="mailto:circvs@openshark.com">circvs@openshark.com</a>.</li>
+          <li><b>Faster fixes.</b> The server now tells us when it hits an error or restarts after a crash.</li>
+          <li><b>For admins.</b> The admin page keeps a log of what admins do. The <a href="/privacy">privacy page</a> says what is in it, and what an error alert can include.</li>
+        </ul>
+      </article>
+      <article class="release" id="v0.1.9">
+        <h3>0.1.9 <time datetime="2026-12-19">19 December 2026</time></h3>
+        <p class="teaser">Longer timers for hosts, and a way back in if you lose your passkey.</p>
+        <ul class="features">
+          <li><b>Longer timers.</b> Hosts can now pick a 5 or 10 minute turn timer and a 60 second end-of-turn pause.</li>
+          <li><b>Lost your passkey?</b> <a data-report="mail" href="mailto:circvs@openshark.com">Get in touch</a> and we can send you a one-time recovery link. It signs you back in, and you can add a new passkey.</li>
+          <li><b>Bot themes.</b> Every bot now races as a themed team. The host setting to turn themes off never worked, so it's gone.</li>
+          <li><b>For admins.</b> The people who run circvs have a new admin page for players, timers and replay delays. The times in the rules are the ones in force.</li>
+        </ul>
+      </article>
+      <article class="release" id="v0.1.8">
+        <h3>0.1.8 <time datetime="2026-12-19">19 December 2026</time></h3>
+        <p class="teaser">Themed teams, clearer attacks and weather on the board, and better replay controls.</p>
+        <ul class="features">
+          <li><b>Meet the teams.</b> Bots race as themed teams, from Spartans and Pharaohs to Sharks and Clankers, with names to match how they drive. Tap a bot's name to see its type. Pick a theme for your own team too, for one race, a season or every race.</li>
+          <li><b>See what's happening.</b> A soft glow shows whose turn it is. In an attack the attacker glows gold and its target red, and the board closes in on them. Settings can turn off the turn glow and the close-up.</li>
+          <li><b>Weather you can see.</b> A badge shows rain and mud all race, and opens a list of what they do to each chariot. Corner strain results show your speed, the corner's speed and everything added to the roll.</li>
+          <li><b>Replays.</b> Jump by game turn or straight to the finish. Play holds for a moment at the end of each turn.</li>
+          <li><b>The finish.</b> Your move ends cleanly at the line and shows the movement factors you have to spare.</li>
+          <li><b>Runaway teams.</b> A team without a driver now runs on by itself, and the panel shows the rules it follows.</li>
+          <li><b>Smarter bots.</b> They no longer slow down before the finish line, are more evenly matched, and take more care in rain and mud, except Daredevil.</li>
+          <li><b>Fixes.</b> Attacking partway through a move no longer makes the board jump back. Pausing freezes the replay and the countdown too. The Results card no longer covers the chariots table. A race now ends on the right turn when a chariot finishes as a wreck falls.</li>
+          <li><b>Rulings.</b> New on the <a href="/rules/rulings">rulings page</a>: how weather applies to speeds already written, what adds to a corner strain roll, runaway teams, bot themes, the end-of-turn pause and pausing.</li>
+        </ul>
+      </article>
+      <article class="release" id="v0.1.7">
+        <h3>0.1.7 <time datetime="2026-12-18">18 December 2026</time></h3>
+        <p class="teaser">Fuller rules with worked examples, and a player who drops out now follows the host's choice.</p>
+        <ul class="features">
+          <li><b>Rules with examples.</b> Defences, braking, corner strain, tired teams and the finish are spelled out, with worked examples. The Advanced Game, weapons and the Figure 8 get full sections.</li>
+          <li><b>By the book or casual.</b> One table on the Controls page compares timers, undo, empty lanes and players who leave.</li>
+          <li><b>Long whip.</b> It adds two to a lash after the usual limits, so a badly lost lash still counts for something.</li>
+          <li><b>Dropped players.</b> A player who stops answering for 5 minutes now gets the host's choice for a player who leaves: a bot, hold speed, coast or retire.</li>
+          <li><b>Seasons.</b> Season races are ended by the season's host, and a racer's chariots go to a bot only once they're away. Bets and plans are checked more closely, and a player hosts up to three seasons that haven't started.</li>
+        </ul>
+      </article>
       <article class="release" id="v0.1.6">
         <h3>0.1.6 <time datetime="2026-12-18">18 December 2026</time></h3>
         <p class="teaser">More rules fixes from fifty thousand test races: stuck races end, and wrecks and timeouts play fair.</p>

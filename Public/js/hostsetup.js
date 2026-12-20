@@ -1,15 +1,16 @@
 import { api } from "./api.js";
 import { WALK_AWAY } from "./bots.js";
+import { site, timeOptions, pickTime } from "./site.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const KEY = "circvs.presets";
 
-export const TIMERS = { 0: "Off", 120: "2 min", 45: "45 s", 30: "30 s", 20: "20 s", 15: "15 s", 10: "10 s", 5: "5 s" };
-// Keep in step with RaceRules.defaultSeconds.
-const DEFAULT_TIMER = 20;
-export const PAUSES = { 0: "Off", 5: "5 s", 10: "10 s", 20: "20 s", 30: "30 s" };
-// Keep in step with RaceRules.defaultRoundPause.
-const DEFAULT_ROUND_PAUSE = 10;
+export const TIMERS = { 0: "Off", 1800: "30 min", 600: "10 min", 300: "5 min", 120: "2 min", 45: "45 s", 30: "30 s", 20: "20 s", 15: "15 s", 10: "10 s", 5: "5 s" };
+const DEFAULT_TIMER = site.turnTimer;
+export const PAUSES = { 0: "Off", 5: "5 s", 10: "10 s", 20: "20 s", 30: "30 s", 60: "60 s" };
+const DEFAULT_ROUND_PAUSE = site.roundPause;
+const TIMER_OPTIONS = timeOptions(TIMERS, site.turnTimerMax, [site.turnTimer, site.bookTimer]);
+const PAUSE_OPTIONS = timeOptions(PAUSES, site.roundPauseMax, [site.roundPause]);
 
 export const TEAMS = {
   byTheBook: ["By the book", "every lane filled; a roll-off decides who gets extra teams"],
@@ -24,7 +25,7 @@ export const GAMES = {
 };
 
 /// Rule 11 and the house options as the rulebook has them.
-const BOOK = { teams: "byTheBook", undo: false, fillLanes: false, turnTimer: 5, walkAway: "book" };
+const BOOK = { teams: "byTheBook", undo: false, fillLanes: false, turnTimer: site.bookTimer, walkAway: "book" };
 
 const FIELDS = [["Duel", 2], ["Club", 4], ["Full field", 8]];
 
@@ -38,7 +39,7 @@ export const OPTIONALS = {
   firstTurnAcceleration: ["First-turn acceleration", "Turn 1 loses 2 dice less the driver modifier instead of 1 die"],
   detailedSpec: ["Detailed chariots", "Buy each chariot off the 32-point Specification Chart, with whips and scythe blades, instead of the 4-point roll"],
   specialWeapons: ["Special weapons", "Dust, a throwing knife and a spear, bought with Detailed chariots; everyone can throw the small knife but then can't cut free"],
-  weather: ["Weather", "Rolled before the start: rain slows teams, roughens corners and makes lane changes slide; long rain turns to mud"],
+  weather: ["Weather", "Rolled before the start: rain slows teams, roughens corners and makes lane changes slide; long rain turns to mud. A badge on the top line shows it all race"],
   voluntaryStraining: ["Strain on the order", "Tick Strain (S) as you lock in the Turn Speed to strain that turn; no S, no voluntary strain"],
 };
 
@@ -65,14 +66,15 @@ export function renderHostSetup(host, { onError }) {
       <label class="lockable">Teams <select name="teams">${Object.entries(TEAMS).map(([k, [name, what]]) =>
         `<option value="${k}" title="${what}">${name}</option>`).join("")}</select></label>
       <label class="timer" title="Time to lock in a Turn Speed, start a move, take each step or defend; then the player's chosen behaviour decides">Turn timer <select name="turnTimer">
-        ${Object.entries(TIMERS).map(([k, name]) => `<option value="${k}"${Number(k) === DEFAULT_TIMER ? " selected" : ""}>${name}</option>`).join("")}</select></label>
+        ${TIMER_OPTIONS.map(([k, name]) => `<option value="${k}"${k === DEFAULT_TIMER ? " selected" : ""}>${name}</option>`).join("")}</select></label>
       <label title="Replays hold on the finished turn this long, counting down, to read the results before the next turn's Turn Speeds. Timers wait until it is over">End-of-turn pause <select name="roundPause">
-        ${Object.entries(PAUSES).map(([k, name]) => `<option value="${k}"${Number(k) === DEFAULT_ROUND_PAUSE ? " selected" : ""}>${name}</option>`).join("")}</select></label>
-      <label class="lockable fill-lanes" title="Each lane the teams leave empty gets a bot of a random preset"><input type="checkbox" name="fillLanes" checked> Fill empty lanes with bots</label>
+        ${PAUSE_OPTIONS.map(([k, name]) => `<option value="${k}"${k === DEFAULT_ROUND_PAUSE ? " selected" : ""}>${name}</option>`).join("")}</select></label>
+      <label class="lockable fill-lanes" title="Each lane the teams leave empty gets a bot with its own team theme"><input type="checkbox" name="fillLanes" checked> Fill empty lanes with bots</label>
       <label class="lockable" title="Players may take back steps that only moved their own chariot, and see the reachability map of every square their move can reach"><input type="checkbox" name="undo"> Allow undo and reachability map</label>
       <label class="lockable">If a player leaves <select name="walkAway">${Object.entries(WALK_AWAY).map(([k, [name, what]]) =>
         `<option value="${k}" title="${what}"${k === "book" ? " hidden" : ""}>${name}</option>`).join("")}</select></label>
       <p class="hint teams-hint"></p>
+      <p class="hint"><a href="/rules/controls#by-the-book" target="_blank" rel="noopener">By the book and casual, compared</a></p>
     </div></details>
     <div class="actions"><button type="submit">Host a race</button>
       <button type="button" class="save-preset">Save as preset</button></div>
@@ -86,13 +88,15 @@ export function renderHostSetup(host, { onError }) {
 
   const houseValues = () => ({ teams: form.teams.value, undo: form.undo.checked, fillLanes: form.fillLanes.checked,
     turnTimer: Number(form.turnTimer.value), walkAway: form.walkAway.value, roundPause: Number(form.roundPause.value) });
+  // A preset may hold a time from before the longest one was lowered.
+  const setTimer = (seconds) => pickTime(form.turnTimer, Math.min(seconds, site.turnTimerMax), TIMERS);
   const setHouse = (h) => {
     form.teams.value = h.teams;
     form.undo.checked = h.undo;
     form.fillLanes.checked = !!h.fillLanes;
-    form.turnTimer.value = String(h.turnTimer ?? DEFAULT_TIMER);
+    setTimer(h.turnTimer ?? DEFAULT_TIMER);
     form.walkAway.value = h.walkAway ?? "bot";
-    form.roundPause.value = String(h.roundPause ?? DEFAULT_ROUND_PAUSE);
+    pickTime(form.roundPause, Math.min(h.roundPause ?? DEFAULT_ROUND_PAUSE, site.roundPauseMax), PAUSES);
   };
   const read = () => {
     const game = form.game.value;
@@ -119,15 +123,16 @@ export function renderHostSetup(host, { onError }) {
     own = null;
     setHouse(p);
     setBook(!!p.byTheBook);
-    if (p.byTheBook) form.turnTimer.value = String(p.turnTimer ?? BOOK.turnTimer);
+    if (p.byTheBook) setTimer(p.turnTimer ?? BOOK.turnTimer);
     setQuick(!!p.quick);
     form.game.value = gameOf(p);
     for (const box of form.querySelectorAll("[name=optional]")) box.checked = (p.optionals ?? []).includes(box.value);
     sync();
   };
   const same = (a, b) => JSON.stringify(normal(a)) === JSON.stringify(normal(b));
+  // Presets saved in 0.1.8 may still hold botThemes, a setting since removed.
   const normal = (p) => ({ ...(p.byTheBook ? { ...p, ...BOOK, turnTimer: p.turnTimer ?? BOOK.turnTimer } : p), name: undefined, optionals: [...(p.optionals ?? [])].sort(),
-    walkAway: p.walkAway ?? "bot", turnTimer: p.turnTimer ?? DEFAULT_TIMER, roundPause: p.roundPause ?? DEFAULT_ROUND_PAUSE, fillLanes: !!p.fillLanes, byTheBook: !!p.byTheBook,
+    walkAway: p.walkAway ?? "bot", turnTimer: p.turnTimer ?? DEFAULT_TIMER, roundPause: p.roundPause ?? DEFAULT_ROUND_PAUSE, fillLanes: !!p.fillLanes, byTheBook: !!p.byTheBook, botThemes: undefined,
     quick: !!p.quick, ...(p.quick ? { seats: undefined, teams: "oneEach", fillLanes: true } : {}) });
   const sync = () => {
     const quick = form.quick.checked;
@@ -148,7 +153,7 @@ export function renderHostSetup(host, { onError }) {
     const book = now.byTheBook;
     form.querySelector(".by-book").classList.toggle("on", book);
     form.querySelector(".book-what").textContent = book
-      ? `${TIMERS[now.turnTimer]} to lock in a Turn Speed, start a move or take each step (the book says 5 s; pick the pace below); time out and the book decides. Steps are final. No plotting ahead. Other house options follow the book.`
+      ? `${TIMERS[now.turnTimer] ?? `${now.turnTimer} s`} to lock in a Turn Speed, start a move or take each step (the book says 5 s; pick the pace below); time out and the book decides. Steps are final. No plotting ahead. Other house options follow the book.`
       : "Exact rule timing and penalties. No undo, no reachability map, no plotting ahead.";
     form.turnTimer.querySelector('[value="0"]').hidden = book;
     for (const name of house) form[name].disabled = book || (quick && (name === "teams" || name === "fillLanes"));

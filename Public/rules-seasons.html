@@ -40,23 +40,25 @@
       <h3 id="seasons">How a season runs</h3>
       <ul>
         <li><b>Joining</b>: everyone joins before the first race, with a stable or as a bettor. Each season starts you afresh, and you can be in several at once.</li>
-        <li><b>Bot rivals</b>: the host chooses how many bots race the season. Unless they pick a number, bots take every lane the players leave. They join with the first race, each with its own stable and 10,000 sesterces. They pay for their bets and replacements, and they can win the season. They bet, take and offer side bets, and some of them plot. They don't make loans.</li>
+        <li><b>Bot rivals</b>: the host chooses how many bots race the season. Unless they pick a number, bots take every lane the players leave. They join with the first race, each with its own <a href="/rules/controls#bots">theme</a>, stable and 10,000 sesterces. They pay for their bets and replacements, and they can win the season. They bet, take and offer side bets, and some of them plot. They don't make loans.</li>
+        <li><b>Your stable's theme</b>: pick one as you build your stable, or it follows the <a href="/rules/controls#bots">theme</a> in your player menu. It shows in the standings and in every race of the season. Like the stable, it's settled after the first race.</li>
         <li><b>Bettors</b> have a purse but no chariots. They can bet, lend, borrow and plot, and they can win the season.</li>
-        <li><b>The races</b> use the Advanced Game without optional rules, on the oval, with a 20-second turn timer. A lane still empty goes to a bot from outside the season, just for that race. A bot also drives for anyone who leaves.</li>
+        <li><b>The races</b> use the Advanced Game without optional rules, on the oval, with the turn timer at <span data-site="turnTimer" data-unit="second" data-zero="off">20 seconds</span>. A lane still empty goes to a bot from outside the season, just for that race. A bot also drives for anyone who leaves.</li>
         <li><b>Your chariots</b>: you're entered with your fittest one. Before the start you can change it or add a second, which gets a lane once every stable has one, bot rivals included. With eight stables racing, there's no lane for it. An injured chariot races only if you have no fitter one.</li>
         <li><b>Races that don't finish</b>, because they were ended early or stopped by a server update, don't count. No money moves and nobody is hurt.</li>
         <li><b>Winning</b>: the richest player wins, bettors included. Ties go to points (14, 8, 4 and 1 for first to fourth), then wins. There is no prize money for winning a race: only bets, side bets and loans pay.</li>
       </ul>
       <h3 id="season-host">The season's host</h3>
       <ul>
-        <li>The host starts each race from the season's page, and can end any race in the season.</li>
-        <li><b>If the host goes quiet</b>, the season goes on. Ten minutes after a race ends, anyone still in the season can start the next one. Before the first race, that takes 24 hours from when the season was created. A season race left in its lobby for ten minutes can be started by any racer in it.</li>
+        <li>The host starts each race from the season's page, and can end any race in the season. A player who hosts a season race can't end it.</li>
+        <li>A player can host up to three seasons that haven't started yet.</li>
+        <li><b>If the host goes quiet</b>, the season goes on. Once <span data-site="hostGrace" data-unit="minute">10 minutes</span> have passed since a race ended, anyone still in the season can start the next one. Before the first race, that takes <span data-site="firstRaceGrace" data-unit="hour">24 hours</span> from when the season was created. A season race left in its lobby for <span data-site="hostGrace" data-unit="minute">10 minutes</span> can be started by any racer in it.</li>
         <li>The host can hand the season over to another player, from the season's page.</li>
       </ul>
       <h3 id="stables">Your stable</h3>
       <p>You start with 10,000 sesterces and five chariots, each built from 4 points as in a <a href="/rules#setup">single race</a>. Until one of them has raced you can rebuild them, from presets or with Build it for me. A driver, team and car stay together: you can't swap parts between chariots.</p>
       <ul>
-        <li><b>Healing</b>: after each race that counts, every driver and living horse in the stable gets back one point, whether they raced or not. Endurance is restored, and any car still running is fully repaired.</li>
+        <li><b>Healing</b>: after each race that counts, every driver and living horse in the stable gets back one point, whether they raced or not. Endurance is restored, and any car still running is fully repaired. Driver modifier lost in a race, to wounds, a severe wound or a tired team, comes back for the next one, but a driver who starts a race with half or more of his hits still gone starts at −1, or −2 with a third or fewer left.</li>
         <li><b>Out of action</b>: a chariot can't race again until you replace its dead driver, wrecked car or lost horse.</li>
         <li><b>Experience</b>: the first four places earn 14, 8, 4 and 1 points, for the driver and the team alike. Winning a place by 6 or more squares, or by 11 or more, earns extra.</li>
         <li><b>Spending it</b>: 25 driver points buy +1 to the driver modifier. 10 team points buy +1 to one horse, or two dice of endurance. No horse goes above 8 until all four are at least 6, and none above 10.</li>
@@ -118,6 +120,7 @@
       </nav>
     </article>
   <script type="module" src="/js/figures.js"></script>
+  <script type="module" src="/js/sitevalues.js"></script>
   </main>
 </body>
 </html>

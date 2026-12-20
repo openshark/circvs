@@ -52,7 +52,7 @@ import Vapor
         try await room.pause(by: "p2")
         await #expect(throws: Abort.self) { try await room.pause(by: "p1") }
         await #expect(throws: Abort.self) { try await room.resume(by: "outsider") }
-        await clock.advance(by: Pause.length + 1)
+        await clock.advance(by: SiteSettings().seconds(.pauseLength) + 1)
         #expect(await room.pause == nil)
         #expect(await room.view(for: "p2", since: nil).pauses?.last?.resumedBy == "Time")
 
@@ -61,7 +61,7 @@ import Vapor
         #expect(await room.view(for: "p2", since: nil).pausesLeft == 0)
         await #expect(throws: Abort.self) { try await room.pause(by: "p2") }
         try await room.pause(by: nil)
-        await clock.advance(by: Pause.length * 3)
+        await clock.advance(by: SiteSettings().seconds(.pauseLength) * 3)
         #expect(await room.pause != nil, "the admin's pause has no time limit")
         #expect(await room.summary.paused == true)
     }
@@ -76,7 +76,7 @@ import Vapor
         await clock.advance(by: 60)
         var view = await restored.view(for: "p2", since: nil)
         #expect(view.pause?.by == "p1" && abs((view.timerLeft ?? 0) - 0.5) < 0.01 && view.members.allSatisfy { $0.timeouts == nil })
-        await clock.advance(by: Pause.length - 60 + 0.6)
+        await clock.advance(by: SiteSettings().seconds(.pauseLength) - 60 + 0.6)
         view = await restored.view(for: "p2", since: nil)
         #expect(view.pause == nil && view.members.allSatisfy { $0.timeouts == 1 })
     }
@@ -90,7 +90,7 @@ import Vapor
         for e in try #require(await room.view(for: "p1", since: nil).setup).entrants where e.owner == "p1" {
             try await room.prepare(prep, for: e.faction, by: e.owner)
         }
-        await clock.advance(by: Room.abandonAfter - 1)
+        await clock.advance(by: SiteSettings().seconds(.abandonAfter) - 1)
         #expect(await room.members.first { $0.id == "p2" }?.left == nil)
         await clock.advance(by: 2)
         let p2 = try #require(await room.members.first { $0.id == "p2" })
@@ -115,10 +115,37 @@ import Vapor
         try await room.pause(by: "p1")
         await clock.advance(by: 250)
         try await room.resume(by: "p1")
-        await clock.advance(by: Room.abandonAfter - 100 - 10)
+        await clock.advance(by: SiteSettings().seconds(.abandonAfter) - 100 - 10)
         #expect(await room.members.first { $0.id == "p2" }?.left == nil)
         await clock.advance(by: 20)
         #expect(await room.members.first { $0.id == "p2" }?.abandoned == true)
+    }
+
+    @Test(arguments: [(WalkAway.hold, BotKind.holding), (.coast, .coasting), (.retire, .holding)])
+    func anAbandonedPlayerFollowsTheHostsWalkAwayChoice(walkAway: WalkAway, stand: BotKind) async throws {
+        let clock = ManualClock()
+        let room = Room(code: "GONE03", track: Tracks.oval, host: Member(id: "p1", name: "P1"), seats: 2,
+                        rules: RaceRules(teams: .oneEach, walkAway: walkAway, turnTimer: 45), seed: 1, store: nil, clock: clock)
+        try await room.join(Member(id: "p2", name: "P2", onTimeout: .veteran))
+        try await room.start(by: "p1")
+        for e in try #require(await room.view(for: "p1", since: nil).setup).entrants where e.owner == "p1" {
+            try await room.prepare(prep, for: e.faction, by: e.owner)
+        }
+        await clock.advance(by: SiteSettings().seconds(.abandonAfter) + 1)
+        let p2 = try #require(await room.members.first { $0.id == "p2" })
+        #expect(p2.abandoned == true && p2.bot == stand)
+        let mine = try #require(await room.view(for: "p1", since: nil).race?.chariots.first { $0.owner == "p2" })
+        #expect((mine.status == .flipped) == (walkAway == .retire))
+    }
+
+    @Test func withABotChoiceTheAbandonedPlayersOwnTimeoutBotDrives() async throws {
+        let clock = ManualClock()
+        let room = Room(code: "GONE05", track: Tracks.oval, host: Member(id: "p1", name: "P1"), seats: 2,
+                        rules: RaceRules(teams: .oneEach, turnTimer: 45), seed: 1, store: nil, clock: clock)
+        try await room.join(Member(id: "p2", name: "P2", onTimeout: .veteran))
+        try await room.start(by: "p1")
+        await clock.advance(by: SiteSettings().seconds(.abandonAfter) + 1)
+        #expect(await room.members.first { $0.id == "p2" }?.bot == .veteran)
     }
 
     @Test func byTheBookTheAbandonedPlayerMissesEveryCountdown() async throws {
@@ -127,7 +154,7 @@ import Vapor
                         rules: RaceRules(teams: .oneEach, turnTimer: 5, byTheBook: true), seed: 1, store: nil, clock: clock)
         try await room.join(Member(id: "p2", name: "P2", onTimeout: .veteran))
         try await room.start(by: "p1")
-        await clock.advance(by: Room.abandonAfter + 1)
+        await clock.advance(by: SiteSettings().seconds(.abandonAfter) + 1)
         #expect(await room.members.allSatisfy { $0.abandoned == true && $0.bot == .book })
     }
 
@@ -137,7 +164,7 @@ import Vapor
                         rules: RaceRules(teams: .oneEach), seed: 1, store: nil, clock: clock)
         try await room.join(Member(id: "p2", name: "P2"))
         try await room.start(by: "p1")
-        await clock.advance(by: Room.abandonAfter * 4)
+        await clock.advance(by: SiteSettings().seconds(.abandonAfter) * 4)
         #expect(await room.members.allSatisfy { $0.left == nil && $0.idle == nil })
     }
 }

@@ -7,10 +7,17 @@ import Vapor
 final class Player: Model, Content, @unchecked Sendable {
     static let schema = "players"
 
+    enum Role: String, Codable, Sendable {
+        case regular, admin
+    }
+
     @ID(key: .id) var id: UUID?
     @Field(key: "name") var name: String
     /// A season's bot rival, with no login.
     @OptionalField(key: "bot") var bot: BotKind?
+    @OptionalField(key: "theme") var theme: String?
+    /// Counts only with a login: ask `Admins.isAdmin`, not this.
+    @Field(key: "role") var role: Role
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     @Children(for: \.$player) var identities: [Identity]
 
@@ -18,6 +25,14 @@ final class Player: Model, Content, @unchecked Sendable {
 
     init(name: String) {
         self.name = name
+        role = .regular
+    }
+
+    static func checkedName(_ typed: String) throws -> String {
+        let name = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name.fits(24) else { throw Abort(.badRequest, reason: "Names are 1 to 24 characters") }
+        try Theme.requireUnmarked(name)
+        return name
     }
 
     static let visitorID = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!

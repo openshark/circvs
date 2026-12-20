@@ -12,19 +12,19 @@ struct LimitSettings: Sendable {
     var logosBurst = 300
     var createsPerMinute = 10
     var signInsPerMinute = 10
-    var adminFailuresPerMinute = 5
     var guestsPerHour = 30
     var socketsPerAddress = 40
     var hostedRaces = 3
+    var hostedSeasons = 3
     var activeRaces = 300
 
     static let variables: [(String, WritableKeyPath<LimitSettings, Int> & Sendable)] = [
         ("LIMIT_API_PER_SECOND", \.apiPerSecond), ("LIMIT_API_BURST", \.apiBurst),
         ("LIMIT_LOGOS_PER_SECOND", \.logosPerSecond), ("LIMIT_LOGOS_BURST", \.logosBurst),
         ("LIMIT_CREATES_PER_MINUTE", \.createsPerMinute), ("LIMIT_SIGNINS_PER_MINUTE", \.signInsPerMinute),
-        ("LIMIT_ADMIN_FAILURES_PER_MINUTE", \.adminFailuresPerMinute), ("LIMIT_GUESTS_PER_HOUR", \.guestsPerHour),
+        ("LIMIT_GUESTS_PER_HOUR", \.guestsPerHour),
         ("LIMIT_SOCKETS_PER_ADDRESS", \.socketsPerAddress),
-        ("MAX_HOSTED_RACES", \.hostedRaces), ("MAX_ACTIVE_RACES", \.activeRaces),
+        ("MAX_HOSTED_RACES", \.hostedRaces), ("MAX_HOSTED_SEASONS", \.hostedSeasons), ("MAX_ACTIVE_RACES", \.activeRaces),
     ]
 
     init() {}
@@ -115,7 +115,7 @@ final class Limits: Sendable {
     static let tooManySockets = WebSocketErrorCode.unknown(1013)
 
     let settings: LimitSettings
-    let api, logos, creates, signIns, adminFailures, guests: TokenBuckets
+    let api, logos, creates, signIns, guests: TokenBuckets
     let sockets: OpenSockets
 
     init(_ settings: LimitSettings, clock: @escaping @Sendable () -> Date = { Date() }) {
@@ -125,7 +125,6 @@ final class Limits: Sendable {
         logos = TokenBuckets(burst: settings.logosBurst, perSecond: Double(settings.logosPerSecond), clock: clock)
         creates = perMinute(settings.createsPerMinute)
         signIns = perMinute(settings.signInsPerMinute)
-        adminFailures = perMinute(settings.adminFailuresPerMinute)
         guests = TokenBuckets(burst: settings.guestsPerHour, perSecond: Double(settings.guestsPerHour) / 3600, clock: clock)
         sockets = OpenSockets(limit: settings.socketsPerAddress)
     }
@@ -190,7 +189,7 @@ struct RouteLimitMiddleware: AsyncMiddleware {
 extension WebSocket {
     /// Counts the socket against its client's cap. False: over it, and the socket is closing.
     func admit(_ req: Request) async -> Bool {
-        guard req.application.liveSockets.add(self) else {
+        guard req.application.liveSockets.add(self, player: try? req.player.requireID()) else {
             try? await close(code: .goingAway)
             return false
         }

@@ -76,6 +76,101 @@ struct FakeAuthenticator {
         return try await client.call(.POST, "api/passkeys/signin/finish", authenticator.get(options, user: nil), as: MeResponse.self, status: status)
     }
 
+    // MARK: Recovery links
+
+    private func link(_ admin: Client, _ player: String, removePasskeys: Bool = false) async throws -> String {
+        try #require(try await admin.call(.POST, "api/admin/users/\(player)/recovery", NewRecoveryLink(removePasskeys: removePasskeys), as: MadeRecoveryLink.self)).token
+    }
+
+    private func recover(_ client: Client, _ token: String, status: HTTPStatus = .ok) async throws -> MeResponse? {
+        try await client.call(.POST, "api/recover", RecoveryRequest(token: token), as: MeResponse.self, status: status)
+    }
+
+    @Test func aRecoveryLinkSignsInOnce() async throws {
+        try await withApp { app in
+            let staff = try await Client(app).admin(), ann = try await addPasskey(Client(app), FakeAuthenticator()), laptop = Client(app)
+            let token = try await link(staff, ann.id)
+            #expect(try await RecoveryLink.query(on: app.db).first()?.tokenHash == GuestMiddleware.hash(token))
+            // Looking spends nothing and makes no player.
+            let players = try await Player.query(on: app.db).count()
+            for _ in 0..<2 {
+                #expect(try await laptop.call(.POST, "api/recover/check", RecoveryRequest(token: token), as: RecoveryView.self)?.name == ann.name)
+            }
+            _ = try await recover(laptop, "wrong", status: .gone)
+            #expect(try await recover(laptop, token)?.id == ann.id)
+            #expect(try await laptop.call(.GET, "api/me", as: MeResponse.self)?.id == ann.id)
+            #expect(try await Player.query(on: app.db).count() == players)
+            _ = try await recover(Client(app), token, status: .gone)
+            try await Client(app).call(.POST, "api/recover/check", RecoveryRequest(token: token), as: String.self, status: .gone)
+            #expect(try await AdminAction.query(on: app.db).sort(\.$at, .descending).first()?.kind == .usedRecoveryLink)
+        }
+    }
+
+    @Test func aRecoveryLinkExpiresAndANewOneOrACancelEndsIt() async throws {
+        try await withApp { app in
+            let staff = try await Client(app).admin(), ann = try await addPasskey(Client(app), FakeAuthenticator()), path = "api/admin/users/\(ann.id)/recovery"
+            let first = try await link(staff, ann.id), second = try await link(staff, ann.id)
+            _ = try await recover(Client(app), first, status: .gone)
+            let open = try #require(try await staff.call(.GET, "api/admin/users/\(ann.id)", as: AdminUserDetails.self)?.recovery)
+            #expect(abs(open.expires.timeIntervalSinceNow - 24 * 60 * 60) < 60)
+
+            try await RecoveryLink.query(on: app.db).set(\.$expiresAt, to: Date().addingTimeInterval(-1)).update()
+            _ = try await recover(Client(app), second, status: .gone)
+            #expect(try await staff.call(.GET, "api/admin/users/\(ann.id)", as: AdminUserDetails.self)?.recovery == nil)
+
+            let third = try await link(staff, ann.id)
+            #expect(try #require(try await staff.call(.DELETE, path, as: AdminUserDetails.self)).recovery == nil)
+            _ = try await recover(Client(app), third, status: .gone)
+            try await staff.call(.DELETE, path, as: String.self, status: .notFound)
+        }
+    }
+
+    @Test func recoveryRemovesOldPasskeysOnlyOnceThereIsAnotherLogin() async throws {
+        try await withApp { app in
+            app.googleSignIn = GoogleSignIn(clientID: "test") { _, token in GoogleProfile(subject: token) }
+            let staff = try await Client(app).admin(), old = FakeAuthenticator(), ann = try await addPasskey(Client(app), old)
+            func passkeys(_ client: Client) async throws -> Int? { try await client.call(.GET, "api/me", as: MeResponse.self)?.passkeys }
+
+            let kept = Client(app)
+            _ = try await recover(kept, try await link(staff, ann.id))
+            #expect(try await addPasskey(kept, FakeAuthenticator()).passkeys == 2, "not asked to remove any")
+
+            let laptop = Client(app)
+            #expect(try await recover(laptop, try await link(staff, ann.id, removePasskeys: true))?.passkeys == 2, "they are the only logins")
+            let new = FakeAuthenticator()
+            #expect(try await addPasskey(laptop, new).passkeys == 1)
+            _ = try await signIn(Client(app), old, status: .notFound)
+            #expect(try await signIn(Client(app), new)?.id == ann.id)
+            #expect(try await addPasskey(laptop, FakeAuthenticator()).passkeys == 2, "only once")
+
+            // With Google there, at once.
+            #expect(try await laptop.call(.POST, "api/google", GoogleSignInRequest(credential: "ann"), as: MeResponse.self)?.passkeys == 2)
+            #expect(try await recover(Client(app), try await link(staff, ann.id, removePasskeys: true))?.passkeys == 0)
+            #expect(try await passkeys(laptop) == 0)
+        }
+    }
+
+    @Test func recoveryLinksAreNotForGuestsYourselfOrTheDeleted() async throws {
+        try await withApp { app in
+            let staff = try await Client(app).admin(), ann = Client(app), me = try await addPasskey(ann, FakeAuthenticator()), guest = try await Client(app).saved()
+            let own = try #require(try await staff.call(.GET, "api/me", as: MeResponse.self)).id
+            for id in [guest.id, own] {
+                try await staff.call(.POST, "api/admin/users/\(id)/recovery", NewRecoveryLink(removePasskeys: false), as: String.self, status: .conflict)
+            }
+            let token = try await link(staff, me.id)
+            // A guest in a race keeps the link for later.
+            let phone = Client(app)
+            let room = try #require(try await phone.call(.POST, "api/rooms", CreateRoomRequest(seats: 2)))
+            _ = try await recover(phone, token, status: .conflict)
+            try await phone.call(.POST, "api/rooms/\(room.code)/cancel", Empty(), as: String.self, status: .noContent)
+            #expect(try await recover(phone, token)?.id == me.id)
+
+            let last = try await link(staff, me.id)
+            try await ann.call(.DELETE, "api/me", as: String.self, status: .noContent)
+            _ = try await recover(Client(app), last, status: .gone)
+        }
+    }
+
     private func finish(_ app: Application, race code: String, host: UUID, _ placings: [(String, Faction, Int?)]) async throws {
         var dice = SeededDice(seed: 1)
         let results = placings.map { entrant, faction, place in
@@ -176,24 +271,40 @@ struct FakeAuthenticator {
         #expect(Admins.domain(of: "ann@openshark.com", verified: false) == nil)
         #expect(Admins.domain(of: nil, verified: true) == nil)
         let login = Identity(playerID: UUID(), kind: .google, secretHash: "x")
-        #expect(!login.isAdmin(at: "") && !login.isAdmin(at: "openshark.com"))
+        #expect(Admins.seeds("openshark.com", others: [login], at: "openshark.com"))
+        for (domain, at) in [(nil, "openshark.com"), ("example.com", "openshark.com"), (nil, ""), ("", "")] as [(String?, String)] {
+            #expect(!Admins.seeds(domain, others: [], at: at))
+        }
         login.verifiedDomain = "openshark.com"
-        #expect(login.isAdmin(at: "openshark.com") && !login.isAdmin(at: "example.com") && !login.isAdmin(at: ""))
+        #expect(!Admins.seeds("openshark.com", others: [login], at: "openshark.com"), "a second login there doesn't undo a demotion")
     }
 
-    @Test func adminFollowsTheLastSignIn() async throws {
+    @Test func aNewLoginAtTheDomainMakesAnAdminOnlyOnce() async throws {
         try await withApp { app in
-            // The credential stands for the domain Google vouches for.
+            // The credential stands for the Google account, then the domain Google vouches for.
             app.googleSignIn = GoogleSignIn(clientID: "test") { _, token in
-                GoogleProfile(subject: "ann", verifiedDomain: token == "none" ? nil : token)
+                let parts = token.split(separator: " ").map(String.init)
+                return GoogleProfile(subject: parts[0], verifiedDomain: parts.count > 1 ? parts[1] : nil)
             }
-            let ann = Client(app)
+            func google(_ client: Client, _ credential: String) async throws -> MeResponse {
+                try #require(try await client.call(.POST, "api/google", GoogleSignInRequest(credential: credential), as: MeResponse.self))
+            }
+            let ann = Client(app), bo = Client(app), cy = Client(app)
             #expect(try await ann.saved().admin == false)
-            for (domain, admin) in [("none", false), ("openshark.com", true), ("example.com", false), ("openshark.com", true), ("none", false)] {
-                let me = try await ann.call(.POST, "api/google", GoogleSignInRequest(credential: domain), as: MeResponse.self)
-                #expect(me?.admin == admin, "\(domain)")
-                #expect(try await ann.call(.GET, "api/me", as: MeResponse.self)?.admin == admin)
-            }
+            let me = try await google(ann, "ann openshark.com"), id = try #require(UUID(uuidString: me.id))
+            #expect(me.admin)
+            try await ann.call(.GET, "api/admin/races", as: [AdminRace].self)
+            #expect(try await google(ann, "ann").admin, "the role stays without the domain")
+
+            #expect(try await google(bo, "bo example.com").admin == false)
+            #expect(try await google(bo, "bo openshark.com").admin == false, "only a new login counts")
+            #expect(try await google(cy, "cy").admin == false)
+
+            // Demoted, then signed in again, here and on a new device.
+            try await Player.query(on: app.db).filter(\.$id == id).set(\.$role, to: .regular).update()
+            #expect(try await google(ann, "ann openshark.com").admin == false)
+            let phone = try await google(Client(app), "ann openshark.com")
+            #expect(phone.id == me.id && !phone.admin)
         }
     }
 

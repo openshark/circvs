@@ -43,12 +43,14 @@
       <h2 id="setup">Building a chariot</h2>
       <ul>
         <li>Colours are drawn and placed at random in the start lanes. With fewer than eight players, the host decides how the spare lanes are used: some players run more than one chariot, bots fill the empty lanes, or the lanes stay empty.</li>
+        <li><b>Extra teams, by the book</b>: every lane is filled. With 2, 4 or 8 players everyone gets the same number. Otherwise each player draws one colour, then everyone rolls three dice and the rest are drawn in turn from the highest roll down, round again until none are left; ties roll again. With three players rolling 14, 11 and 9, the five spare colours go to the first, second, third, first and second, so they race 3, 3 and 2 chariots.</li>
         <li>Each chariot gets 4 points to spend across four categories, 0 to 2 points each: driver skill, car weight, team speed and endurance.</li>
         <li><b>Driver</b> points add to the driver modifier, which raises the top Turn Speed and helps most driving rolls. They also buy more hit boxes.</li>
         <li><b>Car</b>: light cars are cheap and fragile; heavy cars hit harder. The car type changes the damage dice when you ram someone.</li>
         <li><b>Team speed</b> and <b>endurance</b> are rolled from <a href="/lobby#charts" target="_blank" rel="noopener">tables</a> once everyone is ready, so points buy better odds, not exact numbers.</li>
+        <li>You can give your team a <a href="/rules/controls#bots">theme</a>, such as Pharaohs or Sharks, for its names and emblem. It's only for show.</li>
         <li>Choices stay secret until every chariot is ready.</li>
-        <li>Each build has a short code, such as <b>b2110</b> for Driver 2, normal car, Speed 1, Endurance 0. Results keep it, and the <a href="/leaderboard">leaderboard</a> can be filtered by it.</li>
+        <li>Each build has a short code, such as <b>b2110</b> for Driver 2, normal car, Speed 1, Endurance 0. Results keep it, the <a href="/leaderboard">leaderboard</a> can be filtered by it, and your <a href="/history">race history</a> breaks your record down by it.</li>
       </ul>
       <p class="more"><a href="/rules/setup">Try the chariot setup screen ›</a> The real screen with sample chariots, charts included. Nothing is sent.</p>
 
@@ -72,7 +74,7 @@
         <li><svg viewBox="-0.58 -0.58 1.16 1.16" aria-hidden="true"><g class="chariot carcass" data-counter="carcass" transform="rotate(20)"></g></svg><span><b>Dead horse</b> Cut free and left on the track (optional rule).</span></li>
       </ul>
       <p>Dots in the team's colour beside a chariot count the laps it has finished. The numbers on counters hide when the board is too small to read them; zoom in to bring them back. Hover over a chariot to see its full race log; on a phone, every chariot's log is under the <b>Chariots</b> tab. This key is for the Figures counters; the Chits style in Settings shows less.</p>
-      <p>The round logos beside names belong to players. A cog rim always means a bot, and its symbol shows how that bot drives.</p>
+      <p>The round logos beside names belong to players. A cog rim always means a bot, and its symbol shows how that bot drives. Bots also have an asterisk before their names, and a team theme that is only for show: see <a href="/rules/controls#bots">Bots</a>.</p>
 
       <h2 id="turn">A turn</h2>
       <ol>
@@ -86,17 +88,30 @@
       <ul>
         <li>The speed is spent in movement factors (MF). A step forward costs 1, a lane change outward 1, a lane change inward 2 (<a href="#corner-lanes">in corners</a>, <a href="/rules/moving">examples</a>).</li>
         <li>The car always follows directly behind its team.</li>
-        <li>Every MF must be used. A chariot boxed in can brake, at a cost in endurance, or sideslip three MF sideways. It may sideslip as soon as every way ahead would run into a chariot before its MFs are spent (<a href="/rules/rulings#moving">rulings</a>).</li>
+        <li>Every MF must be used. Instead of moving, a chariot can <b>brake</b> away MFs: it stays where it is and pays 1 endurance for each MF braked. Braked MFs still count as speed for <a href="#corners">corner strain</a>.</li>
+        <li>A chariot boxed in can also <b>sideslip</b>: one lane sideways for 3 MF, to the square directly beside it (in a corner, beside or a little behind). It may sideslip once the square ahead is blocked, or as soon as every way ahead would run into a chariot before its MFs are spent. A way that only works by braking doesn't count, so having to brake means you're boxed in.</li>
+        <li>A chariot that can neither move, brake nor sideslip is stuck: it loses all its remaining endurance and the chariot ahead rams its horses.</li>
         <li>Hitting the spina or the outer wall flips the chariot (in the <a href="/rules/advanced#advanced">Advanced Game</a> it leaves a wreck).</li>
       </ul>
 
       <h2 id="corners">Corners and endurance</h2>
       <ul>
         <li>Every corner lane has a safe speed, printed on the board and in the <a href="/lobby#chart-safe-speed" target="_blank" rel="noopener">charts</a>. Inside lanes are slower.</li>
-        <li>Entering a corner over its safe speed strains the team. The difference comes off endurance, and three dice on the <a href="/lobby#chart-strain" target="_blank" rel="noopener">Corner Strain chart</a> decide what happens: nothing, a slide, a jostled driver, an injured horse or a flip.</li>
-        <li>Damaged wheels are checked in corners and before very fast moves. A wheel that fails flips the chariot.</li>
-        <li>A team out of endurance tires: the driver modifier drops, team speed falls each turn, and the team can no longer be whipped. A corner taken too fast with no endurance left flips the chariot.</li>
+        <li>Entering a corner over its safe speed strains the team. The difference is the <b>strain points</b>: they come off endurance, and three dice on the <a href="/lobby#chart-strain" target="_blank" rel="noopener">Corner Strain chart</a> decide what happens: nothing, a slide, a jostled driver, an injured horse or a flip. Each move that goes over the safe speed in a corner makes its own check, even when it starts in that corner. The result card shows your speed against the lane's corner speed, then how the chart row was found.</li>
+        <li>The chart's row is the three dice minus your driver modifier as it is now, after any jostle or wounds; its column is the strain points. A good driver rolls lower rows, which are safer.</li>
+        <li>One check covers a corner lane. Carrying on in it is not checked again that move, even after a jostle; only a square with a lower safe speed than the one checked calls for a new check.</li>
+        <li><b>Damaged wheels</b> are checked at the start of any move of 14 MF or more (after the standing-start and whip dice), with every corner strain check, and straight after a ram that does 2 or more points to a wheel. Two dice: over the wheel's damage is fine, equal adds a point of damage, under and the wheel fails and the chariot flips.</li>
+        <li><b>Tired teams.</b> The moment endurance runs out, the driver modifier drops by 1 for the rest of the race, and so does the top Turn Speed. From the next turn, team speed drops by 1 more at the start of every turn. The team can't be whipped, a lash on its horses does nothing, and a corner taken too fast flips the chariot. <i>Example</i>: a team of speed 19 with a +1 driver can run 20. It runs dry on turn 6: from then on its top speed is 19, then 18 on turn 7, 17 on turn 8, and so on. A team that can no longer move at all stands where it is.</li>
+        <li><b>Barred from straining</b>, after a jostle or with the driver modifier below 0, moves that would need a new strain check are refused. A chariot that starts its move in a corner over the safe speed brakes, 1 endurance per MF, and is only stuck if it can't afford to.</li>
       </ul>
+      <h3 id="strain-example">A corner, step by step</h3>
+      <p>Your team has a driver modifier of +1 and a Turn Speed of 15. You take the corner in Lane 3, safe speed 12.</p>
+      <ol>
+        <li><b>Strain points</b>: 15 − 12 = 3, so 3 endurance comes off at once.</li>
+        <li><b>The roll</b>: three dice, say 5, 4 and 3, make 12. Take off your modifier: row 11.</li>
+        <li><b>The result</b>: row 11 in the 3-point column is a slide, one lane outward, and no moving inside for the rest of the turn.</li>
+      </ol>
+      <p>With 3 strain points and a +1 driver, three dice of 11 or less (about 5 rolls in 8) do nothing. 12 is a slide, 13 a double slide (two lanes out, and barred from straining until the end of next turn), 14 a jostle (driver modifier −3, back by 1 a turn, and barred from straining this turn), 15 or 16 an injury to the outside horse on the left or right, and 17 or 18 a flip. A jostle also costs any MFs over the new top speed. Each extra strain point moves every result one row earlier; in Lane 2, safe speed 9, the same move has 6 points and flips on 14 or more. Had you braked two MFs away in Lane 3, the strain points would still be 3.</p>
 
       <h3 id="corner-lanes">Inside and outside in corners</h3>
       <p>On a straight, squares in neighbouring lanes sit side by side. In a corner they do not: an outer lane has more squares to cover the same bend (6 in Lane 1, 9 in Lane 2, and so on up to 27 in Lane 8), so its squares are shorter along the turn and no longer line up with the lane beside it.</p>
@@ -206,7 +221,9 @@
       <h2 id="finish">Laps and the finish</h2>
       <ul>
         <li>The leader takes down an egg or a dolphin on the spina at each corner, counting the half laps.</li>
-        <li>The first chariot over the line after three laps makes that turn the last. Everyone finishing that turn is placed by the MF they had left.</li>
+        <li>The first chariot over the line after three laps makes that turn the last. Everyone finishing that turn is placed by the MF they had left, counted after paying for the step over the line. The move ends there, so MF to spare are kept, not used up. A chariot pushed over by a defence or a forced move has 0 left. Ties go to the chariot that moved first that turn, and chariots that didn't finish are unplaced.</li>
+        <li><b>Example</b>: on the last lap Green moves first and crosses with 2 MF left, which makes this the last turn. Red then crosses with 5 left and Blue with 7. Blue wins, Red is second and Green third, though Green was over first. Yellow, a square short, is unplaced.</li>
+        <li>A team that runs away without its driver can't finish. A dragged driver can, but only if he is still alive at the end of that turn.</li>
         <li>The race also ends once nobody left can ever finish: every chariot still out there is stuck for good, with no speed left, a dead horse it can never cut free, or runaway teams that block each other for good.</li>
       </ul>
 

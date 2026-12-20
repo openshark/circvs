@@ -1,4 +1,5 @@
 import { speedBreakdown } from "./chariots.js";
+import { skidText, strainTerms } from "./conditions.js";
 
 const KEY = "circvs.coach";
 
@@ -10,20 +11,20 @@ export function ahead(track, id, n) {
   return out;
 }
 
-function cornerAhead({ view, mine, track, plotter }) {
-  // Plotting the turn's last movement factor previews the next turn's orders.
-  if (plotter || view.stage.kind !== "orders" || view.turn === 1 || !view.awaitingOrders.includes(mine.faction)) return null;
+function cornerAhead({ view, mine, track }) {
+  if (view.stage.kind !== "orders" || view.turn === 1 || !view.awaitingOrders.includes(mine.faction)) return null;
   const { max } = speedBreakdown(mine.stats);
   const lane = ahead(track, mine.team, max);
   const squares = lane.findIndex((id) => track.squares[id].safeSpeed != null);
   if (squares < 1) return null;
-  const { safeSpeed: safe, lane: number } = track.squares[lane[squares]];
+  const { safeSpeed: dry, lane: number } = track.squares[lane[squares]];
+  // Mud lowers every corner's safe speed.
+  const safe = Math.max(dry - (view.conditions?.cornerSpeedDrop ?? 0), 0);
   return max > safe ? { squares, safe, lane: number } : null;
 }
 
 const placesOf = (view, ...factions) => view.chariots.filter((c) => factions.includes(c.faction)).flatMap((c) => [c.car, c.team]);
 const myMove = ({ mine, plotter }) => plotter?.faction === mine.faction;
-/// The preview can already be in the next turn once the last movement factor is plotted.
 const moveKey = ({ plotter }) => `move${plotter.start.turn}`;
 const pendingOnMe = ({ view, mine }) => (view.phase?.pendingAttack?.defender === mine.faction ? view.phase.pendingAttack : null);
 
@@ -51,9 +52,18 @@ const LESSONS = [
     ring: ["#orders input", "#orders button"],
   },
   {
+    id: "weather", title: "Weather on the track",
+    during: ({ view, mine }) => ["rain", "mud"].includes(view?.conditions?.weather) && view.chariots.some((c) => c.faction === mine?.faction),
+    text: ({ view, mine }) => {
+      const c = view.conditions;
+      return `The coloured badge by the race name shows the weather. ${c.weather === "mud" ? "In <b>mud</b> teams are 2 slower and every corner is <b>3 slower</b>: the board shows the lowered safe speeds." : "In <b>rain</b> teams are 1 slower."} Corner strain rolls are rougher (yours: 3 dice ${strainTerms(mine.faction, c)}), and a lane change may skid one lane further (${skidText(mine.faction, c) || "not for a heavy car"}). Click the badge for the details.`;
+    },
+    ring: ["#status .sky"],
+  },
+  {
     id: "start", title: "Your chariot is drawn",
     during: ({ view, mine }) => view?.stage.kind === "awaitingStart" && view.stage.faction === mine.faction,
-    text: () => "Chariots move one at a time, in a random order each turn. <b>Move</b> runs at the speed you locked in. <b>Whip and move</b> adds a die of speed but costs the team endurance, which never comes back.",
+    text: () => "Chariots move one at a time, in a random order each turn, and a soft glow pulses under the one whose turn it is. <b>Move</b> runs at the speed you locked in. <b>Whip and move</b> adds a die of speed but costs the team endurance, which never comes back.",
     ring: ["#go", "#whip"],
   },
   {
@@ -160,7 +170,7 @@ export function initCoach({ panel, zoom, state }) {
     }
     if (s.view && s.mine?.status !== "racing") return draw({ title: "Your chariot is out", text: "The others race on without you. Watch the finish, or go back to the lobby and start another.", button: close });
     if (!left.length) return draw({ title: "That's every lesson", text: `Finish the race, and good luck. The rest is in ${rules}.`, button: close });
-    draw(s.busy ? { title: "The others are moving", text: "Watch them race. You'll get the next lesson when you need it." }
+    draw(s.busy ? { title: "The others are moving", text: "Watch them race: the glow shows whose turn it is, and in an attack the attacker glows gold and its target red. You'll get the next lesson when you need it." }
       : { title: "Keep racing", text: `Still to come, when the moment arises: ${left.map((l) => l.title.toLowerCase()).join(", ")}.` });
   }
 

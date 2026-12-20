@@ -40,7 +40,7 @@
       <h2 id="about">About this page</h2>
       <p>circvs follows the second edition of the rules, and the numbers in brackets, such as (7.2.1), are that book's. In some places the book is unclear, leaves a case out, or assumes players sitting round one table. This page lists every call circvs makes in those places, and every house option it adds. The <a href="/rules">rules page</a> explains the game itself.</p>
       <p>Most calls come from play and from automated test races. When a ruling surprises you in a race, look for it here. <a href="https://github.com/openshark/circvs/issues/new?template=rules_question.yml" target="_blank" rel="noopener">Ask a rules question on GitHub</a> and say what you expected.</p>
-      <p class="updated">Updated <time datetime="2026-12-17">17 December 2026</time>.</p>
+      <p class="updated">Updated <time datetime="2026-12-19">19 December 2026</time>.</p>
 
       <h2 id="variants">Ways to play</h2>
       <p>The host picks these when setting up a race. <b>By the book</b> switches every house option off and plays the rules as written. Without it, the race is <b>casual</b> and the host's options apply.</p>
@@ -48,21 +48,25 @@
         <thead><tr><th>Option</th><th>Casual</th><th>By the book</th></tr></thead>
         <tbody>
           <tr><td>Teams per player</td><td data-label="Casual">One team each, or equal teams (8 ÷ players, rounded down). Spare lanes stay empty or get bots.</td><td data-label="Book">Every lane filled. A roll-off decides who gets the extra teams (3.3, 3.4).</td></tr>
-          <tr><td>Bots in empty lanes</td><td data-label="Casual">On by default.</td><td data-label="Book">No empty lanes.</td></tr>
+          <tr><td>Bots in empty lanes</td><td data-label="Casual">If the host ticks Fill empty lanes with bots; off by default. A Quick race always fills them.</td><td data-label="Book">No empty lanes.</td></tr>
           <tr><td>Undo and reachability map</td><td data-label="Casual">If the host allows it: take back steps that only moved your own chariot, and see every square your move can reach with its cheapest route. Any roll or attack ends what can be undone. The two always come together.</td><td data-label="Book">Off. Steps are final (11.2, 11.4).</td></tr>
           <tr><td>Plotting ahead</td><td data-label="Casual">Click ahead and the cheapest path fills in. Previews show the strain odds.</td><td data-label="Book">One square at a time.</td></tr>
-          <tr><td>Turn timer</td><td data-label="Casual">Off to 2 minutes; 20 s by default.</td><td data-label="Book">The book's 5 s, which the host may lengthen (11).</td></tr>
+          <tr><td>Turn timer</td><td data-label="Casual">Off to <span data-site="turnTimerMax" data-unit="second">10 minutes</span>; <span data-site="turnTimer" data-unit="second" data-zero="off">20 seconds</span> by default.</td><td data-label="Book">The book's 5 s, which the host may lengthen (11).</td></tr>
           <tr><td>A missed Turn Speed</td><td data-label="Casual">Your chosen stand-in decides. A chariot barred from straining in a corner is capped at the corner's safe speed.</td><td data-label="Book">The last speed written is repeated, up to the most you could write, even into a corner (11.7).</td></tr>
           <tr><td>A missed move</td><td data-label="Casual">Your chosen stand-in decides.</td><td data-label="Book">Straight ahead, no attacks, and the rest of the phase is lost (11.3, 11.6).</td></tr>
           <tr><td>If a player leaves</td><td data-label="Casual">The host chooses: a Steady bot takes over (the default), hold speed, coast, or retire.</td><td data-label="Book">Their chariots miss every countdown, as above, except that a stopped chariot doesn't stay at 0.</td></tr>
-          <tr><td>Handing a chariot to a bot</td><td data-label="Casual">The host or an admin may give an active player's chariot to a Steady bot. The player can take it back.</td><td data-label="Book">Only an absent player's, played the closest way to the book.</td></tr>
+          <tr><td>A player who stops answering</td><td data-label="Casual">In a timed race, after <span data-site="abandonAfter" data-unit="minute">5 minutes</span> of waiting on them, they count as gone and the host's choice for a player who leaves applies: a bot (their own pick in Settings, or Steady), Hold speed, Coast or Retire.</td><td data-label="Book">After the same <span data-site="abandonAfter" data-unit="minute">5 minutes</span>, their chariots miss every countdown.</td></tr>
+          <tr><td>Handing a chariot to a bot</td><td data-label="Casual">The host or an admin may give an active player's chariot to a Steady bot. The player can take it back. In a season race, only an absent player's.</td><td data-label="Book">Only an absent player's, played the closest way to the book.</td></tr>
         </tbody>
       </table>
       <ul>
         <li><b>Game.</b> Basic, Advanced, or Advanced with optional rules. Optional rules (27) only apply in the Advanced Game. Race info lists what is in play.</li>
         <li><b>Quick race.</b> One team per player and bots in every other lane, startable at any time, even alone.</li>
         <li><b>Turn timers and stand-ins.</b> When your time runs out, the behaviour you chose in Settings decides for you: the book's choice or a bot's. Two timeouts in a row mark you away, and your later decisions are made at once until you return. The book's defence is no contest (hold); a bot defends its own way. Timers never run while the game is busy, such as during replays and the end-of-turn pause.</li>
-        <li><b>Ending a race.</b> The race's host or an admin can end it. A season's host can end any race in that season.</li>
+        <li><b>End-of-turn pause.</b> The host picks how long replays hold on a finished turn: off, or up to <span data-site="roundPauseMax" data-unit="second">60 seconds</span>; <span data-site="roundPause" data-unit="second" data-zero="off">10 seconds</span> by default. It is allowed by the book too, and nobody's timer runs during it.</li>
+        <li><b>Bot themes.</b> In every race, by the book too, bots race as themed teams, with names and emblems to match. Players can pick a theme as well. A theme changes no rule and no roll.</li>
+        <li><b>Pausing.</b> A paused race stops for everyone: timers, bots, the replay of moves already made and the end-of-turn countdown.</li>
+        <li><b>Ending a race.</b> The race's host or an admin can end it. A season race is ended by the season's host or an admin, not by another player who hosts it.</li>
         <li><b>Accounts.</b> Guests play one-off casual races. Seasons need a signed-in player.</li>
       </ul>
 
@@ -89,7 +93,7 @@
 
       <h2 id="corners">Corners and endurance (7–8)</h2>
       <ul>
-        <li><b>7.3.2 Strain chart.</b> The rows are three dice minus the current driver modifier, and the columns are strain points. (The engine first had them the other way round; the printed board settled it.)</li>
+        <li><b>7.3.2 Strain chart.</b> The rows are three dice minus the current driver modifier, and the columns are strain points. Rain or mud (27.8.3, 27.9.2) and a lopsided car add to the dice first. (The engine first had them the other way round; the printed board settled it.)</li>
         <li><b>7.2 When a check is due.</b> Entering a corner square whose safe speed is below your speed for the phase, counting MFs used and still to come, and below any safe speed already checked this phase. Strain and endurance use the lowest safe speed entered (6.5.1.1).</li>
         <li><b>Braked MFs count.</b> MFs you brake away still count toward the phase speed for corner strain.</li>
         <li><b>7.2.1 Single jeopardy.</b> Once a check is made, carrying on in that corner lane is legal until another check is due, even after a jostle or while straining is otherwise barred.</li>
@@ -136,7 +140,7 @@
         <li><b>A written 0.</b> A missed Turn Speed repeats it (11.7). A chariot whose player has left never stays parked at 0: its stand-in writes the most it can.</li>
         <li><b>Strain on the order.</b> With 27.6, an S already written still counts. A missed Turn Speed writes none.</li>
         <li><b>Leaving a race.</b> In casual races a bot takes over an abandoned chariot by default. By the book, the closest reading of the rules applies: the chariot misses every countdown.</li>
-        <li>For the casual and by-the-book differences, see <a href="#variants">Ways to play</a>.</li>
+        <li>For the casual and by-the-book differences, see <a href="#variants">Ways to play</a>, and the side-by-side comparison under <a href="/rules/controls#by-the-book">By the book or casual</a>.</li>
       </ul>
 
       <h2 id="advanced">Advanced Game (12–17)</h2>
@@ -151,7 +155,7 @@
         <li><b>12.4 A wreck landing on a chariot</b> rams it first. The wreck rolls two dice with no modifier against a brake or evasion, and the defender picks the horse. A chariot still on the wreck at the start of its move jumps it, not an older wreck or carcass under its other counter.</li>
         <li><b>14.2, 14.3 Running over a wreck.</b> The endurance die is paid as far as the team can; the rest is added to the jump roll. Rolls of 12 to 16 count as car damaged. A team that ends its move on a wreck flips; one forced off it jumps it at once, before any strain check for the square it moves into. Wrecks and carcasses in one square are jumped at the worst modifier among them.</li>
         <li><b>Jostled by a wreck.</b> A jostle from running over a wreck cuts your MFs like any jostle (7.3.5.3): those over the new maximum are lost, even for a team that runs on after a later flip.</li>
-        <li><b>15 Runaway teams</b> move by themselves at team speed, go straight on, and swerve outside first, then inside, only round something directly ahead. They run over wrecks but stop behind a chariot. A runaway defends at modifier 0 and may hold or evade, never brake.</li>
+        <li><b>15 Runaway teams</b> move by themselves at team speed, go straight on, and swerve outside first, then inside, only round something directly ahead. They run over wrecks but stop behind a chariot. A runaway defends at modifier 0 and may hold or evade, never brake. It needs nothing from its owner to move: it runs as soon as it is drawn, with no button and no timer, and the panel lists the rules it runs by. The first time a team runs off, its rules stay up for <span data-site="runawayFirst" data-unit="second">5 seconds</span>. After that, replays give it at most <span data-site="runawayPause" data-unit="second">0.6 seconds</span> of the pause between moves, and back-to-back runaways barely pause (ttt, 2026-12-19).</li>
         <li><b>Runaways at the finish.</b> With no driver, a runaway takes no lap marker and can't start the final turn. A dragged driver killed on the step that takes his team over the line, or into a corner, doesn't finish.</li>
         <li><b>16.2 Cutting loose</b> uses the driver's current modifier, once, after the phase his chariot flipped.</li>
         <li><b>16.5 Dragged drivers</b> don't block their square.</li>
@@ -162,7 +166,7 @@
       <ul>
         <li><b>27.1 Detailed chariots.</b> Up to 32 points; unspent points are lost. Every car is a normal car. Mixed blades cost 4 + 6.</li>
         <li><b>Scythe blades</b> add to damage only in side rams from the wheel facing the target, including the Figure 8 front ram. Not in rear rams, team rams from ahead, or falling wrecks.</li>
-        <li><b>Long whip.</b> +2 to the lash factor on drivers only. A grabbed long whip stays long.</li>
+        <li><b>27.1 Long whip.</b> +2 to the lash factor on drivers only, added after the factor is held to −4 to +5, and still no more than +5: a badly lost lash reads −2, not −4. A grabbed long whip stays long.</li>
         <li><b>27.2 Special weapons</b> are bought from the 32 points. Without Detailed chariots only the small knife is in play. Dust and spears reach targets beside the thrower; a knife reaches 3 squares plus the thrower's modifier in any direction. Table rolls are kept within 2–12.</li>
         <li><b>Dust push.</b> A dust sideslip into an inner corner lane is strain-checked. If that check throws the chariot back out into a ram, the ram is resolved first with the chariot staying put (9.6.3), then the rest of the push goes on from there, unless the ram wrecked it. The push ends at once if the strain check flips the chariot or kills one of its horses.</li>
         <li><b>Blinded</b> (dust 11): the Turn Speed is half the team speed, with no voluntary straining, until a recovery roll at the start of a later move.</li>
@@ -170,7 +174,7 @@
         <li><b>27.4 Critical horse hits</b> follow any ram on the team, including a falling wreck's.</li>
         <li><b>27.5 First-turn acceleration</b> replaces the standing-start die on turn 1.</li>
         <li><b>27.6 Strain on the order.</b> The S is written with the Turn Speed and shown once that colour is drawn. If the whip, endurance or a dead horse rules out straining by then, it lapses.</li>
-        <li><b>27.7 Weather</b> is rolled at turn 1's draw and at each later draw that's due. Rain turns to mud once a chariot has entered three corners since the rain began and is back on a straight. Rain costs 1 team speed and mud 2, not both. Skids (27.8.4) apply only to your own lane changes, and stop the plotted path.</li>
+        <li><b>27.7 Weather</b> is rolled at turn 1's draw and at each later draw that's due. Rain turns to mud once a chariot has entered three corners since the rain began and is back on a straight. Rain costs 1 team speed and mud 2, not both. Skids (27.8.4) apply only to your own lane changes, and stop the plotted path. The weather rolled at a draw applies at once, to Turn Speeds already written: mud's −3 off corner safe speeds (27.9.3) can put a chariot already in a corner over the safe speed, and it makes a strain check on its first step.</li>
       </ul>
 
       <h2 id="figure8">Figure 8 track (28)</h2>
@@ -204,7 +208,7 @@
         <li><b>20.2 Length.</b> Ten races, or fewer if the host plans fewer. A stopped or cancelled race is void and isn't counted.</li>
         <li><b>20.2.1 Sitting out.</b> Only an entrant with no chariot fit to race sits out. Being in another race doesn't count: you play the season race in another tab.</li>
         <li><b>A host who can't race</b>, being bankrupt or with no chariot fit to race, still opens each race. The first entrant who can race starts it.</li>
-        <li><b>A host who goes quiet.</b> Ten minutes after a season race ends, any entrant who isn't bankrupt may open the next one. Before the first race, that takes 24 hours from the season's creation. Any racer may start a season race that has sat in its lobby for ten minutes. The season keeps its host.</li>
+        <li><b>A host who goes quiet.</b> Once <span data-site="hostGrace" data-unit="minute">10 minutes</span> have passed since a season race ended, any entrant who isn't bankrupt may open the next one. Before the first race, that takes <span data-site="firstRaceGrace" data-unit="hour">24 hours</span> from the season's creation. Any racer may start a season race that has sat in its lobby for <span data-site="hostGrace" data-unit="minute">10 minutes</span>. The season keeps its host.</li>
         <li><b>Handing a season over.</b> The host may pass the season to any other player in it who isn't bankrupt.</li>
         <li><b>Ending races.</b> The season's host can end any race in the season, even one another player hosts. A race ended early doesn't count.</li>
         <li><b>20.2.2 Two chariots.</b> Each player may race up to two. Second chariots take lanes only once every stable has one, bot rivals included. Bots from outside the season fill the rest.</li>
@@ -246,5 +250,6 @@
       <p><a href="/rules">‹ Back to the rules</a></p>
     </article>
   </main>
+  <script type="module" src="/js/sitevalues.js"></script>
 </body>
 </html>
