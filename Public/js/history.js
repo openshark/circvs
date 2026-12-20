@@ -34,7 +34,7 @@ function tally(races) {
   return {
     races: races.length, wins, losses: races.length - wins, podiums: races.filter((r) => r.place != null && r.place <= 3).length,
     average: placed.length ? placed.reduce((s, r) => s + r.place, 0) / placed.length : null,
-    best, current: current === -1 ? races.length : current,
+    placed: placed.length, best, current: current === -1 ? races.length : current,
     finished: chariots.filter((c) => c.fate === "finished").length, out: chariots.filter((c) => !["finished", "running"].includes(c.fate)).length,
     chariots: chariots.length,
   };
@@ -49,7 +49,7 @@ function drawTiles(races) {
     tile(`${t.wins}–${t.losses}`, "Won–lost"),
     tile(pct(t.wins, t.races), "Win rate"),
     tile(t.podiums, "Top three", pct(t.podiums, t.races)),
-    tile(t.average == null ? "–" : t.average.toFixed(1).replace(/\.0$/, ""), "Average finish"),
+    tile(t.average == null ? "–" : t.average.toFixed(1).replace(/\.0$/, ""), "Average finish", t.placed < t.races ? `in ${t.placed} of ${plural(t.races, "race")}` : ""),
     tile(t.best, "Best win streak", t.current ? `${plural(t.current, "win")} running now` : ""),
     tile(`${t.finished} of ${t.chariots}`, "Chariots home", t.out ? `${t.out} out of the race` : ""),
   ].join("");
