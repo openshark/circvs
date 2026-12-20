@@ -42,7 +42,7 @@ export const api = {
     race: (code, action) => call("POST", `/api/admin/races/${code}/${action}`),
     settings: () => call("GET", "/api/admin/settings"),
     changeSettings: (changes) => call("PUT", "/api/admin/settings", { changes }),
-    actions: () => call("GET", "/api/admin/actions"),
+    actions: (query = {}) => call("GET", `/api/admin/actions?${new URLSearchParams(query)}`),
     users: (query) => call("GET", `/api/admin/users?${new URLSearchParams(query)}`),
     user: (id) => call("GET", `/api/admin/users/${id}`),
     setRole: (id, role) => call("PUT", `/api/admin/users/${id}/role`, { role }),
