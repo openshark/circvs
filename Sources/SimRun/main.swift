@@ -4,7 +4,7 @@ import RaceEngine
 // All-bot races for QA, outside `swift test` so they run as a release build and stream progress.
 //   SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random|<bot>|chaos:<seats>,...] [--players n|lo-hi] [--share byTheBook|oneEach|equal] [--ruleset standard|advanced] [--optionals all|<rule>,...] [--track oval|figure8] [--dice fair|loaded] [--start grid|scrambled]
 //                [--timeouts <percent>] [--walkaways <percent>] [--book] [--stable <percent>]
-//   SimRun probe [--races 200] [--seed 1000] [--field basic|advanced|weather|detailed|optionals|all] [--sky rain|mud] [--track oval|figure8] [--every 10]
+//   SimRun probe [--races 200] [--seed 1000] [--field basic|advanced|weather|detailed|optionals|all] [--sky rain|mud] [--track oval|figure8] [--every 10] [--tempers]
 
 /// The auditor ties setup rolls to the 3.6 tables through this log.
 struct RecordingDice: Dice {
@@ -353,9 +353,14 @@ final class Slots: @unchecked Sendable {
 }
 
 /// A field of two of each preset, `races` times; per preset: wins, finishes, wrecks by cause.
-func probe(_ name: String, ruleset: Ruleset, optionals: Set<OptionalRule>, track: Track, first: UInt64, races: Int, every: Int, sky: String? = nil) {
+func probe(_ name: String, ruleset: Ruleset, optionals: Set<OptionalRule>, track: Track, first: UInt64, races: Int, every: Int, sky: String? = nil,
+           tempers: Bool = false) {
     let kinds = BotKind.presets + BotKind.presets
     let kind: @Sendable (String) -> BotKind = { kinds[Int($0.dropFirst())!] }
+    // With tempers, each race's seats take turns through them, so every type races each temper equally often.
+    let temper: @Sendable (Int, String) -> BotTemper? = { race, owner in
+        tempers ? BotTemper.allCases[(race + Int(owner.dropFirst())! * 2) % BotTemper.allCases.count] : nil
+    }
     let tally = Tally(races, every: every, label: "probe \(name)")
     let slots = Slots(races)
     DispatchQueue.concurrentPerform(iterations: races) { i in
@@ -367,12 +372,12 @@ func probe(_ name: String, ruleset: Ruleset, optionals: Set<OptionalRule>, track
         guard var setup = try? RaceSetup(track: track, players: players, share: .oneEach,
                                          detailed: optionals.contains(.detailedSpec),
                                          weapons: optionals.contains(.specialWeapons), dice: &dice) else { return }
-        for e in setup.entrants { try? setup.submit(kind(e.owner).driver.prepare(setup, for: e.faction), for: e.faction, by: e.owner) }
+        for e in setup.entrants { try? setup.submit(kind(e.owner).driver(temper(i, e.owner)).prepare(setup, for: e.faction), for: e.faction, by: e.owner) }
         setup.revealIfComplete(dice: &dice)
         var race = Race(setup: setup, track: track)
         race.ruleset = ruleset
         race.optionals = optionals
-        let bots = Dictionary(uniqueKeysWithValues: race.chariots.map { ($0.faction, kind($0.owner).driver) })
+        let bots = Dictionary(uniqueKeysWithValues: race.chariots.map { ($0.faction, kind($0.owner).driver(temper(i, $0.owner))) })
         if let sky {
             guard (try? race.play(bots: bots, dice: &dice, limit: 1)) != nil else { return }
             guard race.weather?.raining == true, race.weather?.mud == (sky == "mud") else { continue }
@@ -384,8 +389,9 @@ func probe(_ name: String, ruleset: Ruleset, optionals: Set<OptionalRule>, track
     }
     var won: [BotKind: Int] = [:], finished: [BotKind: Int] = [:], wrecked: [BotKind: Int] = [:], laps: [BotKind: Int] = [:]
     var causes: [BotKind: [String: Int]] = [:]
+    var byTemper: [String: (won: Int, raced: Int, wrecked: Int)] = [:]
     var stuck = 0, turns = 0, played = 0
-    for race in slots.all {
+    for (i, race) in slots.all.enumerated() {
         guard let race else { stuck += 1; continue }
         played += 1
         turns += race.turn
@@ -400,6 +406,14 @@ func probe(_ name: String, ruleset: Ruleset, optionals: Set<OptionalRule>, track
                 causes[k, default: [:]][why.rawValue, default: 0] += 1
             }
             laps[k, default: 0] += c.cornersEntered
+            if let t = temper(i, c.owner) {
+                let key = "\(t.name) \(k.name)"
+                var row = byTemper[key] ?? (0, 0, 0)
+                row.raced += 1
+                if race.standings.first == c.faction { row.won += 1 }
+                if cause[c.faction] != nil { row.wrecked += 1 }
+                byTemper[key] = row
+            }
         }
     }
     let n = played * 2
@@ -410,6 +424,17 @@ func probe(_ name: String, ruleset: Ruleset, optionals: Set<OptionalRule>, track
         let pct = { (x: Int?, of: Int) in String(format: "%.0f%%", 100 * Double(x ?? 0) / Double(max(of, 1))) }
         let why = (causes[k] ?? [:]).sorted { $0.value > $1.value }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")
         print("| \(k.name) | \(won[k] ?? 0) | \(pct(won[k], played)) | \(pct(finished[k], n)) | \(pct(wrecked[k], n)) | \(String(format: "%.1f", Double(laps[k] ?? 0) / Double(max(n, 1)))) | \(why) |")
+    }
+    if tempers {
+        // A fair share is 1 in 8 of the races a chariot is in.
+        print("| Temper | Raced | Wins per 8 races | Wrecked % |")
+        print("|---|---|---|---|")
+        for k in BotKind.presets {
+            for t in BotTemper.allCases {
+                let row = byTemper["\(t.name) \(k.name)"] ?? (0, 0, 0)
+                print("| \(t.name) \(k.name) | \(row.raced) | \(String(format: "%.2f", 8 * Double(row.won) / Double(max(row.raced, 1)))) | \(String(format: "%.0f%%", 100 * Double(row.wrecked) / Double(max(row.raced, 1)))) |")
+            }
+        }
     }
     // Every stream: Linux rejects the global `stdout` under Swift 6 concurrency checks.
     fflush(nil)
@@ -511,13 +536,14 @@ case "probe":
         say("--sky is rain or mud, with a field that has weather: weather or optionals"); exit(2)
     }
     for f in chosen {
-        probe("\(f.name), \(track.id)", ruleset: f.ruleset, optionals: f.optionals, track: track, first: UInt64(opts["seed"] ?? "") ?? 1000, races: Int(opts["races"] ?? "") ?? 200, every: Int(opts["every"] ?? "") ?? 10, sky: opts["sky"])
+        probe("\(f.name), \(track.id)", ruleset: f.ruleset, optionals: f.optionals, track: track, first: UInt64(opts["seed"] ?? "") ?? 1000, races: Int(opts["races"] ?? "") ?? 200, every: Int(opts["every"] ?? "") ?? 10, sky: opts["sky"],
+              tempers: opts["tempers"] != nil)
     }
 case "odds":
     try odds(races: Int(opts["races"] ?? "") ?? 200, first: UInt64(opts["seed"] ?? "") ?? 1)
 default:
     say("usage: SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random|<bot>|chaos:<seats>,...] [--ruleset standard|advanced] [--optionals all|<rule>,...] [--track oval|figure8] [--dice fair|loaded] [--start grid|scrambled] [--timeouts <percent>] [--walkaways <percent>] [--book] [--players n|lo-hi] [--share byTheBook|oneEach|equal]")
-    say("       SimRun probe [--races 200] [--seed 1000] [--field basic|advanced|weather|detailed|optionals|all] [--sky rain|mud] [--track oval|figure8] [--every 10]")
+    say("       SimRun probe [--races 200] [--seed 1000] [--field basic|advanced|weather|detailed|optionals|all] [--sky rain|mud] [--track oval|figure8] [--every 10] [--tempers]")
     say("       SimRun odds [--races 200] [--seed 1]")
     exit(2)
 }

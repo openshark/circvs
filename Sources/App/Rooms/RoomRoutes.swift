@@ -69,7 +69,7 @@ struct RenameRequest: Content {
 }
 
 extension Player {
-    var member: Member { Member(id: id!.uuidString, name: name, bot: bot, theme: Themes[theme]?.tag) }
+    var member: Member { Member(id: id!.uuidString, name: name, bot: bot, theme: Themes[theme]?.tag, temper: botTemper) }
 }
 
 func roomRoutes(_ app: Application, registry: RoomRegistry) {

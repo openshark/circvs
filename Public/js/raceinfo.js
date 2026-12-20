@@ -23,7 +23,7 @@ export function raceInfo(track, room, names, me) {
       rules.optionals.map((k) => cited(OPTIONALS[k])).filter(Boolean).join("; ")) : ""}
     ${rules.byTheBook ? row("Play", "By the book", "countdowns (the turn timer below; the book says 5 s) with the book's penalties, no limit on defences; steps are final and moves can't be plotted ahead") : ""}
     ${row("Teams", teams, cited(TEAMS[rules.teams]))}
-    ${room && rules.fillLanes ? row("Empty lanes", "Filled with bots", "each lane the teams left empty gets a bot with its own theme and a type that leans the theme's way") : ""}
+    ${room && rules.fillLanes ? row("Empty lanes", "Filled with bots", "each lane the teams left empty gets a bot with its own theme; every type races before any type races twice, and bots of one type get different tempers") : ""}
     ${room ? row("Turn timer", rules.turnTimer ? (TIMERS[rules.turnTimer] ?? `${rules.turnTimer} s`) : "Off", rules.turnTimer
       ? rules.byTheBook ? "for each Turn Speed, start and step; a missed Turn Speed repeats the last one, a missed move runs straight ahead with no attacks. Two in a row marks the player away"
         : "for each Turn Speed, start, step and defence, starting once replays are over; then the player's chosen behaviour decides (Settings). Two in a row marks the player away, and their decisions are made at once" : "") : ""}

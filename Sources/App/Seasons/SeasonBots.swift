@@ -16,16 +16,21 @@ enum SeasonBots {
     static func join(_ season: Season, racers: Int, on db: any Database) async throws {
         let count = min(season.bots, fieldSize - racers)
         guard count > 0 else { return }
-        var dice = SeededDice(seed: .random(in: 1 ... .max)), taken: Set<String> = []
+        var dice = SeededDice(seed: .random(in: 1 ... .max)), taken: Set<String> = [], dealt: [(BotKind, BotTemper?)] = []
         for _ in 0..<count {
-            guard let pick = Themes.pick(taken: taken, dice: &dice) else { throw Abort(.internalServerError, reason: "No theme left for a bot rival") }
+            // ttt (2026-12-20): every type before any repeats, and every temper of a type before any repeats.
+            let kind = BotKind.deal(after: dealt.map(\.0), dice: &dice)
+            guard let pick = Themes.pick(kind, taken: taken, dice: &dice) else { throw Abort(.internalServerError, reason: "No theme left for a bot rival") }
+            let temper = kind.temper(after: dealt, dice: &dice)
+            dealt.append((kind, temper))
             taken.insert(pick.theme.id)
-            let build = pick.kind.build
+            let build = pick.kind.build(temper)
             let builds = pick.theme.chariotNames(for: pick.kind, owner: pick.name, dice: &dice).prefix(Stable.startingSize).map { name in
                 Preparation(driver: build.driver, car: build.car, teamSpeed: build.teamSpeed, endurance: build.endurance, name: name)
             }
             let player = Player(name: pick.name)
             player.bot = pick.kind
+            player.botTemper = temper
             player.theme = pick.theme.id
             try await player.create(on: db)
             try await Seasons.join(season, player, stable: CreateStableRequest(name: pick.theme.title, builds: builds), on: db)
@@ -91,6 +96,16 @@ enum SeasonBots {
         needs.reduce(0) { sum, need in
             sum + (need.item == .car ? Purchase.car : need.item == .driver ? Purchase.drivers[need.modifier ?? 0]! : need.spend ?? 0)
         }
+    }
+}
+
+struct AddBotTempers: AsyncMigration {
+    func prepare(on db: Database) async throws {
+        try await db.schema(Player.schema).field("bot_temper", .string).update()
+    }
+
+    func revert(on db: Database) async throws {
+        try await db.schema(Player.schema).deleteField("bot_temper").update()
     }
 }
 

@@ -144,7 +144,7 @@ Casual races keep no stable, so the room member carries the theme, from the play
 |---|---|---|
 | Themed bot | 55% | 15% |
 
-- **Filled lanes and season bots:** the theme is drawn first, evenly, then the type by these weights. Today a filled lane's type is drawn evenly, and a season deals out the four types in turn. Pairings are spread almost evenly over the presets, so each type still turns up about a quarter of the time overall; keep it so when adding themes.
+- **Filled lanes and season bots (ttt, 2026-12-20):** the type is dealt first, so every type races before any races twice, then the theme is drawn by these weights, as when the host picks a type. Pairings are spread almost evenly over the presets, so each type still turns up about a quarter of the time overall; keep it so when adding themes.
 - **The host adds a bot of a chosen type:** the type is fixed, and the theme is drawn by the same weights, so a Brawler is usually, not always, from a Brawler theme.
 - For filled lanes the draw uses the race's own dice, as today. The weight is one number in the code, easy to tune.
 

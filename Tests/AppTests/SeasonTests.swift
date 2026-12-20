@@ -785,7 +785,11 @@ import VaporTesting
                 let mine = results.filter { $0.player == bot.player }
                 let net = try await CoinTransaction.query(on: app.db).filter(\.$player == bot.player).filter(\.$race == lobby.code).all().reduce(0) { $0 + $1.amount }
                 #expect(mine.allSatisfy { $0.bot == bot.bot } && mine.compactMap(\.money) == [net])
-                #expect(mine.first?.buildCode == bot.bot.map { Preparation(driver: $0.build.driver, car: $0.build.car, teamSpeed: $0.build.teamSpeed, endurance: $0.build.endurance).buildCode })
+                // Built to its type and temper.
+                #expect(mine.first?.buildCode == bot.bot.map { k in
+                    let b = k.build(bot.temper)
+                    return Preparation(driver: b.driver, car: b.car, teamSpeed: b.teamSpeed, endurance: b.endurance).buildCode
+                })
             }
             let board = try #require(try await ann.call(.GET, "api/leaderboard", as: LeaderboardView.self))
             let winnerKind = try #require(rivals.first { $0.player == first.player }?.bot)

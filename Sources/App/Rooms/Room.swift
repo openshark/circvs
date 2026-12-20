@@ -21,6 +21,8 @@ struct Member: Content, Hashable {
     /// Chariots picked from their stable, in the order they race.
     var stableEntries: [UUID]?
     var theme: ThemeTag?
+    /// A bot's temper within its type; nil drives as the plain preset.
+    var temper: BotTemper?
 
     /// A bot itself, not a player with one standing in.
     var isBot: Bool { bot != nil && left != true }
@@ -536,12 +538,17 @@ actor Room {
         changed()
     }
 
+    /// ttt (2026-12-20): bots are dealt so every type races before any races twice, and every temper of a type before any repeats.
     private func botMember(_ wanted: BotKind?, dice: inout SeededDice) throws -> Member {
+        let bots = members.filter(\.isBot).compactMap { m in m.bot.map { ($0, m.temper) } }
+        let wanted = wanted ?? BotKind.deal(after: bots.map(\.0), dice: &dice)
         let id = "bot-" + UUID().uuidString.prefix(8).lowercased()
         guard let pick = Themes.pick(wanted, taken: Set(members.compactMap(\.theme?.id)), dice: &dice) else {
             throw Abort(.internalServerError, reason: "No theme left for a bot")
         }
-        return Member(id: id, name: pick.name, bot: pick.kind, theme: pick.theme.tag)
+        // The guided first race keeps its bots plain, as its walkthrough describes them.
+        let temper = rules.firstRace ? nil : pick.kind.temper(after: bots, dice: &dice)
+        return Member(id: id, name: pick.name, bot: pick.kind, theme: pick.theme.tag, temper: temper)
     }
 
     func removeBot(_ id: PlayerID, by player: PlayerID) throws {
@@ -914,7 +921,7 @@ actor Room {
         var fleets: [PlayerID: [String]] = [:]
         for e in setup.entrants where setup.waitingFor.contains(e.faction) {
             guard let member = members.first(where: { $0.id == e.owner }), let bot = member.bot else { continue }
-            var build = bot.driver.prepare(setup, for: e.faction)
+            var build = bot.driver(member.isBot ? member.temper : nil).prepare(setup, for: e.faction)
             let fleet = setup.factions(of: e.owner)
             // One chariot goes by its owner's name.
             if member.isBot, fleet.count > 1, let i = fleet.firstIndex(of: e.faction), let theme = Themes[member.theme?.id] {
@@ -944,7 +951,7 @@ actor Room {
             }
         }
         let drivers = Dictionary(uniqueKeysWithValues: members.compactMap { m in
-            m.bot.map { (m.id, $0.driver) } ?? (m.away == true ? (m.id, timeoutDriver(m)) : nil)
+            m.bot.map { (m.id, $0.driver(m.isBot ? m.temper : nil)) } ?? (m.away == true ? (m.id, timeoutDriver(m)) : nil)
         })
         let bots = Dictionary(uniqueKeysWithValues: race.chariots.compactMap { c in drivers[c.owner].map { (c.faction, $0) } })
         guard book?.window != .pre, pause == nil else { return }
