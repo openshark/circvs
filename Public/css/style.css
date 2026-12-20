@@ -1160,6 +1160,9 @@ main.about .closer .hint { margin-top: 1.4rem; font-size: 0.8rem; }
 main.news .release + .release { margin-top: 1.6rem; padding-top: 0.4rem; border-top: 1px solid var(--line); }
 main.news .release h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.7rem; margin: 1rem 0 0.4rem; font-size: 1.05rem; }
 main.news .release time, main.news .running { color: var(--muted); font-size: 0.8rem; font-weight: 400; }
+main.news .release h4 { color: var(--label); font-size: 0.95rem; margin: 1rem 0 0.3rem; }
+main.news .release .tag { padding: 0.05rem 0.5rem; border: 1px solid var(--label); border-radius: 999px; color: var(--label); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+main.news .release:has(.tag) .teaser { font-size: 1.05rem; font-weight: 600; }
 main.about .button.primary { background: var(--label); border-color: var(--label); color: #1b1206; font-weight: 700; }
 main.rules .tldr { border: 1px solid var(--label); border-radius: 8px; padding: 0.9rem 1.2rem; margin: 0.6rem 0 1.2rem; background: var(--lane-a); }
 main.rules .tldr-title { margin: 0 0 0.4rem; font-size: 1.15rem; font-weight: 700; color: var(--label); }
