@@ -83,6 +83,14 @@ final class ChaosSeat {
                 at = pick(options)
                 path.append(at)
             }
+            guard race.isLegalFootPath(path, for: d) else {
+                // Deliberately bad: the engine must refuse it, which is no failure.
+                if (try? race.sendOnFoot(path, for: faction, by: race.chariot(faction).owner, dice: &dice)) != nil {
+                    rejections.append(Rejection(turn: race.turn, faction: faction.rawValue, event: race.events.count, choice: "on foot \(path)", error: "illegal path accepted"))
+                    return true
+                }
+                return false
+            }
             return attempt(&race, "on foot \(path)") { try $0.sendOnFoot(path, for: faction, by: $0.chariot(faction).owner, dice: &dice) }
         }
     }
