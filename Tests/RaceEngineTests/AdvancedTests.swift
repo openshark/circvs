@@ -72,6 +72,8 @@ private func wounded(_ ruleset: Ruleset, critical: [Int]) throws -> Race {
         let race = try wounded(.advanced, critical: [1, 1])
         #expect(race.chariot(.blue).status == .runaway)
         #expect(race.events.contains(.flipped(.blue, .pulledOut)))
+        // The replay draws the team (and the empty car it pulls) from this event, before it moves.
+        #expect(race.events.contains(.ranAway(.blue, dragging: true, emptyCar: true)))
         #expect(!race.chariot(.red).stats.driver.hasWhip)
     }
 
@@ -1323,6 +1325,9 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         let redDone = try #require(r.events.firstIndex(of: .phaseEnded(.red)))
         #expect(r.events.contains(.flipped(.red, .slain)))
         #expect(blueDead < redDone)
+        // A slain driver isn't dragged: the team runs on at once, on its own square (the replay draws it from here).
+        #expect(r.events[blueDead + 1] == .ranAway(.blue, dragging: false, emptyCar: false))
+        #expect(r.chariot(.blue).status == .runaway && r.chariot(.blue).car == r.chariot(.blue).team)
     }
 
     @Test func aKnifeThatKills() throws {
