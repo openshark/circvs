@@ -107,10 +107,6 @@ struct RaceRules: Content, Equatable {
     var firstRace = false
 
     static let firstRaceBots: [BotKind] = [.steady, .brawler, .veteran]
-    static let bookSeconds = 5
-    /// Keep in step with DEFAULT_TIMER in Public/js/hostsetup.js.
-    static let defaultSeconds = 20
-    /// Keep in step with DEFAULT_ROUND_PAUSE in Public/js/hostsetup.js.
     static let defaultRoundPause = 10
 
     init(undo: Bool = true, teams: TeamShare = .byTheBook, ruleset: Ruleset = .standard, optionals: Set<OptionalRule> = [],
@@ -130,8 +126,7 @@ struct RaceRules: Content, Equatable {
             self.teams = .byTheBook
             self.fillLanes = false
             self.walkAway = .book
-            // The rulebook's 5 s, unless the host sets another pace for online play.
-            self.turnTimer = turnTimer ?? Self.bookSeconds
+            self.turnTimer = turnTimer ?? SettingKey.bookTimer.standardInt
         }
         // Quick race keeps its own team share; by the book still fixes the timing, undo and walk-away.
         self.quick = quick
@@ -176,9 +171,6 @@ struct RaceRules: Content, Equatable {
 
 /// Issue 105: a pause freezes the turn timer, auto-play, bots and the abandon clock.
 struct Pause: Content, Equatable {
-    static let perPlayer = 2
-    static let length: TimeInterval = 10 * 60
-
     var id = UUID()
     /// nil: the admin page.
     var by: PlayerID?
@@ -309,8 +301,6 @@ actor Room {
     private var released: String?
     /// Live sockets and whose they are.
     private var watchers: [UUID: PlayerID] = [:]
-    /// The longest a hold can last on top of the end-of-turn pause, so a stalled browser can't stop the race.
-    static let holdLimit: TimeInterval = 60
     /// Event ranges the server decided (timeouts, away players, bots, runaway teams): playback shows them even on the owner's screen.
     private var autoPlayed: [[Int]] = []
     private let clock: any TurnClock
@@ -318,11 +308,12 @@ actor Room {
     /// Ended pauses, oldest first.
     private var pauses: [Pause] = []
     private var abandonCheck: UUID?
-    static let abandonAfter: TimeInterval = 5 * 60
+    private let settings: SiteSettings
 
     init(code: String, track: Track, host: Member, seats: Int, rules: RaceRules = RaceRules(), seed: UInt64, store: RaceStore?,
-         clock: any TurnClock = LiveClock()) {
+         clock: any TurnClock = LiveClock(), settings: SiteSettings = SiteSettings()) {
         self.clock = clock
+        self.settings = settings
         self.code = code
         self.track = track
         self.host = host.id
@@ -338,8 +329,9 @@ actor Room {
             dice: SeededDice(seed: seed), version: 0, created: created, rules: rules))
     }
 
-    init(_ saved: Snapshot, store: RaceStore?, clock: any TurnClock = LiveClock()) throws {
+    init(_ saved: Snapshot, store: RaceStore?, clock: any TurnClock = LiveClock(), settings: SiteSettings = SiteSettings()) throws {
         self.clock = clock
+        self.settings = settings
         guard let track = Tracks.track(id: saved.trackID) else { throw Abort(.internalServerError, reason: "Unknown track") }
         code = saved.code
         self.track = track
@@ -665,7 +657,7 @@ actor Room {
             released = key
         }
         // Ruling: betting gets longer than one decision.
-        let seconds = key == "bets" ? Double(max(turn * Book.timerTurns, 60)) : Double(turn)
+        let seconds = key == "bets" ? max(Double(turn) * settings.number(.betTimerTurns), settings.seconds(.betTimerMin)) : Double(turn)
         startTimer(key, seconds: seconds)
     }
 
@@ -684,7 +676,8 @@ actor Room {
         let id = UUID()
         held = (key, players.intersection(watchers.values), id)
         guard held?.players.isEmpty == false else { return }
-        let limit = Self.holdLimit + (key.hasPrefix("orders-") ? Double(rules.roundPause) : 0)
+        // So a stalled browser can't stop the race.
+        let limit = settings.seconds(.holdLimit) + (key.hasPrefix("orders-") ? Double(rules.roundPause) : 0)
         clock.schedule(at: clock.now.addingTimeInterval(limit)) { [weak self] in await self?.holdRanOut(id) }
     }
 
@@ -796,15 +789,17 @@ actor Room {
         guard pause == nil else { throw Abort(.conflict, reason: "The race is already paused") }
         if let player {
             guard canPause(player) else { throw Abort(.forbidden, reason: "Only someone racing can pause") }
-            guard pausesUsed(by: player) < Pause.perPlayer else {
-                throw Abort(.conflict, reason: "You've used your \(Pause.perPlayer) pauses in this race")
+            let allowed = settings.int(.pausesPerPlayer)
+            guard pausesUsed(by: player) < allowed else {
+                throw Abort(.conflict, reason: allowed == 0 ? "Players can't pause races at the moment"
+                    : "You've used your \(allowed == 1 ? "one pause" : "\(allowed) pauses") in this race")
             }
         }
         var turn = 0
         if case .racing(let race) = phase { turn = race.turn }
         let now = clock.now
         let next = Pause(by: player, name: player.flatMap { p in members.first { $0.id == p }?.name } ?? "The admin", at: now,
-                         until: player == nil ? nil : now.addingTimeInterval(Pause.length), turn: turn,
+                         until: player == nil ? nil : now.addingTimeInterval(settings.seconds(.pauseLength)), turn: turn,
                          timerKey: timer?.key, timerLeft: timer.map { max($0.deadline.timeIntervalSince(now), 0) })
         pause = next
         timer = nil
@@ -887,12 +882,12 @@ actor Room {
         guard let first = members.compactMap(\.idle).min() else { abandonCheck = nil; return }
         let id = UUID()
         abandonCheck = id
-        clock.schedule(at: first.addingTimeInterval(Self.abandonAfter)) { [weak self] in await self?.abandonIdle(id) }
+        clock.schedule(at: first.addingTimeInterval(settings.seconds(.abandonAfter))) { [weak self] in await self?.abandonIdle(id) }
     }
 
     private func abandonIdle(_ id: UUID) {
         guard abandonCheck == id, pause == nil else { return }
-        let cutoff = clock.now.addingTimeInterval(-Self.abandonAfter)
+        let cutoff = clock.now.addingTimeInterval(-settings.seconds(.abandonAfter))
         let gone = members.indices.filter { i in members[i].idle.map { $0 <= cutoff } ?? false }
         guard !gone.isEmpty else { return trackIdle() }
         for i in gone {
@@ -991,7 +986,7 @@ actor Room {
     /// Ruling: a season race whose host goes quiet in the lobby would hold up everyone's season.
     private func othersStartIn(now: Date = Date()) -> Double? {
         guard rules.season != nil, case .lobby = phase else { return nil }
-        return max(created.addingTimeInterval(Seasons.hostGrace).timeIntervalSince(now), 0)
+        return max(created.addingTimeInterval(settings.seconds(.hostGrace)).timeIntervalSince(now), 0)
     }
 
     /// 3.2–3.4: the host starts once at least two players are in, or alone when bots fill the empty lanes.
@@ -1480,7 +1475,7 @@ actor Room {
         if pause == nil, let held, !held.players.isEmpty { view.timerHeld = held.players }
         view.pause = pause
         view.pauses = pauses.isEmpty ? nil : pauses
-        if canPause(player) { view.pausesLeft = Pause.perPlayer - pausesUsed(by: player) }
+        if canPause(player) { view.pausesLeft = max(settings.int(.pausesPerPlayer) - pausesUsed(by: player), 0) }
         switch phase {
         case .lobby:
             view.othersStartIn = othersStartIn()
@@ -1533,11 +1528,14 @@ actor RoomRegistry {
     private let logger = Logger(label: "circvs.rooms")
     private let clock: any TurnClock
     private let limits: LimitSettings
+    nonisolated let settings: SiteSettings
     /// Hosts of races being created, not yet in `rooms`.
     private var creating: [PlayerID] = []
 
-    init(store: RaceStore? = nil, directory: RaceDirectory? = nil, clock: any TurnClock = LiveClock(), limits: LimitSettings = .off) {
+    init(store: RaceStore? = nil, directory: RaceDirectory? = nil, clock: any TurnClock = LiveClock(), limits: LimitSettings = .off,
+         settings: SiteSettings = SiteSettings()) {
         self.limits = limits
+        self.settings = settings
         self.store = store
         self.directory = directory
         self.clock = clock
@@ -1550,7 +1548,7 @@ actor RoomRegistry {
             let room: Room, host: PlayerID
             do {
                 let saved = try SnapshotFormat.decode(Room.Snapshot.self, from: data)
-                room = try Room(saved, store: store, clock: clock)
+                room = try Room(saved, store: store, clock: clock, settings: settings)
                 host = saved.host
             } catch SnapshotFormat.Failure.newer(let schema) {
                 // A rollback: leave the race for the newer server to pick up again.
@@ -1585,7 +1583,7 @@ actor RoomRegistry {
     private func reload(_ code: String) async throws -> Room? {
         guard let store, let data = try await store.load(code),
               let saved = try? SnapshotFormat.decode(Room.Snapshot.self, from: data),
-              let room = try? Room(saved, store: store, clock: clock), await room.status == .finished else { return nil }
+              let room = try? Room(saved, store: store, clock: clock, settings: settings), await room.status == .finished else { return nil }
         if let loaded = rooms[code] { return loaded }
         await track(room, host: saved.host)
         return room
@@ -1636,7 +1634,7 @@ actor RoomRegistry {
         repeat {
             code = String((0..<6).map { _ in Self.alphabet.randomElement()! })
         } while rooms[code] != nil
-        let room = Room(code: code, track: track, host: host, seats: seats, rules: rules, seed: .random(in: 1 ... .max), store: store, clock: clock)
+        let room = Room(code: code, track: track, host: host, seats: seats, rules: rules, seed: .random(in: 1 ... .max), store: store, clock: clock, settings: settings)
         if let directory {
             try await directory.record(await room.summary, host: host.id)
             do {

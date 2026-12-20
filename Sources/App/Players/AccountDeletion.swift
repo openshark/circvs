@@ -6,14 +6,16 @@ import Vapor
 enum AccountDeletion {
     static let name = "Deleted player"
 
-    static func delete(_ player: Player, registry: RoomRegistry, on db: any Database) async throws {
+    static func delete(_ player: Player, byAdmin: Bool = false, registry: RoomRegistry, on db: any Database) async throws {
         let id = try player.requireID(), old = player.name
         let seasons = try await unfinishedSeasons(of: id, on: db)
         let races = try await raceCodes(of: id, on: db)
-        try await requireNoLiveRace(id, races: races, on: db)
+        try await requireNoLiveRace(id, named: byAdmin ? old : nil, races: races, on: db)
+        try await Admins.requireAnother(than: player, on: db)
 
         try await registry.forget(id.uuidString, in: races)
-        try await Ledger.locking([id], on: db) { db in
+        try await Admins.locking(id, on: db) { db in
+            if let now = try await Player.find(id, on: db) { try await Admins.requireAnother(than: now, on: db) }
             try await Season.query(on: db).filter(\.$host == id).filter(\.$name == Seasons.defaultName(host: old))
                 .set(\.$name, to: Seasons.defaultName(host: name)).update()
             for season in seasons { try await leave(season.requireID(), id, on: db) }
@@ -23,7 +25,8 @@ enum AccountDeletion {
             try await RaceResult.query(on: db).filter(\.$player == id).set(\.$name, to: name).update()
             try await Passkey.query(on: db).filter(\.$player.$id == id).delete()
             try await Identity.query(on: db).filter(\.$player.$id == id).delete()
-            try await Player.query(on: db).filter(\.$id == id).set(\.$name, to: name).set(\.$theme, to: nil).update()
+            try await RecoveryLink.query(on: db).filter(\.$player.$id == id).delete()
+            try await Player.query(on: db).filter(\.$id == id).set(\.$name, to: name).set(\.$theme, to: nil).set(\.$role, to: .regular).update()
         }
     }
 
@@ -45,14 +48,15 @@ enum AccountDeletion {
             + SeasonRace.query(on: db).filter(\.$season ~~ seasons).all().map(\.race))
     }
 
-    /// Live race state names players by ID and waits on them.
-    private static func requireNoLiveRace(_ player: UUID, races: Set<String>, on db: any Database) async throws {
+    /// Live race state names players by ID and waits on them. `name` is for an admin's eyes; nil speaks to the player.
+    private static func requireNoLiveRace(_ player: UUID, named name: String?, races: Set<String>, on db: any Database) async throws {
         let live = [Room.Status.open, .setup, .racing].map(\.rawValue)
         let season = Set(try await SeasonRace.query(on: db).filter(\.$race ~~ races).all().map(\.race))
         for race in try await RaceRecord.query(on: db).filter(\.$id ~~ races).filter(\.$status ~~ live).all() {
             let code = try race.requireID()
             guard season.contains(code) || race.players?.contains(player.uuidString) == true else { continue }
-            throw Abort(.conflict, reason: "You're still in race \(code). Delete your account once it has ended.")
+            throw Abort(.conflict, reason: name.map { "\($0) is still in race \(code). End it first." }
+                ?? "You're still in race \(code). Delete your account once it has ended.")
         }
     }
 

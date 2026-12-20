@@ -73,4 +73,4 @@ Allowed by the check: the build line in a chariot's setup tab and the summary be
 - [ ] **Low.** The route preview on the reachability map needs a hover. On a phone a tap plots the route and Undo takes it back; a long press could show it first.
 - [ ] **Low.** Home page lists scroll inside their cards.
 - [ ] **Low.** Sign-in uses the phone's own passkey sheet, checked only up to the button.
-- [ ] **Low.** Admin: the race table scrolls sideways. Checked without an admin token, so only the empty table.
+- [ ] **Low.** Admin: the race table scrolls sideways. Checked before admins signed in, so only the empty table.

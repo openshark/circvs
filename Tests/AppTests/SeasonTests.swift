@@ -402,11 +402,11 @@ import VaporTesting
             let joined = try #require(try await bo.call(.POST, "\(path)/join", Empty(), as: SeasonView.self))
             let boID = try #require(joined.standings.first { $0.player != joined.host }).player
             try await cy.call(.POST, "\(path)/join", JoinSeasonRequest(bettor: true), as: SeasonView.self)
-            #expect(try #require(joined.othersStartIn) > Seasons.firstRaceGrace - 60)
+            #expect(try #require(joined.othersStartIn) > SiteSettings().seconds(.firstRaceGrace) - 60)
             try await bo.call(.POST, "\(path)/next", Empty(), status: .forbidden)
 
             let row = try #require(try await Season.find(season.id, on: app.db))
-            row.createdAt = Date().addingTimeInterval(-Seasons.firstRaceGrace)
+            row.createdAt = Date().addingTimeInterval(-SiteSettings().seconds(.firstRaceGrace))
             try await row.update(on: app.db)
             try await Client(app).signedUp().call(.POST, "\(path)/next", Empty(), status: .forbidden)
             let first = try #require(try await bo.call(.POST, "\(path)/next", Empty()))
@@ -416,9 +416,9 @@ import VaporTesting
             try await ann.call(.POST, "api/rooms/\(first.code)/stop", Empty(), as: String.self, status: .noContent)
 
             // The wait starts again from the end of that race.
-            #expect(try #require(try await bo.call(.GET, path, as: SeasonView.self)?.othersStartIn) > Seasons.hostGrace - 60)
+            #expect(try #require(try await bo.call(.GET, path, as: SeasonView.self)?.othersStartIn) > SiteSettings().seconds(.hostGrace) - 60)
             try await bo.call(.POST, "\(path)/next", Empty(), status: .forbidden)
-            try await RaceRecord.query(on: app.db).filter(\.$id == first.code).set(\.$endedAt, to: Date().addingTimeInterval(-Seasons.hostGrace)).update()
+            try await RaceRecord.query(on: app.db).filter(\.$id == first.code).set(\.$endedAt, to: Date().addingTimeInterval(-SiteSettings().seconds(.hostGrace))).update()
             try await SeasonEntrant.query(on: app.db).filter(\.$player == boID).set(\.$bankrupt, to: true).update()
             try await bo.call(.POST, "\(path)/next", Empty(), status: .forbidden)
             try await SeasonEntrant.query(on: app.db).filter(\.$player == boID).set(\.$bankrupt, to: false).update()
@@ -429,7 +429,7 @@ import VaporTesting
 
     @Test func aRacerStartsASeasonLobbyItsHostLeftWaiting() async throws {
         let ann = Member(id: UUID().uuidString, name: "Ann"), bo = Member(id: UUID().uuidString, name: "Bo")
-        let late = Date().addingTimeInterval(Seasons.hostGrace + 1)
+        let late = Date().addingTimeInterval(SiteSettings().seconds(.hostGrace) + 1)
         var rules = RaceRules(teams: .oneEach, fillLanes: true)
         let casual = Room(code: "CASUAL", track: Tracks.oval, host: ann, seats: 8, rules: rules, seed: 1, store: nil)
         try await casual.join(bo)
@@ -439,7 +439,7 @@ import VaporTesting
         let room = Room(code: "SEASON", track: Tracks.oval, host: ann, seats: 8, rules: rules, seed: 1, store: nil)
         try await room.openBook([ann, bo].map { .init(id: $0.id, name: $0.name, purse: 1000, bettorOnly: false) })
         try await room.join(bo)
-        #expect(try #require(await room.view(for: bo.id, since: nil).othersStartIn) > Seasons.hostGrace - 60)
+        #expect(try #require(await room.view(for: bo.id, since: nil).othersStartIn) > SiteSettings().seconds(.hostGrace) - 60)
         await #expect(throws: Abort.self) { try await room.start(by: bo.id) }
         await #expect(throws: Abort.self) { try await room.start(by: UUID().uuidString, now: late) }
         try await room.start(by: bo.id, now: late)

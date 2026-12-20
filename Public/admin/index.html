@@ -9,32 +9,105 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/css/style.css">
   <style>
-    main.admin { display: block; padding: 1rem; max-width: 72rem; }
+    body > header #user-menu { margin-left: auto; }
+    main.admin { display: block; padding: 1rem 1.25rem 3rem; max-width: 72rem; }
     .admin a { color: var(--label); }
+    .admin .tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--line); }
+    .admin .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); }
+    .admin .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--label); }
+    .admin .tabs .count:not(:empty) { font-size: 0.75rem; color: var(--label); }
+    .admin h2 { margin: 1.8rem 0 0.2rem; font-size: 1.1rem; }
+    .admin h3 { margin: 1.6rem 0 0.2rem; font-size: 0.95rem; }
+    .admin .hint { margin: 0 0 0.6rem; max-width: 70ch; color: var(--muted); font-size: 0.875rem; }
+    .admin :is(td, .value) .hint { margin: 0; }
     .admin table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
-    .admin th, .admin td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .admin th, .admin td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
     .admin .scroll { overflow-x: auto; }
     .admin th { white-space: nowrap; color: var(--muted); font-weight: 500; }
     .admin .stale td { color: var(--label); }
-    .admin form { display: flex; gap: 0.5rem; align-items: center; margin: 0 0 1rem; }
-    .admin h2 { margin: 1.6rem 0 0.3rem; font-size: 1.1rem; }
     .admin #errors { list-style: none; margin: 0.6rem 0; padding: 0; font-size: 0.85rem; overflow-wrap: anywhere; }
     .admin #errors li { padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
     .admin #errors pre { white-space: pre-wrap; color: var(--muted); margin: 0.4rem 0; }
-    .admin .error { color: #e46b5f; }
+    .admin .error { color: #ff8a7d; }
+    .setting { display: grid; grid-template-columns: minmax(0, 1fr) 13rem 11rem; gap: 0.2rem 1.25rem; align-items: center; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+    .setting label { display: block; font-size: 0.9rem; font-weight: 600; }
+    .setting .help { display: block; font-weight: 400; color: var(--muted); font-size: 0.8125rem; }
+    .setting .value { display: flex; gap: 0.5rem; align-items: center; font-size: 0.85rem; }
+    .setting .value input { width: 5.5rem; }
+    .setting .state { font-size: 0.8125rem; color: var(--muted); }
+    .setting .state button { margin-top: 0.25rem; }
+    .setting .error { grid-column: 1 / -1; margin: 0; font-size: 0.85rem; }
+    .setting.dirty .value :is(input, select) { border-color: var(--label); }
+    .save-bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; padding: 0.75rem 0; background: var(--bg); border-top: 1px solid var(--line); font-size: 0.875rem; }
+    .admin .search { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0 0 0.75rem; font-size: 0.875rem; }
+    .admin .search :is(input, select) { margin-left: 0.5rem; }
+    .admin .search input { width: min(16rem, 60vw); }
+    .admin .pager { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.75rem; }
+    .admin .pager .hint { margin: 0 0.5rem 0 0; }
+    .admin :is(#admin-actions, .logins) { list-style: none; margin: 0; padding: 0; font-size: 0.85rem; overflow-wrap: anywhere; }
+    .admin :is(#admin-actions, .logins) li { padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
+    .user-card { width: min(32rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; padding: 1rem 1.25rem 1.25rem; background: var(--bg); color: var(--text); border: 1px solid var(--muted); border-radius: 10px; font-size: 0.9rem; }
+    .user-card::backdrop { background: rgba(0, 0, 0, 0.55); }
+    .user-card header { display: flex; justify-content: space-between; align-items: start; gap: 1rem; padding: 0; }
+    .user-card h2 { margin: 0; overflow-wrap: anywhere; }
+    .user-card h3 { margin: 1.1rem 0 0.35rem; }
+    .user-card p.hint { margin: 0.35rem 0; }
+    .user-card dl { margin: 0.75rem 0 0; }
+    .user-card dl div { display: grid; grid-template-columns: 6rem minmax(0, 1fr); padding: 0.2rem 0; }
+    .user-card dt { color: var(--muted); }
+    .user-card dd { margin: 0; overflow-wrap: anywhere; }
+    .user-card .logins li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; }
+    .user-card form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; }
+    .user-card form label { flex: 1 1 14rem; }
+    .user-card form input { width: 100%; box-sizing: border-box; }
+    .user-card form > input { flex: 1 1 12rem; width: auto; }
+    .user-card form .check { display: flex; gap: 0.5rem; align-items: center; }
+    .user-card form .check input { width: auto; }
+    .user-card .made { display: flex; gap: 0.5rem; }
+    .user-card .made input { flex: 1; min-width: 0; }
+    .user-card .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; }
+    .user-card button.danger:not(:disabled) { border-color: #c0392b; color: #ff8a7a; }
+    @media (max-width: 44rem) { .setting { grid-template-columns: minmax(0, 1fr); } }
   </style>
 </head>
 <body>
-  <header><h1>circvs</h1><p>Admin</p></header>
+  <header><h1><a href="/lobby">circvs</a></h1><p>Admin</p></header>
   <main class="admin">
-    <form id="token"><label>Admin token <input type="password" name="token" autocomplete="off"></label><button type="submit">Use</button></form>
-    <p class="hint">Races the server holds, quietest first. Ending one stops it for everyone and frees its players; the save is kept but never reloaded.</p>
-    <p class="error" id="error" hidden></p>
-    <div class="scroll"><table><thead><tr><th>Race</th><th>Status</th><th>Track</th><th>Players</th><th>Turn</th><th>Waiting on</th><th>Last change</th><th></th></tr></thead>
-      <tbody id="races"><tr><td colspan="8" class="hint">Enter the admin token.</td></tr></tbody></table></div>
-    <h2>Errors</h2>
-    <p class="hint" id="errors-summary">From the server and from players' browsers.</p>
-    <ul id="errors"></ul>
+    <p class="error" id="error" role="alert" hidden></p>
+    <section id="refused" hidden>
+      <h2>Admins only</h2>
+      <p class="hint" id="refused-why"></p>
+      <p><button type="button" id="open-account">Open your player menu</button> <a class="button" href="/lobby">Home</a></p>
+    </section>
+    <div id="admin" hidden>
+      <div class="tabs" role="tablist" aria-label="Admin">
+        <button type="button" role="tab" id="tab-races" aria-controls="panel-races">Races</button>
+        <button type="button" role="tab" id="tab-errors" aria-controls="panel-errors">Errors <span class="count" id="error-count"></span></button>
+        <button type="button" role="tab" id="tab-settings" aria-controls="panel-settings">Settings</button>
+        <button type="button" role="tab" id="tab-users" aria-controls="panel-users">Users</button>
+      </div>
+      <section role="tabpanel" id="panel-races" aria-labelledby="tab-races">
+        <p class="hint">Races the server holds, quietest first. Ending one stops it for everyone and frees its players; the save is kept but never reloaded.</p>
+        <div class="scroll"><table><thead><tr><th>Race</th><th>Status</th><th>Track</th><th>Players</th><th>Turn</th><th>Waiting on</th><th>Last change</th><th></th></tr></thead>
+          <tbody id="race-rows"><tr><td colspan="8" class="hint">Loading…</td></tr></tbody></table></div>
+      </section>
+      <section role="tabpanel" id="panel-errors" aria-labelledby="tab-errors" hidden>
+        <p class="hint" id="errors-summary">From the server and from players' browsers.</p>
+        <ul id="errors"></ul>
+      </section>
+      <section role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden><p class="hint">Loading…</p></section>
+      <section role="tabpanel" id="panel-users" aria-labelledby="tab-users" hidden>
+        <p class="hint">Admins first, then the newest. Admins can open this page, end any race and hand over chariots in it. Guests can't be admins.</p>
+        <div class="search"><label>Show <select id="user-kind"><option value="signedIn">Signed in</option><option value="guests">Guests</option><option value="all">All</option></select></label>
+          <label>Name <input type="search" id="user-search" autocomplete="off"></label></div>
+        <div class="scroll"><table><thead><tr><th>Name</th><th>Signs in with</th><th>Email domain</th><th>Role</th><th>Joined</th><th></th></tr></thead>
+          <tbody id="user-rows"><tr><td colspan="6" class="hint">Loading…</td></tr></tbody></table></div>
+        <div class="pager"><p class="hint" id="user-total" role="status"></p><button type="button" id="user-prev" hidden>Previous</button> <button type="button" id="user-next" hidden>Next</button></div>
+        <h2>Recent admin actions</h2>
+        <p class="hint">Since the server started. The server log keeps the rest.</p>
+        <ul id="admin-actions"></ul>
+      </section>
+    </div>
   </main>
   <script type="module" src="/js/admin.js"></script>
 </body>

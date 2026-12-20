@@ -26,20 +26,23 @@ func routes(_ app: Application) async throws {
     _ = app.liveSockets
     app.lifecycle.use(CleanStop(store: store))
     let demos = DemoRaces(store: store), registry = RoomRegistry(store: store, directory: RaceDirectory(db: app.db), clock: app.turnClock,
-                                                                  limits: app.limits.settings)
+                                                                  limits: app.limits.settings, settings: app.siteSettings)
     let restored = (rooms: try await registry.restore(), demos: try await demos.restore())
     app.logger.notice("Restored \(restored.rooms) rooms and \(restored.demos) demo races")
     demoRaceRoutes(app, demos: demos)
     roomRoutes(app, registry: registry)
     accountRoutes(app, directory: registry.directory)
     accountDeletionRoutes(app, registry: registry, demos: demos)
+    recoveryRoutes(app, directory: registry.directory)
     appleRoutes(app, directory: registry.directory)
     logoRoutes(app)
     stableRoutes(app, directory: registry.directory)
     seasonRoutes(app, registry: registry)
     clientErrorRoutes(app)
     leaderboardRoutes(app)
-    adminRoutes(app, registry: registry)
+    adminRoutes(app, registry: registry, demos: demos)
+    // Made before any request, as above.
+    _ = app.adminActions
 
     app.get("api", "tables") { _ in
         TablesView(lash: LashFactorChart.table, carRam: CarDamageTable.bands, wheel: WheelDamageChart.bands,
@@ -56,6 +59,8 @@ func routes(_ app: Application) async throws {
                    dust: (2...12).map { Race.weaponResult(.dust, $0) }, knife: (2...12).map { Race.weaponResult(.knife, $0) },
                    spear: (2...12).map { Race.weaponResult(.spear, $0) })
     }
+
+    app.get("api", "settings") { $0.application.siteSettings.values }
 
     let tracks = app.grouped("api", "tracks")
     tracks.get { _ in Tracks.all.map { TrackSummary(id: $0.id, name: $0.name) } }

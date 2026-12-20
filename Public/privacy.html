@@ -39,7 +39,7 @@
       <ul>
         <li><b>Google:</b> a scrambled form of your Google account number, the address of your Google picture, and the part of your email address after the @ (such as gmail.com) if Google has verified it. The full address isn't kept.</li>
         <li><b>Apple:</b> a scrambled form of your Apple account number, and the email address and name Apple sends. With Hide My Email, that is Apple's stand-in address. If Apple has verified the address, the part after the @ is also kept on its own.</li>
-        <li>Other players see none of this, except your Google picture if you choose it as your logo. The part after the @ is only used to recognize the people who run circvs.</li>
+        <li>Other players see none of this, except your Google picture if you choose it as your logo. The people who run circvs can see which logins a player uses and the part after the @. They also use that part once, when you add the login: an address at their own domain makes the player an admin.</li>
         <li><b>Passkey:</b> its public key and when it was last used. Your fingerprint or face never leaves your device.</li>
         <li><b>Gravatar logo:</b> the email address you type is used once to find the picture, then forgotten.</li>
       </ul>
@@ -64,6 +64,7 @@
         <li><b>Seasons still running:</b> you leave them. If you host one, the next player takes over.</li>
         <li><b>Backups and logs:</b> daily database backups are kept for about five days, so your data is in those until they expire. Error reports already in the server's log aren't changed.</li>
       </ul>
+      <p>The people who run circvs can also rename a player, remove a login, sign a player out or delete a player, for example one with an abusive name. If you lose your login, they can make a one-time recovery link that signs a browser in as you; it works for a day and only a scrambled form of it is kept. Deleting removes and leaves the same things. The server's log notes what they did and, except for a deletion, the player's name.</p>
       <p>Your passkey stays in your device's password manager, and Google or Apple may still list circvs among your connected apps. Remove it there too if you like.</p>
       <p>Questions, or a request you can't do yourself? <a href="/colophon#code">Get in touch</a>.</p>
     </section>

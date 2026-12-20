@@ -1,3 +1,5 @@
+import { site, ms } from "./site.js";
+
 /// Weather and other public conditions that bear on every move: the header badge, the Conditions
 /// section of Race info, and the terms the race log and roster show. `view.conditions` comes from the server.
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -108,6 +110,7 @@ export function announceWeather(wrap, events, before) {
   wrap.querySelector(".sky-banner")?.remove();
   const b = Object.assign(document.createElement("div"), { className: `sky-banner sky-${now}`, textContent: text });
   b.setAttribute("role", "status");
+  b.style.animationDuration = `${site.weatherBanner}s`;
   wrap.append(b);
-  setTimeout(() => b.remove(), 6000);
+  setTimeout(() => b.remove(), ms("weatherBanner"));
 }

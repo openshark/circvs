@@ -1,4 +1,5 @@
 @testable import App
+import Fluent
 @testable import RaceEngine
 import Testing
 import VaporTesting
@@ -12,14 +13,14 @@ final class Client: @unchecked Sendable {
 
     @discardableResult
     func call<T: Decodable>(_ method: HTTPMethod, _ path: String, _ body: (some Encodable)? = Optional<String>.none,
-                            as: T.Type = RoomView.self, status: HTTPStatus = .ok) async throws -> T? {
+                            as: T.Type = RoomView.self, status: HTTPStatus? = .ok) async throws -> T? {
         var result: T?
         try await app.testing().test(method, path, beforeRequest: { req in
             if let cookie { req.headers.replaceOrAdd(name: .cookie, value: cookie) }
             if let body { try req.content.encode(body, as: .json) }
         }, afterResponse: { res async throws in
             if let set = res.headers.setCookie?[GuestMiddleware.cookie] { self.cookie = "\(GuestMiddleware.cookie)=\(set.string)" }
-            #expect(res.status == status, "\(method) \(path): \(res.body.string)")
+            if let status { #expect(res.status == status, "\(method) \(path): \(res.body.string)") }
             if res.status == .ok, T.self != String.self { result = try res.content.decode(T.self) }
         })
         return result
@@ -42,6 +43,15 @@ extension Client {
     func signedUp() async throws -> Client {
         let me = try await saved()
         try await Identity(playerID: try #require(UUID(uuidString: me.id)), kind: .google, secretHash: UUID().uuidString).create(on: app.db)
+        return self
+    }
+
+    /// Signed up, with the admin role.
+    @discardableResult
+    func admin() async throws -> Client {
+        _ = try await signedUp()
+        let me = try #require(try await call(.GET, "api/me", as: MeResponse.self)), id = try #require(UUID(uuidString: me.id))
+        try await Player.query(on: app.db).filter(\.$id == id).set(\.$role, to: .admin).update()
         return self
     }
 }
@@ -452,21 +462,15 @@ struct Empty: Encodable {}
         }
     }
 
-    @Test func theOperatorListsAndEndsRacesWithTheToken() async throws {
-        setenv("ADMIN_TOKEN", "test-admin-token", 1)
+    @Test func anAdminListsPausesAndEndsRaces() async throws {
         try await withApp { app in
-            let ann = Client(app)
+            let ann = Client(app), cy = try await Client(app).admin()
             let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 2)))
-            var list: [AdminRace]?
-            try await app.testing().test(.GET, "api/admin/races") { res in #expect(res.status == .unauthorized) }
-            try await app.testing().test(.GET, "api/admin/races", beforeRequest: { req in
-                req.headers.add(name: "X-Admin-Token", value: "test-admin-token")
-            }, afterResponse: { res async throws in list = try res.content.decode([AdminRace].self) })
-            let race = try #require(list?.first { $0.summary.code == room.code })
+            let list = try #require(try await cy.call(.GET, "api/admin/races", as: [AdminRace].self))
+            let race = try #require(list.first { $0.summary.code == room.code })
             #expect(race.waitingOn.contains("host to start"))
-            try await app.testing().test(.POST, "api/admin/races/\(room.code)/stop", beforeRequest: { req in
-                req.headers.add(name: "X-Admin-Token", value: "test-admin-token")
-            }) { res in #expect(res.status == .noContent) }
+            try await cy.call(.POST, "api/admin/races/\(room.code)/pause", as: String.self, status: .conflict)
+            try await cy.call(.POST, "api/admin/races/\(room.code)/stop", as: String.self, status: .noContent)
             try await ann.call(.GET, "api/rooms/\(room.code)", status: .notFound)
         }
     }
@@ -498,17 +502,9 @@ struct Empty: Encodable {}
         }
     }
 
-    private func admin(_ app: Application) async throws -> Client {
-        let client = Client(app), me = try await client.saved()
-        let login = Identity(playerID: try #require(UUID(uuidString: me.id)), kind: .google, secretHash: UUID().uuidString)
-        login.verifiedDomain = app.adminDomain
-        try await login.create(on: app.db)
-        return client
-    }
-
     @Test func theHostOrAnAdminHandsOverAChariotWhichItsPlayerTakesBack() async throws {
         try await withApp { app in
-            let ann = Client(app), bo = Client(app), cy = try await admin(app)
+            let ann = Client(app), bo = Client(app), cy = try await Client(app).admin()
             let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 2, teams: .oneEach, walkAway: .retire)))
             let base = "api/rooms/\(room.code)", annID = room.you
             let boID = try #require(try await bo.call(.POST, "\(base)/join", Empty())).you

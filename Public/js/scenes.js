@@ -4,6 +4,7 @@ import * as figures from "./counters.js";
 import * as chits from "./chits.js";
 import { settings, lowMotion } from "./settings.js";
 import { who } from "./names.js";
+import { site } from "./site.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const signed = (n) => `${n >= 0 ? "+" : ""}${n}`;
@@ -104,7 +105,7 @@ export function revealBuilds(view, race, laneOf) {
   if (!settings.buildReveal || !once(`${race}:reveal`)) return;
   const cards = [...view.chariots].sort((a, b) => laneOf(a) - laneOf(b)).map((c) => build(c, laneOf(c))).join("");
   overlay("reveal", "The chariots", `<h2>The field</h2><p class="hint">Every chariot as prepared, by starting lane.</p>
-    <div class="builds">${cards}</div>`, 15);
+    <div class="builds">${cards}</div>`, site.revealCard);
 }
 
 function tieLine(first, second) {
@@ -144,5 +145,5 @@ export function winnerScene(view, race, finishers) {
     <div class="laurel"><span class="swatch"></span><h2>${raceLogo(first.owner)}${who(first.faction)} wins</h2>
     <p>${first.stats?.name || who(first.faction) !== esc(first.ownerName ?? "") ? `${esc(first.ownerName ?? "")} · ` : ""}${first.finishRemaining} MF left at the line</p></div></div>
     ${tieLine(first, rest[0]) ? `<p class="tie">${tieLine(first, rest[0])}</p>` : ""}
-    ${podium ? `<ol class="podium">${podium}</ol>` : ""}`, 8);
+    ${podium ? `<ol class="podium">${podium}</ol>` : ""}`, site.winnerCard);
 }
