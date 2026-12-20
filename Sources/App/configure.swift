@@ -20,7 +20,7 @@ public func configure(_ app: Application) async throws {
     encoder.dateEncodingStrategy = .iso8601
     ContentConfiguration.global.use(encoder: encoder, for: .json)
 
-    if let url = Environment.get("DATABASE_URL") {
+    if let url = try app.databaseURL() {
         try app.databases.use(.postgres(url: url), as: .psql)
     } else if app.environment == .testing {
         app.databases.use(.sqlite(.memory), as: .sqlite)
@@ -89,6 +89,16 @@ public func configure(_ app: Application) async throws {
     app.middleware.use(FileMiddleware(publicDirectory: app.directory.publicDirectory, defaultFile: "index.html"))
     app.middleware.use(RateLimitMiddleware())
     try await routes(app)
+}
+
+extension Application {
+    /// The local SQLite fallback starts empty, and the health checks would pass on it.
+    func databaseURL(_ value: String? = Environment.get("DATABASE_URL")) throws -> String? {
+        guard environment != .production || value?.isEmpty == false else {
+            throw Abort(.internalServerError, reason: "DATABASE_URL is not set. Refusing to start in production on an empty local database.")
+        }
+        return value
+    }
 }
 
 /// Browsers otherwise reuse cached modules after a deploy, mixing old and new scripts.
