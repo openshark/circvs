@@ -114,7 +114,7 @@ func recoveryRoutes(_ app: Application, directory: RaceDirectory?) {
             try await GuestMiddleware.issueToken(for: player, on: req)
         }
         req.logger.notice("\(player.name) (\(id)) used a recovery link")
-        req.application.adminActions.add("used a recovery link", by: player)
+        await AdminAction.record(.usedRecoveryLink, by: player, on: req.db, logger: req.logger)
         return try await MeResponse(player, on: req, directory: directory)
     }
 }
