@@ -58,6 +58,7 @@ export function renderHome(panel, me, { onError }) {
       <div class="home-col col-past">
         <section class="home-card"><h2>History</h2>
           <h3>Your record</h3><p id="record" class="record">…</p>
+          <p class="hint"><a href="/history">Your race history</a>: every race, stats, bets and seasons</p>
           <h3>Running now</h3><ul id="running" class="races"></ul>
           <h3>Recent results</h3><ul id="recent" class="races"></ul></section>
         <section class="home-card"><h2>How to play</h2>
@@ -97,10 +98,11 @@ export function renderHome(panel, me, { onError }) {
   api.stats().then((s) => {
     newcomer = s.races === 0;
     offerFirstRace();
-    panel.querySelector("#record").textContent = s.races === 0 ? "No finished races yet. Your record builds as you race."
-      : [`${s.races} ${s.races === 1 ? "race" : "races"}`, `${s.wins} ${s.wins === 1 ? "win" : "wins"}`,
+    const record = panel.querySelector("#record");
+    record.innerHTML = s.races === 0 ? "No finished races yet. Your record builds as you race."
+      : `<a href="/history">${[`${s.races} ${s.races === 1 ? "race" : "races"}`, `${s.wins} ${s.wins === 1 ? "win" : "wins"}`,
         s.averageFinish != null ? `average finish ${s.averageFinish.toFixed(1).replace(/\.0$/, "")}` : null,
-        s.favouriteFaction ? `favourite faction ${s.favouriteFaction}` : null].filter(Boolean).join(" · ");
+        s.favouriteFaction ? `favourite faction ${s.favouriteFaction}` : null].filter(Boolean).join(" · ")}</a>`;
   }).catch(onError);
   renderHostSetup(panel.querySelector("#host"), { onError });
   panel.querySelector("#join").addEventListener("submit", (e) => {

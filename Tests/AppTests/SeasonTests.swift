@@ -794,6 +794,13 @@ import VaporTesting
             let racers = board.rows.filter { people.contains($0.entrant) }
             #expect(racers.count == 2 && racers.allSatisfy { $0.races == 1 && $0.wins == 0 && $0.losses == 1 && $0.money != nil })
             #expect(racers.contains { $0.you } && Set(results.compactMap(\.buildCode)).isSubset(of: Set(board.builds)))
+            // The host's history has the season race with its net, and the season with her place in it.
+            let history = try #require(try await ann.call(.GET, "api/me/history", as: HistoryView.self))
+            let raced = try #require(history.races.first { $0.code == lobby.code })
+            #expect(!history.guest && raced.season == season.id && raced.seasonName == season.name && raced.seasonRace == 1 && raced.money != nil)
+            let entry = try #require(history.seasons.first { $0.id == season.id })
+            #expect(history.seasons.count == 1 && entry.racesRun == 1 && entry.racesPlanned == 2 && entry.starts == 1 && entry.wins == 0 && !entry.stable.isEmpty)
+            #expect(entry.rank == after.standings.firstIndex { $0.player.uuidString == room.host }! + 1 && entry.of == after.standings.count)
 
             let path = "api/seasons/\(season.id)"
             try await ann.call(.POST, "\(path)/host", SeasonHostRequest(to: first.player), as: SeasonView.self, status: .badRequest)

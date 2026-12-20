@@ -53,6 +53,7 @@ export const api = {
     removeLogin: (id, login) => call("DELETE", `/api/admin/users/${id}/logins/${encodeURIComponent(login)}`),
     deleteUser: (id, name) => call("DELETE", `/api/admin/users/${id}`, { name }),
   },
+  history: () => call("GET", "/api/me/history"),
   leaderboard: (build) => call("GET", `/api/leaderboard${build ? `?build=${encodeURIComponent(build)}` : ""}`),
   passkeyOptions: () => call("POST", "/api/passkeys/register", {}),
   addPasskey: (credential) => call("POST", "/api/passkeys/register/finish", credential),

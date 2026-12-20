@@ -40,6 +40,7 @@ func routes(_ app: Application) async throws {
     seasonRoutes(app, registry: registry)
     clientErrorRoutes(app)
     leaderboardRoutes(app)
+    historyRoutes(app, registry: registry)
     adminRoutes(app, registry: registry, demos: demos)
     // Made before any request, as above.
     _ = app.adminActions
