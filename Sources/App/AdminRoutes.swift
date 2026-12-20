@@ -7,28 +7,47 @@ struct AdminRace: Content {
     var updated: Date
 }
 
+struct AlertsView: Content {
+    /// ntfy, discord or slack; nil when alerts are off.
+    var channel: String?
+    var email: Bool
+}
+
 func adminRoutes(_ app: Application, registry: RoomRegistry, demos: DemoRaces) {
     app.get("admin") { req in try await req.fileio.asyncStreamFile(at: app.directory.publicDirectory + "admin/index.html") }
     // Never saves a player: a stranger's request is refused and leaves nothing behind.
     let admin = app.grouped("api", "admin").grouped(GuestMiddleware(saving: .never), AdminMiddleware())
     admin.get("errors") { _ in RecentErrors.shared.view }
+    admin.get("alerts") { req in AlertsView(channel: req.application.alertChannel?.kind.rawValue, email: req.application.alertChannel?.email != nil) }
+    admin.post("alerts", "test") { req -> HTTPStatus in
+        guard let alerts = req.application.alerts else { throw Abort(.conflict, reason: "Alerts are off: ALERT_URL isn't set.") }
+        do {
+            try await alerts.test(by: try req.player.name)
+        } catch {
+            req.logger.warning("Test alert failed: \(String(reflecting: error))")
+            // Under 500, so a broken channel doesn't also raise an alert.
+            throw Abort(.failedDependency, reason: "The alert didn't go through. The server log has why.")
+        }
+        try await req.noteAdmin(.testAlert)
+        return .noContent
+    }
     admin.get("races") { _ in await registry.adminList() }
     admin.post("races", ":code", "stop") { req -> HTTPStatus in
         let code = req.parameters.get("code") ?? ""
         try await registry.stop(code, by: nil)
-        try req.noteAdmin("ended race \(code.uppercased())")
+        try await req.noteAdmin(.endRace, race: code.uppercased())
         return .noContent
     }
     admin.post("races", ":code", "pause") { req -> HTTPStatus in
         let code = req.parameters.get("code") ?? ""
         try await registry.room(code).pause(by: nil)
-        try req.noteAdmin("paused race \(code.uppercased())")
+        try await req.noteAdmin(.pauseRace, race: code.uppercased())
         return .noContent
     }
     admin.post("races", ":code", "resume") { req -> HTTPStatus in
         let code = req.parameters.get("code") ?? ""
         try await registry.room(code).resume(by: nil)
-        try req.noteAdmin("resumed race \(code.uppercased())")
+        try await req.noteAdmin(.resumeRace, race: code.uppercased())
         return .noContent
     }
 
@@ -36,13 +55,13 @@ func adminRoutes(_ app: Application, registry: RoomRegistry, demos: DemoRaces) {
     admin.put("settings") { req in
         let settings = req.application.siteSettings
         let changes = try req.content.decode(SettingsChange.self).changes
-        try await settings.change(changes, by: try req.player, on: req.db, logger: req.logger)
-        // Logged by `change`, with the values.
-        if !changes.isEmpty { req.application.adminActions.add("changed \(changes.keys.sorted().joined(separator: ", "))", by: try req.player) }
+        for change in try await settings.change(changes, by: try req.player, on: req.db) {
+            try await req.noteAdmin(.setting, detail: change)
+        }
         return try await settings.view(on: req.db)
     }
 
-    admin.get("actions") { $0.application.adminActions.recent }
+    admin.get("actions") { req in try await AdminLog.page(try req.query.decode(AdminLogQuery.self), on: req.db) }
 
     @Sendable func target(_ req: Request) throws -> UUID {
         guard let id = req.parameters.get("id", as: UUID.self) else { throw Admins.noSuchPlayer }

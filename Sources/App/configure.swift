@@ -20,7 +20,7 @@ public func configure(_ app: Application) async throws {
     encoder.dateEncodingStrategy = .iso8601
     ContentConfiguration.global.use(encoder: encoder, for: .json)
 
-    if let url = Environment.get("DATABASE_URL") {
+    if let url = try app.databaseURL() {
         try app.databases.use(.postgres(url: url), as: .psql)
     } else if app.environment == .testing {
         app.databases.use(.sqlite(.memory), as: .sqlite)
@@ -57,6 +57,8 @@ public func configure(_ app: Application) async throws {
     app.migrations.add(CreateSiteSettings())
     app.migrations.add(SeedDomainAdmins(domain: app.adminDomain))
     app.migrations.add(CreateRecoveryLinks())
+    app.migrations.add(CreateAdminActions())
+    app.migrations.add(CreateServerRuns())
     if let clientID = Environment.get("GOOGLE_CLIENT_ID") { app.googleSignIn = GoogleSignIn(clientID: clientID) }
     do {
         app.appleSignIn = try AppleSignIn(environment: Environment.get)
@@ -71,6 +73,13 @@ public func configure(_ app: Application) async throws {
     app.http.server.configuration.shutdownTimeout = .seconds(3)
 
     try app.readPublicOrigin()
+    if let channel = AlertChannel(url: Environment.get("ALERT_URL"), email: Environment.get("ALERT_EMAIL"),
+                                  link: app.publicOrigin.map { "\($0)/admin#errors" }) {
+        app.useAlerts(channel)
+        app.logger.notice("Alerts go to \(channel.kind.rawValue)\(channel.email == nil ? "" : " and email")")
+    } else if Environment.get("ALERT_URL") != nil {
+        app.logger.warning("ALERT_URL isn't an https address, so alerts are off")
+    }
     // Outside the error middleware, so error responses carry the headers too.
     app.middleware.use(SecurityHeadersMiddleware(origin: app.publicOrigin, production: app.environment == .production), at: .beginning)
     app.middleware.use(ServerErrorMiddleware())
@@ -80,6 +89,16 @@ public func configure(_ app: Application) async throws {
     app.middleware.use(FileMiddleware(publicDirectory: app.directory.publicDirectory, defaultFile: "index.html"))
     app.middleware.use(RateLimitMiddleware())
     try await routes(app)
+}
+
+extension Application {
+    /// The local SQLite fallback starts empty, and the health checks would pass on it.
+    func databaseURL(_ value: String? = Environment.get("DATABASE_URL")) throws -> String? {
+        guard environment != .production || value?.isEmpty == false else {
+            throw Abort(.internalServerError, reason: "DATABASE_URL is not set. Refusing to start in production on an empty local database.")
+        }
+        return value
+    }
 }
 
 /// Browsers otherwise reuse cached modules after a deploy, mixing old and new scripts.

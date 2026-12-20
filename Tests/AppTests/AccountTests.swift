@@ -102,7 +102,7 @@ struct FakeAuthenticator {
             #expect(try await Player.query(on: app.db).count() == players)
             _ = try await recover(Client(app), token, status: .gone)
             try await Client(app).call(.POST, "api/recover/check", RecoveryRequest(token: token), as: String.self, status: .gone)
-            #expect(app.adminActions.recent.map(\.did).first == "used a recovery link")
+            #expect(try await AdminAction.query(on: app.db).sort(\.$at, .descending).first()?.kind == .usedRecoveryLink)
         }
     }
 

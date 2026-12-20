@@ -12,7 +12,7 @@ export function initAdminUsers({ onError }) {
   async function draw() {
     const ask = ++asked;
     try {
-      const [found, actions] = await Promise.all([api.admin.users({ name: search.value.trim(), kind: kind.value, page }), api.admin.actions()]);
+      const found = await api.admin.users({ name: search.value.trim(), kind: kind.value, page });
       if (ask !== asked) return;
       onError(null);
       if (page > found.pages) { page = found.pages; return draw(); }
@@ -24,8 +24,6 @@ export function initAdminUsers({ onError }) {
       $("user-prev").hidden = $("user-next").hidden = found.pages < 2;
       $("user-prev").disabled = page <= 1;
       $("user-next").disabled = page >= found.pages;
-      $("admin-actions").innerHTML = actions.map((a) => `<li title="${esc(a.did)}">${esc(a.admin)} ${esc(a.did.replace(/ \([0-9A-F-]{36}\)/g, ""))} <span class="hint">${since(a.at)}</span></li>`).join("")
-        || `<li class="hint">None since the server started.</li>`;
     } catch (err) { onError(err); }
   }
 
@@ -58,6 +56,7 @@ function manage(details, onChange) {
       ["Races", races.map((code) => `<a href="/r/${code}">${code}</a>`).join(", ") || "none now"],
       ["Seasons", seasons.map(esc).join(", ") || "none now"],
       ["Stables", stables],
+      ["Admin log", `<button type="button" class="link" data-do="log">Actions by or on ${esc(u.name)}</button>`],
     ];
     dialog.innerHTML = `<header><h2 id="user-card-name">${esc(u.name)}${u.you ? ' <span class="hint">(you)</span>' : ""}</h2>
         <button type="button" data-do="close">Close</button></header>
@@ -110,6 +109,10 @@ function manage(details, onChange) {
   dialog.addEventListener("click", (e) => {
     const button = e.target.closest("[data-do]"), { user: u } = details;
     if (e.target === dialog || button?.dataset.do === "close") return dialog.close();
+    if (button?.dataset.do === "log") {
+      dialog.close();
+      return document.dispatchEvent(new CustomEvent("admin-log", { detail: { id: u.id, name: u.name } }));
+    }
     if (button?.dataset.do === "role") {
       const role = u.role === "admin" ? "regular" : "admin";
       if (confirm(role === "admin" ? `Make ${u.name} an admin? They can then open this page, change every setting, and manage or delete players.` : `Make ${u.name} a regular player?`)) act(() => api.admin.setRole(u.id, role));

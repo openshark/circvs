@@ -2,6 +2,7 @@ import { api } from "./api.js";
 import { openAccount, renderUserMenu } from "./account.js";
 import { initAdminSettings } from "./adminsettings.js";
 import { initAdminUsers } from "./adminusers.js";
+import { initAdminLog } from "./adminlog.js";
 import { esc, since } from "./adminformat.js";
 
 const $ = (id) => document.getElementById(id);
@@ -54,6 +55,26 @@ function drawErrors({ since: start, total, errors }) {
   }).join("");
 }
 
+const CHANNELS = { ntfy: "ntfy", discord: "Discord", slack: "Slack" };
+
+async function drawAlerts() {
+  const { channel, email } = await api.admin.alerts();
+  $("alerts-status").textContent = channel
+    ? `Server errors and restarts are sent to ${CHANNELS[channel] ?? channel}${email ? " and email" : ""}, at most one error alert every 10 minutes. Errors from players' browsers are not sent.`
+    : "Alerts are off: set ALERT_URL on the server to get server errors and restarts sent to you.";
+  $("alerts-test").hidden = !channel;
+}
+
+$("alerts-test").addEventListener("click", async (e) => {
+  const button = e.currentTarget;
+  button.disabled = true;
+  try {
+    await api.admin.testAlert();
+    show(null);
+    button.textContent = "Test alert sent";
+  } catch (err) { show(err); } finally { button.disabled = false; }
+});
+
 async function draw() {
   try {
     const [races, problems] = await Promise.all([api.admin.races(), api.admin.errors()]);
@@ -96,8 +117,12 @@ async function start() {
   $("admin").hidden = false;
   openers["tab-settings"] = initAdminSettings($("panel-settings"), { onError: show });
   openers["tab-users"] = initAdminUsers({ onError: show });
+  openers["tab-log"] = initAdminLog({ onError: show });
+  // From a player's card: the Log tab, for that player.
+  document.addEventListener("admin-log", () => select($("tab-log")));
   select(tabs.find((t) => t.id === `tab-${location.hash.slice(1)}`) ?? tabs[0]);
   draw();
+  drawAlerts().catch(show);
   setInterval(draw, 15000);
 }
 start().catch(show);

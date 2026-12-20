@@ -15,7 +15,6 @@ struct CreateRoomRequest: Content {
     var quick: Bool?
     var stableEntries: Bool?
     var roundPause: Int?
-    var botThemes: Bool?
     /// The guided race: ignores the other fields, adds its bots and starts.
     var firstRace: Bool?
 }
@@ -94,7 +93,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     api.post("rooms", ":code", "stop") { req in
         let code = try req.parameters.require("code"), me = try req.player.member.id, admin = try await req.isAdmin
         try await registry.stop(code, by: me, admin: admin)
-        if admin { try req.noteAdmin("ended race \(code.uppercased())") }
+        if admin { try await req.noteAdmin(.endRace, race: code.uppercased()) }
         return HTTPStatus.noContent
     }
     api.get("lobby") { req in try await registry.lobby(for: try req.player.member.id) }
@@ -124,7 +123,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
                               optionals: Set(body.optionals ?? []), walkAway: body.walkAway ?? .bot, fillLanes: body.fillLanes ?? false,
                               turnTimer: timer ?? (book ? settings.int(.bookTimer) : nil), byTheBook: book,
                               quick: body.quick ?? false, stableEntries: body.stableEntries ?? false,
-                              roundPause: body.roundPause ?? settings.int(.roundPause), botThemes: body.botThemes ?? true)
+                              roundPause: body.roundPause ?? settings.int(.roundPause))
         // Quick race: no field size up front; players join until the host starts, up to one per lane.
         let seats = rules.quick ? track.startPositions.count : body.seats ?? 8
         guard (2...8).contains(seats) else { throw Abort(.badRequest, reason: "2 to 8 players") }
@@ -214,7 +213,10 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     }
     room.post("handover") { req in
         try await handle(req) { room, me in
-            try await room.handOver(try req.content.decode(HandOverRequest.self).player, by: me, admin: try await req.isAdmin)
+            let player = try req.content.decode(HandOverRequest.self).player, admin = try await req.isAdmin
+            try await room.handOver(player, by: me, admin: admin)
+            // A host handing over in their own race isn't an admin action.
+            if admin, room.host != me { try await req.noteAdmin(.handOver, target: UUID(uuidString: player), race: room.code) }
             return await room.view(for: me, since: nil)
         }
     }

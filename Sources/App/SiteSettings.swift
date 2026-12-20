@@ -205,7 +205,9 @@ final class SiteSettings: Sendable {
     }
 
     /// nil puts a setting back to its default. All of the changes are made, or none.
-    func change(_ changes: [String: SettingValue?], by player: Player, on db: any Database, logger: Logger) async throws {
+    /// Returns each change in words, such as "Turn timer from 20 to 30", for the admin action log.
+    @discardableResult
+    func change(_ changes: [String: SettingValue?], by player: Player, on db: any Database) async throws -> [String] {
         var next = changed.withLockedValue { $0 }
         var known: [SettingKey: SettingValue?] = [:]
         for (name, value) in changes {
@@ -234,10 +236,12 @@ final class SiteSettings: Sendable {
                 }
             }
         }
-        for (key, value) in changes {
-            logger.notice("Admin \(player.name) (\(id)) set \(key.rawValue) from \(self[key]) to \(value.map(\.description) ?? "its default, \(key.definition.standard)")")
+        let said = changes.sorted { $0.key.rawValue < $1.key.rawValue }.map { key, value in
+            let unit = key.definition.unit == .choice ? "" : " \(key.definition.unit.rawValue)"
+            return "\(key.definition.label) from \(self[key])\(unit) to \(value.map(\.description) ?? "its default, \(key.definition.standard)")\(unit)"
         }
         changed.withLockedValue { now in for (key, value) in changes { now[key] = value } }
+        return said
     }
 }
 

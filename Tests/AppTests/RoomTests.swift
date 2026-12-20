@@ -134,13 +134,13 @@ struct Empty: Encodable {}
     @Test func theHostFillsSeatsWithBotsThatPlayThemselves() async throws {
         try await withApp { app in
             let ann = Client(app), bo = Client(app)
-            let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 3, teams: .oneEach, botThemes: false)))
+            let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 3, teams: .oneEach)))
             let base = "api/rooms/\(room.code)"
             try await bo.call(.POST, "\(base)/bots", BotRequest(kind: .brawler), status: .forbidden)
             try await ann.call(.POST, "\(base)/bots", BotRequest(kind: .holding), status: .badRequest)
             try await ann.call(.POST, "\(base)/bots", BotRequest(kind: .steady))
             let full = try #require(try await ann.call(.POST, "\(base)/bots", BotRequest(kind: .steady)))
-            #expect(full.members.map(\.name) == [full.members[0].name, "Steady bot", "Steady bot 2"])
+            #expect(full.members.dropFirst().allSatisfy { $0.bot == .steady && $0.theme != nil && $0.name.hasPrefix("*") })
             try await ann.call(.POST, "\(base)/bots", BotRequest(kind: .veteran), status: .conflict)
             let one = try #require(try await ann.call(.POST, "\(base)/bots/remove", BotRequest(id: full.members[2].id)))
             #expect(one.members.count == 2)
