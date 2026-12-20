@@ -116,7 +116,7 @@ import VaporTesting
                 #expect(try await RaceRecord.find(summary.code, on: app.db)?.winner == record.winner)
             }
 
-            #expect(rows.allSatisfy { $0.buildCode == "b1111" && $0.preparation == prep || $0.bot == .steady && $0.buildCode == BotKind.steady.build.buildCode })
+            #expect(rows.allSatisfy { $0.buildCode == "b1111" && $0.preparation == prep || $0.bot == .steady && BotTemper.allCases.map { BotKind.steady.build($0).buildCode }.contains($0.buildCode) })
             #expect(rows.allSatisfy { $0.trackID == Tracks.oval.id && $0.ruleset == .standard && $0.byTheBook == false && $0.season == nil && $0.money == nil })
             #expect(rows.filter { $0.bot == .steady }.count == 2 && rows.allSatisfy { $0.endedAt == record.endedAt })
 

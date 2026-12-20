@@ -156,8 +156,10 @@ public struct StyleBot: BotDriver {
 
     /// Below this endurance, whipping and corner risk stop: 8.4.1 flips an exhausted team in any corner over safe speed.
     static let reserve = 8
+    /// Endurance a cautious temper keeps back on top of that before it whips.
+    var extraReserve = 0
     /// A roll of six plus the corner risk must not empty the team mid-phase.
-    var whipReserve: Int { max(Self.reserve, 7 + (risk ?? 0)) }
+    var whipReserve: Int { max(Self.reserve, 7 + (risk ?? 0)) + extraReserve }
 
     func nursing(_ c: RaceChariot) -> Bool {
         guard let wheelCaution else { return false }

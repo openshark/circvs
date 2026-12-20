@@ -15,6 +15,7 @@ final class Player: Model, Content, @unchecked Sendable {
     @Field(key: "name") var name: String
     /// A season's bot rival, with no login.
     @OptionalField(key: "bot") var bot: BotKind?
+    @OptionalField(key: "bot_temper") var botTemper: BotTemper?
     @OptionalField(key: "theme") var theme: String?
     /// Counts only with a login: ask `Admins.isAdmin`, not this.
     @Field(key: "role") var role: Role

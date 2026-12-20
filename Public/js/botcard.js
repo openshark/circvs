@@ -1,4 +1,4 @@
-import { BOTS } from "./bots.js";
+import { BOTS, TEMPERS, temperNote } from "./bots.js";
 import { loadThemes, themeById } from "./themes.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -17,7 +17,8 @@ export const themeOf = (owner) => teams[owner]?.theme;
 export const teamTheme = (owner) => themeTag(themeOf(owner));
 
 /// A bot's name opens its card; `html` is already escaped.
-export const botName = (html, { bot, theme, name }) => `<button type="button" class="bot-name" data-bot="${esc(bot)}" data-name="${esc(name)}"${
+export const botName = (html, { bot, theme, name, temper }) => `<button type="button" class="bot-name" data-bot="${esc(bot)}" data-name="${esc(name)}"${
+  temper ? ` data-temper="${esc(temper)}"` : ""}${
   theme ? ` data-theme="${esc(theme.title)}" data-emblem="${esc(theme.id)}"` : ""} aria-haspopup="dialog" title="How this bot drives">${html}</button>`;
 
 /// A race team's name: a bot's opens its card, a player's is plain text, even with a bot standing in.
@@ -26,16 +27,19 @@ export function teamName(owner, html) {
   return m?.bot && !m.left ? botName(html, m) : html;
 }
 
-function open({ bot, name, theme, emblem }) {
+function open({ bot, name, theme, emblem, temper }) {
   const [kind, what] = BOTS[bot] ?? [];
   if (!kind) return;
+  const mood = TEMPERS[temper] && temper !== "even" ? TEMPERS[temper][0] : "";
+  const note = temperNote(bot, temper);
   const card = document.createElement("dialog");
   card.className = "bot-card";
   card.setAttribute("aria-labelledby", "bot-card-name");
   card.innerHTML = `<header><img src="/api/logos/${encodeURIComponent(`bot:${bot}`)}" alt="">
-      <div><h2 id="bot-card-name">${esc(name)}</h2><p>${kind} bot${theme ? ` · ${esc(theme)}` : ""}</p></div>${emblem ? `<img class="emblem" src="/api/logos/${encodeURIComponent(`theme:${emblem}`)}" alt="">` : ""}</header>
+      <div><h2 id="bot-card-name">${esc(name)}</h2><p>${mood ? `${mood} ` : ""}${kind} bot${theme ? ` · ${esc(theme)}` : ""}</p></div>${emblem ? `<img class="emblem" src="/api/logos/${encodeURIComponent(`theme:${emblem}`)}" alt="">` : ""}</header>
     ${emblem ? `<p class="motto"></p>` : ""}
     <p>${esc(what)}</p>
+    ${note ? `<p><b>${mood}:</b> ${esc(note)}</p>` : ""}
     <footer><a href="/rules/controls#bots" target="_blank" rel="noopener">All bot types</a>
       <form method="dialog"><button type="submit">Close</button></form></footer>`;
   // Race shortcuts listen on the document.

@@ -75,7 +75,20 @@ import VaporTesting
             #expect(bots.count == 7 && Set(bots.map(\.name)).count == 7)
             #expect(Set(bots.compactMap(\.theme)).count == 7)
             #expect(bots.allSatisfy { $0.name.hasPrefix("*") })
+            // ttt (2026-12-20): every type before any twice, and one type's bots in different tempers.
+            let kinds = bots.compactMap(\.bot)
+            #expect(BotKind.presets.allSatisfy { k in (1...2).contains(kinds.count { $0 == k }) })
+            for kind in BotKind.presets {
+                let tempers = bots.filter { $0.bot == kind }.map(\.temper)
+                #expect(tempers.allSatisfy { $0 != nil } && Set(tempers).count == tempers.count)
+            }
         }
+    }
+
+    @Test func theGuidedRaceKeepsItsBotsPlain() async throws {
+        let room = Room(code: "GUIDE1", track: Tracks.oval, host: Member(id: "ann", name: "Ann"), seats: 4, rules: .guided, seed: 1, store: nil)
+        for kind in RaceRules.firstRaceBots { try await room.addBot(kind, by: "ann") }
+        #expect(await room.members.allSatisfy { $0.temper == nil })
     }
 
     @Test func aBotWithSeveralChariotsNamesThemFromItsTheme() async throws {
@@ -116,6 +129,8 @@ import VaporTesting
             let view = try await Seasons.view(row, for: host, on: app.db)
             let bots = view.standings.filter { $0.bot != nil }
             #expect(bots.count == 7 && Set(bots.compactMap(\.theme)).count == 7)
+            #expect(BotKind.presets.allSatisfy { k in (1...2).contains(bots.count { $0.bot == k }) })
+            #expect(bots.allSatisfy { $0.temper != nil })
             for bot in bots {
                 #expect(bot.name.hasPrefix("*") && bot.stable == bot.theme?.title)
                 let stable = try #require(try await Stables.find(of: bot.player, season: season.id, on: app.db))
