@@ -76,7 +76,7 @@ The site goes down for a few seconds while its database moves over. Keep `circvs
 
    The new user name matters: the copy already has a `circvs` user, and attaching fails if the user exists.
 
-3. Go on only if the list shows `DATABASE_URL` as staged. Without it the site starts on an empty SQLite file, and `/health` and `smoke.sh` still say all is well.
+3. Go on only if the list shows `DATABASE_URL` as staged. Without it the site refuses to start, so the deploy fails its health check and the site stays down until the secret is set.
 
    ```bash
    fly secrets deploy -a circvs

@@ -40,6 +40,20 @@ import VaporTesting
         try await app.asyncShutdown()
     }
 
+    @Test func productionNeedsItsDatabase() async throws {
+        let app = try await Application.make(.production)
+        #expect(throws: Abort.self) { try app.databaseURL(nil) }
+        #expect(throws: Abort.self) { try app.databaseURL("") }
+        #expect(try app.databaseURL("postgres://db/circvs") == "postgres://db/circvs")
+        try await app.asyncShutdown()
+    }
+
+    @Test(arguments: [Environment.development, .testing]) func onlyProductionNeedsADatabase(_ environment: Environment) async throws {
+        let app = try await Application.make(environment)
+        #expect(try app.databaseURL(nil) == nil)
+        try await app.asyncShutdown()
+    }
+
     @Test func everyResponseCarriesTheHeaders() async throws {
         try await withApp(origin: "https://circvs.example.com") { app async throws in
             for path in ["health", "js/main.js", "about", "api/tracks", "api/nowhere", "nowhere"] {
