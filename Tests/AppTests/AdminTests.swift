@@ -455,7 +455,13 @@ import VaporTesting
             let staff = try await Client(app).admin()
             let me = try #require(try await staff.call(.GET, "api/me", as: MeResponse.self))
             let id = try #require(UUID(uuidString: me.id))
-            for i in 0..<5 { try await AdminAction(admin: id, kind: .endRace, race: "R\(i)").create(on: app.db) }
+            for i in 0..<5 {
+                let action = AdminAction(admin: id, kind: .endRace, race: "R\(i)")
+                try await action.create(on: app.db)
+                // Finer than the microseconds SQLite reads back, as clocks on Linux are.
+                action.at = Date(timeIntervalSinceReferenceDate: 800_000_000 + Double(i) + 0.000_000_7)
+                try await action.update(on: app.db)
+            }
             let first = try await log(staff, "limit=2")
             #expect(first.actions.count == 2)
             let next = try #require(first.next)

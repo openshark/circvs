@@ -115,6 +115,8 @@ enum AdminLog {
         if let group = query.group { rows.filter(\.$kind ~~ AdminAction.Kind.allCases.filter { $0.group == group }) }
         if let player = query.player { rows.group(.or) { $0.filter(\.$admin == player).filter(\.$target == player) } }
         if let before = query.before, let last = try await AdminAction.find(before, on: db), let at = last.at {
+            // SQLite rounds times as it reads them, so the entry can count as older than itself.
+            rows.filter(\.$id != before)
             rows.group(.or) { or in
                 or.filter(\.$at < at)
                 or.group(.and) { $0.filter(\.$at == at).filter(\.$id < before) }
