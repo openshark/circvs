@@ -219,7 +219,8 @@ export function renderHostSetup(host, { onError }) {
     } catch (err) { onError(err); }
   });
 
-  fill(saved()[0] ?? { seats: 2, track: "oval", ruleset: "standard", teams: "oneEach", undo: true });
+  // A new host starts on a Quick race; a saved preset, if any, still wins.
+  fill(saved()[0] ?? { seats: 2, track: "oval", ruleset: "standard", teams: "oneEach", fillLanes: true, undo: true, quick: true });
   drawPresets();
   api.tracks().then((tracks) => {
     const keep = form.track.value;
