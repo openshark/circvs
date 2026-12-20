@@ -96,7 +96,7 @@ function drawSplits(races) {
     table("Rules", asRows(groups((r) => [{ id: rulesLabel(r), label: rulesLabel(r) }]))),
     table("Kind", asRows(groups((r) => [r.season ? { id: "s", label: "Season" } : { id: "c", label: "Casual" }]))),
     table("Faction", perChariot("faction", (f) => `<span class="dot faction-${esc(f)}"></span>${cap(esc(f))}`)),
-    table("Team build", perChariot("buildCode", (b) => `<span title="${esc(buildLabel(b))}">${esc(b)}</span>`, (b) => `/leaderboard?build=${encodeURIComponent(b)}`)),
+    table("Team build", perChariot("buildCode", (b) => `<span class="build-code" title="${esc(buildLabel(b))}">${esc(b)}</span>`, (b) => `/leaderboard?build=${encodeURIComponent(b)}`)),
   ].join("") : "";
 }
 
@@ -109,9 +109,9 @@ function drawLog(races) {
     <td>${date(r.ended)}</td>
     <td><a class="code" href="/r/${r.code}/results">${r.code}</a></td>
     <td>${esc(r.track)}</td>
-    <td>${rulesLabel(r)}${r.season ? ` · <a href="/s/${r.season}">${esc(r.seasonName ?? "season")}${r.seasonRace ? ` race ${r.seasonRace}` : ""}</a>` : ""}</td>
+    <td>${rulesLabel(r)}${r.season ? `<br><a href="/s/${r.season}">${esc(r.seasonName ?? "season")}${r.seasonRace ? ` race ${r.seasonRace}` : ""}</a>` : ""}</td>
     <td class="who">${r.mine.map((c) => `<span class="dot faction-${esc(c.faction)}"></span>${esc(c.name)}`).join("<br>")}</td>
-    <td>${r.mine.map((c) => c.buildCode ? `<a href="/leaderboard?build=${encodeURIComponent(c.buildCode)}" title="${esc(buildLabel(c.buildCode))}">${esc(c.buildCode)}</a>` : "–").join("<br>")}</td>
+    <td>${r.mine.map((c) => c.buildCode ? `<a class="build-code" href="/leaderboard?build=${encodeURIComponent(c.buildCode)}" title="${esc(buildLabel(c.buildCode))}">${esc(c.buildCode)}</a>` : "–").join("<br>")}</td>
     <td class="num">${r.mine.map((c) => c.place ? `${ordinal(c.place)} of ${r.field}` : "–").join("<br>")}</td>
     <td>${r.mine.map((c) => FATES[c.fate] ?? c.fate).join("<br>")}${r.turns ? `<br><small>${plural(r.turns, "turn")}</small>` : ""}</td>
     <td>${r.won ? "<strong>You</strong>" : esc(r.winner ?? "nobody")}</td>
