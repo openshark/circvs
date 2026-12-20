@@ -9,14 +9,14 @@ final class AdminAction: Model, @unchecked Sendable {
     enum Kind: String, Codable, CaseIterable, Sendable {
         case role, rename, signOut, recoveryLink, cancelRecoveryLink, removeLogin, deletePlayer, usedRecoveryLink
         case endRace, pauseRace, resumeRace, handOver
-        case setting
+        case setting, testAlert
 
         /// For the log's filter.
         var group: Group {
             switch self {
             case .role, .rename, .signOut, .recoveryLink, .cancelRecoveryLink, .removeLogin, .deletePlayer, .usedRecoveryLink: .players
             case .endRace, .pauseRace, .resumeRace, .handOver: .races
-            case .setting: .settings
+            case .setting, .testAlert: .settings
             }
         }
     }
@@ -147,6 +147,7 @@ enum AdminLog {
         case .pauseRace: return "paused race \(race)"
         case .resumeRace: return "resumed race \(race)"
         case .handOver: return "handed \(target)'s chariots to a bot in race \(race)"
+        case .testAlert: return "sent a test alert"
         case .setting: return "changed \(detail ?? "a setting")"
         }
     }
