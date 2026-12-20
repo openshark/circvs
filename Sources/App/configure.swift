@@ -57,6 +57,7 @@ public func configure(_ app: Application) async throws {
     app.migrations.add(CreateSiteSettings())
     app.migrations.add(SeedDomainAdmins(domain: app.adminDomain))
     app.migrations.add(CreateRecoveryLinks())
+    app.migrations.add(CreateAdminActions())
     if let clientID = Environment.get("GOOGLE_CLIENT_ID") { app.googleSignIn = GoogleSignIn(clientID: clientID) }
     do {
         app.appleSignIn = try AppleSignIn(environment: Environment.get)

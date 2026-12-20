@@ -44,8 +44,12 @@
     .admin .search input { width: min(16rem, 60vw); }
     .admin .pager { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.75rem; }
     .admin .pager .hint { margin: 0 0.5rem 0 0; }
-    .admin :is(#admin-actions, .logins) { list-style: none; margin: 0; padding: 0; font-size: 0.85rem; overflow-wrap: anywhere; }
-    .admin :is(#admin-actions, .logins) li { padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
+    .admin #log-rows td:first-child { white-space: nowrap; }
+    .admin button.link { min-width: 0; min-height: 0; padding: 0; border: 0; background: none; color: var(--label); font: inherit; text-align: left; }
+    .admin button.link:hover { text-decoration: underline; }
+    .admin .search #log-player { margin: 0; align-self: center; }
+    .admin .logins { list-style: none; margin: 0; padding: 0; font-size: 0.85rem; overflow-wrap: anywhere; }
+    .admin .logins li { padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
     .user-card { width: min(32rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; padding: 1rem 1.25rem 1.25rem; background: var(--bg); color: var(--text); border: 1px solid var(--muted); border-radius: 10px; font-size: 0.9rem; }
     .user-card::backdrop { background: rgba(0, 0, 0, 0.55); }
     .user-card header { display: flex; justify-content: space-between; align-items: start; gap: 1rem; padding: 0; }
@@ -85,6 +89,7 @@
         <button type="button" role="tab" id="tab-errors" aria-controls="panel-errors">Errors <span class="count" id="error-count"></span></button>
         <button type="button" role="tab" id="tab-settings" aria-controls="panel-settings">Settings</button>
         <button type="button" role="tab" id="tab-users" aria-controls="panel-users">Users</button>
+        <button type="button" role="tab" id="tab-log" aria-controls="panel-log">Log</button>
       </div>
       <section role="tabpanel" id="panel-races" aria-labelledby="tab-races">
         <p class="hint">Races the server holds, quietest first. Ending one stops it for everyone and frees its players; the save is kept but never reloaded.</p>
@@ -103,9 +108,14 @@
         <div class="scroll"><table><thead><tr><th>Name</th><th>Signs in with</th><th>Email domain</th><th>Role</th><th>Joined</th><th></th></tr></thead>
           <tbody id="user-rows"><tr><td colspan="6" class="hint">Loading…</td></tr></tbody></table></div>
         <div class="pager"><p class="hint" id="user-total" role="status"></p><button type="button" id="user-prev" hidden>Previous</button> <button type="button" id="user-next" hidden>Next</button></div>
-        <h2>Recent admin actions</h2>
-        <p class="hint">Since the server started. The server log keeps the rest.</p>
-        <ul id="admin-actions"></ul>
+      </section>
+      <section role="tabpanel" id="panel-log" aria-labelledby="tab-log" hidden>
+        <p class="hint">What admins did, newest first, kept across restarts. Players show under their current names; a deleted one shows as “Deleted player”, and their old names leave the log.</p>
+        <div class="search"><label>Show <select id="log-group"><option value="">Everything</option><option value="players">Players</option><option value="races">Races</option><option value="settings">Settings</option></select></label>
+          <p class="hint" id="log-player" hidden></p></div>
+        <div class="scroll"><table><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead>
+          <tbody id="log-rows"><tr><td colspan="3" class="hint">Loading…</td></tr></tbody></table></div>
+        <div class="pager"><button type="button" id="log-more" hidden>Older</button></div>
       </section>
     </div>
   </main>

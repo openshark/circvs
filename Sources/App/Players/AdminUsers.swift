@@ -151,7 +151,7 @@ extension Admins {
 
     static func setRole(_ role: Player.Role, of id: UUID, by req: Request) async throws -> AdminUserDetails {
         guard try id != req.player.requireID() else { throw Abort(.conflict, reason: "You can't change your own role. Ask another admin.") }
-        let (name, old) = try await locking(id, on: req.db) { db in
+        let (_, old) = try await locking(id, on: req.db) { db in
             let account = try await account(id, on: db), player = account.player, old = player.role
             guard !account.isGuest else { throw Abort(.conflict, reason: "\(player.name) is a guest. Only a player with a login can be an admin.") }
             if role == .regular { try await requireAnother(than: player, on: db) }
@@ -159,7 +159,7 @@ extension Admins {
             try await player.update(on: db)
             return (player.name, old)
         }
-        if old != role { try req.noteAdmin("changed the role of \(name) (\(id)) from \(old.rawValue) to \(role.rawValue)") }
+        if old != role { try await req.noteAdmin(.role, target: id, detail: "\(old.rawValue) to \(role.rawValue)") }
         return try await details(of: id, for: req)
     }
 
@@ -168,13 +168,13 @@ extension Admins {
         if name != old {
             player.name = name
             try await player.update(on: req.db)
-            try req.noteAdmin("renamed \(old) (\(id)) to \(name)")
+            try await req.noteAdmin(.rename, target: id, detail: "\(old) to \(name)")
         }
         return try await details(of: id, for: req)
     }
 
     static func signOutEverywhere(_ id: UUID, by req: Request) async throws -> AdminUserDetails {
-        let player = try await Ledger.locking([id], on: req.db) { db in
+        _ = try await Ledger.locking([id], on: req.db) { db in
             let account = try await account(id, on: db)
             guard !account.isGuest else {
                 throw Abort(.conflict, reason: "\(account.player.name) is a guest with no login, so signing them out would lose the player for good.")
@@ -183,36 +183,36 @@ extension Admins {
             return account.player
         }
         req.application.liveSockets.close(player: id)
-        try req.noteAdmin("signed out \(player.name) (\(id)) everywhere")
+        try await req.noteAdmin(.signOut, target: id)
         return try await details(of: id, for: req)
     }
 
     static func makeRecoveryLink(for id: UUID, removePasskeys: Bool, by req: Request) async throws -> MadeRecoveryLink {
         guard try id != req.player.requireID() else { throw Abort(.conflict, reason: "You're signed in, so you don't need a recovery link. Add a login from your player menu.") }
         let token = [UInt8].random(count: 32).base64URLEncoded
-        let name = try await Ledger.locking([id], on: req.db) { db in
+        _ = try await Ledger.locking([id], on: req.db) { db in
             let account = try await account(id, on: db), name = account.player.name
             guard !account.isGuest else { throw Abort(.conflict, reason: "\(name) is a guest with no login, so there is nothing to recover.") }
             try await RecoveryLink.query(on: db).filter(\.$player.$id == id).delete()
             try await RecoveryLink(player: id, token: token, removePasskeys: removePasskeys).create(on: db)
             return name
         }
-        try req.noteAdmin("made a recovery link for \(name) (\(id))\(removePasskeys ? ", which removes their old passkeys" : "")")
+        try await req.noteAdmin(.recoveryLink, target: id, detail: removePasskeys ? "removes their old passkeys" : nil)
         return MadeRecoveryLink(token: token, details: try await details(of: id, for: req))
     }
 
     static func cancelRecoveryLink(for id: UUID, by req: Request) async throws -> AdminUserDetails {
-        let name = try await Ledger.locking([id], on: req.db) { db in
+        _ = try await Ledger.locking([id], on: req.db) { db in
             guard let link = try await RecoveryLink.open(for: id, on: db) else { throw Abort(.notFound, reason: "There is no open recovery link to cancel") }
             try await link.delete(on: db)
             return try await account(id, on: db).player.name
         }
-        try req.noteAdmin("cancelled the recovery link for \(name) (\(id))")
+        try await req.noteAdmin(.cancelRecoveryLink, target: id)
         return try await details(of: id, for: req)
     }
 
     static func removeLogin(_ login: String, of id: UUID, by req: Request) async throws -> AdminUserDetails {
-        let (name, kind) = try await Ledger.locking([id], on: req.db) { db in
+        let (_, kind) = try await Ledger.locking([id], on: req.db) { db in
             let account = try await account(id, on: db), name = account.player.name
             let identity = account.logins.first { $0.id?.uuidString == login }, passkey = account.passkeys.first { $0.id == login }
             guard identity != nil || passkey != nil else { throw Abort(.notFound, reason: "\(name) has no such login") }
@@ -223,7 +223,7 @@ extension Admins {
             try await passkey?.delete(on: db)
             return (name, identity?.kind.rawValue.capitalized ?? "passkey")
         }
-        try req.noteAdmin("removed a \(kind) login from \(name) (\(id))")
+        try await req.noteAdmin(.removeLogin, target: id, detail: kind)
         return try await details(of: id, for: req)
     }
 
@@ -236,7 +236,7 @@ extension Admins {
         try await AccountDeletion.delete(account.player, byAdmin: true, registry: registry, on: req.db)
         await demos.drop(id.uuidString)
         req.application.liveSockets.close(player: id)
-        // No name: deleting takes it out of everything else.
-        try req.noteAdmin("deleted player \(id)")
+        // By ID: deleting takes the name out of everything else, the log too.
+        try await req.noteAdmin(.deletePlayer, target: id)
     }
 }

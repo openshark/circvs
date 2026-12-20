@@ -2,6 +2,7 @@ import { api } from "./api.js";
 import { openAccount, renderUserMenu } from "./account.js";
 import { initAdminSettings } from "./adminsettings.js";
 import { initAdminUsers } from "./adminusers.js";
+import { initAdminLog } from "./adminlog.js";
 import { esc, since } from "./adminformat.js";
 
 const $ = (id) => document.getElementById(id);
@@ -96,6 +97,9 @@ async function start() {
   $("admin").hidden = false;
   openers["tab-settings"] = initAdminSettings($("panel-settings"), { onError: show });
   openers["tab-users"] = initAdminUsers({ onError: show });
+  openers["tab-log"] = initAdminLog({ onError: show });
+  // From a player's card: the Log tab, for that player.
+  document.addEventListener("admin-log", () => select($("tab-log")));
   select(tabs.find((t) => t.id === `tab-${location.hash.slice(1)}`) ?? tabs[0]);
   draw();
   setInterval(draw, 15000);

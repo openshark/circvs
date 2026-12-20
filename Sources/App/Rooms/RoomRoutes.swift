@@ -93,7 +93,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     api.post("rooms", ":code", "stop") { req in
         let code = try req.parameters.require("code"), me = try req.player.member.id, admin = try await req.isAdmin
         try await registry.stop(code, by: me, admin: admin)
-        if admin { try req.noteAdmin("ended race \(code.uppercased())") }
+        if admin { try await req.noteAdmin(.endRace, race: code.uppercased()) }
         return HTTPStatus.noContent
     }
     api.get("lobby") { req in try await registry.lobby(for: try req.player.member.id) }
@@ -213,7 +213,10 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     }
     room.post("handover") { req in
         try await handle(req) { room, me in
-            try await room.handOver(try req.content.decode(HandOverRequest.self).player, by: me, admin: try await req.isAdmin)
+            let player = try req.content.decode(HandOverRequest.self).player, admin = try await req.isAdmin
+            try await room.handOver(player, by: me, admin: admin)
+            // A host handing over in their own race isn't an admin action.
+            if admin, room.host != me { try await req.noteAdmin(.handOver, target: UUID(uuidString: player), race: room.code) }
             return await room.view(for: me, since: nil)
         }
     }

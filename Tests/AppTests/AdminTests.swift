@@ -257,7 +257,9 @@ import VaporTesting
                 try await delete(target, as: boss, .notFound)
             }
             #expect(try await id(me(bo)) == Player.visitorID)
-            #expect(app.adminActions.recent.allSatisfy { !$0.did.contains(boMe.name) }, "a deleted player's name isn't kept")
+            let log = try #require(try await boss.call(.GET, "api/admin/actions", as: AdminLogPage.self)).actions
+            #expect(log.map(\.kind) == [.deletePlayer, .deletePlayer, .deletePlayer, .endRace])
+            #expect(log.allSatisfy { !$0.did.contains(boMe.name) && !$0.did.contains(staffMe.name) }, "a deleted player's name isn't kept")
         }
     }
 
@@ -270,8 +272,8 @@ import VaporTesting
             for bad in ["", "   ", String(repeating: "x", count: 25)] { _ = try await rename(bad, .badRequest) }
             #expect(try await rename("  Bo Better ") == "Bo Better")
             #expect(try await me(bo).name == "Bo Better")
-            #expect(app.adminActions.recent.count == 1 && app.adminActions.recent[0].did.contains("to Bo Better"))
-            #expect(try await staff.call(.GET, "api/admin/actions", as: [AdminActions.Entry].self)?.count == 1)
+            let log = try #require(try await staff.call(.GET, "api/admin/actions", as: AdminLogPage.self)).actions
+            #expect(log.count == 1 && log[0].did.hasSuffix(" to Bo Better") && log[0].targetID == boID)
         }
     }
 
@@ -398,5 +400,102 @@ import VaporTesting
         #expect(await room.view(for: "p1", since: nil).timerLeft == nil)
         await clock.advance(by: 0.2)
         #expect(await room.view(for: "p1", since: nil).timerLeft != nil)
+    }
+}
+
+@Suite struct AdminLogTests {
+    private func withApp(_ test: (Application) async throws -> Void) async throws {
+        let app = try await Application.make(.testing)
+        do {
+            try await configure(app)
+            try await test(app)
+        } catch {
+            try await app.asyncShutdown()
+            throw error
+        }
+        try await app.asyncShutdown()
+    }
+
+    private func log(_ client: Client, _ query: String = "") async throws -> AdminLogPage {
+        try #require(try await client.call(.GET, "api/admin/actions\(query.isEmpty ? "" : "?" + query)", as: AdminLogPage.self))
+    }
+
+    @Test func eachAdminActionIsKeptInTheDatabaseWithWhoAndWhat() async throws {
+        try await withApp { app in
+            let staff = try await Client(app).admin(), bo = try await Client(app).signedUp()
+            let staffMe = try #require(try await staff.call(.GET, "api/me", as: MeResponse.self))
+            let boMe = try #require(try await bo.call(.GET, "api/me", as: MeResponse.self)), boID = boMe.id
+            try await staff.call(.PUT, "api/admin/users/\(boID)/role", RoleRequest(role: .admin), as: AdminUserDetails.self)
+            try await staff.call(.PUT, "api/admin/users/\(boID)/name", RenameRequest(name: "Bo Better"), as: AdminUserDetails.self)
+            try await staff.call(.POST, "api/admin/users/\(boID)/signout", Empty(), as: AdminUserDetails.self)
+            try await staff.call(.POST, "api/admin/users/\(boID)/recovery", NewRecoveryLink(removePasskeys: true), as: MadeRecoveryLink.self)
+            try await staff.call(.DELETE, "api/admin/users/\(boID)/recovery", as: AdminUserDetails.self)
+            try await staff.call(.PUT, "api/admin/settings", SettingsChange(changes: ["turnTimer": .number(30)]), as: [SettingView].self)
+            let room = try #require(try await Client(app).withPlayer().call(.POST, "api/rooms", CreateRoomRequest(seats: 2)))
+            try await staff.call(.POST, "api/admin/races/\(room.code)/stop", Empty(), as: String.self, status: .noContent)
+
+            let page = try await log(staff)
+            #expect(page.actions.map(\.kind) == [.endRace, .setting, .cancelRecoveryLink, .recoveryLink, .signOut, .rename, .role])
+            #expect(page.actions.allSatisfy { $0.by == staffMe.name && $0.byID == staffMe.id })
+            #expect(page.actions.map(\.did) == [
+                "ended race \(room.code)", "changed Turn timer from 20 seconds to 30 seconds", "cancelled the recovery link for Bo Better",
+                "made a recovery link for Bo Better, which removes their old passkeys", "signed Bo Better out everywhere",
+                "renamed \(boMe.name) to Bo Better", "changed Bo Better's role from regular to admin",
+            ])
+            #expect(page.actions[0].race == room.code && page.actions[2].targetID == boID && page.next == nil)
+            #expect(try await log(staff, "group=settings").actions.map(\.kind) == [.setting])
+            #expect(try await log(staff, "group=races").actions.map(\.kind) == [.endRace])
+            #expect(try await log(staff, "player=\(boID)").actions.count == 5)
+            #expect(try await AdminAction.query(on: app.db).count() == 7, "in the database, so a restart keeps it")
+        }
+    }
+
+    @Test func theLogPagesNewestFirst() async throws {
+        try await withApp { app in
+            let staff = try await Client(app).admin()
+            let me = try #require(try await staff.call(.GET, "api/me", as: MeResponse.self))
+            let id = try #require(UUID(uuidString: me.id))
+            for i in 0..<5 { try await AdminAction(admin: id, kind: .endRace, race: "R\(i)").create(on: app.db) }
+            let first = try await log(staff, "limit=2")
+            #expect(first.actions.count == 2)
+            let next = try #require(first.next)
+            let second = try await log(staff, "limit=2&before=\(next)")
+            let last = try #require(second.next)
+            let third = try await log(staff, "limit=2&before=\(last)")
+            let all = (first.actions + second.actions + third.actions).map(\.race)
+            #expect(third.next == nil && Set(all) == Set((0..<5).map { "R\($0)" }) && all.count == 5)
+        }
+    }
+
+    @Test func anAdminsHandOverIsLoggedButAHostsIsNot() async throws {
+        try await withApp { app in
+            let ann = Client(app), bo = Client(app), cy = try await Client(app).admin()
+            let room = try #require(try await ann.call(.POST, "api/rooms", CreateRoomRequest(seats: 2, teams: .oneEach)))
+            let base = "api/rooms/\(room.code)", annID = room.you
+            let boID = try #require(try await bo.call(.POST, "\(base)/join", Empty())).you
+            let setup = try #require(try await ann.call(.POST, "\(base)/start", Empty())?.setup)
+            for e in setup.entrants {
+                try await (e.owner == annID ? ann : bo).call(.POST, "\(base)/prepare", PrepareRequest(
+                    faction: e.faction, preparation: Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1)))
+            }
+            try await ann.call(.POST, "\(base)/handover", HandOverRequest(player: boID))
+            #expect(try await log(cy).actions.isEmpty)
+            try await cy.call(.POST, "\(base)/handover", HandOverRequest(player: annID))
+            let entry = try #require(try await log(cy).actions.first)
+            #expect(entry.kind == .handOver && entry.race == room.code && entry.targetID == annID)
+            #expect(entry.did.hasPrefix("handed ") && entry.did.hasSuffix("'s chariots to a bot in race \(room.code)"))
+        }
+    }
+
+    @Test func deletingAPlayerTakesTheirNamesOutOfTheLog() async throws {
+        try await withApp { app in
+            let staff = try await Client(app).admin(), bo = try await Client(app).signedUp()
+            let boID = try #require(try await bo.call(.GET, "api/me", as: MeResponse.self)).id
+            try await staff.call(.PUT, "api/admin/users/\(boID)/name", RenameRequest(name: "Bo Better"), as: AdminUserDetails.self)
+            try await staff.call(.PUT, "api/admin/users/\(boID)/name", RenameRequest(name: "Bo Best"), as: AdminUserDetails.self)
+            try await bo.call(.DELETE, "api/me", as: String.self, status: .noContent)
+            let dids = try await log(staff).actions.map(\.did)
+            #expect(dids == ["renamed \(AccountDeletion.name)", "renamed \(AccountDeletion.name)"])
+        }
     }
 }
