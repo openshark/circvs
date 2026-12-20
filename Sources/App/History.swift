@@ -71,8 +71,9 @@ struct HistoryView: Content, Equatable {
 enum History {
     static func view(for me: UUID, settings: SiteSettings = SiteSettings(), on db: any Database) async throws -> HistoryView {
         let player = try await Player.find(me, on: db)
-        let claimed = try await Identity.query(on: db).filter(\.$player.$id == me).filter(\.$kind != .guest).count() > 0
-            || Passkey.query(on: db).filter(\.$player.$id == me).count() > 0
+        let identities = try await Identity.query(on: db).filter(\.$player.$id == me).filter(\.$kind != .guest).count()
+        let passkeys = try await Passkey.query(on: db).filter(\.$player.$id == me).count()
+        let claimed = identities + passkeys > 0
 
         let mine = try await RaceResult.query(on: db).filter(\.$player == me).all()
         let codes = Array(Set(mine.map(\.race)))
