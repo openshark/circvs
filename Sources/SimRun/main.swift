@@ -3,7 +3,7 @@ import RaceEngine
 
 // All-bot races for QA, outside `swift test` so they run as a release build and stream progress.
 //   SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random|<bot>|chaos:<seats>,...] [--players n|lo-hi] [--share byTheBook|oneEach|equal] [--ruleset standard|advanced] [--optionals all|<rule>,...] [--track oval|figure8] [--dice fair|loaded] [--start grid|scrambled]
-//                [--timeouts <percent>] [--walkaways <percent>] [--book] [--stable <percent>]
+//                [--timeouts <percent>] [--walkaways <percent>] [--book] [--stable <percent>] [--tempers]
 //   SimRun probe [--races 200] [--seed 1000] [--field basic|advanced|weather|detailed|optionals|all] [--sky rain|mud] [--track oval|figure8] [--every 10] [--tempers]
 
 /// The auditor ties setup rolls to the 3.6 tables through this log.
@@ -28,6 +28,8 @@ struct SimRecord: Encodable {
     var share: String
     var loadedDice: Bool
     var bots: [String: String]
+    /// Bot seats' tempers with --tempers; chaos seats have none.
+    var tempers: [String: String]?
     var setup: RaceSetup
     /// Three per chariot, in faction order: hits, team speed, endurance.
     var revealDice: [Int]
@@ -169,8 +171,14 @@ func seats(seed: UInt64, bots: Field) -> [Seat] {
 }
 
 func simulate(seed: UInt64, bots field: Field, ruleset: Ruleset, optionals: Set<OptionalRule>, track: Track = Tracks.oval,
-              chaos: Chaos = Chaos(), loaded: Bool = false, scrambled: Bool = false, share: TeamShare = .byTheBook) -> SimRecord {
+              chaos: Chaos = Chaos(), loaded: Bool = false, scrambled: Bool = false, share: TeamShare = .byTheBook,
+              tempers: Bool = false) -> SimRecord {
     let kinds = seats(seed: seed, bots: field)
+    let temper = { (owner: String) -> BotTemper? in
+        let i = Int(owner.dropFirst())!
+        return tempers && kinds[i].kind != nil ? BotTemper.allCases[(Int(seed % 3) + i) % 3] : nil
+    }
+    let driver = { (owner: String) in (kinds[Int(owner.dropFirst())!].kind ?? ChaosSeat.calm).driver(temper(owner)) }
     var dice = RecordingDice(base: SeededDice(seed: seed), loaded: loaded)
     let players = kinds.indices.map { "p\($0)" }
     let seat = { (owner: String) in kinds[Int(owner.dropFirst())!] }
@@ -186,7 +194,7 @@ func simulate(seed: UInt64, bots field: Field, ruleset: Ruleset, optionals: Set<
             sheets[e.faction.rawValue] = sheet
             try! setup.enter(sheet.carriedOver, for: e.faction, by: e.owner)
         } else {
-            let build = wild[e.faction]?.prepare(setup) ?? seat(e.owner).kind!.driver.prepare(setup, for: e.faction)
+            let build = wild[e.faction]?.prepare(setup) ?? driver(e.owner).prepare(setup, for: e.faction)
             try! setup.submit(build, for: e.faction, by: e.owner)
         }
     }
@@ -206,7 +214,7 @@ func simulate(seed: UInt64, bots field: Field, ruleset: Ruleset, optionals: Set<
     }
     let orders = OrderLog()
     let bots = Dictionary(uniqueKeysWithValues: race.chariots.map {
-        ($0.faction, LoggedDriver(base: (seat($0.owner).kind ?? ChaosSeat.calm).driver, log: orders))
+        ($0.faction, LoggedDriver(base: driver($0.owner), log: orders))
     })
     var picks: [Faction: BotKind?] = [:]
     var forfeits: [Forfeit] = []
@@ -221,6 +229,7 @@ func simulate(seed: UInt64, bots field: Field, ruleset: Ruleset, optionals: Set<
     } catch { failure = String(describing: error) } }
     return SimRecord(seed: seed, ruleset: ruleset.rawValue, track: track.id, optionals: optionals.map(\.rawValue).sorted(), share: share.rawValue, loadedDice: loaded,
                      bots: Dictionary(uniqueKeysWithValues: race.chariots.map { ($0.faction.rawValue, seat($0.owner).name) }),
+                     tempers: tempers ? Dictionary(uniqueKeysWithValues: race.chariots.compactMap { c in temper(c.owner).map { (c.faction.rawValue, $0.rawValue) } }) : nil,
                      setup: setup, revealDice: reveal, dice: dice.log, completed: race.stage == .over, error: failure, race: race, start: start,
                      book: chaos.book, timeoutPicks: chaos.book ? [:] : Dictionary(uniqueKeysWithValues: picks.map { ($0.key.rawValue, $0.value?.rawValue ?? "book") }),
                      forfeits: forfeits, written: orders.all,
@@ -315,14 +324,14 @@ func playWithChaos(_ race: inout Race, bots: [Faction: LoggedDriver], chaos: Cha
 }
 
 func audit(races: Int, first: UInt64, out: URL, every: Int, bots: Field, ruleset: Ruleset, optionals: Set<OptionalRule>,
-           track: Track, chaos: Chaos, loaded: Bool, scrambled: Bool, share: TeamShare) throws {
+           track: Track, chaos: Chaos, loaded: Bool, scrambled: Bool, share: TeamShare, tempers: Bool) throws {
     try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
     try JSONEncoder.sorted.encode(track).write(to: out.appendingPathComponent("track-\(track.id).json"))
     let tally = Tally(races, every: every, label: "audit race")
     let failed = Failures()
     DispatchQueue.concurrentPerform(iterations: races) { i in
         let seed = first + UInt64(i)
-        let record = simulate(seed: seed, bots: bots, ruleset: ruleset, optionals: optionals, track: track, chaos: chaos, loaded: loaded, scrambled: scrambled, share: share)
+        let record = simulate(seed: seed, bots: bots, ruleset: ruleset, optionals: optionals, track: track, chaos: chaos, loaded: loaded, scrambled: scrambled, share: share, tempers: tempers)
         do {
             try JSONEncoder.sorted.encode(record).write(to: out.appendingPathComponent("race-\(seed).json"))
         } catch { failed.add("seed \(seed): \(error)") }
@@ -528,7 +537,7 @@ case "audit":
               optionals: optionals, track: track,
               chaos: Chaos(timeouts: Int(opts["timeouts"] ?? "") ?? 0, walkaways: Int(opts["walkaways"] ?? "") ?? 0, book: opts["book"] != nil,
                            stable: Int(opts["stable"] ?? "") ?? 0), loaded: opts["dice"] == "loaded",
-              scrambled: opts["start"] == "scrambled", share: share)
+              scrambled: opts["start"] == "scrambled", share: share, tempers: opts["tempers"] != nil)
 case "probe":
     let key = opts["field"] ?? "basic"
     let chosen = key == "all" ? fields : fields.filter { $0.key == key }
@@ -546,7 +555,7 @@ case "probe":
 case "odds":
     try odds(races: Int(opts["races"] ?? "") ?? 200, first: UInt64(opts["seed"] ?? "") ?? 1)
 default:
-    say("usage: SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random|<bot>|chaos:<seats>,...] [--ruleset standard|advanced] [--optionals all|<rule>,...] [--track oval|figure8] [--dice fair|loaded] [--start grid|scrambled] [--timeouts <percent>] [--walkaways <percent>] [--book] [--players n|lo-hi] [--share byTheBook|oneEach|equal]")
+    say("usage: SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random|<bot>|chaos:<seats>,...] [--ruleset standard|advanced] [--optionals all|<rule>,...] [--track oval|figure8] [--dice fair|loaded] [--start grid|scrambled] [--timeouts <percent>] [--walkaways <percent>] [--book] [--players n|lo-hi] [--share byTheBook|oneEach|equal] [--stable <percent>] [--tempers]")
     say("       SimRun probe [--races 200] [--seed 1000] [--field basic|advanced|weather|detailed|optionals|all] [--sky rain|mud] [--track oval|figure8] [--every 10] [--tempers]")
     say("       SimRun odds [--races 200] [--seed 1]")
     exit(2)
