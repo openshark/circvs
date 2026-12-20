@@ -105,17 +105,14 @@ struct RaceRules: Content, Equatable {
     var roundPause = RaceRules.defaultRoundPause
     /// Issue 51: the guided race against bots; everything else about it is fixed.
     var firstRace = false
-    var botThemes = true
 
     static let firstRaceBots: [BotKind] = [.steady, .brawler, .veteran]
     static let defaultRoundPause = 10
 
     init(undo: Bool = true, teams: TeamShare = .byTheBook, ruleset: Ruleset = .standard, optionals: Set<OptionalRule> = [],
          walkAway: WalkAway = .bot, fillLanes: Bool = false, turnTimer: Int? = nil, byTheBook: Bool = false, quick: Bool = false,
-         stableEntries: Bool = false, chariotsEach: Int? = nil, season: UUID? = nil, roundPause: Int = RaceRules.defaultRoundPause,
-         botThemes: Bool = true) {
+         stableEntries: Bool = false, chariotsEach: Int? = nil, season: UUID? = nil, roundPause: Int = RaceRules.defaultRoundPause) {
         self.fillLanes = fillLanes
-        self.botThemes = botThemes
         self.roundPause = roundPause
         self.turnTimer = turnTimer
         self.undo = undo
@@ -169,7 +166,6 @@ struct RaceRules: Content, Equatable {
         season = try c.decodeIfPresent(UUID.self, forKey: .season)
         roundPause = try c.decodeIfPresent(Int.self, forKey: .roundPause) ?? Self.defaultRoundPause
         firstRace = try c.decodeIfPresent(Bool.self, forKey: .firstRace) ?? false
-        botThemes = try c.decodeIfPresent(Bool.self, forKey: .botThemes) ?? true
     }
 }
 
@@ -536,19 +532,16 @@ actor Room {
         guard members.count < seats else { throw Abort(.conflict, reason: "This race is full") }
         // Not the race's own dice: what they roll shouldn't depend on bots added and removed.
         var draw = SeededDice(seed: .random(in: 1 ... .max))
-        members.append(botMember(kind, dice: &draw))
+        members.append(try botMember(kind, dice: &draw))
         changed()
     }
 
-    private func botMember(_ wanted: BotKind?, dice: inout SeededDice) -> Member {
+    private func botMember(_ wanted: BotKind?, dice: inout SeededDice) throws -> Member {
         let id = "bot-" + UUID().uuidString.prefix(8).lowercased()
-        if rules.botThemes, let pick = Themes.pick(wanted, taken: Set(members.compactMap(\.theme?.id)), dice: &dice) {
-            return Member(id: id, name: pick.name, bot: pick.kind, theme: pick.theme.tag)
+        guard let pick = Themes.pick(wanted, taken: Set(members.compactMap(\.theme?.id)), dice: &dice) else {
+            throw Abort(.internalServerError, reason: "No theme left for a bot")
         }
-        let kind = wanted ?? BotKind.presets[dice.next(below: BotKind.presets.count)]
-        let same = members.filter { $0.bot == kind && $0.left != true }.count
-        let name = "\(kind.name) bot" + (same == 0 ? "" : " \(same + 1)")
-        return Member(id: id, name: name, bot: kind)
+        return Member(id: id, name: pick.name, bot: pick.kind, theme: pick.theme.tag)
     }
 
     func removeBot(_ id: PlayerID, by player: PlayerID) throws {
@@ -1011,7 +1004,7 @@ actor Room {
         if rules.fillLanes {
             var fillers: [PlayerID] = []
             for _ in 0..<setup.emptyLanes(on: track) {
-                var bot = botMember(nil, dice: &dice)
+                var bot = try botMember(nil, dice: &dice)
                 bot.filler = true
                 members.append(bot)
                 fillers.append(bot.id)
