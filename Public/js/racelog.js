@@ -1,4 +1,4 @@
-import { driverCell, CAR_LETTER, enduranceCell, wheelsCell, speedBreakdown } from "./chariots.js";
+import { driverCell, whipKind, CAR_LETTER, enduranceCell, wheelsCell, speedBreakdown } from "./chariots.js";
 import { health } from "./health.js";
 import { who } from "./names.js";
 import { conditions, strainTerms, roughStrain, skidText } from "./conditions.js";
@@ -21,7 +21,7 @@ export function raceLog(c, phase, turn, written) {
     ["Driver", driverCell(s.driver)],
     ["Horses", horses + (s.team.fatigue ? ` <small>−${s.team.fatigue} tired</small>` : "")],
     ["Car", `<span class="car-type car-${s.car.type}">${CAR_LETTER[s.car.type]}</span> · wheels ${wheelsCell(s.car)}`],
-    ["Whip", s.driver.hasWhip ? "yes" : "lost"],
+    ["Whip", { none: "none", regular: "regular", long: "long" }[whipKind(s.driver)]],
   ];
   // Public conditions that change this chariot's corners and lane changes.
   const cond = conditions();

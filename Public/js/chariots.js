@@ -33,7 +33,7 @@ function details(e) {
     `Driver ${driver.hits - driver.hitsTaken} of ${driver.hits} hits left, modifier ${driver.modifier}, CDM ${driver.currentModifier}`,
     `Horses ${team.horses.map((h) => `${left(h)}/${h.speed}`).join(" ")}`,
     `Car ${car.type}, wheel damage ${car.leftWheelDamage} of ${boxes(car, true)} left, ${car.rightWheelDamage} of ${boxes(car, false)} right${blades(car).length ? `, ${blades(car).join(", ")}` : ""}`,
-    `Whip ${driver.hasWhip ? (driver.longWhip ? "long" : "yes") : "none"}`,
+    `Whip: ${WHIP_MARK[whipKind(driver)].label.toLowerCase()}`,
     ...(driver.arms ? [`Arms: ${[driver.arms.dust && "dust", driver.arms.knife && "knife", driver.arms.spear && "spear", driver.arms.smallKnife && "small knife"].filter(Boolean).join(", ") || "none"}`] : []),
     ...(driver.daze?.blindSpeed != null ? [`Blinded: Turn Speed held at ${driver.daze.blindSpeed}`] : []),
     ...(roughStrain(e.faction) ? [`Corner strain roll: 3 dice ${strainTerms(e.faction)}`] : []),
@@ -355,9 +355,22 @@ export function wheelsCell(car) {
 export const enduranceCell = (team) =>
   tag(team.endurance, team.endurance, team.startingEndurance, `of ${team.startingEndurance}`);
 
-/// Modifier, then one pip per hit box: filled left, hollow taken.
-const NO_WHIP = `<span class="no-whip" role="img" aria-label="No whip" title="No whip: no whipping for speed, no lash attacks">
-  <svg viewBox="0 0 16 16" aria-hidden="true"><path class="lash" d="M3 13 L7 8 C9 5 12 4 13 6 C14 8 11 9 10 7"/><path class="slash" d="M2.5 2.5 L13.5 13.5"/></svg></span>`;
+/// Whip mark, then the modifier, then one pip per hit box: filled left, hollow taken.
+const WHIP_HANDLE = `<path class="handle" d="M2.5 13.5 L5.5 10"/>`;
+const WHIP_MARK = {
+  none: { label: "No whip", title: "No whip: none at the start, or lost in the race. Can't whip the team for speed or lash a rival.",
+    svg: `<path class="lash" d="M3 13 L7 8 C9 5 12 4 13 6 C14 8 11 9 10 7"/><path class="slash" d="M2.5 2.5 L13.5 13.5"/>` },
+  regular: { label: "Whip", title: "Whip: can whip the team for speed and lash a rival.",
+    svg: `${WHIP_HANDLE}<path class="lash" d="M5.5 10 L7 8 C9 5 12 4 13 6 C14 8 11 9 10 7"/>` },
+  long: { label: "Long whip", title: "Long whip: as a whip, and a lash at a driver reads two columns further right on the lash chart.",
+    svg: `${WHIP_HANDLE}<path class="lash" d="M5.5 10 C7 7 9 2.5 12.5 2 C15 1.8 15 5.5 13 6.5 C11 7.5 9.5 6 10.5 4.5"/>` },
+};
+export const whipKind = (d) => (!d.hasWhip ? "none" : d.longWhip ? "long" : "regular");
+export function whipMark(d) {
+  const kind = whipKind(d);
+  const { label, title, svg } = WHIP_MARK[kind];
+  return `<span class="whip-mark whip-${kind}" role="img" aria-label="${label}" title="${title}"><svg viewBox="0 0 16 16" aria-hidden="true">${svg}</svg></span>`;
+}
 
 export function driverCell(d) {
   const left = Math.max(d.hits - d.hitsTaken, 0);
@@ -366,7 +379,7 @@ export function driverCell(d) {
   const mod = shift
     ? `<span class="mod-${shift}" title="Driver modifier ${signed(now)} now, ${signed(d.modifier)} at the start">${signed(now)}</span>`
     : `<span class="mod" title="Driver modifier, unchanged">${signed(now)}</span>`;
-  return `<span class="whip-slot">${d.hasWhip ? "" : NO_WHIP}</span>${mod} <span class="pips hp-${health(left, d.hits)}" title="${left} of ${d.hits} hits left">${"●".repeat(left)}${"○".repeat(d.hits - left)}</span>`;
+  return `<span class="whip-slot">${whipMark(d)}</span>${mod} <span class="pips hp-${health(left, d.hits)}" title="${left} of ${d.hits} hits left">${"●".repeat(left)}${"○".repeat(d.hits - left)}</span>`;
 }
 
 export const ordinal = (n) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : Math.min(n % 10, 4) % 4] ?? "th"}`;
