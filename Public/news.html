@@ -27,17 +27,47 @@
       <article class="release" id="v0.2.0">
         <h3>0.2.0 <time datetime="2026-12-20">20 December 2026</time> <span class="tag">Beta</span></h3>
         <p class="teaser">circvs is now in beta. Races and players may still be wiped.</p>
-        <p>Ten alpha releases in four days brought seasons with bot rivals, a results page for every race, a leaderboard, themed teams, fuller rules with worked examples, and fixes for everything sixty thousand test races turned up. The game is now complete enough to open up to more racers, so the alpha ends here.</p>
+        <p>The alpha opened on 17 December. Twelve releases later, the rulebook is fully in, sixty thousand test races have shaken out the rules bugs we could find, and the site is ready for more racers. Thank you to everyone who raced, broke things and told us about it.</p>
+
         <h4>What beta means</h4>
         <ul class="features">
-          <li><b>The whole game.</b> The Basic and Advanced Games, every optional rule, the oval and the Figure 8, and ten-race seasons with betting, loans and skullduggery. Where the rulebook is unclear, the <a href="/rules/rulings">rulings page</a> says what circvs does.</li>
           <li><b>Your data may still be wiped.</b> During the beta we may reset races, seasons, stables, results and the leaderboard, and, if we have to, players and their sign-ins too. Enjoy your records, but don't count on them lasting until 1.0. We'll warn you here first whenever we can.</li>
-          <li><b>Things will still change.</b> Rules fixes, new looks and new features keep coming. Releases are numbered 0.2.x until 1.0.</li>
-          <li><b>Tell us what breaks.</b> <a href="https://github.com/openshark/circvs/issues/new?template=bug_report.yml" target="_blank" rel="noopener" data-report="form">Report a problem</a> from the home page, the player menu or Race info, chat on <a href="https://github.com/openshark/circvs/discussions" rel="noopener">GitHub Discussions</a>, or write to <a data-report="mail" href="mailto:circvs@openshark.com">circvs@openshark.com</a>.</li>
+          <li><b>Things will still change.</b> Rules fixes, new looks and new features keep coming, and a ruling may change if a better reading turns up. Releases are numbered 0.2.x until 1.0.</li>
+          <li><b>Rough edges are expected.</b> If something looks wrong, it probably is. Please tell us.</li>
         </ul>
-        <h4>Also in 0.2.0</h4>
+
+        <h4>What's in the game</h4>
         <ul class="features">
-          <li><b>New contact address.</b> The site's feedback and help links now go to circvs@openshark.com.</li>
+          <li><b>The whole rulebook.</b> The Basic and Advanced Games, every optional rule, weather and mud, and the oval and Figure 8 tracks. Play strictly by the book, or casually with undo and a route preview that shows where you can reach.</li>
+          <li><b>Online races.</b> Host or join from the home page, race in several at once, each in its own tab, and watch or replay anyone's race.</li>
+          <li><b>Bots and themed teams.</b> Steady, Brawler, Veteran and Daredevil fill empty lanes as themed teams, from Spartans to Clankers, and take over for a player who leaves if the host allows it.</li>
+          <li><b>Seasons.</b> Ten races with one stable of chariots, with injuries and money that carry over, bets, side bets, loans, skullduggery, and bot rivals with purses of their own. Seasons need a sign-in.</li>
+          <li><b>Results and records.</b> A results page for every race, a leaderboard by player, bot and team build, and your own race history.</li>
+          <li><b>Rules you can read.</b> <a href="/rules">Six rules pages</a> with worked examples, and a <a href="/rules/rulings">rulings page</a> for every call circvs makes where the rulebook is unclear.</li>
+          <li><b>Your look.</b> Choose the counters, arena and dice, and a team logo and theme.</li>
+          <li><b>Sign-in.</b> Play as a guest, or keep your player with a passkey, Google or Apple. You can delete your account at any time.</li>
+        </ul>
+
+        <h4>Behind the scenes</h4>
+        <ul class="features">
+          <li><b>We hear about problems fast.</b> The server tells us straight away when something breaks or restarts unexpectedly.</li>
+          <li><b>Backups we've tested.</b> The database is backed up daily, and we've practised restoring it and rolling back a bad release.</li>
+          <li><b>Open source.</b> The <a href="https://github.com/openshark/circvs" rel="noopener">code</a> is free to read, change and share under the AGPL.</li>
+        </ul>
+
+        <h4>How to help</h4>
+        <ul class="features">
+          <li><b>Report a problem</b> from the home page, the player menu or Race info. It opens a <a href="https://github.com/openshark/circvs/issues/new?template=bug_report.yml" target="_blank" rel="noopener" data-report="form">GitHub issue</a> with the race and version filled in.</li>
+          <li><b>Share ideas and questions</b> on <a href="https://github.com/openshark/circvs/discussions" rel="noopener">GitHub Discussions</a>.</li>
+          <li><b>No GitHub account?</b> Write to <a data-report="mail" href="mailto:circvs@openshark.com">circvs@openshark.com</a>.</li>
+        </ul>
+      </article>
+      <article class="release" id="v0.1.11">
+        <h3>0.1.11 <time datetime="2026-12-19">19 December 2026</time></h3>
+        <p class="teaser">Your race history: every race you've finished, with your record, bets and seasons.</p>
+        <ul class="features">
+          <li><b>Your race history.</b> <a href="/history">See every race you've finished</a>, with your win rate, streaks, average finish, bets and seasons. Filter it by track, rules, casual or season, and team build. Each race links to its results and replay. Open it from the home page or your player menu.</li>
+          <li><b>A safer start.</b> The server now checks its database is set up before it opens, so a setup mistake can't show you an empty site.</li>
         </ul>
       </article>
       <article class="release" id="v0.1.10">

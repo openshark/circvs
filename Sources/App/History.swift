@@ -62,7 +62,8 @@ struct HistoryView: Content, Equatable {
         var racesPlanned: Int
     }
 
-    var name: String
+    /// nil for a visitor who has no player yet.
+    var name: String?
     var guest: Bool
     var races: [Race]
     var seasons: [SeasonEntry]
@@ -133,7 +134,7 @@ enum History {
                                  bankrupt: standing.bankrupt, rank: at + 1, of: view.standings.count, coins: standing.coins,
                                  starts: standing.starts, wins: standing.wins, racesRun: view.racesRun, racesPlanned: view.racesPlanned))
         }
-        return HistoryView(name: player?.name ?? "?", guest: !claimed, races: races, seasons: entered)
+        return HistoryView(name: player?.name, guest: !claimed, races: races, seasons: entered)
     }
 }
 

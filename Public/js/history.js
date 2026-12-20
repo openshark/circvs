@@ -155,7 +155,7 @@ async function load() {
     document.getElementById("tiles").innerHTML = `<p>${esc(e.message)}</p>`;
     return;
   }
-  document.getElementById("title").textContent = `${data.name}'s race history`;
+  if (data.name) document.getElementById("title").textContent = `${data.name}'s race history`;
   document.getElementById("guest-note").hidden = !data.guest || !data.races.length;
   fill("track", [...new Map(data.races.map((r) => [r.trackID ?? r.track, r.track])).entries()]);
   const builds = [...new Set(data.races.flatMap((r) => r.mine.map((c) => c.buildCode).filter(Boolean)))].sort();
