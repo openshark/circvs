@@ -98,6 +98,12 @@ class AdvancedMixin:
         if self.phase and self.phase["f"] == c.f:
             self.ok("15.1", True)
 
+    def on_ranAway(self, kind, b):
+        """15.1: the team runs on the moment its car flips; a team held by a dead horse doesn't."""
+        c = self.c[b["_0"]]
+        self.ok("15.1", c.status == "runaway" and c.dragged == b["dragging"] and c.empty_car == b["emptyCar"],
+                "%s ran away %s, rulebook status %s dragged %s empty car %s" % (c.f, b, c.status, c.dragged, c.empty_car))
+
     def on_wreckLanded(self, kind, b):
         f = b["_0"]
         start = self.falling.pop(f, None)
@@ -297,6 +303,15 @@ class AdvancedMixin:
         c.status = "flipped"
         c.dragged = False
 
+    def wall_hands(self, i):
+        s = self.t.sq[i]
+        return {self.t.is_left(side, i) for side, lane in (("inside", 1), ("outside", self.t.lanes)) if s["lane"] == lane}
+
+    def along_wall(self, a, b):
+        """17.3: a step to the next or previous square along the same wall, kept on the same hand (rulings 28)."""
+        s = self.t.sq[a]
+        return b in (s["next"], s.get("previous")) and bool(self.wall_hands(a) & self.wall_hands(b))
+
     def on_ranForCover(self, kind, b):
         """17.2."""
         f = b["_0"]
@@ -304,13 +319,14 @@ class AdvancedMixin:
         self.ok("17.1", d is not None and d["turn"] < self.turn, "%s ran before the turn after coming free" % f)
         if d is None:
             return
+        self.ok("17.3", not d.get("climbs"), "%s skipped climb rolls at %s" % (f, d.get("climbs")))
         path = b["path"]
         reach = self.foot_reach(c.hits - c.hits_taken)
         steps = [d["sq"]] + path
         self.ok("17.2", len(path) <= reach and all(self.adjacent(x, y) for x, y in zip(steps, steps[1:])),
                 "%s ran %s from %s with reach %d" % (f, path, d["sq"], reach))
-        wall = [s for s in steps if self.t.sq[s]["lane"] in (1, self.t.lanes)]
-        d["climbs"] = max(len(wall) - 1, 0) if wall else 0
+        # One climb roll per step along a wall, where he lands; an escape ends the run there.
+        d["climbs"] = [(y, i == len(path) - 1) for i, (x, y) in enumerate(zip(steps, steps[1:])) if self.along_wall(x, y)]
         d["sq"] = path[-1] if path else d["sq"]
         # The wall-climb dice come with the run, one per climbedWall that follows.
         d["dice"] = [x[0] for x in self.faces()]
@@ -320,14 +336,12 @@ class AdvancedMixin:
         f = b["_0"]
         d = self.foot.get(f)
         die = d["dice"].pop(0) if d and d.get("dice") else None
-        self.ok("17.3", d is not None and self.t.sq[d["sq"]]["lane"] in (1, self.t.lanes)
-                and b["roll"] == die and b["escaped"] == (die % 2 == 0),
-                "%s climbed %s die %s from %s" % (f, b, die, d and d["sq"]))
-        if d is not None:
-            d["climbs"] = d.get("climbs", 0) - 1
-            self.ok("17.3", d["climbs"] >= 0, "%s rolled to climb more often than it moved along the wall" % f)
-            if b["escaped"]:
-                del self.foot[f]
+        at, last = d["climbs"].pop(0) if d and d.get("climbs") else (None, False)
+        self.ok("17.3", at is not None and self.t.sq[at]["lane"] in (1, self.t.lanes)
+                and b["roll"] == die and b["escaped"] == (die % 2 == 0) and (last or not b["escaped"]),
+                "%s climbed %s die %s at %s, run ends there %s" % (f, b, die, at, last))
+        if d is not None and b["escaped"]:
+            del self.foot[f]
 
     def on_ranDown(self, kind, b):
         """17.4."""

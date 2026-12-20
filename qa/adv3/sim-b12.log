@@ -1,0 +1,5 @@
+audit race 50/100, 11s
+audit race 100/100, 21s
+SIM REJECTED seed 31158, event 2444, turn 27: brown on foot [449, 590, 449, 590, 591]: noSquare
+SIM REJECTED seed 31196, event 834, turn 8: white on foot [1034, 896, 759, 621, 758]: noSquare
+exit 0
