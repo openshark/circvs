@@ -30,6 +30,10 @@ public struct Conditions: Codable, Sendable, Hashable {
     public var cornersToMud: Int?
     public var cornerSpeedDrop = 0
     public var teamSpeedDrop = 0
+    /// No dust while it rains; mud after the rain has stopped allows it.
+    public var noDust: Bool?
+    /// Mud: a driver on foot or dragged covers a third of the hits, not half.
+    public var slowFoot: Bool?
     public var chariots: [String: Chariot] = [:]
 }
 
@@ -64,6 +68,8 @@ extension Race {
                 out.cornersToMud = max(3 - (into.max() ?? 0), 0)
             }
             if w.mud { out.cornerSpeedDrop = 3 }
+            if w.raining, has(.specialWeapons) { out.noDust = true }
+            if w.mud { out.slowFoot = true }
             out.teamSpeedDrop = w.mud ? 2 : w.raining ? 1 : 0
         } else if has(.weather) {
             out.weather = "unrolled"

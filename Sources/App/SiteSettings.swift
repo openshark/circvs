@@ -113,7 +113,7 @@ struct Setting: Sendable {
         delay(.urgentSkip, .browser, "Skip the replay when time is short", "A replay is cut when the player's own decision has less than this left. 0 never cuts it.", 10, 0...120),
         delay(.revealCard, .browser, "Field card", "The chariots side by side before the first turn. A click closes it sooner.", 15, 1...120),
         delay(.winnerCard, .browser, "Winner card", "The winner scene at the end. A click closes it sooner.", 8, 1...120),
-        delay(.weatherBanner, .browser, "Weather banner", "Across the board when the sky changes.", 6, 1...60, whole: false),
+        delay(.weatherBanner, .browser, "Weather banner", "Over the board when a race starts wet or the sky changes; a click or key closes it sooner.", 10, 1...60, whole: false),
         delay(.tickSeconds, .browser, "Countdown ticks", "How many of the last seconds tick, for players with sound on. 0 is silent.", 5, 0...60),
     ]
 

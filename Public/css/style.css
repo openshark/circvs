@@ -1588,11 +1588,44 @@ body.arena-real #board text.speed.lowered { fill: #8a3f0c; }
 #board-wrap.sky-rain::after, #board-wrap.sky-mud::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: 8px; }
 #board-wrap.sky-rain::after { background: repeating-linear-gradient(105deg, rgb(110 170 230 / 0.07) 0 2px, transparent 2px 14px), rgb(70 120 180 / 0.08); }
 #board-wrap.sky-mud::after { background: rgb(120 80 40 / 0.16); box-shadow: inset 0 0 0 3px rgb(168 116 63 / 0.55); }
-.sky-banner { position: absolute; top: 0.75rem; left: 50%; transform: translateX(-50%); z-index: 5; max-width: calc(100% - 2rem);
-  padding: 0.5rem 1rem; border-radius: 8px; border: 2px solid var(--sky, #4f9ad8); background: color-mix(in srgb, var(--sky, #4f9ad8) 35%, var(--bg));
-  color: var(--text); font-weight: 700; text-align: center; pointer-events: none; animation: sky-banner 6s ease forwards; }
-@keyframes sky-banner { 0% { opacity: 0; } 8%, 80% { opacity: 1; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .sky-banner { animation: none; } }
+.sky-banner { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 6; width: min(34rem, calc(100% - 2rem));
+  padding: 1rem 1.4rem 0.8rem; border-radius: 12px; border: 3px solid var(--sky); background: color-mix(in srgb, var(--sky) 30%, var(--bg));
+  color: var(--text); box-shadow: 0 10px 40px rgb(0 0 0 / 0.45); animation: sky-banner 0.5s ease-out; }
+.sky-banner.sky-rain { --sky: #4f9ad8; } .sky-banner.sky-mud { --sky: #a8743f; } .sky-banner.sky-clear { --sky: #d9b44a; }
+.sky-banner .sky-title { font-size: clamp(2rem, 6vw, 3.4rem); font-weight: 800; line-height: 1; letter-spacing: 0.04em; text-transform: uppercase; text-align: center; }
+.sky-banner ul { margin: 0.7rem 0 0.4rem; padding-left: 1.2rem; }
+.sky-banner li { margin: 0.25rem 0; }
+.sky-banner .hint { margin: 0; text-align: center; }
+@keyframes sky-banner { from { opacity: 0; transform: translate(-50%, -50%) scale(0.92); } }
+.sky-banner.still { animation: none; }
+#board .sky-board { cursor: pointer; --sky: #8a8f99; }
+#board .sky-board.sky-rain { --sky: #4f9ad8; } #board .sky-board.sky-mud { --sky: #a8743f; }
+#board .sky-board.sky-clear { --sky: #d9b44a; } #board .sky-board.sky-unsettled { --sky: #a6adbb; }
+#board .sky-board .panel { fill: color-mix(in srgb, var(--sky) 45%, #15171c); fill-opacity: 0.9; stroke: var(--sky); stroke-width: 0.12; }
+#board .sky-board text { fill: #fff; font-family: system-ui, sans-serif; dominant-baseline: central; text-anchor: middle; }
+#board .sky-board text.head { text-anchor: start; }
+#board .sky-board .head .word { font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; }
+#board .sky-board .head .next { font-weight: 500; fill: #e6eaf0; }
+#board .sky-board .chip rect { fill: rgb(0 0 0 / 0.35); stroke: rgb(255 255 255 / 0.55); stroke-width: 0.05; }
+#board .sky-board .chip text { font-weight: 700; }
+#board .sky-board .chip.ban rect { fill: #8f2a24; stroke: #f0b3ad; }
+#board .sky-board .icon .cloud { fill: #e9eef5; }
+#board .sky-board .icon .drop { stroke: #9fd0ff; stroke-width: 0.12; stroke-linecap: round; }
+#board .sky-board .icon .puddle { fill: #6b4423; stroke: #d7a46d; stroke-width: 0.06; }
+#board .sky-board .icon .splash { stroke: #d7a46d; stroke-width: 0.12; stroke-linecap: round; }
+#board .sky-board .icon .sun { fill: #f4cf5a; }
+#board .sky-board .icon .ray { stroke: #f4cf5a; stroke-width: 0.1; stroke-linecap: round; }
+#sky-strip { display: none; }
+@media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
+  #board .sky-board { display: none; }
+  #sky-strip { --sky: #8a8f99; display: flex; gap: 0.35rem; align-items: center; overflow-x: auto; white-space: nowrap; scrollbar-width: none;
+    padding: 0.3rem 0.5rem; margin-bottom: 0.3rem; border-radius: 8px; border: 1px solid var(--sky); background: color-mix(in srgb, var(--sky) 28%, var(--bg)); font-size: 0.8rem; cursor: pointer; }
+  #sky-strip.sky-rain { --sky: #4f9ad8; } #sky-strip.sky-mud { --sky: #a8743f; } #sky-strip.sky-clear { --sky: #d9b44a; } #sky-strip.sky-unsettled { --sky: #a6adbb; }
+  #sky-strip .word { text-transform: uppercase; letter-spacing: 0.05em; }
+  #sky-strip .chip { padding: 0.05rem 0.45rem; border-radius: 999px; background: rgb(0 0 0 / 0.25); border: 1px solid color-mix(in srgb, var(--text) 35%, transparent); font-weight: 600; }
+  #sky-strip .chip.ban { background: #8f2a24; color: #fff; border-color: #f0b3ad; }
+  #sky-strip .next { color: var(--muted); }
+}
 #race-info .conditions { scroll-margin-top: 3.5rem; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); }
 #race-info .conditions h3 { margin-top: 0; }
 #race-info .conditions .effects { padding-left: 1.2rem; margin: 0.4rem 0; }
@@ -1635,3 +1668,5 @@ main.history .history-log .links .button { padding: 0.15rem 0.5rem; font-size: 0
 main.history .dot { display: inline-block; width: 0.7em; height: 0.7em; margin-right: 0.4em; border-radius: 50%; background: var(--faction); border: 1px solid var(--on); vertical-align: -0.05em; }
 main.history .history-pager { display: flex; gap: 0.6rem; align-items: center; justify-content: center; }
 #panel .record a { color: var(--label); }
+#board .sky-board .chip.next rect { fill: none; stroke: none; }
+#board .sky-board .chip.next text { font-weight: 500; fill: #e6eaf0; }
