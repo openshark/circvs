@@ -164,6 +164,13 @@ export class MovePlotter {
     return this.done && this.path.length > 0 && this.preview.chariots.find((c) => c.faction === this.faction).status === "finished";
   }
 
+  /// Whether Lane 1 lies on the driver's left where a lane change from the head lands. The
+  /// engine reads the side one square ahead (Track.laneChangeTarget), so this does too.
+  insideOnLeft() {
+    const ahead = this.track.squares[this.track.squares[this.head].next];
+    return this.track.segments.find((s) => s.id === ahead?.segment)?.insideOnLeft ?? true;
+  }
+
   get head() {
     return this.preview.chariots.find((c) => c.faction === this.faction).team;
   }
@@ -265,10 +272,13 @@ export class MovePlotter {
 
   key(e) {
     if (e.target.closest("input, textarea")) return;
+    // ← and → follow the driver's own left and right. On the oval that is inside and outside;
+    // round a Figure 8's second spina, where the course turns right, the inside is on the right.
+    const [left, right] = this.insideOnLeft() ? ["inside", "outside"] : ["outside", "inside"];
     const moves = {
       ArrowUp: { type: "forward" },
-      ArrowLeft: { type: "laneChange", side: "inside" },
-      ArrowRight: { type: "laneChange", side: "outside" },
+      ArrowLeft: { type: "laneChange", side: left },
+      ArrowRight: { type: "laneChange", side: right },
     };
     if (moves[e.key]) {
       this.serial(() => {
@@ -364,11 +374,11 @@ export class MovePlotter {
         : final ? `<p class="hint">All movement factors plotted. ${coarse.matches ? "Tap End move" : "Press End move or Enter"} to make the move, or undo a step.</p>` : ""}
       ${slipEarly ? `<p class="hint">Every way ahead runs into a chariot before your MFs are spent, so you may sideslip now.</p>` : ""}
       ${finishing ? "" : boxedIn ? `<p class="warn">Boxed in: no free square ahead or beside you. Every MF must be spent, so brake the rest at 1 endurance each${attacks.length ? ", or attack" : ""}.</p>`
-        : this.strict ? `<p class="hint how">${coarse.matches ? "Tap a highlighted square." : "Click a highlighted square, or ↑ forward, ← inside, → outside."} <a href="/rules/controls" target="_blank" rel="noopener">Controls</a></p>`
+        : this.strict ? `<p class="hint how">${coarse.matches ? "Tap a highlighted square." : "Click a highlighted square, or ↑ forward, ← left, → right."} <a href="/rules/controls" target="_blank" rel="noopener">Controls</a></p>`
         : coarse.matches ? `<p class="hint how">Tap a highlighted square. Tap your team to undo. <a href="/rules/controls" target="_blank" rel="noopener">Controls</a></p>`
           : `<p class="hint">${this.showReach
-            ? "Click any shaded square for the cheapest route there (outlined: spends every MF; gold: crosses the finish line; red: strain check on the way), or step with ↑ forward, ← inside, → outside. Click your team or Backspace to undo. Enter moves. R hides the map."
-            : `Click a highlighted square or one further ahead, or ↑ forward, ← inside, → outside. Click your team or Backspace to undo. Enter moves.${this.reachable ? " R shows the reachability map." : ""}`} <a href="/rules/controls" target="_blank" rel="noopener">Controls</a></p>`}
+            ? "Click any shaded square for the cheapest route there (outlined: spends every MF; gold: crosses the finish line; red: strain check on the way), or step with ↑ forward, ← left, → right. Click your team or Backspace to undo. Enter moves. R hides the map."
+            : `Click a highlighted square or one further ahead, or ↑ forward, ← left, → right. Click your team or Backspace to undo. Enter moves.${this.reachable ? " R shows the reachability map." : ""}`} <a href="/rules/controls" target="_blank" rel="noopener">Controls</a></p>`}
       ${attackButtons ? `<div class="actions attacks"><span class="hint">Attack (1 MF):</span> ${attackButtons}</div>` : ""}
       ${weaponButtons ? `<div class="actions attacks"><span class="hint">Weapons:</span> ${weaponButtons}</div>` : ""}
       <div class="actions">
