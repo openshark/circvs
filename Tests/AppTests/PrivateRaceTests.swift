@@ -107,8 +107,8 @@ import VaporTesting
             #expect(saved.invite == invite && saved.rules?.isPrivate == true)
             #expect(try await Room(saved, store: nil).invite == invite)
 
-            // A season race can't be private this way.
-            #expect(!RaceRules(season: UUID(), isPrivate: true).isPrivate)
+            // A private season's race is private, but has no invite of its own.
+            #expect(RaceRules(season: UUID(), isPrivate: true).isPrivate)
 
             let prep = Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1)
             for e in try #require(await room.view(for: ann, since: nil).setup).entrants {

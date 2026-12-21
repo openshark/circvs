@@ -178,7 +178,7 @@ function wireName(panel, onError, after) {
 // A season race seats its own racers; everyone else watches, and its bettors bet.
 // A private race takes new players only through its invite link.
 export const canJoin = (room) => (!room.rules.season || (room.book?.bettor && !room.book.bettorOnly))
-  && (!room.rules.isPrivate || !!inviteInLink());
+  && (!room.rules.isPrivate || !!room.rules.season || !!inviteInLink());
 
 export function renderLobby(panel, room, me, { onError, onChange }) {
   const link = `${location.origin}/r/${room.code}`;
@@ -195,7 +195,7 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
     : quick ? "Quick race: one team each, and bots take every other lane at the start. "
     : `Teams: ${TEAMS[room.rules.teams][0]}, ${TEAMS[room.rules.teams][1]}. `;
   panel.innerHTML = `<div class="controls wide"><h2>Race ${room.code}</h2>
-    ${room.rules.isPrivate
+    ${room.rules.isPrivate && !room.rules.season
       ? invite ? `<p class="hint"><b>Private race.</b> It isn't listed in the lobby. Send this invite link to the friends you want here: <a href="${esc(invite)}">${esc(invite)}</a> <button type="button" id="copy">Copy</button>
           ${isHost ? `<button type="button" id="reset-invite" title="The old link stops working; players already here stay">New link</button>` : ""}</p>
           <p class="hint">Anyone with the plain race link, <a href="${link}">${link}</a>, can watch but not join.</p>`

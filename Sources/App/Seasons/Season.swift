@@ -20,15 +20,35 @@ final class Season: Model, @unchecked Sendable {
     /// Bot rivals the host asked for; as many as there is room for join with the first race.
     @Field(key: "bots") var bots: Int
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
+    /// Issue 294: left out of season lists, its races out of the lobby; players join only with the invite link.
+    @OptionalField(key: "private") var isPrivate: Bool?
+    /// A private season's invite token: the link is /s/<id>?invite=<token>.
+    @OptionalField(key: "invite") var invite: String?
 
     init() {}
 
-    init(host: UUID, name: String, racesPlanned: Int, bots: Int = 0) {
+    init(host: UUID, name: String, racesPlanned: Int, bots: Int = 0, isPrivate: Bool = false) {
         self.host = host
         self.name = name
         status = .forming
         self.racesPlanned = racesPlanned
         self.bots = bots
+        self.isPrivate = isPrivate ? true : nil
+        invite = isPrivate ? Room.newInvite() : nil
+    }
+
+    var privateSeason: Bool { isPrivate == true }
+}
+
+struct AddSeasonPrivacy: AsyncMigration {
+    func prepare(on db: Database) async throws {
+        // SQLite adds one column per ALTER.
+        try await db.schema(Season.schema).field("private", .bool).update()
+        try await db.schema(Season.schema).field("invite", .string).update()
+    }
+
+    func revert(on db: Database) async throws {
+        for field: FieldKey in ["private", "invite"] { try await db.schema(Season.schema).deleteField(field).update() }
     }
 }
 
@@ -118,6 +138,12 @@ struct AddSeasonBettors: AsyncMigration {
 
 struct JoinSeasonRequest: Content {
     var bettor: Bool?
+    /// A private season's invite token, from the invite link.
+    var invite: String?
+}
+
+struct RemoveEntrantRequest: Content {
+    var player: UUID
 }
 
 struct SeasonView: Content, Equatable {
@@ -163,6 +189,9 @@ struct SeasonView: Content, Equatable {
     var live: String?
     /// Seconds until any player in the season may start the next race, 0 once they may; nil when there's none to start.
     var othersStartIn: Double?
+    var isPrivate: Bool = false
+    /// A private season's invite token, for its host and entrants only.
+    var invite: String? = nil
 }
 
 struct SeasonHostRequest: Content {
@@ -182,6 +211,7 @@ struct SeasonSummary: Content, Equatable {
     var hosting: Bool
     /// Code of the season race that is on now, if any.
     var live: String?
+    var isPrivate: Bool = false
 }
 
 struct CreateSeasonRequest: Content {
@@ -189,6 +219,8 @@ struct CreateSeasonRequest: Content {
     var races: Int?
     /// Bot rivals; nil fills the lanes.
     var bots: Int?
+    /// Invite only, fixed at creation.
+    var isPrivate: Bool?
 }
 
 enum Seasons {
@@ -212,7 +244,8 @@ enum Seasons {
         if forming > 0, try await Season.query(on: db).filter(\.$host == player.requireID()).filter(\.$status == .forming).count() >= forming {
             throw Abort(.conflict, reason: "You already host \(forming) seasons that haven't started. Start one first.")
         }
-        let season = Season(host: try player.requireID(), name: name.isEmpty ? defaultName(host: player.name) : name, racesPlanned: races, bots: bots)
+        let season = Season(host: try player.requireID(), name: name.isEmpty ? defaultName(host: player.name) : name, racesPlanned: races, bots: bots,
+                            isPrivate: request.isPrivate ?? false)
         try await season.create(on: db)
         try await join(season, player, on: db)
         return season
@@ -232,6 +265,50 @@ enum Seasons {
             } else {
                 _ = try await Stables.create(for: player, season: seasonID, stable, on: db)
             }
+        }
+    }
+
+    /// A private season takes new entrants only with its invite token; anyone already in may come back.
+    static func admits(_ season: Season, _ player: UUID, invite token: String?, on db: any Database) async throws -> Bool {
+        guard season.privateSeason, season.host != player else { return true }
+        if try await SeasonEntrant.query(on: db).filter(\.$season == season.requireID()).filter(\.$player == player).count() > 0 { return true }
+        guard let invite = season.invite, let token else { return false }
+        let a = Array(invite.utf8), b = Array(token.utf8)
+        guard a.count == b.count else { return false }
+        return zip(a, b).reduce(0) { $0 | ($1.0 ^ $1.1) } == 0
+    }
+
+    /// The host replaces a private season's invite link; the old one stops working, and everyone in stays.
+    static func resetInvite(_ season: Season, by player: UUID, on db: any Database) async throws {
+        guard season.privateSeason else { throw Abort(.conflict, reason: "Only a private season has an invite link") }
+        guard season.host == player else { throw Abort(.forbidden, reason: "Only the host can make a new invite link") }
+        guard season.status != .finished else { throw Abort(.conflict, reason: "The season is over") }
+        season.invite = Room.newInvite()
+        try await season.update(on: db)
+    }
+
+    /// Before the first race, the host takes a player out: their stable, purse and open loan offers go with them.
+    /// They could join again with the invite link unless the host makes a new one.
+    static func remove(_ player: UUID, from season: Season, by host: UUID, on db: any Database) async throws {
+        let id = try season.requireID()
+        guard season.host == host else { throw Abort(.forbidden, reason: "Only the host can remove a player") }
+        guard player != host else { throw Abort(.badRequest, reason: "Hand the season over before leaving it") }
+        guard season.status == .forming else { throw Abort(.conflict, reason: "Players can only be removed before the first race") }
+        try await Ledger.locking([player], on: db) { db in
+            guard try await SeasonEntrant.query(on: db).filter(\.$season == id).filter(\.$player == player).count() > 0 else {
+                throw Abort(.notFound, reason: "Not a player in this season")
+            }
+            let loans = try await Loan.query(on: db).filter(\.$season == id).filter(\.$state ~~ [.active, .repaid, .defaulted])
+                .group(.or) { $0.filter(\.$lender == player).filter(\.$borrower == player) }.count()
+            guard loans == 0 else { throw Abort(.conflict, reason: "They have a loan in this season, so they can't be removed") }
+            try await Loan.query(on: db).filter(\.$season == id).filter(\.$state == .offered)
+                .group(.or) { $0.filter(\.$lender == player).filter(\.$borrower == player) }.set(\.$state, to: .withdrawn).update()
+            try await CoinTransaction.query(on: db).filter(\.$player == player).filter(\.$season == id).delete()
+            let stables = try await Stable.query(on: db).filter(\.$player == player).filter(\.$season == id).all().compactMap(\.id)
+            try await StableEntry.query(on: db).filter(\.$stable.$id ~~ stables).delete()
+            try await Logo.query(on: db).filter(\.$stable ~~ stables).delete()
+            try await Stable.query(on: db).filter(\.$id ~~ stables).delete()
+            try await SeasonEntrant.query(on: db).filter(\.$season == id).filter(\.$player == player).delete()
         }
     }
 
@@ -298,7 +375,8 @@ enum Seasons {
         return SeasonView(id: seasonID, name: season.name, host: season.host, hostName: names[season.host] ?? "?",
                           status: season.status, racesPlanned: season.racesPlanned, racesRun: counted.count, bots: season.bots,
                           standings: standings, schedule: schedule, joined: entrants.contains { $0.player == me }, live: live,
-                          othersStartIn: othersStartIn)
+                          othersStartIn: othersStartIn, isPrivate: season.privateSeason,
+                          invite: season.host == me || entrants.contains { $0.player == me } ? season.invite : nil)
     }
 
     static func host(ofRace code: String, on db: any Database) async throws -> UUID? {
@@ -349,7 +427,8 @@ enum Seasons {
         }
 
         let rules = RaceRules(teams: .oneEach, ruleset: .advanced, walkAway: .bot, fillLanes: true, turnTimer: registry.settings.defaultTurnTimer,
-                              stableEntries: true, chariotsEach: 2, season: seasonID, roundPause: registry.settings.int(.roundPause))
+                              stableEntries: true, chariotsEach: 2, season: seasonID, roundPause: registry.settings.int(.roundPause),
+                              isPrivate: season.privateSeason)
         // A room's host must race in it. The season's host comes last when someone else opens: they may be away.
         let others = people.map(\.player).filter { $0.id != openerID }
         let order = [opener] + others.filter { $0.id != season.host } + others.filter { $0.id == season.host }
@@ -427,8 +506,11 @@ enum Seasons {
 
     /// The 20 newest seasons, plus any older one the player is in that isn't over, so the home page can always offer it.
     static func list(for me: UUID, on db: any Database) async throws -> [SeasonSummary] {
-        var seasons = try await Season.query(on: db).sort(\.$createdAt, .descending).limit(20).all()
         let mine = Set(try await SeasonEntrant.query(on: db).filter(\.$player == me).all().map(\.season))
+        // Private seasons are listed only to their own players.
+        var seasons = try await Season.query(on: db)
+            .group(.or) { $0.filter(\.$isPrivate == nil).filter(\.$isPrivate == false).filter(\.$host == me) }
+            .sort(\.$createdAt, .descending).limit(20).all()
         let shown = Set(seasons.compactMap(\.id))
         let missing = mine.subtracting(shown)
         if !missing.isEmpty {
@@ -453,7 +535,7 @@ enum Seasons {
             let over = s.status == .finished || (run >= s.racesPlanned && live == nil)
             out.append(.init(id: id, name: s.name, hostName: hosts.first { $0.id == s.host }?.name ?? "?",
                              status: over ? .finished : s.status, entrants: entrants.filter { $0.season == id }.count, racesPlanned: s.racesPlanned,
-                             racesRun: run, joined: mine.contains(id), hosting: s.host == me, live: live))
+                             racesRun: run, joined: mine.contains(id), hosting: s.host == me, live: live, isPrivate: s.privateSeason))
         }
         return out
     }
@@ -479,8 +561,12 @@ func seasonRoutes(_ app: Application, registry: RoomRegistry) {
     }
     one.post("join") { req -> SeasonView in
         let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
-        let bettor = (try? req.content.decode(JoinSeasonRequest.self))?.bettor ?? false
-        try await Seasons.join(season, try await req.account, bettor: bettor, on: req.db)
+        let body = try? req.content.decode(JoinSeasonRequest.self)
+        let me = try await req.account
+        guard try await Seasons.admits(season, try me.requireID(), invite: body?.invite, on: req.db) else {
+            throw Abort(.forbidden, reason: "This is a private season. Ask one of its players for the invite link. You can still watch its races.")
+        }
+        try await Seasons.join(season, me, bettor: body?.bettor ?? false, on: req.db)
         return try await Seasons.view(season, for: try req.player.requireID(), settings: registry.settings, on: req.db)
     }
     one.get("loans") { req -> [LoanView] in
@@ -507,6 +593,19 @@ func seasonRoutes(_ app: Application, registry: RoomRegistry) {
         let me = try await req.account
         let room = try await Seasons.next(season, by: me, registry: registry, on: req.db)
         return await room.view(for: try me.requireID().uuidString, since: nil)
+    }
+
+    one.post("invite", "reset") { req -> SeasonView in
+        let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
+        let me = try await req.account.requireID()
+        try await Seasons.resetInvite(season, by: me, on: req.db)
+        return try await Seasons.view(season, for: me, settings: registry.settings, on: req.db)
+    }
+    one.post("remove") { req -> SeasonView in
+        let season = try await Seasons.find(req.parameters.get("id", as: UUID.self), on: req.db)
+        let me = try await req.account.requireID()
+        try await Seasons.remove(try req.content.decode(RemoveEntrantRequest.self).player, from: season, by: me, on: req.db)
+        return try await Seasons.view(season, for: me, settings: registry.settings, on: req.db)
     }
 
     one.post("host") { req -> SeasonView in
