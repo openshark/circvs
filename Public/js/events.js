@@ -330,6 +330,10 @@ function tray(event, groups, attacker) {
 const OUTCOMES = new Set(["braked", "evaded", "swerved", "movementLoss", "wounded", "whipGrabbed", "flipped", "whipTangle",
   "forcedSideslip", "jostled", "exhausted", "stuck", "finished", "finalTurn", "raceOver"]);
 
+/// Kinds that open a new event on the card; the rest are consequences of the one before.
+const OPENERS = new Set(["attacked", "cornerStrain", "wreckJump", "weaponThrown", "blindRecovery", "strained", "cutFree", "cutLoose", "skid",
+  "weather", "foulPlay", "acceleration", "standingStart", "bolted", "markerRemoved", "finished", "teamLeft", "withdrew", "raceOver"]);
+
 /// A rolled line's result is the text after its last colon.
 function emphasise(text) {
   const at = text.lastIndexOf(": ");
@@ -340,16 +344,26 @@ const isForced = (e) => e.attacked?._0?.involuntary === true;
 
 /// `stacked`: an older card, collapsed to its first line. A forced attack stays open until acknowledged.
 export function resultCard(events, id, dice = [], { stacked = false, acked = false } = {}) {
-  let attacker;
+  let attacker, group = 0;
   const lines = events.map((e, i) => {
+    const kind = Object.keys(e)[0];
     attacker = e.attacked?._0?.attacker ?? attacker;
-    return [Object.keys(e)[0], describe(e), tray(e, dice[i], attacker), chart(e)];
+    if (OPENERS.has(kind) || kind === "moved") group += 1;
+    return [kind, describe(e), tray(e, dice[i], attacker), chart(e), group, e.attacked?._0?.attacker ?? e[kind]._0];
   }).filter(([, text]) => text);
   if (!lines.length) return "";
   const forced = events.some(isForced);
-  const body = `<ul>${lines.map(([kind, text, tray, table]) =>
-    tray ? `<li class="rolled">${tray}<span>${emphasise(text)}</span>${table}</li>`
-      : `<li${OUTCOMES.has(kind) ? ' class="outcome"' : ""}>${text}</li>`).join("")}</ul>`;
+  const line = ([kind, text, tray, table]) => tray ? `<li class="rolled">${tray}<span>${emphasise(text)}</span>${table}</li>`
+    : `<li${OUTCOMES.has(kind) ? ' class="outcome"' : ""}>${text}</li>`;
+  const groups = [];
+  for (const l of lines) {
+    if (groups.at(-1)?.[0][4] === l[4]) groups.at(-1).push(l);
+    else groups.push([l]);
+  }
+  const body = groups.map((g) => {
+    const actor = g[0][5];
+    return `<ul class="event${typeof actor === "string" ? ` faction-${actor}` : ""}">${g.map(line).join("")}</ul>`;
+  }).join("");
   const hold = forced && !acked;
   const ok = hold ? `<button type="button" class="ack" data-ack="${id}">OK</button>` : "";
   const cls = `result-card${forced ? " forced" : ""}`;

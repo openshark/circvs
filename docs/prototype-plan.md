@@ -61,7 +61,7 @@ Decision (2026-12-09, ttt): plot the move one square at a time, then commit.
 Decision (2026-12-09, ttt): the engine does every lookup, so players see what a table means for them, in three tiers.
 
 1. Always visible: a docked race-log panel for your chariot (Turn Speed, endurance, driver hits, wheel and horse damage, whip), plus a compact strip per rival.
-2. In context: while plotting through a corner, strain risk shows on the path (strain points, flip chance) with the corner strain chart row highlighted. Attack, damage and wreck lookups appear as a result card with the roll and the row it hit.
+2. In context: while plotting through a corner, strain risk shows on the path (strain points, flip chance) with the corner strain chart row highlighted. Attack, damage and wreck lookups appear as a result card with the roll and the row it hit. The card boxes each event with its consequences (`OPENERS` in `Public/js/events.js`), edged in the acting chariot's colour (ttt, 2026-12-21).
 3. On demand: a reference drawer with every table, readable and searchable.
 
 Not doing for now: fixed chart positions on the board, or free-floating windows; add later if players ask.
