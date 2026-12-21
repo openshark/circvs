@@ -219,6 +219,29 @@ private func moving(_ chariots: [RaceChariot], speeds: [Faction: Int], turn: Int
         #expect(r.chariot(.red).stats.team.horses[2].damage == 1)
         #expect(r.currentPhase == nil)
     }
+
+    @Test func outsideTheBookAStuckChariotsRamHitsARandomHorse() throws {
+        // Ruling (ttt, 2026-12-21): off the book the horse is drawn at random, whatever the defender asks for.
+        let others = [
+            entrant(.blue, lane: 4, at: 6),
+            RaceChariot(faction: .green, owner: "p", stats: stats(.green), team: sq(3, "home", 5), car: sq(3, "home", 4)),
+            RaceChariot(faction: .white, owner: "p", stats: stats(.white), team: sq(5, "home", 5), car: sq(5, "home", 4)),
+        ]
+        var r = try moving([entrant(.red, lane: 4, at: 4, endurance: 1)] + others, speeds: [.red: 3])
+        r.randomRamHorse = true
+        var dice = ScriptedDice([])
+        while r.stage != .awaitingStart(.red) { try r.beginMove(strain: false, dice: &dice) }
+        try r.beginMove(strain: false, dice: &dice)
+        try r.perform(.brake(1))
+        #expect(r.currentPhase?.pendingAttack?.fromAhead == true)
+        // The draw (2 → the second horse) comes before the injury dice.
+        var roll = ScriptedDice([2, 3, 3])
+        try r.defend(.hold, horse: 2, dice: &roll)
+        #expect(roll.isExhausted)
+        #expect(r.chariot(.red).stats.team.horses[1].damage == 1)
+        #expect(r.chariot(.red).stats.team.horses[2].damage == 0)
+        #expect(r.events.contains { if case .horseInjured(.red, horse: 2, roll: _, points: _, dead: _, enduranceLost: _) = $0 { true } else { false } })
+    }
 }
 
 @Suite struct StartAndStrainTests {
