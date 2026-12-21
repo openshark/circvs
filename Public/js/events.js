@@ -3,6 +3,7 @@ import { settings } from "./settings.js";
 import { who, whoOwner } from "./names.js";
 import { COSTS } from "./spec.js";
 
+const plain = who;
 const expanded = () => settings.expandCharts ? " open" : "";
 
 const RESULT = {
@@ -85,7 +86,7 @@ export function attackLine(a) {
 }
 
 /// Plain-language lines for chance results, for the result card.
-export function describe(event) {
+export function describe(event, who = plain) {
   const [kind, p] = Object.entries(event)[0];
   const f = p._0;
   switch (kind) {
@@ -301,29 +302,9 @@ function lashChart(p, open = expanded()) {
     <p class="hint">B brake · S swerve · M movement loss · W wound · G whip grabbed · — no effect</p></details>`;
 }
 
-const labelled = (label, faces, total, tone = "", faction) =>
-  `<span class="side-roll ${tone}"><small>${label}</small>${trayHTML(faces, total, faction)}</span>`;
-
-/// Ties go to the defender (9.3.2, 9.4.1); a driver lash has no winner, only a factor.
-function opposed(kind, p, groups, attacker) {
-  const [a, d] = groups;
-  const tie = kind === "lashedDriver" ? "even" : "defender";
-  const winner = p.attackerTotal > p.defenderTotal ? "attacker" : p.attackerTotal < p.defenderTotal ? "defender" : tie;
-  const tone = (side) => winner === "even" ? "" : winner === side ? "won" : "lost";
-  return labelled("attacker", a, p.attackerTotal, tone("attacker"), attacker) + labelled("defender", d, p.defenderTotal, tone("defender"), p._0);
-}
-
-/// The event's own roll is its last group of dice. Opposed rolls (defence, lashes) show both
-/// sides first: attacker's group, then defender's. `attacker` comes from the card's `attacked` event.
-function tray(event, groups, attacker) {
-  const [kind, p] = Object.entries(event)[0];
-  if (!groups?.length) return "";
-  if (p.attackerTotal != null && p.defenderTotal != null && groups.length >= 2) {
-    const chartRoll = kind === "lashedDriver" && groups.length >= 3 ? labelled("chart", groups.at(-1), p.roll, "chart-roll", attacker) : "";
-    return opposed(kind, p, groups, attacker) + chartRoll;
-  }
+function tray(p, groups) {
   const total = p.roll ?? p.total;
-  return total != null ? trayHTML(groups.at(-1), total, typeof p._0 === "string" ? p._0 : undefined) : "";
+  return groups?.length && total != null ? trayHTML(groups.at(-1), total, typeof p._0 === "string" ? p._0 : undefined) : "";
 }
 
 /// What a roll did to a chariot, as opposed to the roll itself.
@@ -334,10 +315,87 @@ const OUTCOMES = new Set(["braked", "evaded", "swerved", "movementLoss", "wounde
 const OPENERS = new Set(["attacked", "cornerStrain", "wreckJump", "weaponThrown", "blindRecovery", "strained", "cutFree", "cutLoose", "skid",
   "weather", "foulPlay", "acceleration", "standingStart", "bolted", "markerRemoved", "finished", "teamLeft", "withdrew", "raceOver"]);
 
-/// A rolled line's result is the text after its last colon.
-function emphasise(text) {
-  const at = text.lastIndexOf(": ");
-  return at < 0 ? text : `${text.slice(0, at + 2)}<strong class="verdict">${text.slice(at + 2)}</strong>`;
+/// Whether a result went well for the chariot it names, not for the attacker.
+function toneOf(kind, p) {
+  const good = {
+    defended: () => p.succeeded, cornerStrain: () => p.result === "none", wreckJump: () => p.result === "none",
+    horseInjured: () => !p.points, wheelDamaged: () => !p.points, driverHit: () => !p.points,
+    lashedDriver: () => p.result === "none" || p.result === "whipGrabbed", lashedTeam: () => !p.enduranceLost,
+    carRam: () => p.result === "none" ? null : p.result === "defender", wheelCheck: () => p.roll > p.damage,
+    skid: () => !p.skidded, cutFree: () => p.success, cutLoose: () => p.freed, climbedWall: () => p.escaped,
+    blindRecovery: () => p.recovered, weaponThrown: () => p.hit, spearSlip: () => !p.hurt, reared: () => !p.flipped, criticalHorseHit: () => !p.killed && !p.extra,
+    criticalHit: () => p.result === "none", strained: () => true, braked: () => true, evaded: () => true, finished: () => true,
+    weaponHit: () => false, swerved: () => false, movementLoss: () => false, wounded: () => false, whipGrabbed: () => false, flipped: () => false,
+    forcedSideslip: () => false, jostled: () => false, exhausted: () => false, stuck: () => false, dragged: () => false, driverKilled: () => false,
+  }[kind]?.();
+  return good == null ? "" : good ? "good" : "bad";
+}
+
+const mark = (tone) => tone ? `<b class="${tone}">${tone === "good" ? "✓" : "✗"}</b> ` : "";
+const strong = (tone, text) => `<strong class="verdict ${tone}">${text}</strong>`;
+const tag = (faction) => `<span class="name-tag faction-${faction}"><span class="swatch"></span>${who(faction)}</span>`;
+const capital = (html) => html.replace(/^(<[^>]+>)?([a-z])/, (_, open, c) => (open ?? "") + c.toUpperCase());
+
+/// The event's text without the name that opens it, which stands over the dice; the result is the text after its last colon.
+function detail(event, faction, tone) {
+  const lead = faction ? tag(faction) : "";
+  const text = describe(event, tag);
+  const rest = lead && text.startsWith(lead) ? text.slice(lead.length) : text;
+  const at = rest.lastIndexOf(": ");
+  const marked = at < 0 ? rest : `${rest.slice(0, at + 2)}${strong(tone, rest.slice(at + 2))}`;
+  return mark(tone) + (rest === text ? marked : capital(marked.replace(/^(?:'s|:)?\s*/, "")));
+}
+
+const side = (label, dice = "", cls = "") => `<div class="side ${cls}">${label}${dice}</div>`;
+
+function attackWords(a) {
+  const verb = a.fromWreck ? "wreck hits" : a.involuntary ? "forced to ram" : a.kind === "lash" ? "lashes" : "rams";
+  const target = a.kind === "lash" && a.target === "car" ? "driver" : TARGET[a.target];
+  const notes = [APPROACH[a.approach]?.trim(), a.modifierPenalty && `CDM ${signed(a.modifierPenalty)}`].filter(Boolean);
+  return `<div class="attack-words"><span>${verb}</span> <span>${target}</span>${notes.map((n) => ` <small>${n}</small>`).join("")}</div>`;
+}
+
+const isOpposed = (l) => l?.p.attackerTotal != null && l.p.defenderTotal != null && l.dice?.length >= 2;
+const saysOutcome = (l, next) => (l?.kind === "defended" && l.p.succeeded && ["braked", "evaded"].includes(next?.kind))
+  || (l?.kind === "lashedDriver" && next?.kind === "wounded");
+
+/// Ties go to the defender (9.3.2, 9.4.1); a driver lash has no winner, only a factor.
+function opposedLine({ e, kind, p, dice, attacker }, before, after) {
+  const tie = p.attackerTotal === p.defenderTotal;
+  const winner = p.attackerTotal > p.defenderTotal ? "attacker" : tie && kind === "lashedDriver" ? null : "defender";
+  const cls = (s) => winner ? winner === s ? "won" : "lost" : "";
+  const tone = toneOf(kind, p);
+  let text = detail(e, p._0, tone);
+  if (kind === "defended") {
+    text = mark(tone) + strong(tone, saysOutcome({ kind, p }, after) ? describe(after.e, tag) : `${p._1 === "brake" ? "Brake" : "Evade"} ${p.succeeded ? "works" : "fails"}`);
+  } else if (kind === "lashedDriver") {
+    const wound = after?.kind === "wounded" ? `, ${after.p.hitsLeft} hits left, modifier ${after.p.modifier}` : "";
+    text = `${mark(tone)}Factor ${signed(p.factor)}, rolled ${p.roll}: ${strong(tone, LASH[p.result] + wound)}`;
+  }
+  const chartRoll = kind === "lashedDriver" && dice.length >= 3
+    ? side(`<span class="chart-label">Chart roll</span>`, trayHTML(dice.at(-1), p.roll, attacker), "chart-roll") : "";
+  return `<li class="opposed">${side(tag(attacker), trayHTML(dice[0], p.attackerTotal, attacker), cls("attacker"))}`
+    + (before?.kind === "attacked" ? attackWords(before.p._0) : "")
+    + side(tag(p._0), trayHTML(dice[1], p.defenderTotal, p._0), cls("defender"))
+    + (tie && winner ? `<small class="tie">wins tie</small>` : "")
+    + `${chartRoll}<p>${text}</p>${chart(e)}</li>`;
+}
+
+function resultLine(l, before, after) {
+  const { e, kind, p } = l;
+  if (kind === "attacked") {
+    if (isOpposed(after)) return "";
+    const held = after?.kind === "defended" && after.p._1 === "hold";
+    return `<li class="unopposed">${tag(p._0.attacker)} ${attackWords(p._0)} ${tag(p._0.defender)}${held ? " holds" : ""}</li>`;
+  }
+  if ((kind === "defended" && p._1 === "hold") || saysOutcome(before, l)) return "";
+  if (isOpposed(l)) return opposedLine(l, before, after);
+  const faction = typeof p._0 === "string" ? p._0 : null;
+  const tone = toneOf(kind, p);
+  const roll = tray(p, l.dice);
+  if (roll) return `<li class="rolled">${side(faction ? tag(faction) : "", roll)}<span class="detail">${detail(e, faction, tone)}</span>${chart(e)}</li>`;
+  const text = describe(e, tag);
+  return OUTCOMES.has(kind) ? `<li class="outcome ${tone}">${mark(tone)}${text}</li>` : `<li>${text}</li>`;
 }
 
 const isForced = (e) => e.attacked?._0?.involuntary === true;
@@ -346,29 +404,27 @@ const isForced = (e) => e.attacked?._0?.involuntary === true;
 export function resultCard(events, id, dice = [], { stacked = false, acked = false } = {}) {
   let attacker, group = 0;
   const lines = events.map((e, i) => {
-    const kind = Object.keys(e)[0];
-    attacker = e.attacked?._0?.attacker ?? attacker;
+    const [kind, p] = Object.entries(e)[0];
+    if (kind === "attacked") attacker = p._0.attacker;
     if (OPENERS.has(kind) || kind === "moved") group += 1;
-    return [kind, describe(e), tray(e, dice[i], attacker), chart(e), group, e.attacked?._0?.attacker ?? e[kind]._0];
-  }).filter(([, text]) => text);
+    return { e, kind, p, dice: dice[i], attacker, group, text: describe(e) };
+  }).filter((l) => l.text);
   if (!lines.length) return "";
   const forced = events.some(isForced);
-  const line = ([kind, text, tray, table]) => tray ? `<li class="rolled">${tray}<span>${emphasise(text)}</span>${table}</li>`
-    : `<li${OUTCOMES.has(kind) ? ' class="outcome"' : ""}>${text}</li>`;
   const groups = [];
-  for (const l of lines) {
-    if (groups.at(-1)?.[0][4] === l[4]) groups.at(-1).push(l);
-    else groups.push([l]);
-  }
-  const body = groups.map((g) => {
-    const actor = g[0][5];
-    return `<ul class="event${typeof actor === "string" ? ` faction-${actor}` : ""}">${g.map(line).join("")}</ul>`;
-  }).join("");
+  lines.forEach((l, i) => {
+    if (groups.at(-1)?.group !== l.group) {
+      const actor = l.kind === "attacked" ? l.attacker : l.p._0;
+      groups.push({ group: l.group, faction: typeof actor === "string" ? ` faction-${actor}` : "", html: "" });
+    }
+    groups.at(-1).html += resultLine(l, lines[i - 1], lines[i + 1]);
+  });
+  const body = groups.map((g) => `<ul class="event${g.faction}">${g.html}</ul>`).join("");
   const hold = forced && !acked;
   const ok = hold ? `<button type="button" class="ack" data-ack="${id}">OK</button>` : "";
   const cls = `result-card${forced ? " forced" : ""}`;
   if (stacked && !hold) {
-    return `<details class="${cls}" data-card="${id}"><summary>${lines[0][1]}${lines.length > 1 ? ` <small>+${lines.length - 1} more</small>` : ""}</summary>${body}</details>`;
+    return `<details class="${cls}" data-card="${id}"><summary>${lines[0].text}${lines.length > 1 ? ` <small>+${lines.length - 1} more</small>` : ""}</summary>${body}</details>`;
   }
   const title = forced ? "Results: forced attack" : "Results";
   return `<div class="${cls}" data-card="${id}"><h3>${title}</h3>${body}${ok}</div>`;
