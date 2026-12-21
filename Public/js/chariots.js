@@ -101,9 +101,12 @@ const lapOf = (c) => Math.min(Math.floor((c.cornersEntered ?? 0) / 2) + 1, 3);
 export function drawChariots(svg, track, entrants) {
   svg.querySelector(".chariots")?.remove();
   const layer = el("g", { class: "chariots" });
+  // The turn glow spills into the next lanes, so it lies under every chariot, not only its own.
+  const under = el("g");
+  layer.append(under);
   for (const e of entrants) {
     if (e.status === "runaway") {
-      layer.append(runaway(track, e));
+      layer.append(runaway(track, e, under));
       continue;
     }
     if (e.status === "finished") {
@@ -119,7 +122,7 @@ export function drawChariots(svg, track, entrants) {
     const heading = (Math.atan2(ty - cy, tx - cx) * 180) / Math.PI;
     const look = lookOf(e.stats);
     const halo = haloFor(e, [cx, cy], [tx, ty], heading);
-    if (halo) g.append(halo);
+    if (halo) (e.clash ? g : under).append(halo);
     g.append(counter(art().car(e.faction, look, heading), cx, cy, heading, "car", e.car), counter(art().team(look, heading), tx, ty, heading, "team", e.team));
     const done = lapOf(e) - 1;
     if (done) {
@@ -152,15 +155,26 @@ export function drawChariots(svg, track, entrants) {
 /// The halo under a chariot: both sides of an attack being settled (`e.clash` is "attacker" or "defender"),
 /// otherwise whose turn it is.
 function haloFor(e, car, team, heading) {
-  if (e.clash) return turnHalo(car, team, heading, `clash-halo ${e.clash}`);
+  if (e.clash) return haloShape(car, team, heading, { class: `clash-halo ${e.clash}` });
   return e.active ? turnHalo(car, team, heading) : null;
 }
 
-/// Whose turn it is: a soft halo under the car and team that breathes slowly (steady when motion is low).
-function turnHalo([cx, cy], [tx, ty], heading, kind = "turn-halo") {
+const TURN_PULSE_MS = 1600;
+
+/// Whose turn it is: a wide amber glow and a bright ring under the car and team, pulsing together (steady when motion is low).
+function turnHalo(car, team, heading) {
+  const g = el("g", { class: "turn-halo" });
+  // Every redraw builds a new halo: tie the pulse to the clock, or it restarts at its faintest each time.
+  g.style.animationDuration = `${TURN_PULSE_MS}ms`;
+  g.style.animationDelay = `${-(performance.now() % TURN_PULSE_MS)}ms`;
+  g.append(haloShape(car, team, heading, { class: "glow" }, 0.12), haloShape(car, team, heading, { class: "ring" }));
+  return g;
+}
+
+function haloShape([cx, cy], [tx, ty], heading, attrs, grow = 0) {
   const [mx, my] = [(cx + tx) / 2, (cy + ty) / 2];
-  const w = Math.hypot(tx - cx, ty - cy) + 1;
-  return el("rect", { class: kind, x: mx - w / 2, y: my - 0.46, width: w, height: 0.92, rx: 0.46,
+  const w = Math.hypot(tx - cx, ty - cy) + 1 + 2 * grow, h = 0.92 + 2 * grow;
+  return el("rect", { ...attrs, x: mx - w / 2, y: my - h / 2, width: w, height: h, rx: h / 2,
     transform: `rotate(${heading} ${mx} ${my})` });
 }
 
@@ -202,7 +216,7 @@ function finisher(e, [cx, cy], [tx, ty], [px, py], heading) {
 }
 
 /// 15, 16: the team alone, with its driver's badge in the square behind while he is dragged; 16.7: the empty car there too.
-function runaway(track, e) {
+function runaway(track, e, under) {
   const [tx, ty] = shapeCenter(track.squares[e.team].shape);
   const behind = track.squares[e.team].previous ?? e.team;
   const [cx, cy] = shapeCenter(track.squares[e.dragging ? e.car : behind].shape);
@@ -211,7 +225,7 @@ function runaway(track, e) {
   const what = e.emptyCar ? `, pulling its empty car${e.dragging ? " with the driver tangled on it" : ""}` : e.dragging ? ", dragging its driver" : "";
   g.append(el("title", {}, `${whoText(e.faction)} runaway team${what} · ${e.ownerName ?? e.owner}`));
   const halo = haloFor(e, [cx, cy], [tx, ty], heading);
-  if (halo) g.append(halo);
+  if (halo) (e.clash ? g : under).append(halo);
   if (e.emptyCar) g.append(counter(art().car(e.faction, lookOf(e.stats), heading), cx, cy, heading, "car", e.car));
   g.append(counter(art().team({ horses: lookOf(e.stats).horses }, heading), tx, ty, heading, "team", e.team));
   if (e.dragging) {

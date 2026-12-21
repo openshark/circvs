@@ -63,7 +63,7 @@ const LESSONS = [
   {
     id: "start", title: "Your chariot is drawn",
     during: ({ view, mine }) => view?.stage.kind === "awaitingStart" && view.stage.faction === mine.faction,
-    text: () => "Chariots move one at a time, in a random order each turn, and a soft glow pulses under the one whose turn it is. <b>Move</b> runs at the speed you locked in. <b>Whip and move</b> adds a die of speed but costs the team endurance, which never comes back.",
+    text: () => "Chariots move one at a time, in a random order each turn, and a bright glow pulses under the one whose turn it is. <b>Move</b> runs at the speed you locked in. <b>Whip and move</b> adds a die of speed but costs the team endurance, which never comes back.",
     ring: ["#go", "#whip"],
   },
   {
