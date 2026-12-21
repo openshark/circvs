@@ -69,7 +69,7 @@ export function renderHome(panel, me, { onError }) {
             <li><b>Fight for position.</b> Ram wheels and horses, lash drivers, and steer around wrecks.</li>
             <li><b>Finish three laps.</b> The eggs and dolphins on the spina count the laps down.</li>
           </ol>
-          <p class="hint">The Advanced Game adds critical hits, runaway teams, drivers on foot and optional rules such as weather and special weapons. Pick it when you host.</p>
+          <p class="hint">The Advanced Game adds critical hits, runaway teams, drivers on foot and optional rules such as weather and special weapons. Pick it under Race type when you host.</p>
           <p class="home-links"><button type="button" data-first-race>Take the walkthrough</button> <a class="button" href="/rules">Read the rules</a> <a class="button" href="/demo">Try the hot-seat demo</a>
             <button type="button" id="open-charts">Open the charts</button></p></section>
       </div>
