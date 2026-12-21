@@ -358,7 +358,8 @@ actor Room {
         self.track = track
         host = saved.host
         seats = saved.seats
-        rules = saved.rules ?? RaceRules()
+        let rules = saved.rules ?? RaceRules()
+        self.rules = rules
         members = saved.members
         phase = saved.phase
         dice = saved.dice

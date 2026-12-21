@@ -51,7 +51,8 @@ import VaporTesting
             try await cy.call(.POST, "\(base)/join", JoinSeasonRequest(bettor: true, invite: fresh), as: SeasonView.self)
 
             // The host takes a player out before the first race, with their stable and purse.
-            let cyID = try #require(UUID(uuidString: try #require(try await cy.call(.GET, "api/me", as: MeResponse.self)).id))
+            let cyMe = try #require(try await cy.call(.GET, "api/me", as: MeResponse.self))
+            let cyID = try #require(UUID(uuidString: cyMe.id))
             try await bo.call(.POST, "\(base)/remove", RemoveEntrantRequest(player: cyID), as: SeasonView.self, status: .forbidden)
             let removed = try #require(try await ann.call(.POST, "\(base)/remove", RemoveEntrantRequest(player: cyID), as: SeasonView.self))
             #expect(!removed.standings.contains { $0.player == cyID })
@@ -66,7 +67,8 @@ import VaporTesting
             #expect(try await dee.call(.GET, "api/rooms/\(race.code)")?.code == race.code)
             try await dee.call(.POST, "api/rooms/\(race.code)/join", Empty(), status: .forbidden)
 
-            let boID = try #require(UUID(uuidString: try #require(try await bo.call(.GET, "api/me", as: MeResponse.self)).id))
+            let boMe = try #require(try await bo.call(.GET, "api/me", as: MeResponse.self))
+            let boID = try #require(UUID(uuidString: boMe.id))
             try await ann.call(.POST, "\(base)/remove", RemoveEntrantRequest(player: boID), as: SeasonView.self, status: .conflict)
         }
     }
