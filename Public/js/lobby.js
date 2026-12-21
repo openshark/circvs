@@ -1,5 +1,5 @@
 import { BOTS, PRESET_BOTS, WALK_AWAY } from "./bots.js";
-import { api, SOCKETS_FULL, socketRetry, socketsFull } from "./api.js";
+import { api, inviteInLink, SOCKETS_FULL, socketRetry, socketsFull } from "./api.js";
 import { heroArt } from "./home.js";
 import { showVersion } from "./version.js";
 import { reportLink } from "./problem.js";
@@ -176,10 +176,14 @@ function wireName(panel, onError, after) {
 }
 
 // A season race seats its own racers; everyone else watches, and its bettors bet.
-export const canJoin = (room) => !room.rules.season || (room.book?.bettor && !room.book.bettorOnly);
+// A private race takes new players only through its invite link.
+export const canJoin = (room) => (!room.rules.season || (room.book?.bettor && !room.book.bettorOnly))
+  && (!room.rules.isPrivate || !!inviteInLink());
 
 export function renderLobby(panel, room, me, { onError, onChange }) {
   const link = `${location.origin}/r/${room.code}`;
+  // Players of a private race share the invite; the plain race link only lets others watch.
+  const invite = room.invite ? `${link}?invite=${encodeURIComponent(room.invite)}` : null;
   const wireStart = () => panel.querySelector("#start")?.addEventListener("click", () => api.start().then(onChange).catch(onError));
   const joined = room.members.some((m) => m.id === me.id);
   const isHost = room.host === me.id;
@@ -191,11 +195,16 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
     : quick ? "Quick race: one team each, and bots take every other lane at the start. "
     : `Teams: ${TEAMS[room.rules.teams][0]}, ${TEAMS[room.rules.teams][1]}. `;
   panel.innerHTML = `<div class="controls wide"><h2>Race ${room.code}</h2>
-    <p class="hint">Share this link: <a href="${link}">${link}</a> <button type="button" id="copy">Copy</button></p>
+    ${room.rules.isPrivate
+      ? invite ? `<p class="hint"><b>Private race.</b> It isn't listed in the lobby. Send this invite link to the friends you want here: <a href="${esc(invite)}">${esc(invite)}</a> <button type="button" id="copy">Copy</button>
+          ${isHost ? `<button type="button" id="reset-invite" title="The old link stops working; players already here stay">New link</button>` : ""}</p>
+          <p class="hint">Anyone with the plain race link, <a href="${link}">${link}</a>, can watch but not join.</p>`
+        : `<p class="hint"><b>Private race.</b> Only players with its invite link can join. You can watch it from here.</p>`
+      : `<p class="hint">Share this link: <a href="${link}">${link}</a> <button type="button" id="copy">Copy</button></p>`}
     <ol class="members">${room.members.map((m) =>
       `<li>${raceLogo(m.id)}${teamName(m.id, esc(m.name))}${teamTheme(m.id)}${m.id === room.host ? " (host)" : ""}${m.id === me.id ? " · you" : ""}${m.bot
         ? `${isHost && m.id.startsWith("bot-") ? ` <button type="button" class="remove-bot" data-id="${esc(m.id)}" aria-label="Remove ${esc(m.name)}">×</button>` : ""}`
-        : ""}</li>`).join("")}</ol>
+        : isHost && m.id !== room.host ? ` <button type="button" class="remove-player" data-id="${esc(m.id)}" title="Take ${esc(m.name)} out of the race" aria-label="Remove ${esc(m.name)}">×</button>` : ""}</li>`).join("")}</ol>
     ${isHost && room.members.length < room.seats ? `<form id="add-bot" class="add-bot"><label>Fill a seat with <select name="kind">${PRESET_BOTS.map((k) =>
       `<option value="${k}" title="${esc(BOTS[k][1])}">${BOTS[k][0]}</option>`).join("")}</select></label> <button type="submit">Add a bot</button>
       <span class="hint bot-what"></span></form>` : ""}
@@ -203,11 +212,21 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
     ${room.rules.season ? `<p class="hint">A <a href="/s/${room.rules.season}">season</a> race.</p>` : ""}
     ${joined && room.rules.stableEntries ? `<div id="stable-picks"></div>` : ""}
     ${joined && !room.rules.season ? themePicker(room.members.find((m) => m.id === me.id).theme?.id) : ""}
-    ${joined ? nameForm(me) : canJoin(room) ? `<button type="button" id="join">Join this race</button>` : `<p class="hint">Only the season's racers take part. You can watch from here once it starts.</p>`}
+    ${joined ? nameForm(me) : canJoin(room) ? `<button type="button" id="join">Join this race</button>` : room.rules.season ? `<p class="hint">Only the season's racers take part. You can watch from here once it starts.</p>` : ""}
     ${isHost ? `<button type="button" id="start" ${room.members.length >= fewest ? "" : "disabled"}>Start the race</button>
       <button type="button" id="cancel">Cancel the race</button>`
       : joined ? `<div id="host-wait"><p class="hint">Waiting for the host to start.</p></div><button type="button" id="leave">Leave</button>` : ""}</div>`;
-  panel.querySelector("#copy").addEventListener("click", () => navigator.clipboard?.writeText(link));
+  panel.querySelector("#copy")?.addEventListener("click", () => navigator.clipboard?.writeText(invite ?? link));
+  panel.querySelector("#reset-invite")?.addEventListener("click", () => {
+    if (confirm("Make a new invite link? The old one stops working, and anyone who hasn't joined yet needs the new one.")) api.resetInvite().then(onChange).catch(onError);
+  });
+  for (const b of panel.querySelectorAll(".remove-player")) {
+    b.addEventListener("click", () => {
+      const name = room.members.find((m) => m.id === b.dataset.id)?.name ?? "this player";
+      const again = room.rules.isPrivate ? " They can join again with the invite link unless you make a new one." : " They can join again from the lobby.";
+      if (confirm(`Take ${name} out of the race?${again}`)) api.removePlayer(b.dataset.id).then(onChange).catch(onError);
+    });
+  }
   panel.querySelector("#join")?.addEventListener("click", () => api.join().then(onChange).catch(onError));
   const wait = panel.querySelector("#host-wait");
   if (wait && room.othersStartIn != null) {

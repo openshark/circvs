@@ -107,13 +107,17 @@ struct RaceRules: Content, Equatable {
     var roundPause = RaceRules.defaultRoundPause
     /// Issue 51: the guided race against bots; everything else about it is fixed.
     var firstRace = false
+    /// Left out of the lobby, and joined only with the race's invite link; anyone with the race link can still watch.
+    /// Fixed at creation. Season races have their own entrants, so are never private this way.
+    var isPrivate = false
 
     static let firstRaceBots: [BotKind] = [.steady, .brawler, .veteran]
     static let defaultRoundPause = 10
 
     init(undo: Bool = true, teams: TeamShare = .byTheBook, ruleset: Ruleset = .standard, optionals: Set<OptionalRule> = [],
          walkAway: WalkAway = .bot, fillLanes: Bool = false, turnTimer: Int? = nil, byTheBook: Bool = false, quick: Bool = false,
-         stableEntries: Bool = false, chariotsEach: Int? = nil, season: UUID? = nil, roundPause: Int = RaceRules.defaultRoundPause) {
+         stableEntries: Bool = false, chariotsEach: Int? = nil, season: UUID? = nil, roundPause: Int = RaceRules.defaultRoundPause,
+         isPrivate: Bool = false) {
         self.fillLanes = fillLanes
         self.roundPause = roundPause
         self.turnTimer = turnTimer
@@ -140,6 +144,7 @@ struct RaceRules: Content, Equatable {
         if self.stableEntries { self.teams = .oneEach }
         self.chariotsEach = self.stableEntries ? chariotsEach.map { min(max($0, 1), 2) } : nil
         self.season = season
+        self.isPrivate = isPrivate && season == nil
     }
 
     static var guided: RaceRules {
@@ -168,6 +173,7 @@ struct RaceRules: Content, Equatable {
         season = try c.decodeIfPresent(UUID.self, forKey: .season)
         roundPause = try c.decodeIfPresent(Int.self, forKey: .roundPause) ?? Self.defaultRoundPause
         firstRace = try c.decodeIfPresent(Bool.self, forKey: .firstRace) ?? false
+        isPrivate = try c.decodeIfPresent(Bool.self, forKey: .isPrivate) ?? false
     }
 }
 
@@ -219,6 +225,8 @@ struct RoomView: Content {
     var pauses: [Pause]?
     /// Pauses the viewer may still call; nil when they can't pause this race.
     var pausesLeft: Int?
+    /// A private race's invite token, for its players only: the link to share is /r/<code>?invite=<token>.
+    var invite: String?
 }
 
 /// One online race from lobby to finish. All rules decisions stay in the engine; the room
@@ -257,6 +265,7 @@ actor Room {
         var pause: Pause?
         var pauses: [Pause]?
         var builds: [Faction: Preparation]?
+        var invite: String?
     }
 
     struct StablePick: Codable, Sendable, Hashable {
@@ -311,6 +320,15 @@ actor Room {
     private var pauses: [Pause] = []
     private var abandonCheck: UUID?
     private let settings: SiteSettings
+    /// A private race's invite token; the host may replace it before the start.
+    private(set) var invite: String?
+
+    private static let inviteAlphabet = Array("ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789")
+    /// 22 characters from the system's secure generator: about 128 bits.
+    static func newInvite() -> String {
+        var rng = SystemRandomNumberGenerator()
+        return String((0..<22).map { _ in inviteAlphabet.randomElement(using: &rng)! })
+    }
 
     init(code: String, track: Track, host: Member, seats: Int, rules: RaceRules = RaceRules(), seed: UInt64, store: RaceStore?,
          clock: any TurnClock = LiveClock(), settings: SiteSettings = SiteSettings()) {
@@ -326,9 +344,10 @@ actor Room {
         created = Date()
         updated = created
         self.store = store
+        invite = rules.isPrivate ? Self.newInvite() : nil
         store?.save(code, kind: .room, version: 0, state: Snapshot(
             code: code, trackID: track.id, host: host.id, seats: seats, members: [host], phase: .lobby,
-            dice: SeededDice(seed: seed), version: 0, created: created, rules: rules))
+            dice: SeededDice(seed: seed), version: 0, created: created, rules: rules, invite: invite))
     }
 
     init(_ saved: Snapshot, store: RaceStore?, clock: any TurnClock = LiveClock(), settings: SiteSettings = SiteSettings()) throws {
@@ -353,6 +372,8 @@ actor Room {
         pause = saved.pause
         pauses = saved.pauses ?? []
         builds = saved.builds ?? [:]
+        // A private race saved without its token gets a new one, so it never opens to everyone.
+        invite = rules.isPrivate ? saved.invite ?? Self.newInvite() : nil
         self.store = store
     }
 
@@ -360,7 +381,8 @@ actor Room {
         Snapshot(code: code, trackID: track.id, host: host, seats: seats, members: members, phase: phase, dice: dice,
                  version: version, created: created, rules: rules, rematch: rematch, updated: updated,
                  stablePicks: stablePicks.isEmpty ? nil : stablePicks, stableFactions: stableFactions.isEmpty ? nil : stableFactions,
-                 book: book, pause: pause, pauses: pauses.isEmpty ? nil : pauses, builds: builds.isEmpty ? nil : builds)
+                 book: book, pause: pause, pauses: pauses.isEmpty ? nil : pauses, builds: builds.isEmpty ? nil : builds,
+                 invite: invite)
     }
 
     var status: Status {
@@ -404,6 +426,16 @@ actor Room {
     /// A season race seats its own entrants; those sitting it out only bet.
     func welcomes(_ player: PlayerID) -> Bool {
         rules.season == nil || isMember(player) || book?.bettor(player)?.bettorOnly == false
+    }
+
+    /// A private race takes new players only with its invite token.
+    func admits(_ player: PlayerID, invite token: String?) -> Bool {
+        guard rules.isPrivate, !isMember(player) else { return true }
+        guard let invite, let token else { return false }
+        // Same length always; compared without stopping at the first difference.
+        let a = Array(invite.utf8), b = Array(token.utf8)
+        guard a.count == b.count else { return false }
+        return zip(a, b).reduce(0) { $0 | ($1.0 ^ $1.1) } == 0
     }
 
     func stableEntries(of player: PlayerID) -> Set<UUID> {
@@ -511,6 +543,26 @@ actor Room {
         guard case .lobby = phase else { throw Abort(.conflict, reason: "This race has already started") }
         guard members.count < seats else { throw Abort(.conflict, reason: "This race is full") }
         members.append(member.joining)
+        changed()
+    }
+
+    /// A private race's host replaces its invite link; the old one stops working. Players already in stay.
+    func resetInvite(by player: PlayerID) throws {
+        guard rules.isPrivate else { throw Abort(.conflict, reason: "Only a private race has an invite link") }
+        guard player == host else { throw Abort(.forbidden, reason: "Only the host can make a new invite link") }
+        guard !status.ended else { throw Abort(.conflict, reason: "This race is over") }
+        invite = Self.newInvite()
+        changed()
+    }
+
+    /// The host takes a player out before the start. With the invite link unchanged, they could join again.
+    func remove(_ player: PlayerID, by caller: PlayerID) throws {
+        guard caller == host else { throw Abort(.forbidden, reason: "Only the host can remove a player") }
+        guard case .lobby = phase else { throw Abort(.conflict, reason: "This race has already started") }
+        guard player != host else { throw Abort(.badRequest, reason: "The host cancels the race instead") }
+        guard members.contains(where: { $0.id == player && $0.bot == nil }) else { throw Abort(.notFound, reason: "Not a player in this race") }
+        members.removeAll { $0.id == player }
+        stablePicks[player] = nil
         changed()
     }
 
@@ -1567,6 +1619,7 @@ actor Room {
                                  members: Dictionary(members.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a }), foulPlay: foulPlay)
         }
         view.carryOver = carryOver
+        if members.contains(where: { $0.id == player && $0.bot == nil }) { view.invite = invite }
         return view
     }
 }
@@ -1789,6 +1842,11 @@ actor RoomRegistry {
         }
     }
 
+    func remove(_ player: PlayerID, from room: Room, by host: PlayerID) async throws {
+        try await room.remove(player, by: host)
+        try await directory?.release(player, race: room.code)
+    }
+
     func leave(_ room: Room, _ player: PlayerID) async throws {
         try await room.leave(player)
         try await directory?.release(player, race: room.code)
@@ -1896,8 +1954,8 @@ actor RoomRegistry {
         for room in rooms.values { all.append(await room.summary) }
         all.sort { $0.created > $1.created }
         return LobbyView(version: lobbyVersion, yours: try await races(of: player),
-                         open: all.filter { $0.status == .open },
-                         running: all.filter { $0.status == .setup || $0.status == .racing },
+                         open: all.filter { $0.status == .open && !$0.rules.isPrivate },
+                         running: all.filter { ($0.status == .setup || $0.status == .racing) && !$0.rules.isPrivate },
                          recent: try await directory?.recent() ?? [])
     }
 }

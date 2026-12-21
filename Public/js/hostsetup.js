@@ -52,6 +52,8 @@ export function renderHostSetup(host, { onError }) {
       `<label class="game"><input type="radio" name="game" value="${k}"><b>${name}<i class="custom"></i></b><span>${what}</span></label>`).join("")}</div>
     <label class="book-switch quick-switch"><input type="checkbox" name="quick" role="switch"><span class="switch" aria-hidden="true"></span>
       <span><b>Quick race</b><small>One team per player and bots in every other lane. No player count to set: start whenever you like, even alone.</small></span></label>
+    <label class="book-switch private-switch"><input type="checkbox" name="isPrivate" role="switch"><span class="switch" aria-hidden="true"></span>
+      <span><b>Private race</b><small>Just you and your friends. Left out of the lobby; players join only with the invite link you share. Anyone with the race link can still watch.</small></span></label>
     <label class="book-switch by-book"><input type="checkbox" name="byTheBook" role="switch"><span class="switch" aria-hidden="true"></span>
       <span><b>By the book</b><small class="book-what"></small></span></label>
     <fieldset><legend>Race</legend>
@@ -102,7 +104,7 @@ export function renderHostSetup(host, { onError }) {
     const game = form.game.value;
     const h = houseValues();
     return { seats: Number(form.seats.value), track: form.track.value, ruleset: game === "basic" ? "standard" : "advanced",
-      ...h, fillLanes: h.teams !== "byTheBook" && h.fillLanes, byTheBook: form.byTheBook.checked, quick: form.quick.checked,
+      ...h, fillLanes: h.teams !== "byTheBook" && h.fillLanes, byTheBook: form.byTheBook.checked, quick: form.quick.checked, isPrivate: form.isPrivate.checked,
       optionals: game === "basic" ? [] : [...form.querySelectorAll("[name=optional]:checked")].map((b) => b.value) };
   };
   const setBook = (on) => {
@@ -125,6 +127,7 @@ export function renderHostSetup(host, { onError }) {
     setBook(!!p.byTheBook);
     if (p.byTheBook) setTimer(p.turnTimer ?? BOOK.turnTimer);
     setQuick(!!p.quick);
+    form.isPrivate.checked = !!p.isPrivate;
     form.game.value = gameOf(p);
     for (const box of form.querySelectorAll("[name=optional]")) box.checked = (p.optionals ?? []).includes(box.value);
     sync();
@@ -132,7 +135,7 @@ export function renderHostSetup(host, { onError }) {
   const same = (a, b) => JSON.stringify(normal(a)) === JSON.stringify(normal(b));
   // Presets saved in 0.1.8 may still hold botThemes, a setting since removed.
   const normal = (p) => ({ ...(p.byTheBook ? { ...p, ...BOOK, turnTimer: p.turnTimer ?? BOOK.turnTimer } : p), name: undefined, optionals: [...(p.optionals ?? [])].sort(),
-    walkAway: p.walkAway ?? "bot", turnTimer: p.turnTimer ?? DEFAULT_TIMER, roundPause: p.roundPause ?? DEFAULT_ROUND_PAUSE, fillLanes: !!p.fillLanes, byTheBook: !!p.byTheBook, botThemes: undefined,
+    walkAway: p.walkAway ?? "bot", turnTimer: p.turnTimer ?? DEFAULT_TIMER, roundPause: p.roundPause ?? DEFAULT_ROUND_PAUSE, fillLanes: !!p.fillLanes, byTheBook: !!p.byTheBook, isPrivate: !!p.isPrivate, botThemes: undefined,
     quick: !!p.quick, ...(p.quick ? { seats: undefined, teams: "oneEach", fillLanes: true } : {}) });
   const sync = () => {
     const quick = form.quick.checked;
@@ -159,6 +162,7 @@ export function renderHostSetup(host, { onError }) {
     for (const name of house) form[name].disabled = book || (quick && (name === "teams" || name === "fillLanes"));
     for (const label of form.querySelectorAll(".lockable")) label.classList.toggle("locked", book || (quick && label.querySelector("[name=teams],[name=fillLanes]") !== null));
     form.querySelector(".quick-switch").classList.toggle("on", quick);
+    form.querySelector(".private-switch").classList.toggle("on", now.isPrivate);
     form.querySelector(".seats").hidden = quick;
     form.querySelector(".chips").hidden = quick;
     const opt = form.walkAway.querySelector('[value="book"]');
@@ -178,7 +182,7 @@ export function renderHostSetup(host, { onError }) {
     form.querySelector(".presets").hidden = !mine.length;
     form.querySelector(".preset-list").innerHTML = mine
       .map((p) => `<span class="preset-item"><button type="button" class="preset" data-preset='${esc(JSON.stringify(p))}'
-        title="${p.quick ? "Quick race" : `${p.seats} players`} · ${GAMES[gameOf(p)][0]}${p.byTheBook ? " · by the book" : ` · ${TEAMS[p.teams][0]} · undo ${p.undo ? "on" : "off"}`}">${esc(p.name)}</button><button type="button" class="drop" data-name="${esc(p.name)}" title="Delete this preset" aria-label="Delete preset ${esc(p.name)}">×</button></span>`)
+        title="${p.quick ? "Quick race" : `${p.seats} players`}${p.isPrivate ? " · private" : ""} · ${GAMES[gameOf(p)][0]}${p.byTheBook ? " · by the book" : ` · ${TEAMS[p.teams][0]} · undo ${p.undo ? "on" : "off"}`}">${esc(p.name)}</button><button type="button" class="drop" data-name="${esc(p.name)}" title="Delete this preset" aria-label="Delete preset ${esc(p.name)}">×</button></span>`)
       .join("");
     sync();
   };

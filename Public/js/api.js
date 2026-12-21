@@ -21,6 +21,8 @@ async function call(method, url, body, again = true) {
   return data;
 }
 
+export const inviteInLink = () => new URLSearchParams(location.search).get("invite");
+
 /// Race actions go to the hot-seat demo or to an online room; both take the same requests.
 let base = "/api/demo/race";
 
@@ -66,11 +68,14 @@ export const api = {
   checkRecovery: (token) => call("POST", "/api/recover/check", { token }),
   recover: (token) => call("POST", "/api/recover", { token }),
   signOut: () => call("POST", "/api/signout", {}),
-  createRoom: ({ seats, track, ruleset, undo, teams, optionals, walkAway, fillLanes, turnTimer, byTheBook, roundPause, quick }) => call("POST", "/api/rooms", { seats, track, ruleset, undo, teams, optionals, walkAway, fillLanes, turnTimer, byTheBook, roundPause, quick }),
+  createRoom: ({ seats, track, ruleset, undo, teams, optionals, walkAway, fillLanes, turnTimer, byTheBook, roundPause, quick, isPrivate }) => call("POST", "/api/rooms", { seats, track, ruleset, undo, teams, optionals, walkAway, fillLanes, turnTimer, byTheBook, roundPause, quick, isPrivate }),
   firstRace: () => call("POST", "/api/rooms", { firstRace: true }),
   room: (since) => call("GET", since == null ? base : `${base}?since=${since}`),
   lobby: () => call("GET", "/api/lobby"),
-  join: () => call("POST", `${base}/join`, {}),
+  // A private race's invite link carries its token as ?invite=.
+  join: () => call("POST", `${base}/join`, { invite: inviteInLink() ?? undefined }),
+  resetInvite: () => call("POST", `${base}/invite/reset`, {}),
+  removePlayer: (player) => call("POST", `${base}/remove`, { player }),
   setTheme: (theme) => call("POST", `${base}/theme`, { theme }),
   leave: () => call("POST", `${base}/leave`, {}),
   cancel: () => call("POST", `${base}/cancel`, {}),
