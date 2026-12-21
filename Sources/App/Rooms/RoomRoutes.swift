@@ -15,6 +15,8 @@ struct CreateRoomRequest: Content {
     var quick: Bool?
     var stableEntries: Bool?
     var roundPause: Int?
+    /// Hidden from the lobby; players join with the invite link.
+    var isPrivate: Bool?
     /// The guided race: ignores the other fields, adds its bots and starts.
     var firstRace: Bool?
 }
@@ -22,6 +24,15 @@ struct CreateRoomRequest: Content {
 /// A browser done replaying, for the decision whose timer is held.
 struct ReadyRequest: Content {
     var key: String
+}
+
+struct JoinRequest: Content {
+    /// A private race's invite token, from the invite link.
+    var invite: String?
+}
+
+struct RemovePlayerRequest: Content {
+    var player: PlayerID
 }
 
 struct BotRequest: Content {
@@ -123,7 +134,7 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
                               optionals: Set(body.optionals ?? []), walkAway: body.walkAway ?? .bot, fillLanes: body.fillLanes ?? false,
                               turnTimer: timer ?? (book ? settings.int(.bookTimer) : nil), byTheBook: book,
                               quick: body.quick ?? false, stableEntries: body.stableEntries ?? false,
-                              roundPause: body.roundPause ?? settings.int(.roundPause))
+                              roundPause: body.roundPause ?? settings.int(.roundPause), isPrivate: body.isPrivate ?? false)
         // Quick race: no field size up front; players join until the host starts, up to one per lane.
         let seats = rules.quick ? track.startPositions.count : body.seats ?? 8
         guard (2...8).contains(seats) else { throw Abort(.badRequest, reason: "2 to 8 players") }
@@ -144,7 +155,23 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     room.post("join") { req in
         try await handle(req) { room, me in
             guard await room.welcomes(me) else { throw Abort(.forbidden, reason: "Only the season's racers can join this race. You can still watch it.") }
+            let invite = (try? req.content.decode(JoinRequest.self))?.invite
+            guard await room.admits(me, invite: invite) else {
+                throw Abort(.forbidden, reason: "This is a private race. Ask one of its players for the invite link. You can still watch it.")
+            }
             try await registry.join(room, try await req.player.member(in: room.rules, on: req.db))
+            return await room.view(for: me, since: nil)
+        }
+    }
+    room.post("invite", "reset") { req in
+        try await handle(req) { room, me in
+            try await room.resetInvite(by: me)
+            return await room.view(for: me, since: nil)
+        }
+    }
+    room.post("remove") { req in
+        try await handle(req) { room, me in
+            try await registry.remove(try req.content.decode(RemovePlayerRequest.self).player, from: room, by: me)
             return await room.view(for: me, since: nil)
         }
     }

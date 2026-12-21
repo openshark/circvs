@@ -20,6 +20,8 @@ final class RaceRecord: Model, @unchecked Sendable {
     @OptionalField(key: "winner") var winner: String?
     @OptionalField(key: "last_turn") var lastTurn: Int?
     @OptionalField(key: "end_reason") var endReason: RaceEndReason?
+    /// A private race: left out of the lobby's recent races.
+    @OptionalField(key: "private") var isPrivate: Bool?
 
     init() {}
 }
@@ -104,6 +106,16 @@ struct AddRaceEndReason: AsyncMigration {
 
     func revert(on db: Database) async throws {
         try await db.schema(RaceRecord.schema).deleteField("end_reason").update()
+    }
+}
+
+struct AddRacePrivacy: AsyncMigration {
+    func prepare(on db: Database) async throws {
+        try await db.schema(RaceRecord.schema).field("private", .bool).update()
+    }
+
+    func revert(on db: Database) async throws {
+        try await db.schema(RaceRecord.schema).deleteField("private").update()
     }
 }
 
@@ -222,7 +234,9 @@ struct RaceDirectory: Sendable {
 
     func recent(limit: Int = 10) async throws -> [PastRace] {
         let ended = [Room.Status.finished, .stopped].map(\.rawValue)
-        let rows = try await RaceRecord.query(on: db).filter(\.$status ~~ ended).sort(\.$endedAt, .descending).limit(limit).all()
+        let rows = try await RaceRecord.query(on: db).filter(\.$status ~~ ended)
+            .group(.or) { $0.filter(\.$isPrivate == nil).filter(\.$isPrivate == false) }
+            .sort(\.$endedAt, .descending).limit(limit).all()
         let names = try await names(of: Set(rows.flatMap { $0.players ?? [] }))
         let winners = try await winners(of: rows.compactMap { $0.winner == nil ? nil : $0.id })
         let raced = try await botNames(of: rows.compactMap(\.id))
@@ -312,6 +326,7 @@ struct RaceDirectory: Sendable {
         row.host = hostID
         row.track = summary.track
         row.seats = summary.seats
+        row.isPrivate = summary.rules.isPrivate ? true : nil
         let settling = summary.status == .finished && old != .finished
         row.status = (settling ? Room.Status.racing : summary.status).rawValue
         row.players = summary.entrants
