@@ -102,6 +102,8 @@ public struct DragCheck: Codable, Sendable, Hashable {
     /// Car squares the driver was dragged through since the flip, for where he comes free (16.2).
     public var trail: [SquareID]?
     public var flippedAt: SquareID?
+    /// 16.2 "can attempt": the owner's choice to try cutting free (true) or hang on (false); nil until made.
+    public var choice: Bool?
 }
 
 /// 17: a driver who cut himself free, on foot on the track.
@@ -110,6 +112,14 @@ public struct FootDriver: Codable, Sendable, Hashable {
     public var square: SquareID
     /// 17.1: first moves at the end of the turn after the one he came free in.
     public var movesFrom: Int
+    /// 17.3: once he moves along a wall he may not reverse: true forward (race direction), false back.
+    public var wallHeading: Bool?
+}
+
+/// 17.2, 17.3: a square a driver on foot can step to, and whether the step rolls to climb the wall.
+public struct FootOption: Codable, Sendable, Hashable {
+    public var square: SquareID
+    public var climb: Bool
 }
 
 /// Combat effects on the chariot's coming movement phase (9.3.1.1, 9.4.1, 9.4.3 M, 9.6.3).
@@ -320,6 +330,8 @@ public enum RaceEvent: Codable, Sendable, Hashable {
     case spearSlip(Faction, roll: Int, hurt: Bool)
     case blindRecovery(Faction, roll: Int, recovered: Bool)
     case noKnife(Faction)
+    /// 16.2: the dragged driver chose not to try cutting free.
+    case heldOn(Faction)
     case skid(Faction, roll: Int, skidded: Bool)
     case strained(Faction, roll: Int, added: Int)
     case moved(Faction, MoveAction, team: SquareID, car: SquareID)
@@ -415,6 +427,8 @@ public struct Race: Codable, Sendable {
         case strainBanned
         case insideBanned
         case attackPending
+        /// A dragged driver's or a driver on foot's owner has yet to choose (16.2, 17.2).
+        case driverChoicePending
         case cannotAttack
         case notDefender
         case cannotDefend
@@ -434,6 +448,11 @@ public struct Race: Codable, Sendable {
     /// Set only on the copies `boxedIn` searches, so the search never starts another.
     var probingSideslip = false
     public internal(set) var footDrivers: [FootDriver] = []
+    /// 16.2, 17.2: owners choose whether to cut free and where a driver on foot goes. Off (nil), both are
+    /// automatic, as for bots and timeouts: try to cut free, then run for the nearer wall.
+    public var driverChoices: Bool?
+    /// 17.2: the squares each driver on foot was sent through this end of turn, by faction.
+    public internal(set) var footPlans: [Faction: [SquareID]] = [:]
     public var optionals: Set<OptionalRule> = []
     /// 27.6: Turn Speeds written with an S this turn.
     public internal(set) var strainOrders: Set<Faction> = []
@@ -492,7 +511,7 @@ public struct Race: Codable, Sendable {
 
     // Saved races name their track instead of embedding it.
     private enum CodingKeys: String, CodingKey {
-        case trackID, ruleset, chariots, wrecks, fallingWrecks, landedOn, footDrivers, footMovesDue, pendingWreckRam, optionals, strainOrders, weather, turn, turnDue, stage, order, markers, events, eventDice, pendingDice, finalTurn, orders, turnStart, lineUp, snapshots, declared
+        case trackID, ruleset, chariots, wrecks, fallingWrecks, landedOn, footDrivers, driverChoices, footPlans, footMovesDue, pendingWreckRam, optionals, strainOrders, weather, turn, turnDue, stage, order, markers, events, eventDice, pendingDice, finalTurn, orders, turnStart, lineUp, snapshots, declared
     }
 
     public enum DecodingFailure: Error { case unknownTrack(String) }
@@ -508,6 +527,8 @@ public struct Race: Codable, Sendable {
         fallingWrecks = try c.decodeIfPresent([Wreck].self, forKey: .fallingWrecks) ?? []
         landedOn = try c.decodeIfPresent(Set<Faction>.self, forKey: .landedOn) ?? []
         footDrivers = try c.decodeIfPresent([FootDriver].self, forKey: .footDrivers) ?? []
+        driverChoices = try c.decodeIfPresent(Bool.self, forKey: .driverChoices)
+        footPlans = try c.decodeIfPresent([Faction: [SquareID]].self, forKey: .footPlans) ?? [:]
         footMovesDue = try c.decodeIfPresent(Int.self, forKey: .footMovesDue)
         pendingWreckRam = try c.decodeIfPresent(Attack.self, forKey: .pendingWreckRam)
         optionals = try c.decodeIfPresent(Set<OptionalRule>.self, forKey: .optionals) ?? []
@@ -538,6 +559,8 @@ public struct Race: Codable, Sendable {
         try c.encode(fallingWrecks, forKey: .fallingWrecks)
         try c.encode(landedOn, forKey: .landedOn)
         try c.encode(footDrivers, forKey: .footDrivers)
+        try c.encodeIfPresent(driverChoices, forKey: .driverChoices)
+        if !footPlans.isEmpty { try c.encode(footPlans, forKey: .footPlans) }
         try c.encodeIfPresent(footMovesDue, forKey: .footMovesDue)
         try c.encodeIfPresent(pendingWreckRam, forKey: .pendingWreckRam)
         try c.encode(optionals, forKey: .optionals)
@@ -618,6 +641,8 @@ public struct Race: Codable, Sendable {
         // The faction comes from the player and may not be in this race.
         guard chariots.contains(where: { $0.faction == faction && $0.owner == player }) else { throw Failure.notYourFaction(faction) }
         guard orders[faction] == nil else { throw Failure.alreadyOrdered(faction) }
+        // 17.6: drivers on foot move before the next turn's speeds are written.
+        guard !awaitingDriverChoice else { throw Failure.driverChoicePending }
         advanceTurnIfDue()
         let max = chariot(faction).stats.maximumTurnSpeed
         guard (0...max).contains(speed) else { throw Failure.speedOutOfRange(max: max) }
@@ -629,7 +654,7 @@ public struct Race: Codable, Sendable {
     public mutating func startTurnIfReady(dice: inout some Dice) {
         guard stage == .orders, awaitingOrders.isEmpty else { return }
         landFallingWrecks(dice: &dice)
-        guard pendingWreckRam == nil else { return }
+        guard pendingWreckRam == nil, !awaitingDriverChoice else { return }
         checkWeather(dice: &dice)
         order = dice.shuffled(onTrack.map(\.faction))
         turnStart = Dictionary(uniqueKeysWithValues: onTrack.map { ($0.faction, $0.team) })
@@ -656,8 +681,9 @@ public struct Race: Codable, Sendable {
     public mutating func beginMove(strain: Bool, boost: Bool = false, dice: inout some Dice) throws {
         guard case .awaitingStart(let faction) = stage else { throw Failure.wrongStage }
         guard pendingWreckRam == nil else { throw Failure.attackPending }
+        guard !awaitingDriverChoice else { throw Failure.driverChoicePending }
         landFallingWrecks(dice: &dice)
-        if pendingWreckRam != nil { return }
+        if pendingWreckRam != nil || awaitingDriverChoice { return }
         let i = index(of: faction)
         // A wreck landing as its move starts can put it out (15.2.5): its turn passes untaken.
         guard [.racing, .runaway].contains(chariots[i].status) else {

@@ -248,6 +248,8 @@ body.motion-low #board .clash-halo { animation: none; opacity: 0.8; }
 #board .square.option:hover { fill: var(--arena-option-hover); }
 #board .square.path-step { fill: var(--arena-path); }
 #board .square.path-head { stroke: var(--label); stroke-width: 0.08; cursor: pointer; }
+/* 17.3: a step along the wall is a climb roll. */
+#board .square.option.foot-climb { stroke: var(--label); stroke-width: 0.06; stroke-dasharray: 0.15 0.1; }
 
 main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem 1rem; align-items: start; }
 #board-wrap { grid-column: 1 / -1; position: relative; }

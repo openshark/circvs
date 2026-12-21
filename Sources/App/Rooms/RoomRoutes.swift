@@ -310,6 +310,15 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     room.post("weapon") { req in
         try await handle(req) { room, me in try await room.weapon(try req.content.decode(WeaponRequest.self), by: me) }
     }
+    room.post("cutloose") { req in
+        try await handle(req) { room, me in try await room.cutLoose(try req.content.decode(CutLooseRequest.self), by: me) }
+    }
+    room.post("foot") { req in
+        try await handle(req) { room, me in try await room.sendOnFoot(try req.content.decode(FootRequest.self), by: me) }
+    }
+    room.post("foot", "options") { req in
+        try await handle(req) { room, me in try await room.footOptions(try req.content.decode(FootRequest.self), by: me) }
+    }
     room.post("defend") { req in
         try await handle(req) { room, me in try await room.defend(try req.content.decode(DefendRequest.self), by: me) }
     }

@@ -116,6 +116,20 @@ const LESSONS = [
     zoom: ({ view, mine }) => placesOf(view, mine.faction, view.stage.faction),
   },
   {
+    id: "dragged", title: "Your driver is dragged",
+    during: ({ view, mine }) => view?.cutLoose?.faction === mine?.faction && `cut${view.eventCount}`,
+    text: ({ view }) => `Your chariot flipped and the horses run on, dragging your driver. He gets <b>one chance</b> to cut free: 2 dice, ${view.cutLoose.need} or less. <b>Cut free</b> and he's on foot, running for cover. <b>Hang on</b> and he takes hits every time the team moves, but he still places if he's alive when it crosses the line.`,
+    ring: [".controls .actions"],
+    zoom: ({ view, mine }) => placesOf(view, mine.faction),
+  },
+  {
+    id: "on-foot", title: "Your driver is on foot",
+    during: ({ view, mine }) => view?.footMoves?.some((a) => a.faction === mine?.faction) && `foot${view.turn}`,
+    text: () => "Chariots run down a driver on foot, so get him off the track. Click squares, highlighted, to send him: no diagonals. Each step along the wall of the inside or outside lane is a roll to <b>climb out</b>: even, and he's safe. <b>Run for the wall</b> plots that for you.",
+    ring: ["#foot-auto", "#foot-send"],
+    zoom: ({ view, mine }) => [view.footMoves.find((a) => a.faction === mine.faction).square],
+  },
+  {
     id: "charts", title: "Read the dice", ok: true,
     during: ({ view, panel, seen }) => view && seen.includes("plot") && Boolean(panel.querySelector(`${NEWEST_CARD} details.chart`)),
     text: () => "Every roll shows up under <b>Results</b>, with the <b>chart</b> it was read on and your result marked. All of them are under <b>Charts</b>, at the top or in <b>Menu</b>, any time.",

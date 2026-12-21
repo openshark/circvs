@@ -97,6 +97,7 @@ export function describe(event) {
     case "spearSlip": return `${who(f)} checks the spear, rolled ${p.roll}: ${p.hurt ? "hurt by it" : "safe"}`;
     case "blindRecovery": return `${who(f)} tries to clear the dust, rolled ${p.roll}: ${p.recovered ? "sees again" : "still blind"}`;
     case "noKnife": return `${who(f)} has no knife left to cut free with`;
+    case "heldOn": return `${who(f)}'s driver hangs on, hoping his team carries him over the line`;
     case "weather": return `Weather, rolled ${p.roll}: ${p.mud ? `mud${p.raining ? " and rain" : ", the rain has stopped"}. Teams −2 speed, corners 3 slower, rougher strain rolls, lane changes may skid`
       : p.raining ? "rain. Teams −1 speed, rougher strain rolls, lane changes may skid" : p.roll === 2 ? "clear for now, rolled again next lap" : p.roll === 1 ? "the rain stops" : "clear"}`;
     case "skid": return `${who(f)} changes lane in the wet, rolled ${p.roll}: ${p.skidded ? "slides one more lane" : "holds the line"}`;
@@ -132,7 +133,7 @@ export function describe(event) {
     case "dragged": return `${who(f)}'s driver is dragged: rolled ${p.roll}, ${p.hits} hit${p.hits === 1 ? "" : "s"}`;
     case "driverKilled": return `${who(f)}'s driver is killed${p.overWreck ? " dragged over a wreck" : " by the dragging"}`;
     case "onFoot": return `${who(f)}'s driver is on his feet and will run for cover`;
-    case "ranForCover": return `${who(f)}'s driver runs ${p.path.length} square${p.path.length === 1 ? "" : "s"} for the wall`;
+    case "ranForCover": return `${who(f)}'s driver runs ${p.path.length} square${p.path.length === 1 ? "" : "s"}`;
     case "climbedWall": return `${who(f)}'s driver tries the wall: rolled ${p.roll}, ${p.escaped ? "over and safe" : "falls back"}`;
     case "ranDown": return `${who(f)} runs down ${who(p.driver)}'s driver, who is killed`;
     case "runDownLoss": return `${who(f)} loses ${p.roll} MF hitting the driver${p.roll > p.now ? `, ${p.roll - p.now} of them off next turn's speed` : ""}`;
@@ -197,6 +198,7 @@ export function brief(event) {
     case "criticalHit": return `${who(f)} critical: ${CRITICAL[p.result].split(",")[0]}`;
     case "wreckJump": return `${who(f)} wreck jump: ${WRECK_JUMP[p.result]}`;
     case "cutLoose": return `${who(f)} driver ${p.freed ? "cut loose" : "still dragged"}`;
+    case "heldOn": return `${who(f)} driver hangs on`;
     case "driverKilled": return `${who(f)} driver killed`;
     case "ranDown": return `${who(f)} ran down ${who(p.driver)}'s driver`;
     case "climbedWall": return p.escaped ? `${who(f)} driver over the wall` : `${who(f)} driver fell back`;

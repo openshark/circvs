@@ -360,6 +360,10 @@ import Vapor
         case .start:
             let (strain, boost) = bot.start(race, for: f)
             do { _ = try await room.begin(strain: strain, boost: boost, by: owner) } catch { _ = try await room.begin(strain: false, boost: boost, by: owner) }
+        case .cutLoose:
+            _ = try await room.cutLoose(CutLooseRequest(faction: f, cut: bot.cutLoose(race, for: f)), by: owner)
+        case .footMove:
+            _ = try await room.sendOnFoot(FootRequest(faction: f, path: bot.footPath(race, for: f)), by: owner)
         case .defend:
             do { _ = try await room.defend(DefendRequest(defence: bot.defend(race, for: f)), by: owner) } catch {
                 _ = try await room.defend(DefendRequest(defence: .hold), by: owner)

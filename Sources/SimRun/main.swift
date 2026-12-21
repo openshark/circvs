@@ -88,6 +88,8 @@ struct LoggedDriver: BotDriver {
     func start(_ race: Race, for faction: Faction) -> (strain: Bool, boost: Bool) { base.start(race, for: faction) }
     func move(_ race: Race, for faction: Faction) -> BotMove { base.move(race, for: faction) }
     func defend(_ race: Race, for faction: Faction) -> Defence { base.defend(race, for: faction) }
+    func cutLoose(_ race: Race, for faction: Faction) -> Bool { base.cutLoose(race, for: faction) }
+    func footPath(_ race: Race, for faction: Faction) -> [SquareID] { base.footPath(race, for: faction) }
 }
 
 struct Chaos {
@@ -194,6 +196,8 @@ func simulate(seed: UInt64, bots field: Field, ruleset: Ruleset, optionals: Set<
     var race = Race(setup: setup, track: track)
     race.ruleset = ruleset
     race.optionals = optionals
+    // As a room plays: owners choose for dragged drivers and drivers on foot; bots take the automatic choice.
+    race.driverChoices = true
     var failure: String?
     var start: StartState?
     if scrambled {
@@ -277,7 +281,7 @@ func playWithChaos(_ race: inout Race, bots: [Faction: LoggedDriver], chaos: Cha
                 stand[f] = (kind.rawValue, kind.driver)
             }
         }
-        if race.stage == .orders, race.pendingWreckRam == nil {
+        if race.stage == .orders, race.pendingWreckRam == nil, !race.awaitingDriverChoice {
             var turnBots: [Faction: LoggedDriver] = [:]
             for f in race.awaitingOrders {
                 if let s = stand[f] {

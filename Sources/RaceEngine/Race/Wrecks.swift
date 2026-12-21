@@ -66,9 +66,15 @@ extension Race {
     public mutating func landFallingWrecks(dice: inout some Dice) {
         if case .moving = stage { return }
         if pendingWreckRam != nil { return }
-        for i in chariots.indices where chariots[i].pendingDrag != nil { settleDrag(i, dice: &dice) }
+        for i in chariots.indices where chariots[i].pendingDrag != nil {
+            // 16.2: the owner says whether he tries to cut free; the race waits for it.
+            if awaitsCutChoice(chariots[i]) { return }
+            settleDrag(i, dice: &dice)
+        }
         for i in chariots.indices where chariots[i].pendingCarCheck != nil { settleCarCheck(i, dice: &dice) }
         if let due = footMovesDue {
+            // 17.2: every owner sends his driver on foot before any of them moves (17.6: order is of no consequence).
+            if !awaitingFootMoves.isEmpty { return }
             footMovesDue = nil
             runForCover(endOfTurn: due, dice: &dice)
         }
@@ -291,6 +297,9 @@ extension Race {
         guard chariots[i].dragging == true else { return }
         if check.cutLoose, !chariots[i].stats.driver.hasKnife {
             events.append(.noKnife(chariots[i].faction))
+        } else if check.cutLoose, check.choice == false {
+            // 16.2 "can attempt": he hangs on, hoping his team carries him over the line (16.4).
+            events.append(.heldOn(chariots[i].faction))
         } else if check.cutLoose {
             let roll = roll(2, &dice)
             let total = roll - chariots[i].stats.driver.currentModifier
@@ -410,40 +419,30 @@ extension Race {
         finishIfDone()
     }
 
-    /// 17.2, 17.3. Ruling: a driver on foot always runs for the nearer wall, then on along it
-    /// (never back), trying to climb at each wall square he reaches.
+    /// 17.2, 17.3: each driver on foot due to move goes where his owner sent him, or where the automatic
+    /// run takes him (bots, timeouts, races without driver choices), rolling to climb at each step along a wall.
     mutating func runForCover(endOfTurn: Int, dice: inout some Dice) {
         var still: [FootDriver] = []
+        let plans = footPlans
+        footPlans = [:]
         for var d in footDrivers {
             guard endOfTurn >= d.movesFrom else {
                 still.append(d)
                 continue
             }
-            let hitsLeft = chariots[index(of: d.faction)].stats.driver.hitsLeft
-            // 27.9.6: one square per three hits in mud.
-            var steps = weather?.mud == true ? (hitsLeft + 2) / 3 : (hitsLeft + 1) / 2
+            let plan = plans[d.faction].flatMap { isLegalFootPath($0, for: d) ? $0 : nil } ?? autoFootPath(d)
             var path: [SquareID] = []
             var climbs: [RaceEvent] = []
             var escaped = false
-            let lane = track.square(d.square).lane
-            let start: Track.Side = lane - 1 <= track.laneCount - lane ? .inside : .outside
-            // The same wall stays on the same hand where the lane numbering flips (rulings 28).
-            let wallOnLeft = track.isLeft(start, at: d.square)
-            while steps > 0, !escaped {
-                steps -= 1
-                let side: Track.Side = track.isLeft(.inside, at: d.square) == wallOnLeft ? .inside : .outside
-                if isWall(track.square(d.square), side) {
-                    d.square = track.square(d.square).next
-                    path.append(d.square)
+            for next in plan where !escaped {
+                let along = alongWall(from: d.square, to: next)
+                d.wallHeading = along.map { $0 } ?? (isEdge(next) ? d.wallHeading : nil)
+                d.square = next
+                path.append(next)
+                if along != nil {
                     let roll = roll(1, &dice)
                     escaped = roll % 2 == 0
                     climbs.append(.climbedWall(d.faction, roll: roll, escaped: escaped))
-                } else {
-                    let here = track.square(d.square)
-                    let beside = track.beside(d.square, side: side)
-                    guard let next = beside.first(where: { $0.span.contains(here.span.mid) }) ?? beside.first else { break }
-                    d.square = next.id
-                    path.append(d.square)
                 }
             }
             if !path.isEmpty { events.append(.ranForCover(d.faction, path: path)) }
@@ -452,6 +451,148 @@ extension Race {
         }
         footDrivers = still
     }
+
+    /// 17.2: one square per two unmarked hit boxes, rounded up (27.9.6: per three in mud).
+    public func footSteps(_ faction: Faction) -> Int {
+        let hitsLeft = chariot(faction).stats.driver.hitsLeft
+        return weather?.mud == true ? (hitsLeft + 2) / 3 : (hitsLeft + 1) / 2
+    }
+
+    func isEdge(_ id: SquareID) -> Bool {
+        let lane = track.square(id).lane
+        return lane == 1 || lane == track.laneCount
+    }
+
+    /// The hands (true = left) a wall is on, in the square's own direction of travel.
+    private func wallHands(_ id: SquareID) -> Set<Bool> {
+        Set([Track.Side.inside, .outside].filter { isWall(track.square(id), $0) }.map { track.isLeft($0, at: id) })
+    }
+
+    /// 17.3: a step from one wall square to the next along the same wall, with its heading (true = forward).
+    /// The same wall stays on the same hand where the figure 8's lane numbering flips (rulings 28).
+    func alongWall(from: SquareID, to: SquareID) -> Bool? {
+        let here = track.square(from)
+        let forward = here.next == to
+        guard forward || here.previous == to else { return nil }
+        let (a, b) = forward ? (from, to) : (to, from)
+        return wallHands(a).isDisjoint(with: wallHands(b)) ? nil : forward
+    }
+
+    /// 17.2: one square in any direction, never diagonally; 17.3: never back along a wall he has started along.
+    public func footStepOptions(from id: SquareID, heading: Bool?) -> [SquareID] {
+        let here = track.square(id)
+        var out = [here.next]
+        if let back = here.previous { out.append(back) }
+        for side in [Track.Side.inside, .outside] { out += track.beside(id, side: side).map(\.id) }
+        return out.filter { to in
+            guard to != id else { return false }
+            guard let along = alongWall(from: id, to: to), let heading else { return true }
+            return along == heading
+        }
+    }
+
+    public func isLegalFootPath(_ path: [SquareID], for d: FootDriver) -> Bool {
+        guard path.count <= footSteps(d.faction) else { return false }
+        var at = d.square, heading = d.wallHeading
+        for next in path {
+            guard footStepOptions(from: at, heading: heading).contains(next) else { return false }
+            let along = alongWall(from: at, to: next)
+            heading = along.map { $0 } ?? (isEdge(next) ? heading : nil)
+            at = next
+        }
+        return true
+    }
+
+    /// Ruling: the automatic run goes sideways to the nearer wall, then on along it (never back), one climb
+    /// roll per square along it. A driver already heading back along a wall keeps going back.
+    public func autoFootPath(_ d: FootDriver) -> [SquareID] {
+        var steps = footSteps(d.faction)
+        var at = d.square
+        var path: [SquareID] = []
+        let lane = track.square(at).lane
+        let start: Track.Side = lane - 1 <= track.laneCount - lane ? .inside : .outside
+        let wallOnLeft = track.isLeft(start, at: at)
+        while steps > 0 {
+            steps -= 1
+            let side: Track.Side = track.isLeft(.inside, at: at) == wallOnLeft ? .inside : .outside
+            if isWall(track.square(at), side) {
+                guard let next = d.wallHeading == false ? track.square(at).previous : track.square(at).next else { break }
+                at = next
+            } else {
+                let here = track.square(at)
+                let beside = track.beside(at, side: side)
+                guard let next = beside.first(where: { $0.span.contains(here.span.mid) }) ?? beside.first else { break }
+                at = next.id
+            }
+            path.append(at)
+        }
+        return path
+    }
+
+    /// Where the driver on foot can go next after `path`, each marked if the step is a climb roll (17.3).
+    /// Nil if the path isn't legal; empty once his squares for the turn are used up.
+    public func footOptions(_ faction: Faction, after path: [SquareID]) -> [FootOption]? {
+        guard let d = footDrivers.first(where: { $0.faction == faction }), isLegalFootPath(path, for: d) else { return nil }
+        guard path.count < footSteps(faction) else { return [] }
+        var at = d.square, heading = d.wallHeading
+        for next in path {
+            let along = alongWall(from: at, to: next)
+            heading = along.map { $0 } ?? (isEdge(next) ? heading : nil)
+            at = next
+        }
+        let from = at
+        return footStepOptions(from: from, heading: heading).map { FootOption(square: $0, climb: alongWall(from: from, to: $0) != nil) }
+    }
+
+    /// 17.2: drivers on foot whose owners have yet to send them this end of turn.
+    public var awaitingFootMoves: [Faction] {
+        guard driverChoices == true, let due = footMovesDue, stage != .over else { return [] }
+        return footDrivers.filter { due >= $0.movesFrom && footPlans[$0.faction] == nil }.map(\.faction)
+    }
+
+    /// The driver on foot `faction` is due to move now.
+    public func footDriverDue(_ faction: Faction) -> FootDriver? {
+        guard awaitingFootMoves.contains(faction) else { return nil }
+        return footDrivers.first { $0.faction == faction }
+    }
+
+    /// 17.2: the squares the driver on foot runs through this end of turn; empty stays put.
+    public mutating func sendOnFoot(_ path: [SquareID], for faction: Faction, by player: PlayerID, dice: inout some Dice) throws {
+        guard chariots.contains(where: { $0.faction == faction && $0.owner == player }) else { throw Failure.notYourFaction(faction) }
+        guard let d = footDriverDue(faction), awaitingCutLoose == nil else { throw Failure.wrongStage }
+        guard isLegalFootPath(path, for: d) else { throw Failure.noSquare }
+        footPlans[faction] = path
+        landFallingWrecks(dice: &dice)
+    }
+
+    private func awaitsCutChoice(_ c: RaceChariot) -> Bool {
+        guard driverChoices == true, let check = c.pendingDrag else { return false }
+        return check.cutLoose && check.choice == nil && c.dragging == true && c.stats.driver.hasKnife
+    }
+
+    /// 16.2: a dragged driver whose owner must say whether he tries to cut free, before anything else happens.
+    public var awaitingCutLoose: Faction? {
+        if case .moving = stage { return nil }
+        guard stage != .over, pendingWreckRam == nil else { return nil }
+        return chariots.first(where: awaitsCutChoice)?.faction
+    }
+
+    /// 16.2: the two-dice roll that frees him, this or less: his unmarked hit boxes plus his current driver modifier.
+    public func cutLooseTarget(_ faction: Faction) -> Int {
+        let d = chariot(faction).stats.driver
+        return d.hitsLeft + d.currentModifier
+    }
+
+    /// 16.2: `cut` tries to cut free; false hangs on.
+    public mutating func chooseCutLoose(_ cut: Bool, for faction: Faction, by player: PlayerID, dice: inout some Dice) throws {
+        guard chariots.contains(where: { $0.faction == faction && $0.owner == player }) else { throw Failure.notYourFaction(faction) }
+        guard awaitingCutLoose == faction else { throw Failure.wrongStage }
+        chariots[index(of: faction)].pendingDrag?.choice = cut
+        landFallingWrecks(dice: &dice)
+    }
+
+    /// A choice for a dragged driver or a driver on foot holds up the race between movement phases.
+    public var awaitingDriverChoice: Bool { awaitingCutLoose != nil || !awaitingFootMoves.isEmpty }
 }
 
 extension Race {

@@ -430,6 +430,9 @@ actor Room {
         case .racing(let race):
             if book?.window == .pre, book?.waitingFor(racers: racers(race)).contains(player) == true { return .bets }
             guard let (faction, decision) = race.nextDecision else { return nil }
+            if case .footMove = decision {
+                return race.awaitingFootMoves.contains { race.chariot($0).owner == player } ? .move : nil
+            }
             if case .orders = decision {
                 return race.chariots.contains { $0.owner == player && race.awaitingOrders.contains($0.faction) } ? .orders : nil
             }
@@ -641,6 +644,10 @@ actor Room {
         case .orders:
             let waiting = Set(race.chariots.filter { race.awaitingOrders.contains($0.faction) }.map(\.owner)).intersection(people)
             return waiting.isEmpty ? nil : ("orders-\(race.turn)", waiting)
+        case .footMove:
+            // 17.6: every driver on foot is sent at once, on one clock.
+            let waiting = Set(race.awaitingFootMoves.map { race.chariot($0).owner }).intersection(people)
+            return waiting.isEmpty ? nil : ("foot-\(race.turn)", waiting)
         default:
             let owner = race.chariot(faction).owner
             guard people.contains(owner) else { return nil }
@@ -748,7 +755,11 @@ actor Room {
         let start = race.events.count
         do {
             // 11.3: a missed start or move forfeits the whole movement phase; orders and defences are one decision.
-            if let (f, decision) = race.nextDecision, decision == .start || decision == .move {
+            if let (_, decision) = race.nextDecision, decision == .footMove {
+                // 17.6: one clock for every driver on foot, so each late owner's go at once.
+                let late = Set(bots.keys)
+                while race.awaitingFootMoves.contains(where: late.contains) { try race.play(bots: bots, dice: &dice, limit: 1) }
+            } else if let (f, decision) = race.nextDecision, decision == .start || decision == .move {
                 let turn = race.turn
                 while let (g, d) = race.nextDecision, g == f, d == .start || d == .move, race.turn == turn {
                     try race.play(bots: bots, dice: &dice, limit: 1)
@@ -972,7 +983,7 @@ actor Room {
 
     /// ttt: a runaway team runs by the rules alone (15.2), so it never waits for its owner. True if the race moved on.
     private func runRunaway(_ race: inout Race) throws -> Bool {
-        guard race.pendingWreckRam == nil else { return false }
+        guard race.pendingWreckRam == nil, !race.awaitingDriverChoice else { return false }
         // With only dragged drivers left in the race, no Turn Speed comes in to start the turn.
         if race.stage == .orders, race.awaitingOrders.isEmpty {
             race.startTurnIfReady(dice: &dice)
@@ -1269,6 +1280,8 @@ actor Room {
         var race = Race(setup: setup, track: track)
         race.ruleset = rules.ruleset
         race.optionals = rules.optionals
+        // 16.2, 17.2: by the book too, the owner decides; bots, timeouts and stand-ins take the automatic choice.
+        race.driverChoices = true
         return race
     }
 
@@ -1437,6 +1450,38 @@ actor Room {
         }
     }
 
+    /// 16.2: the owner of a dragged driver says whether he tries to cut free.
+    func cutLoose(_ request: CutLooseRequest, by player: PlayerID) throws -> RaceView {
+        try requireRunning()
+        present(player)
+        let race = try race()
+        try requireOwner(race.awaitingCutLoose, player, race)
+        return try act { race in
+            try race.chooseCutLoose(request.cut, for: request.faction, by: player, dice: &dice)
+            return nil
+        }
+    }
+
+    /// 17.2: where a driver on foot can step next after `path`.
+    func footOptions(_ request: FootRequest, by player: PlayerID) throws -> FootOptionsResponse {
+        let race = try race()
+        guard race.footDriverDue(request.faction) != nil, race.chariot(request.faction).owner == player else {
+            throw Abort(.conflict, reason: "That driver isn't waiting to move")
+        }
+        guard let options = race.footOptions(request.faction, after: request.path) else { throw Abort(.badRequest, reason: "He can't go that way") }
+        return FootOptionsResponse(options: options)
+    }
+
+    /// 17.2: the owner sends a driver on foot; once every one due is sent, they all move.
+    func sendOnFoot(_ request: FootRequest, by player: PlayerID) throws -> RaceView {
+        try requireRunning()
+        present(player)
+        return try act { race in
+            try race.sendOnFoot(request.path, for: request.faction, by: player, dice: &dice)
+            return nil
+        }
+    }
+
     // MARK: Views
 
     /// Who or what the race is stuck on, for the admin page.
@@ -1448,6 +1493,10 @@ actor Room {
             return "preparation from " + names(owners)
         case .racing(let race):
             if let attack = race.pendingWreckRam { return "defence by \(attack.defender.rawValue) against a falling wreck" }
+            if let f = race.awaitingCutLoose { return "\(f.rawValue)'s dragged driver to cut free or hang on" }
+            if !race.awaitingFootMoves.isEmpty {
+                return "drivers on foot from " + names(Set(race.awaitingFootMoves.map { race.chariot($0).owner }))
+            }
             switch race.stage {
             case .over: return "nothing; finished"
             case .orders:
