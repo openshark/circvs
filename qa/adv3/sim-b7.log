@@ -1,0 +1,3 @@
+audit race 50/100, 23s
+audit race 100/100, 41s
+exit 0
