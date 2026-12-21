@@ -1526,7 +1526,9 @@ main.leaderboard table.board .who { white-space: nowrap; }
 }
 
 /* The results page: the whole race on one screen, over the board until closed. */
-body.results-open > main { display: none; }
+/* !important: the phone layouts set body and main through :has(#panel ...), which outranks any class. */
+body.results-open { display: block !important; }
+body.results-open > main { display: none !important; }
 #results { padding: 0 1.25rem 2rem; }
 #results .hint, #panel .replay-links .hint { color: var(--muted); font-size: 0.82rem; }
 #panel .replay-links button.primary, #results :is(button, .button).primary { background: var(--label); border-color: var(--label); color: #1b1206; font-weight: 700; }
