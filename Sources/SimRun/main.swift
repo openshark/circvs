@@ -456,11 +456,11 @@ func probe(_ name: String, ruleset: Ruleset, optionals: Set<OptionalRule>, track
 
 /// Issue 131: what each chariot looked like before the race and in its second turn and after each half lap up to lap two, and who won, for qa/odds.py to fit.
 /// Chariots vary as season ones do: experience, injuries and any build.
-func odds(races: Int, first: UInt64) throws {
+func odds(races: Int, first: UInt64, track: Track) throws {
     print("race,stage,bot,won," + (0..<9).map { "x\($0)" }.joined(separator: ","))
     for seed in first..<(first + UInt64(races)) {
         var dice = SeededDice(seed: seed), rows: [(stage: Int, faction: Faction, bot: BotKind, x: [Double])] = []
-        var setup = try RaceSetup(track: Tracks.oval, players: (0..<8).map { "p\($0)" }, share: .oneEach, dice: &dice)
+        var setup = try RaceSetup(track: track, players: (0..<8).map { "p\($0)" }, share: .oneEach, dice: &dice)
         var bots: [Faction: BotKind] = [:]
         for e in setup.entrants {
             let bot = BotKind.presets[dice.next(below: BotKind.presets.count)]
@@ -474,7 +474,7 @@ func odds(races: Int, first: UInt64) throws {
             try setup.enter(chariot.carriedOver, for: e.faction, by: e.owner)
         }
         setup.revealIfComplete(dice: &dice)
-        var race = Race(setup: setup, track: Tracks.oval)
+        var race = Race(setup: setup, track: track)
         race.ruleset = .advanced
         var next = 0
         for _ in 0..<200_000 where race.stage != .over {
@@ -554,10 +554,13 @@ case "probe":
               tempers: opts["tempers"] != nil)
     }
 case "odds":
-    try odds(races: Int(opts["races"] ?? "") ?? 200, first: UInt64(opts["seed"] ?? "") ?? 1)
+    guard let track = Tracks.track(id: opts["track"] ?? "oval") else {
+        say("unknown track \(opts["track"]!): \(Tracks.all.map(\.id).joined(separator: ", "))"); exit(2)
+    }
+    try odds(races: Int(opts["races"] ?? "") ?? 200, first: UInt64(opts["seed"] ?? "") ?? 1, track: track)
 default:
     say("usage: SimRun audit [--races 20] [--seed 1] [--out qa/runs] [--every 5] [--bots random|<bot>|chaos:<seats>,...] [--ruleset standard|advanced] [--optionals all|<rule>,...] [--track oval|figure8] [--dice fair|loaded] [--start grid|scrambled] [--timeouts <percent>] [--walkaways <percent>] [--book] [--players n|lo-hi] [--share byTheBook|oneEach|equal] [--stable <percent>] [--tempers]")
     say("       SimRun probe [--races 200] [--seed 1000] [--field basic|advanced|weather|detailed|optionals|all] [--sky rain|mud] [--track oval|figure8] [--every 10] [--tempers]")
-    say("       SimRun odds [--races 200] [--seed 1]")
+    say("       SimRun odds [--races 200] [--seed 1] [--track oval|figure8]")
     exit(2)
 }

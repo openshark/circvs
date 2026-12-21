@@ -102,6 +102,21 @@ private func crossing(_ step: (Square) -> SquareID, of blueSquare: (RaceChariot)
         #expect(next.segment == "cross1b" && next.lane == 8)
     }
 
+    @Test(arguments: [Tracks.oval, Tracks.figureEight]) func distanceGrowsOnEverySquareOfALap(_ track: Track) {
+        for start in track.startPositions {
+            var id = start.team, corners = 0
+            var last = track.progress(team: id, cornersEntered: 0)
+            for _ in 0..<400 {
+                let next = track.square(id).next
+                func inCorner(_ s: SquareID) -> Bool { track.segments.first { $0.id == track.square(s).segment }?.kind == .corner }
+                if inCorner(next), !inCorner(id) { corners += 1 }
+                let now = track.progress(team: next, cornersEntered: corners)
+                #expect(now > last, "lane \(start.lane), square \(next)")
+                (id, last) = (next, now)
+            }
+        }
+    }
+
     @Test func onlyEndTurnsMarkLaps() {
         #expect(track.segments.filter { $0.kind == .corner }.map(\.id) == ["turn1", "turn2"])
         #expect(track.squares(lane: 1, segment: "bend1").allSatisfy { $0.safeSpeed == 11 })
