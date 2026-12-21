@@ -1082,6 +1082,8 @@ body.motion-low #panel .countdown .bar i { transition: none; }
 #panel .home-grid.season .stable-card { grid-column: 1 / -1; }
 #panel .stable-actions { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.3rem; }
 #panel #new-season label { display: block; margin: 0.4rem 0; }
+#panel #new-season label.check { display: flex; gap: 0.4rem; align-items: center; }
+#panel #new-season label.check input { width: auto; margin: 0; }
 #panel .home-grid.season { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 @media (max-width: 700px) { #panel .home-grid.season { grid-template-columns: 1fr; } }
 #panel .book form { display: block; }
@@ -1463,6 +1465,7 @@ body.coached #board { max-height: 56vh; }
   #panel .stable-table .new-team[open] summary { text-align: left; }
   #panel #new-season input[name="name"] { width: 12rem; }
   #panel #new-season input[name="races"] { width: 4.5rem; }
+  #panel #new-season label.check input { width: 1.25rem; }
   .scene .builds { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
   .scene .laurel h2 { font-size: 1.15rem; letter-spacing: 0.04em; }
   #tote.drawer { right: 0; bottom: auto; width: auto; max-height: 50dvh; border-right: 0; border-bottom: 1px solid var(--muted); }
