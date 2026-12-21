@@ -106,7 +106,7 @@ export function describe(event, who = plain) {
     case "strained": return `${who(f)}: whipped, rolled ${p.roll}, +${p.added} MF`;
     case "cornerStrain":
       return p.roll == null ? null
-        : `${who(f)}: corner strain, ${p.points} points, −${p.enduranceLost} endurance. Rolled ${p.roll}: ${RESULT[p.result]}`;
+        : `${who(f)}: corner strain, ${p.points} points, −${p.enduranceLost} endurance. ${strainSum(p)}: ${RESULT[p.result]}`;
     case "forcedSideslip": return `${who(f)}: pushed one lane sideways`;
     case "jostled": return `${who(f)}: driver modifier now ${p.modifier}`;
     case "horseInjured":
@@ -254,22 +254,36 @@ function cornerChart(p, full = false, open = expanded()) {
 
 const signed = (n) => n < 0 ? `−${-n}` : `+${n}`;
 
-/// 6.5.1.1, 7.3.2, 27.8.3, 27.9: how a check's points and chart row came about, weather included.
+const strainTotal = ({ roll, detail: d }) => roll - (d?.modifier ?? 0) + (d?.weatherRoll ?? 0) + (d?.lopsided ?? 0);
+
+/// 7.3.2, 27.8.3, 27.9.2: the roll and what was added to reach its chart row.
+function strainSum(p) {
+  const d = p.detail ?? {};
+  const terms = [d.modifier && `${signed(-d.modifier)} CDM`,
+    d.weatherRoll && `<span class="weather">${signed(d.weatherRoll)} ${d.mud ? "mud" : "rain"}</span>`,
+    d.lopsided && `${signed(d.lopsided)} lopsided car`].filter(Boolean);
+  return terms.length ? `${p.roll} ${terms.join(" ")} = ${strainTotal(p)}` : `Rolled ${p.roll}`;
+}
+
+/// Races logged before `StrainDetail` lack the CDM. It is taken from the table only if it accounts for the row.
+export function withCdm(event, cdms) {
+  const p = event.cornerStrain;
+  if (p?.row == null || p.detail) return event;
+  const last = 3 + (tables?.corner.length ?? 15);
+  const modifier = cdms.find((m) => Math.min(Math.max(p.roll - m, 4), last) === p.row);
+  return modifier == null ? event : { cornerStrain: { ...p, detail: { modifier } } };
+}
+
+/// 6.5.1.1, 27.9.3: how a check's points came about, weather included.
 export function strainWorking(p) {
   const d = p.detail;
-  if (!d) return "";
+  if (d?.speed == null) return "";
   const parts = [d.turnSpeed != null ? `Turn Speed ${d.turnSpeed}` : "speed of its last move",
     d.strainAdded && `whip +${d.strainAdded}`, d.lashAdded && `lash +${d.lashAdded}`, d.evasion && `evasion owed +${d.evasion}`].filter(Boolean);
   const corner = d.mud ? `<strong class="weather">Lane ${d.lane} corner speed ${d.cornerSpeed}</strong> (${d.laneSpeed}, mud −${d.laneSpeed - d.cornerSpeed})`
     : `Lane ${d.lane} corner speed ${d.cornerSpeed}`;
   const speed = `Speed ${d.speed} MF (${parts.join(", ")}) against ${corner}: ${p.points} point${p.points === 1 ? "" : "s"}`;
-  const adds = [d.weatherRoll && `<strong class="weather">${signed(d.weatherRoll)} ${d.mud ? "mud" : "rain"}</strong>`,
-    d.lopsided && `${signed(d.lopsided)} lopsided car`, d.modifier != null && `− CDM ${signed(d.modifier)}`].filter(Boolean);
-  const total = p.roll + (d.weatherRoll ?? 0) + (d.lopsided ?? 0) - (d.modifier ?? 0);
-  const first = 4, last = first + (tables?.corner.length ?? 15) - 1;
-  const rowName = p.row <= first ? `${first}−` : p.row >= last ? `${last}+` : `${p.row}`;
-  const row = `Row: rolled ${p.roll} ${adds.join(" ")} = ${total}${rowName === String(total) ? "" : `, row ${rowName}`}`;
-  return `<p class="strain-working">${speed}<br>${row}</p>`;
+  return `<p class="strain-working">${speed}</p>`;
 }
 
 /// The latest roll read against each chart, for the charts panel.
@@ -392,7 +406,7 @@ function resultLine(l, before, after) {
   if (isOpposed(l)) return opposedLine(l, before, after);
   const faction = typeof p._0 === "string" ? p._0 : null;
   const tone = toneOf(kind, p);
-  const roll = tray(p, l.dice);
+  const roll = tray(kind === "cornerStrain" && p.roll != null ? { ...p, roll: strainTotal(p) } : p, l.dice);
   if (roll) return `<li class="rolled">${side(faction ? tag(faction) : "", roll)}<span class="detail">${detail(e, faction, tone)}</span>${chart(e)}</li>`;
   const text = describe(e, tag);
   return OUTCOMES.has(kind) ? `<li class="outcome ${tone}">${mark(tone)}${text}</li>` : `<li>${text}</li>`;

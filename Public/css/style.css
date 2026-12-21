@@ -273,6 +273,19 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 #panel h2 { font-size: 1rem; margin: 0.5rem 0; text-wrap: balance; }
 :is(h1, h2, h3, h4) { text-wrap: balance; }
 #panel .hint { color: var(--muted); font-size: 0.8rem; }
+/* A replayed move in numbers (movecard.js). */
+.move-speeds { display: flex; flex-wrap: wrap; gap: 0.2rem 0.75rem; margin: 0.3rem 0 0.5rem; }
+.move-speeds > span { display: grid; justify-items: center; line-height: 1.1; }
+.move-speeds b { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.move-speeds small { color: var(--muted); font-size: 0.75rem; }
+.move-speeds .ts-written { padding-right: 0.75rem; border-right: 1px solid #5a5e68; }
+.move-speeds .ts-written b { color: var(--label); }
+.move-speeds .ts-max b { font-weight: 500; }
+.move-speeds .ts-cut b { color: #ff8a7a; }
+.move-speeds .ts-added b { color: #7fb2ff; }
+.move-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.15rem 0.9rem; margin: 0; }
+.move-facts dt { color: var(--muted); }
+.move-facts dd { margin: 0; }
 #panel .mf strong { font-size: 1.6rem; color: var(--label); }
 #panel .steps { padding-left: 1.2rem; font-size: 0.85rem; }
 #panel .steps .cost { color: var(--muted); float: right; }
@@ -510,7 +523,7 @@ button.attack { border-color: #ff6b5b; }
 .result-card details.chart tr.hit-row td, .result-card details.chart tr.hit-row th { color: var(--text); }
 .result-card details.chart .hint { margin: 0.25rem 0 0; }
 .result-card .strain-working { margin: 0.25rem 0; font-size: 0.85rem; line-height: 1.35; }
-.result-card .strain-working .weather { color: var(--label); font-weight: 600; }
+.result-card .weather { color: var(--label); font-weight: 600; }
 
 /* Combat effects due on a chariot's next move */
 .next-tag { display: inline-block; padding: 0 0.3rem; border-radius: 3px; font-size: 0.68rem; font-weight: 700; color: #1b1206; background: var(--label); text-transform: none; }
@@ -1526,7 +1539,9 @@ main.leaderboard table.board .who { white-space: nowrap; }
 }
 
 /* The results page: the whole race on one screen, over the board until closed. */
-body.results-open > main { display: none; }
+/* !important: the phone layouts set body and main through :has(#panel ...), which outranks any class. */
+body.results-open { display: block !important; }
+body.results-open > main { display: none !important; }
 #results { padding: 0 1.25rem 2rem; }
 #results .hint, #panel .replay-links .hint { color: var(--muted); font-size: 0.82rem; }
 #panel .replay-links button.primary, #results :is(button, .button).primary { background: var(--label); border-color: var(--label); color: #1b1206; font-weight: 700; }
