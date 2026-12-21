@@ -217,10 +217,11 @@ body.arena-evening #board .chariot .body, body.arena-evening #board .chariot .yo
 #board .finisher .finish-mf text { fill: #1b1206; font-size: 0.42px; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
 .chariot.active { filter: drop-shadow(0 0 0.15px var(--label)) drop-shadow(0 0 0.35px var(--label)); }
 /* Whose turn it is: a halo under the active chariot that breathes; steady with low motion, hidden when turned off. */
-#board .turn-halo { fill: rgb(242 193 78 / 0.28); stroke: var(--label); stroke-width: 0.08; pointer-events: none;
-  animation: turn-breathe 1.8s ease-in-out infinite; }
-@keyframes turn-breathe { 0%, 100% { opacity: 0.2; } 50% { opacity: 0.65; } }
-body.motion-low #board .turn-halo { animation: none; opacity: 0.45; }
+#board .turn-halo { pointer-events: none; transform-box: fill-box; transform-origin: center; animation: turn-breathe ease-in-out infinite; }
+#board .turn-halo .glow { fill: #ff9a1f; stroke: #ff9a1f; stroke-width: 0.2; filter: blur(0.13px); }
+#board .turn-halo .ring { fill: #ffe07a; stroke: #fff3bf; stroke-width: 0.1; }
+@keyframes turn-breathe { 0%, 100% { opacity: 0.5; transform: scale(0.97); } 50% { opacity: 1; transform: scale(1.04); } }
+body.motion-low #board .turn-halo { animation: none; opacity: 0.85; }
 body.hide-turn-halo #board .turn-halo { display: none; }
 /* Both sides of an attack being settled: the attacker in gold, the chariot under attack in the strike's red. Shown even with the turn halo off. */
 #board .clash-halo { stroke-width: 0.1; pointer-events: none; animation: clash-breathe 1.4s ease-in-out infinite; }
