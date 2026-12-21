@@ -97,7 +97,8 @@ import VaporTesting
             let registry = RoomRegistry(store: store, directory: directory)
             let room = try await registry.create(track: Tracks.oval, host: Member(id: ann, name: "Ann"), seats: 2, rules: rules)
             let invite = try #require(await room.invite)
-            #expect(await room.admits(bo, invite: invite) && !(await room.admits(bo, invite: nil)))
+            #expect(await room.admits(bo, invite: invite))
+            #expect(await room.admits(bo, invite: nil) == false)
             try await registry.join(room, Member(id: bo, name: "Bo"))
             try await room.start(by: ann)
 
@@ -120,9 +121,10 @@ import VaporTesting
             saved.phase = .racing(race)
             let finished = try Room(saved, store: nil)
             let next = try await registry.rematch(finished, by: ann)
-            #expect(next.rules.isPrivate)
+            #expect(await next.rules.isPrivate)
             let nextInvite = try #require(await next.invite)
-            #expect(nextInvite != invite && (await next.members.map(\.id)) == [ann, bo])
+            #expect(nextInvite != invite)
+            #expect(await next.members.map(\.id) == [ann, bo])
         } catch {
             try await app.asyncShutdown()
             throw error
