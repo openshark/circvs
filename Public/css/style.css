@@ -501,10 +501,18 @@ button.attack { border-color: #ff6b5b; }
 #panel .written strong { color: var(--label); font-size: 1.1rem; }
 #panel button.danger { border-color: #c0392b; color: #ff8a7a; }
 .whip-slot { display: inline-block; width: 1.15em; margin-right: 0.3em; vertical-align: -0.2em; }
-.no-whip { display: grid; place-items: center; width: 1.15em; height: 1.15em; box-sizing: border-box; border: 1px solid #e5483a; border-radius: 2px; }
-.no-whip svg { width: 0.95em; height: 0.95em; fill: none; stroke-linecap: round; }
-.no-whip .lash { stroke: #ff8a7a; stroke-width: 1.6; }
-.no-whip .slash { stroke: #e5483a; stroke-width: 1.8; }
+.whip-mark { display: inline-grid; vertical-align: -0.2em; place-items: center; width: 1.15em; height: 1.15em; box-sizing: border-box; border: 1px solid transparent; border-radius: 2px; }
+.whip-mark svg { width: 0.95em; height: 0.95em; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.whip-mark .handle { stroke-width: 2.4; }
+.whip-mark .lash { stroke-width: 1.4; }
+.whip-slot > .whip-mark { display: grid; vertical-align: baseline; }
+.whip-regular { border-color: #5a5750; }
+.whip-regular svg { stroke: var(--muted); }
+.whip-long { border-color: #c9a227; }
+.whip-long svg { stroke: #e2bf4f; }
+.whip-none { border-color: #e5483a; }
+.whip-none .lash { stroke: #ff8a7a; stroke-width: 1.6; }
+.whip-none .slash { stroke: #e5483a; stroke-width: 1.8; }
 .mod-down { color: #ff6b5b; font-weight: 700; }
 .mod-up { color: #6fd08c; font-weight: 700; }
 .mod { color: var(--text); }

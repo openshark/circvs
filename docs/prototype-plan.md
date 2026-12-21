@@ -92,6 +92,7 @@ Decision (2026-12-09, ttt): top-down figures in faction colour (style A). Art in
 - Car (2026-12-15, ttt): the body shows the type: small rounded shell (light), D shape (normal), D shape with a bronze rim and wider wheels (heavy). The faction emblem fills it and stays upright round the track. Scythe blades are spikes on the wheels.
 - Team: four grey horses (clear of team brown) with a faction yoke; a faster horse is drawn bigger, a horse cut free leaves a gap. A number shows team speed, its frame the starting quality: circle slow, box average, double box fast.
 - Red means hurt or lost, so a fresh chariot stays plain: a dot per hit on a horse or behind the car for the driver, a cross on a dead horse, the lost part of a wheel, a crossed-out whip, reduced team speed, and the driver modifier once it drops. An endurance gauge appears at half.
+- The chariots table marks every driver's whip before the modifier: a grey whip in a grey box (regular), a gold, longer whip in a gold box (long), or a red crossed-out whip (none, from the start or lost). The board counter only marks a missing whip.
 - The rules page has the key ("Reading the counters"), drawn with the same art; keep it in step with `counters.js`.
 - Numbers hide when a square is under 15 screen pixels (a phone showing the whole board) and return on zooming in.
 - Hovering a chariot shows its full race log; phones have the Chariots tab instead.
