@@ -327,7 +327,10 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 #panel .risk .danger { color: #ff6b5b; font-weight: 600; }
 .result-card { border: 1px solid var(--label); border-radius: 4px; padding: 0.3rem 0.7rem; margin: 0.5rem 0; font-size: 0.8rem; }
 .result-card h3 { margin: 0.2rem 0; font-size: 0.85rem; color: var(--label); }
-.result-card ul { margin: 0; padding-left: 1.1rem; }
+.result-card .event { list-style: none; margin: 0 -0.4rem; padding: 0.2rem 0.4rem 0.2rem 0.35rem; border-left: 4px solid var(--faction, var(--muted)); border-radius: 5px; background: #282b32; }
+.result-card .event.faction-black { border-left-color: var(--on); }
+.result-card .event + .event { margin-top: 0.35rem; }
+.result-card .event > li:first-child:not(.rolled, .outcome) { font-weight: 600; }
 .race-log { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.6rem; font-size: 0.8rem; margin: 0.5rem 0; padding: 0.4rem 0.6rem; border-left: 3px solid var(--faction); background: var(--surface, #24262c); }
 .race-log dt { color: var(--muted); white-space: nowrap; }
 .race-log dd { margin: 0; }
@@ -359,7 +362,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 .attacks { flex-wrap: wrap; align-items: center; }
 button.attack { border-color: #ff6b5b; }
 
-.result-card li.rolled { list-style: none; margin-left: -1.1rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; padding: 0.2rem 0; }
+.result-card li.rolled { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; padding: 0.2rem 0; }
 .result-card li.rolled > span:not(.tray):not(.side-roll) { flex: 1 1 7rem; }
 .tray { display: inline-flex; align-items: center; gap: 0.25rem; flex: none; }
 .side-roll { display: inline-flex; flex-direction: column; align-items: flex-start; flex: none; }
@@ -371,7 +374,7 @@ button.attack { border-color: #ff6b5b; }
 .side-roll.chart-roll .total { color: #7fb8ff; }
 .side-roll.chart-roll small { color: #7fb8ff; }
 .result-card .verdict { color: var(--label); font-weight: 700; }
-.result-card li.outcome { list-style: none; margin-left: -1rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--label); }
+.result-card li.outcome { font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--label); }
 .tray .mod { color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .tray .total { min-width: 1.4em; font-size: 1.1rem; color: var(--label); font-variant-numeric: tabular-nums; }
 .result-card.rolling .total { visibility: hidden; }

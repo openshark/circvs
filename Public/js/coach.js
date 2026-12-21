@@ -132,7 +132,7 @@ const LESSONS = [
   {
     id: "charts", title: "Read the dice", ok: true,
     during: ({ view, panel, seen }) => view && seen.includes("plot") && Boolean(panel.querySelector(`${NEWEST_CARD} details.chart`)),
-    text: () => "Every roll shows up under <b>Results</b>, with the <b>chart</b> it was read on and your result marked. All of them are under <b>Charts</b>, at the top or in <b>Menu</b>, any time.",
+    text: () => "Every roll shows up under <b>Results</b>, with the <b>chart</b> it was read on and your result marked. Each event has its own box, edged in the colour of the chariot that acted. All of them are under <b>Charts</b>, at the top or in <b>Menu</b>, any time.",
     ring: [NEWEST_CARD, "#charts-button", "#menu-button", '#tabs [data-tab="results"]'],
   },
 ];
