@@ -1334,6 +1334,8 @@ actor Room {
         race.optionals = rules.optionals
         // 16.2, 17.2: by the book too, the owner decides; bots, timeouts and stand-ins take the automatic choice.
         race.driverChoices = true
+        // Ruling (ttt, 2026-12-21): a ram on the horses from ahead hits a random horse; by the book the defender picks (6.7.4).
+        race.randomRamHorse = rules.byTheBook ? nil : true
         return race
     }
 

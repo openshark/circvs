@@ -206,6 +206,7 @@ func simulate(seed: UInt64, bots field: Field, ruleset: Ruleset, optionals: Set<
     race.optionals = optionals
     // As a room plays: owners choose for dragged drivers and drivers on foot; bots take the automatic choice.
     race.driverChoices = true
+    race.randomRamHorse = chaos.book ? nil : true
     var failure: String?
     var start: StartState?
     if scrambled {
