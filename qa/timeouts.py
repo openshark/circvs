@@ -121,10 +121,11 @@ class TimeoutMixin:
 
     def step_open(self, c, m):
         p = self.phase
-        if any(x is not None and self.occupied(x, c.f) for x in m):
+        # From the start boxes there may be no square for the car.
+        if any(x is None or self.occupied(x, c.f) for x in m):
             return False
         speed = (p["cap"] if p["cap"] is not None else self.avail()) + p["evasion"]
-        return not (self.strain_banned(c) and self.strain_trigger(c, [x for x in m if x is not None], speed, p["checked"]))
+        return not (self.strain_banned(c) and self.strain_trigger(c, m, speed, p["checked"]))
 
     def on_withdrew(self, kind, b):
         f = b["_0"]
