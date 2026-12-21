@@ -290,7 +290,7 @@ extension Race {
         case (.ram, .team):
             let horses = chariots[di].stats.team.horses
             let nearest = track.isLeft(attack.side, at: chariots[di].team) ? 0 : horses.count - 1
-            let pick = horse.flatMap { attack.fromAhead && horses.indices.contains($0) ? $0 : nil }
+            let pick = attack.fromAhead ? aheadHorse(di, choice: horse, dice: &dice) : nil
             // Rulings 27.1.2c: blades cut only side-on, so not from the car ahead or a falling wreck.
             let sideOn = attack.fromWreck != true && (!attack.fromAhead || attack.approach == .front)
             let blades = sideOn ? chariots[ai].stats.car.bladeBonus(left: track.isLeft(attack.side.opposite, at: chariots[ai].car)) : 0
@@ -298,6 +298,15 @@ extension Race {
         case (.ram, .car) where attack.approach == .rear: ramRear(ai, di, attack, pick: rearDamage, dice: &dice)
         case (.ram, .car): ramCar(ai, di, attack, dice: &dice)
         }
+    }
+
+    /// 6.7.4, 12.4: the horse a ram from ahead hits. By the book the defender picks; otherwise
+    /// (ruling, ttt 2026-12-21) one of the living horses at random. Nil falls back to the nearest.
+    mutating func aheadHorse(_ di: Int, choice: Int?, dice: inout some Dice) -> Int? {
+        let horses = chariots[di].stats.team.horses
+        guard randomRamHorse == true else { return choice.flatMap { horses.indices.contains($0) ? $0 : nil } }
+        let living = horses.indices.filter { !horses[$0].isDead }
+        return living.isEmpty ? nil : living[dice.next(below: living.count)]
     }
 
     /// 28.3: a lash in the horses' faces is no strain; if it lands, they rear, and the driver

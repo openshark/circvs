@@ -586,12 +586,20 @@ function renderRunawayStart(view, c) {
     ${runawayRules(view, c)}</div>`;
 }
 
+/// By the book (6.7.4, 12.4), the defender picks the horse a ram from ahead hits. The fittest is preselected.
+function horsePick(d) {
+  const horses = d.stats.team.horses.map((h, i) => ({ i, left: Math.max(h.speed - h.damage, 0) }));
+  const best = horses.filter((h) => h.left > 0).sort((x, y) => y.left - x.left)[0]?.i;
+  return `<fieldset class="horse-pick"><legend>Pick the horse that takes the ram</legend>${horses.map((h) =>
+    `<label><input type="radio" name="horse" value="${h.i}"${h.i === best ? " checked" : ""}${h.left ? "" : " disabled"}>
+      Horse ${h.i + 1} <span class="hint">${h.left ? `${h.left} speed left` : "dead"}</span></label>`).join("")}</fieldset>`;
+}
+
 function renderDefence(view, a) {
   if (!mine(view, a.defender)) return waiting(view, a.defender, "defends");
   const d = view.chariots.find((x) => x.faction === a.defender);
   const pick = a.fromAhead
-    ? `<label class="hint">Horse to take it <select id="horse">${d.stats.team.horses.map((h, i) =>
-        `<option value="${i}">${i + 1} (${Math.max(h.speed - h.damage, 0)} left)</option>`).join("")}</select></label>`
+    ? room?.rules?.byTheBook ? horsePick(d) : `<p class="hint">A ram from ahead hits one of your horses at random.</p>`
     : a.approach === "rear" && a.kind === "ram"
       ? `<label class="hint">Damage goes to <select id="rear"><option value="leftWheel">left wheel (${d.stats.car.leftWheelDamage} so far)</option>
         <option value="rightWheel">right wheel (${d.stats.car.rightWheelDamage} so far)</option><option value="driver">driver</option></select></label>` : "";
@@ -608,7 +616,7 @@ function renderDefence(view, a) {
     <div class="actions">${view.defenceOptions.map((o) =>
       `<button type="button" data-defence="${o}" title="${help[o]}">${o[0].toUpperCase() + o.slice(1)}</button>`).join("")}</div></div>`;
   panel.querySelectorAll("[data-defence]").forEach((b) => b.addEventListener("click", () => {
-    const horse = panel.querySelector("#horse");
+    const horse = panel.querySelector("input[name=horse]:checked");
     api.defend(b.dataset.defence, horse ? Number(horse.value) : undefined, panel.querySelector("#rear")?.value).then(refresh).catch(fail);
   }));
 }

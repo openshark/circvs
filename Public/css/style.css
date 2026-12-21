@@ -645,6 +645,9 @@ body.arena-real #panel .prep-art { background: url("/img/arena-sand.webp") 0 0 /
 #panel .quick button { border-radius: 999px; }
 #panel fieldset.choice { border: 0; padding: 0; margin: 0 0 0.5rem; }
 #panel fieldset.choice legend { font-weight: 600; font-size: 0.8rem; padding: 0; margin-bottom: 0.2rem; }
+#panel fieldset.horse-pick { border: 1px solid var(--line); border-radius: 6px; margin: 0 0 0.5rem; padding: 0.4rem 0.6rem 0.5rem; display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; }
+#panel fieldset.horse-pick legend { font-weight: 600; font-size: 0.85rem; padding: 0 0.2rem; }
+#panel fieldset.horse-pick label { display: inline-flex; align-items: center; gap: 0.3rem; min-height: var(--link); }
 #panel .bubbles { display: flex; gap: 0.4rem; }
 #panel .bubbles label { position: relative; cursor: pointer; }
 #panel .bubbles input { position: absolute; opacity: 0; pointer-events: none; }
