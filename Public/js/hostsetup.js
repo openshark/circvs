@@ -21,7 +21,7 @@ export const TEAMS = {
 export const GAMES = {
   basic: ["Basic", "The core game. A chariot that flips is out; no wrecks or runaways."],
   advanced: ["Advanced", "Adds wrecks, runaways, dragged drivers and critical injuries."],
-  all: ["Advanced + optionals", "Advanced with every optional rule: detailed chariots, weapons, weather and more."],
+  all: ["Advanced + optional", "Advanced with the optional rules you tick: detailed chariots, weapons, weather and more."],
 };
 
 /// Rule 11 and the house options as the rulebook has them.
@@ -44,27 +44,29 @@ export const OPTIONALS = {
 };
 
 export const gameOf = (r) => r.ruleset !== "advanced" ? "basic"
-  : (r.optionals ?? []).length === Object.keys(OPTIONALS).length ? "all" : "advanced";
+  : (r.optionals ?? []).length ? "all" : "advanced";
 
 export function renderHostSetup(host, { onError }) {
   host.innerHTML = `<form id="create" class="host-setup">
-    <div class="games" role="radiogroup" aria-label="Game">${Object.entries(GAMES).map(([k, [name, what]]) =>
-      `<label class="game"><input type="radio" name="game" value="${k}"><b>${name}<i class="custom"></i></b><span>${what}</span></label>`).join("")}</div>
+    <section class="setup-block"><h3>Race type</h3>
+      <div class="games" role="radiogroup" aria-label="Race type">${Object.entries(GAMES).map(([k, [name, what]]) =>
+        `<label class="game"><input type="radio" name="game" value="${k}"><b>${name}</b><span>${what}</span></label>`).join("")}</div>
+      <div class="optionals" role="group" aria-label="Optional rules"><p class="hint count"></p>
+        ${Object.entries(OPTIONALS).map(([k, [name, what]]) => `<label title="${what}"><input type="checkbox" name="optional" value="${k}"> ${name}</label>`).join("")}
+      </div>
+      <label class="track">Race track <select name="track"><option value="oval">Oval</option></select></label>
+    </section>
+    <section class="setup-block"><h3>Race options</h3>
     <label class="book-switch quick-switch"><input type="checkbox" name="quick" role="switch"><span class="switch" aria-hidden="true"></span>
       <span><b>Quick race</b><small>One team per player and bots in every other lane. No player count to set: start whenever you like, even alone.</small></span></label>
+    <div class="players"><label class="seats">Players <select name="seats">${[2, 3, 4, 5, 6, 7, 8].map((n) => `<option>${n}</option>`).join("")}</select></label>
+      <span class="chips">${FIELDS.map(([name, n]) => `<button type="button" class="chip" data-seats="${n}">${name} ${n}</button>`).join("")}</span></div>
     <label class="book-switch private-switch"><input type="checkbox" name="isPrivate" role="switch"><span class="switch" aria-hidden="true"></span>
       <span><b>Private race</b><small>Just you and your friends. Left out of the lobby; players join only with the invite link you share. Anyone with the race link can still watch.</small></span></label>
     <label class="book-switch by-book"><input type="checkbox" name="byTheBook" role="switch"><span class="switch" aria-hidden="true"></span>
       <span><b>By the book</b><small class="book-what"></small></span></label>
-    <fieldset><legend>Race</legend>
-      <label class="seats">Players <select name="seats">${[2, 3, 4, 5, 6, 7, 8].map((n) => `<option>${n}</option>`).join("")}</select></label>
-      <span class="chips">${FIELDS.map(([name, n]) => `<button type="button" class="chip" data-seats="${n}">${name} ${n}</button>`).join("")}</span>
-      <label>Track <select name="track"><option value="oval">Oval</option></select></label>
-    </fieldset>
-    <details class="optionals" open><summary></summary><div class="row">
-      ${Object.entries(OPTIONALS).map(([k, [name, what]]) => `<label title="${what}"><input type="checkbox" name="optional" value="${k}"> ${name}</label>`).join("")}
-    </div></details>
-    <details class="house"><summary>House options<span class="set hint"></span></summary><div class="row">
+    </section>
+    <details class="house setup-block"><summary>House options<span class="set hint"></span></summary><div class="row">
       <label class="lockable">Teams <select name="teams">${Object.entries(TEAMS).map(([k, [name, what]]) =>
         `<option value="${k}" title="${what}">${name}</option>`).join("")}</select></label>
       <label class="timer" title="Time to lock in a Turn Speed, start a move, take each step or defend; then the player's chosen behaviour decides">Turn timer <select name="turnTimer">
@@ -105,7 +107,7 @@ export function renderHostSetup(host, { onError }) {
     const h = houseValues();
     return { seats: Number(form.seats.value), track: form.track.value, ruleset: game === "basic" ? "standard" : "advanced",
       ...h, fillLanes: h.teams !== "byTheBook" && h.fillLanes, byTheBook: form.byTheBook.checked, quick: form.quick.checked, isPrivate: form.isPrivate.checked,
-      optionals: game === "basic" ? [] : [...form.querySelectorAll("[name=optional]:checked")].map((b) => b.value) };
+      optionals: game !== "all" ? [] : [...form.querySelectorAll("[name=optional]:checked")].map((b) => b.value) };
   };
   const setBook = (on) => {
     if (on && !own) { own = houseValues(); setHouse({ ...BOOK, roundPause: own.roundPause }); }
@@ -114,7 +116,13 @@ export function renderHostSetup(host, { onError }) {
   };
   const setQuick = (on) => {
     if (on && !ownTeams) ownTeams = { teams: form.teams.value, fillLanes: form.fillLanes.checked };
-    if (!on && ownTeams) { form.teams.value = ownTeams.teams; form.fillLanes.checked = ownTeams.fillLanes; ownTeams = null; }
+    if (!on && ownTeams) {
+      if (own) Object.assign(own, ownTeams);
+      const back = own ? BOOK : ownTeams;
+      form.teams.value = back.teams;
+      form.fillLanes.checked = back.fillLanes;
+      ownTeams = null;
+    }
     form.quick.checked = on;
   };
   const fill = (p) => {
@@ -142,17 +150,11 @@ export function renderHostSetup(host, { onError }) {
     // Quick race fixes the share: one team each, bots in the rest.
     if (quick) { form.teams.value = "oneEach"; form.fillLanes.checked = true; }
     const now = read();
-    const game = gameOf(now);
-    const custom = now.ruleset === "advanced" && game === "advanced" && now.optionals.length > 0;
-    for (const card of form.querySelectorAll(".game")) {
-      const radio = card.querySelector("input");
-      card.classList.toggle("on", radio.checked);
-      card.querySelector(".custom").textContent = radio.checked && custom ? " (custom)" : "";
-    }
-    const optionals = form.querySelector(".optionals");
-    optionals.hidden = now.ruleset !== "advanced";
-    optionals.querySelector("summary").textContent = `Optional rules · ${now.optionals.length === 0 ? "none"
-      : now.optionals.length === Object.keys(OPTIONALS).length ? `all ${now.optionals.length}` : `${now.optionals.length} of ${Object.keys(OPTIONALS).length}`}`;
+    for (const card of form.querySelectorAll(".game")) card.classList.toggle("on", card.querySelector("input").checked);
+    form.querySelector(".optionals").hidden = form.game.value !== "all";
+    form.querySelector(".optionals .count").textContent = now.optionals.length
+      ? `Optional rules: ${now.optionals.length} of ${Object.keys(OPTIONALS).length} on`
+      : "Optional rules: none on, so this is a plain Advanced race";
     const book = now.byTheBook;
     form.querySelector(".by-book").classList.toggle("on", book);
     form.querySelector(".book-what").textContent = book
@@ -163,8 +165,7 @@ export function renderHostSetup(host, { onError }) {
     for (const label of form.querySelectorAll(".lockable")) label.classList.toggle("locked", book || (quick && label.querySelector("[name=teams],[name=fillLanes]") !== null));
     form.querySelector(".quick-switch").classList.toggle("on", quick);
     form.querySelector(".private-switch").classList.toggle("on", now.isPrivate);
-    form.querySelector(".seats").hidden = quick;
-    form.querySelector(".chips").hidden = quick;
+    form.querySelector(".players").hidden = quick;
     const opt = form.walkAway.querySelector('[value="book"]');
     opt.hidden = !book;
     const bots = now.fillLanes ? "bots fill empty lanes" : "no bot fill-ins";
@@ -188,11 +189,10 @@ export function renderHostSetup(host, { onError }) {
   };
 
   form.addEventListener("change", (e) => {
-    if (e.target.name === "game") {
-      const all = e.target.value === "all";
-      for (const box of form.querySelectorAll("[name=optional]")) box.checked = all;
+    if (e.target.name === "game" && e.target.value === "all") {
+      const boxes = [...form.querySelectorAll("[name=optional]")];
+      if (!boxes.some((box) => box.checked)) for (const box of boxes) box.checked = true;
     }
-    if (e.target.name === "optional") form.game.value = gameOf(read());
     if (e.target.name === "byTheBook") setBook(e.target.checked);
     if (e.target.name === "quick") setQuick(e.target.checked);
     sync();

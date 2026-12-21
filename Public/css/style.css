@@ -727,7 +727,6 @@ body.arena-real #panel .prep-art { background: url("/img/arena-sand.webp") 0 0 /
 #panel .host-setup label.game { display: block; padding: 0.45rem 0.7rem; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
 #panel .host-setup .game input { position: absolute; opacity: 0; pointer-events: none; }
 #panel .host-setup .game b { font-size: 0.95rem; margin-right: 0.4rem; }
-#panel .host-setup .game .custom { font-style: normal; font-weight: 400; font-size: 0.75rem; }
 #panel .host-setup .game span { color: var(--muted); font-size: 0.75rem; line-height: 1.3; }
 #panel .host-setup .game.on { border-color: var(--label); box-shadow: inset 0 0 0 1px var(--label); }
 #panel .host-setup .game.on b { color: var(--label); }
@@ -745,7 +744,7 @@ body.motion-low #panel .host-setup .switch::after { transition: none; }
 #panel .host-setup .book-switch small { color: var(--muted); }
 #panel .host-setup details { border: 1px solid var(--line); border-radius: 6px; padding: 0.45rem 0.75rem; }
 #panel .host-setup details > summary { cursor: pointer; color: var(--label); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
-#panel .host-setup summary .set { display: block; margin: 0.15rem 0 0 1rem; text-transform: none; letter-spacing: 0; }
+#panel .host-setup summary .set { display: block; font-weight: 400; margin: 0.15rem 0 0 1rem; text-transform: none; letter-spacing: 0; }
 #panel .host-setup details .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin-top: 0.5rem; }
 #panel .host-setup .locked { opacity: 0.6; }
 #panel .host-setup .chips { display: inline-flex; gap: 0.35rem; }
@@ -1028,6 +1027,12 @@ body.arena-real :is(.scene-figure, .prep-art, .corner-figure, .counter-key) .cha
 }
 #panel .home .host-setup label.game, #panel .home .host-setup .book-switch { white-space: normal; }
 #panel .home .host-setup label.game { display: block; }
+#panel .host-setup .setup-block { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; margin: 0; padding: 0.7rem 0.75rem 0.75rem; border: 1px solid var(--line); border-radius: 8px; background: rgba(255, 255, 255, 0.025); }
+#panel .host-setup details.setup-block { display: block; }
+#panel .host-setup .setup-block > :is(h3, summary) { margin: 0; color: var(--label); font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+#panel .host-setup .optionals { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.35rem 0.75rem; margin-left: 0.75rem; padding-left: 0.75rem; border-left: 2px solid var(--label); }
+#panel .host-setup .optionals .count { grid-column: 1 / -1; margin: 0; }
+#panel .host-setup .players { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; padding: 0 0.75rem 0.25rem; }
 #panel .countdown { display: flex; align-items: center; gap: 0.6rem; margin: 0.4rem 0; padding: 0.35rem 0.6rem; border: 1px solid var(--line); border-radius: 6px; font-variant-numeric: tabular-nums; }
 #panel .countdown b { min-width: 2.6em; font-size: 1.1rem; color: var(--label); }
 #panel .countdown .bar { flex: 1; height: 0.35rem; border-radius: 1rem; background: var(--line); overflow: hidden; }
@@ -1402,7 +1407,7 @@ body.coached #board { max-height: 56vh; }
   #pause-banner { flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
   #pause-banner p { flex: 1 1 15rem; }
   #pause-banner { top: auto; bottom: calc(1rem + env(safe-area-inset-bottom)); }
-  #panel .races.yours .pill, #panel .host-setup summary, #panel .host-setup .chips span, #panel .host-setup .game span, #panel fieldset.spec .spec-field, #panel .spec-field span, #panel .host-setup .game .custom { font-size: 0.78rem; }
+  #panel .races.yours .pill, #panel .host-setup summary, #panel .host-setup .chips span, #panel .host-setup .game span, #panel fieldset.spec .spec-field, #panel .spec-field span { font-size: 0.78rem; }
   #panel form.prep label:has(> input[type="checkbox"]) { min-height: 2.5rem; align-content: center; }
   .scene.field-bets details.plot summary { min-height: 2.5rem; align-content: center; }
 
