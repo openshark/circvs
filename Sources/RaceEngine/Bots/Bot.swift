@@ -274,8 +274,9 @@ public struct StyleBot: BotDriver {
     }
 
     private func choose(_ race: Race, for faction: Faction) -> BotMove {
-        if throwsWeapons, let weapon = pickWeapon(race) { return weapon }
-        if let attack = pickAttack(race, faction) { return attack }
+        // MFs left at the line decide the winner (10.4), so a finish in reach comes first.
+        if throwsWeapons, let weapon = pickWeapon(race), !race.canFinish(faction) { return weapon }
+        if let attack = pickAttack(race, faction), !race.canFinish(faction) { return attack }
         let c = race.chariot(faction)
         let here = race.track.square(c.team).lane
         var prefer: [MoveAction] = []
@@ -307,8 +308,8 @@ public struct StyleBot: BotDriver {
         return .steps(avoidsTraffic ? pullingOut(race, faction, steps, risk: risk) : steps)
     }
 
-    /// Stuck behind a chariot, the only ways on are a 3 MF sideslip or braking. So rather than step up behind one it changes
-    /// lane while it can, and it sideslips to the side with a way on, back where it has been only if there is no other.
+    /// Stuck behind a chariot, the only ways on are a 3 MF sideslip or braking. So rather than step up behind one, or jump
+    /// a wreck, it changes lane while it can, and it sideslips to the side with a way on, back where it has been only if there is no other.
     /// It stays put when changing lane costs more strain, now or later in the move.
     private func pullingOut(_ race: Race, _ faction: Faction, _ steps: [MoveAction], risk: Int) -> [MoveAction] {
         guard let first = steps.first, let phase = race.currentPhase, let landed = race.landed(first), landed.blocked else { return steps }
@@ -417,7 +418,12 @@ extension Race {
         return true
     }
 
-    /// Where the mover's step would put it and whether a chariot or wreck is then directly ahead; nil if it can't be taken
+    /// The chariot can cross the finish line on the MFs it has left this move.
+    func canFinish(_ faction: Faction) -> Bool {
+        chariot(faction).onLastLeg && reach().values.contains(where: \.finishes)
+    }
+
+    /// Where the mover's step would put it, and whether it is then on a wreck or right behind one or a chariot; nil if it can't be taken
     /// or takes the mover out. Crossing the line is never blocked.
     func landed(_ action: MoveAction) -> (team: SquareID, chariot: RaceChariot, blocked: Bool)? {
         guard let mover = currentPhase?.faction else { return nil }
@@ -425,7 +431,7 @@ extension Race {
         guard (try? trial.perform(action)) != nil else { return nil }
         let c = trial.chariot(mover)
         guard c.status == .racing || c.status == .finished else { return nil }
-        return (c.team, c, c.status == .racing && trial.clearSquares(ahead: c, upTo: 1) == 0)
+        return (c.team, c, c.status == .racing && (trial.wreck(at: c.team) != nil || trial.clearSquares(ahead: c, upTo: 1) == 0))
     }
 
     /// Open squares straight ahead of the chariot, counted up to `limit`. The finish line clears the rest.

@@ -449,9 +449,13 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
     }
 
     /// Red mid-move with `speed` MFs in hand; plays out its phase and returns its steps and the race after it.
-    private func drive(_ bot: any BotDriver, speed: Int, red: Square, others: [(Faction, Square)]) throws -> (steps: [MoveAction], race: Race) {
-        var race = Race(track: track, chariots: [at(.red, red)] + others.map { at($0.0, $0.1) }, turn: 3)
-        race.order = [.red] + others.map(\.0)
+    private func drive(_ bot: any BotDriver, speed: Int, red: Square, others: [(Faction, Square)],
+                       wrecks: [Square] = [], lastLeg: Bool = false) throws -> (steps: [MoveAction], race: Race) {
+        var markers = LapMarkers()
+        if lastLeg { (markers.dolphins, markers.eggs) = (0, 1) }
+        var race = Race(track: track, chariots: [at(.red, red)] + others.map { at($0.0, $0.1) }, turn: 3, markers: markers)
+        race.wrecks = wrecks.map { Wreck(faction: .purple, square: $0.id) }
+        if lastLeg { race.chariots[race.index(of: .red)].cornersEntered = LapMarkers.total - 1 }
         race.stage = .moving(MovementPhase(faction: .red, turnSpeed: speed, remaining: speed, path: [red.id]))
         var dice = SeededDice(seed: 1)
         while race.currentPhase?.faction == .red, let (f, decision) = race.nextDecision {
@@ -480,10 +484,32 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         }
     }
 
+    @Test(arguments: BotKind.presets)
+    func presetsGoRoundAWreck(_ kind: BotKind) throws {
+        let lane = track.squares(lane: 6, segment: "back")
+        for ahead in 1...3 {
+            let (steps, race) = try drive(kind.driver, speed: 8, red: lane[4], others: [], wrecks: [lane[4 + ahead]])
+            #expect(steps.contains(.laneChange(.outside)), "\(kind) \(ahead)")
+            #expect(!race.events.contains { if case .wreckJump = $0 { true } else { false } }, "\(kind) \(ahead)")
+        }
+    }
+
+    /// Green is alongside, so both would attack if the line were out of reach.
+    @Test(arguments: [BotKind.brawler, .veteran])
+    func aFinishInReachComesBeforeAnAttack(_ kind: BotKind) throws {
+        let three = track.squares(lane: 3, segment: "back"), four = track.squares(lane: 4, segment: "back")
+        let attacks = { (race: Race) in race.events.contains { if case .attacked(let a) = $0 { a.attacker == .red } else { false } } }
+        let n = four.count
+        let near = try drive(kind.driver, speed: 8, red: four[n - 3], others: [(.green, three[n - 3])], lastLeg: true).race
+        #expect(!attacks(near) && near.chariot(.red).status == .finished)
+        let far = try drive(kind.driver, speed: 8, red: four[n - 20], others: [(.green, three[n - 20])], lastLeg: true).race
+        #expect(attacks(far))
+    }
+
     @Test func aStandInKeepsItsLane() throws {
         let lane = track.squares(lane: 6, segment: "back")
         for kind in [BotKind.holding, .coasting, .book] {
-            #expect(try drive(kind.driver, speed: 3, red: lane[4], others: [(.green, lane[8])]).steps == [.forward, .forward, .forward], "\(kind)")
+            #expect(try drive(kind.driver, speed: 3, red: lane[4], others: [(.green, lane[9])]).steps == [.forward, .forward, .forward], "\(kind)")
         }
     }
 
