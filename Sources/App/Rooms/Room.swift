@@ -108,7 +108,7 @@ struct RaceRules: Content, Equatable {
     /// Issue 51: the guided race against bots; everything else about it is fixed.
     var firstRace = false
     /// Left out of the lobby, and joined only with the race's invite link; anyone with the race link can still watch.
-    /// Fixed at creation. Season races have their own entrants, so are never private this way.
+    /// Fixed at creation. A private season's races are private too, but seat the season's entrants, with no invite of their own.
     var isPrivate = false
 
     static let firstRaceBots: [BotKind] = [.steady, .brawler, .veteran]
@@ -144,7 +144,7 @@ struct RaceRules: Content, Equatable {
         if self.stableEntries { self.teams = .oneEach }
         self.chariotsEach = self.stableEntries ? chariotsEach.map { min(max($0, 1), 2) } : nil
         self.season = season
-        self.isPrivate = isPrivate && season == nil
+        self.isPrivate = isPrivate
     }
 
     static var guided: RaceRules {
@@ -344,7 +344,7 @@ actor Room {
         created = Date()
         updated = created
         self.store = store
-        invite = rules.isPrivate ? Self.newInvite() : nil
+        invite = rules.isPrivate && rules.season == nil ? Self.newInvite() : nil
         store?.save(code, kind: .room, version: 0, state: Snapshot(
             code: code, trackID: track.id, host: host.id, seats: seats, members: [host], phase: .lobby,
             dice: SeededDice(seed: seed), version: 0, created: created, rules: rules, invite: invite))
@@ -358,7 +358,8 @@ actor Room {
         self.track = track
         host = saved.host
         seats = saved.seats
-        rules = saved.rules ?? RaceRules()
+        let rules = saved.rules ?? RaceRules()
+        self.rules = rules
         members = saved.members
         phase = saved.phase
         dice = saved.dice
@@ -373,7 +374,7 @@ actor Room {
         pauses = saved.pauses ?? []
         builds = saved.builds ?? [:]
         // A private race saved without its token gets a new one, so it never opens to everyone.
-        invite = rules.isPrivate ? saved.invite ?? Self.newInvite() : nil
+        invite = rules.isPrivate && rules.season == nil ? saved.invite ?? Self.newInvite() : nil
         self.store = store
     }
 
@@ -430,7 +431,8 @@ actor Room {
 
     /// A private race takes new players only with its invite token.
     func admits(_ player: PlayerID, invite token: String?) -> Bool {
-        guard rules.isPrivate, !isMember(player) else { return true }
+        // A season race seats the season's own entrants (`welcomes`).
+        guard rules.isPrivate, rules.season == nil, !isMember(player) else { return true }
         guard let invite, let token else { return false }
         // Same length always; compared without stopping at the first difference.
         let a = Array(invite.utf8), b = Array(token.utf8)
@@ -548,7 +550,7 @@ actor Room {
 
     /// A private race's host replaces its invite link; the old one stops working. Players already in stay.
     func resetInvite(by player: PlayerID) throws {
-        guard rules.isPrivate else { throw Abort(.conflict, reason: "Only a private race has an invite link") }
+        guard rules.isPrivate, rules.season == nil else { throw Abort(.conflict, reason: "Only a private race has an invite link") }
         guard player == host else { throw Abort(.forbidden, reason: "Only the host can make a new invite link") }
         guard !status.ended else { throw Abort(.conflict, reason: "This race is over") }
         invite = Self.newInvite()

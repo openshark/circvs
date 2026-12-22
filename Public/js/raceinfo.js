@@ -16,7 +16,7 @@ export function raceInfo(track, room, names, me) {
   const host = room && (names[room.host] ?? room.host);
   return `<table class="info">
     ${room ? row("Race", room.code, `hosted by ${esc(host)} · ${field(room)}`) : row("Race", "Hot-seat demo")}
-    ${room?.rules.isPrivate ? row("Entry", "Private", "left out of the lobby; players join with the invite link, and anyone with the race link can watch") : ""}
+    ${room?.rules.isPrivate ? row("Entry", "Private", rules.season ? "a private season's race: left out of the lobby, raced by the season's players; anyone with the race link can watch" : "left out of the lobby; players join with the invite link, and anyone with the race link can watch") : ""}
     ${row("Track", esc(track.name))}
     ${rules.ruleset === "advanced" ? row("Ruleset", "Advanced Game", "the Standard Game, plus wrecks, critical injuries, runaway teams, dragged drivers and drivers on foot")
       : row("Ruleset", "Standard Game", "the core rules: moving, corners, endurance, combat and the finish")}

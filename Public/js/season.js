@@ -1,4 +1,4 @@
-import { api } from "./api.js";
+import { api, inviteInLink } from "./api.js";
 import { openAccount } from "./account.js";
 import { esc } from "./lobby.js";
 import { botName, themeTag } from "./botcard.js";
@@ -31,7 +31,7 @@ export function renderSeasonsPanel(el, me, seasons, races) {
   const signedIn = claimed(me);
   el.innerHTML = `${yours.length ? `<h3>Your seasons</h3><ul class="races yours">${yours.map((s) => {
       const waiting = s.live && need.get(s.live);
-      return `<li><span><strong>${esc(s.name)}</strong> · ${progress(s)}${s.hosting ? " · you host" : ""}${s.live ? " · race on" : ""}${waiting ? `<span class="pill need">${NEEDS[waiting]}</span>` : ""}</span>
+      return `<li><span><strong>${esc(s.name)}</strong>${s.isPrivate ? " · private" : ""} · ${progress(s)}${s.hosting ? " · you host" : ""}${s.live ? " · race on" : ""}${waiting ? `<span class="pill need">${NEEDS[waiting]}</span>` : ""}</span>
         <span>${s.live ? `<a class="button${waiting ? " go" : ""}" href="/r/${s.live}" target="circvs-${s.live}">Race</a> ` : ""}<a class="button" href="/s/${s.id}">Continue</a></span></li>`;
     }).join("")}</ul>` : ""}
     <h3>Open to join</h3><ul class="races">${open.map((s) => `<li>
@@ -52,6 +52,7 @@ export async function renderSeasons(panel, me, { onError }) {
     <section class="home-card"><h2>Start a season</h2>
       ${claimed(me) ? `<form id="new-season"><label>Name <input name="name" maxlength="40" placeholder="Ludi Romani"></label>
         <label>Races <input name="races" type="number" min="1" max="10" value="10"></label>
+        <label class="check" title="Left out of season lists, and its races out of the lobby. Players join only with the invite link; anyone with a race link can watch"><input type="checkbox" name="isPrivate"> Private season (invite only)</label>
         <label>Bot rivals <select name="bots"><option value="${LANES - 1}">Fill the empty lanes</option>${[1, 2, 3, 4, 5, 6].map((n) => `<option>${n}</option>`).join("")}<option value="0">None</option></select></label>
         <p class="hint">Each has its own stable and purse, and can win the season. They join with the first race. Pick fewer to leave lanes for second chariots.</p>
         <button type="submit">Start a season</button></form>` : signInPrompt("create or join a season")}
@@ -62,11 +63,11 @@ export async function renderSeasons(panel, me, { onError }) {
   panel.querySelector("#new-season")?.addEventListener("submit", (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
-    api.createSeason(String(f.get("name")), Number(f.get("races")), Number(f.get("bots"))).then((s) => { location.href = `/s/${s.id}?build`; }).catch(onError);
+    api.createSeason(String(f.get("name")), Number(f.get("races")), Number(f.get("bots")), f.get("isPrivate") === "on").then((s) => { location.href = `/s/${s.id}?build`; }).catch(onError);
   });
   const seasons = await api.seasons();
   panel.querySelector("#seasons").innerHTML = seasons.map((s) => `<li>
-    <span><strong>${esc(s.name)}</strong> · ${esc(s.hostName)} · ${s.entrants} ${s.entrants === 1 ? "stable" : "stables"} · ${s.racesPlanned} races · ${STATUS[s.status]}</span>
+    <span><strong>${esc(s.name)}</strong>${s.isPrivate ? " · private" : ""} · ${esc(s.hostName)} · ${s.entrants} ${s.entrants === 1 ? "stable" : "stables"} · ${s.racesPlanned} races · ${STATUS[s.status]}</span>
     <a class="button" href="/s/${s.id}">Open</a></li>`).join("") || `<li class="hint">None yet.</li>`;
 }
 
@@ -85,18 +86,24 @@ export async function renderSeason(panel, id, me, { onError }) {
   document.body.classList.add("home-page");
   const s = await api.season(id);
   const isHost = s.host === me.id;
+  // A private season takes new players only through its invite link.
+  const invited = !s.isPrivate || !!inviteInLink();
+  const inviteLink = s.invite ? `${location.origin}/s/${s.id}?invite=${encodeURIComponent(s.invite)}` : null;
+  const removable = (r) => isHost && s.status === "forming" && r.player !== me.id && !r.bot;
   const heirs = isHost && s.status !== "finished" ? s.standings.filter((r) => r.player !== me.id && !r.bankrupt && !r.bot) : [];
   const rows = s.standings.map((r, i) => `<tr${r.player === me.id ? ` class="you"` : ""}>
-    <td>${i + 1}</td><td class="with-logo">${logo(r.player, { season: id, size: "md" })}${r.bot ? botName(esc(r.name), r) : esc(r.name)}${r.theme?.title === r.stable ? "" : themeTag(r.theme)}<div class="hint">${r.bankrupt ? "Disqualified (defaulted on a loan)" : r.bettor ? "Bettor" : `${esc(r.stable)} · ${r.ready} of 5 can race`}</div></td>
+    <td>${i + 1}</td><td class="with-logo">${logo(r.player, { season: id, size: "md" })}${r.bot ? botName(esc(r.name), r) : esc(r.name)}${r.theme?.title === r.stable ? "" : themeTag(r.theme)}${removable(r) ? ` <button type="button" class="remove-entrant" data-id="${r.player}" title="Take ${esc(r.name)} out of the season" aria-label="Remove ${esc(r.name)}">×</button>` : ""}<div class="hint">${r.bankrupt ? "Disqualified (defaulted on a loan)" : r.bettor ? "Bettor" : `${esc(r.stable)} · ${r.ready} of 5 can race`}</div></td>
     <td class="num" data-label="Sesterces">${r.coins.toLocaleString()}</td><td class="num" data-label="Points">${r.points}</td><td class="num" data-label="Wins">${r.wins}</td><td class="num" data-label="Placed">${r.placed}</td><td class="num" data-label="Starts">${r.starts}</td></tr>`).join("");
   const joining = s.status === "forming" ? Math.min(s.bots, LANES - s.standings.filter((r) => !r.bettor).length) : 0;
   const races = Array.from({ length: Math.max(s.racesPlanned, s.schedule.length) }, (_, i) => s.schedule[i]);
   panel.innerHTML = `<div class="home"><div class="home-grid season">
     <section class="home-card"><h2>${esc(s.name)}</h2>
-      <p class="hint">Hosted by ${esc(s.hostName)} · ${STATUS[s.status]} · ${s.racesRun} of ${s.racesPlanned} races run</p>
+      <p class="hint">Hosted by ${esc(s.hostName)} · ${s.isPrivate ? "Private · " : ""}${STATUS[s.status]} · ${s.racesRun} of ${s.racesPlanned} races run</p>
+      ${inviteLink && s.status !== "finished" ? `<p class="hint"><b>Private season.</b> It isn't listed, and its races aren't in the lobby. Send this invite link to the players you want: <a href="${esc(inviteLink)}">${esc(inviteLink)}</a> <button type="button" id="copy-invite">Copy</button>${isHost ? ` <button type="button" id="reset-invite" title="The old link stops working; players already in stay">New link</button>` : ""}</p>`
+        : s.isPrivate && !s.joined && !invited ? `<p class="hint"><b>Private season.</b> Only players with its invite link can join. You can watch its races from here.</p>` : ""}
       ${s.live ? `<p>Race ${s.schedule.length} is on: <a class="button" href="/r/${s.live}">${s.joined ? "Go to it" : "Watch"}</a> <a class="button" href="/r/${s.live}?tote">Tote</a>${isHost || me.admin ? ` <button type="button" class="danger" id="end-race" title="End this race for everyone in it">End</button>` : ""}</p>` : ""}
-      ${!s.joined && s.status === "forming" && !claimed(me) ? signInPrompt("join this season") : ""}
-      ${!s.joined && s.status === "forming" && claimed(me) ? `<button type="button" id="join-season">Join with a stable</button> <button type="button" id="join-bettor" title="No chariots: a 10,000 s purse to bet with">Join as a bettor</button>` : ""}
+      ${!s.joined && invited && s.status === "forming" && !claimed(me) ? signInPrompt("join this season") : ""}
+      ${!s.joined && invited && s.status === "forming" && claimed(me) ? `<button type="button" id="join-season">Join with a stable</button> <button type="button" id="join-bettor" title="No chariots: a 10,000 s purse to bet with">Join as a bettor</button>` : ""}
       ${joining > 0 ? `<p class="hint">${joining === 1 ? "A bot joins" : `${joining} bots join`} with the first race, ${joining === 1 ? "with its own stable and purse" : "each with a stable and purse"}.</p>` : ""}
       <div id="next-race"></div>
       ${heirs.length ? `<form id="hand-over" class="hand-over"><label>Hand the season to <select name="to">${heirs.map((r) => `<option value="${r.player}">${esc(r.name)}</option>`).join("")}</select></label>
@@ -129,6 +136,21 @@ export async function renderSeason(panel, id, me, { onError }) {
   wireSignIn(panel);
   panel.querySelector("#join-season")?.addEventListener("click", () => api.joinSeason(id).then(() => { buildNext = true; return renderSeason(panel, id, me, { onError }); }).catch(onError));
   panel.querySelector("#join-bettor")?.addEventListener("click", () => api.joinSeason(id, true).then(() => renderSeason(panel, id, me, { onError })).catch(onError));
+  panel.querySelector("#copy-invite")?.addEventListener("click", () => navigator.clipboard?.writeText(inviteLink));
+  panel.querySelector("#reset-invite")?.addEventListener("click", () => {
+    if (confirm("Make a new invite link? The old one stops working, and anyone who hasn't joined yet needs the new one.")) {
+      api.resetSeasonInvite(id).then(() => renderSeason(panel, id, me, { onError })).catch(onError);
+    }
+  });
+  for (const b of panel.querySelectorAll(".remove-entrant")) {
+    b.addEventListener("click", () => {
+      const name = s.standings.find((r) => r.player === b.dataset.id)?.name ?? "this player";
+      const again = s.isPrivate ? " They can join again with the invite link unless you make a new one." : " They can join again while the season is forming.";
+      if (confirm(`Take ${name} out of the season? Their stable and purse go too.${again}`)) {
+        api.removeSeasonEntrant(id, b.dataset.id).then(() => renderSeason(panel, id, me, { onError })).catch(onError);
+      }
+    });
+  }
   panel.querySelector("#end-race")?.addEventListener("click", () => {
     if (!confirm(`End race ${s.schedule.length} for everyone in it? It stops where it is and won't count for the season.`)) return;
     api.stopRace(s.live).then(() => renderSeason(panel, id, me, { onError })).catch(onError);
