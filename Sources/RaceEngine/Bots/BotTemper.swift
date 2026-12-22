@@ -50,7 +50,7 @@ extension StyleBot {
             bot.wheelCaution = 3
         case (.steady, .bold):
             bot.whip = .straights
-            bot.wetMargin = 0
+            bot.wetMargin -= 1
         case (.brawler, .cautious):
             bot.risk = 1
             bot.wheelCaution = 3

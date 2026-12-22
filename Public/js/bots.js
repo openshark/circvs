@@ -1,5 +1,5 @@
 export const BOTS = {
-  steady: ["Steady", "Light car, heads for lane 6 when the way is clear and keeps to corner safe speeds. Never whips or attacks. Extra careful in the wet."],
+  steady: ["Steady", "Light car, heads for lane 6 when the way is clear and stays 1 under corner safe speeds. Never whips or attacks. Extra careful in the wet."],
   brawler: ["Brawler", "Heavy car, keeps its lane unless blocked, takes corners up to 2 over the safe speed, whips only within that or when it has no speed left, and attacks anyone it draws level with."],
   veteran: ["Veteran", "Light car, whips when no corner is in reach, and takes corners up to 2 over the safe speed. Rams horses on the straights and lashes drivers in the corners."],
   daredevil: ["Daredevil", "Normal car, flat out and whipping, takes corners up to 3 over the safe speed, and cuts to the inside lane in corners. Ignores the weather."],
@@ -19,7 +19,7 @@ export const TEMPERS = {
   }],
   even: ["Even", {}],
   bold: ["Bold", {
-    steady: "Trades a point of driver for endurance, whips when no corner is in reach and drives the wet at full safe speed.",
+    steady: "Trades a point of driver for endurance, whips when no corner is in reach and leaves a smaller margin in the wet.",
     brawler: "Takes corners up to 3 over the safe speed.",
     veteran: "Takes corners up to 3 over the safe speed.",
     daredevil: "Puts its endurance point into its driver and takes corners up to 4 over the safe speed.",
