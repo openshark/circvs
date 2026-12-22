@@ -1374,6 +1374,7 @@ actor Room {
         race.driverChoices = true
         // Ruling (ttt, 2026-12-21): a ram on the horses from ahead hits a random horse; by the book the defender picks (6.7.4).
         race.randomRamHorse = rules.byTheBook ? nil : true
+        race.placesPay = rules.season == nil ? nil : true
         return race
     }
 

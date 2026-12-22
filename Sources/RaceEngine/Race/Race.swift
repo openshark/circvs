@@ -454,6 +454,8 @@ public struct Race: Codable, Sendable {
     /// 6.7.4, 12.4: a ram on the horses from ahead hits a horse picked at random instead of the
     /// defender's pick (ruling, ttt 2026-12-21; on outside by the book). Off (nil) is the book's way.
     public var randomRamHorse: Bool?
+    /// 23.1: places earn points and experience, as in a season, so bots don't gamble one away.
+    public var placesPay: Bool?
     /// 17.2: the squares each driver on foot was sent through this end of turn, by faction.
     public internal(set) var footPlans: [Faction: [SquareID]] = [:]
     public var optionals: Set<OptionalRule> = []
@@ -514,7 +516,7 @@ public struct Race: Codable, Sendable {
 
     // Saved races name their track instead of embedding it.
     private enum CodingKeys: String, CodingKey {
-        case trackID, ruleset, chariots, wrecks, fallingWrecks, landedOn, footDrivers, driverChoices, randomRamHorse, footPlans, footMovesDue, pendingWreckRam, optionals, strainOrders, weather, turn, turnDue, stage, order, markers, events, eventDice, pendingDice, finalTurn, orders, turnStart, lineUp, snapshots, declared
+        case trackID, ruleset, chariots, wrecks, fallingWrecks, landedOn, footDrivers, driverChoices, randomRamHorse, placesPay, footPlans, footMovesDue, pendingWreckRam, optionals, strainOrders, weather, turn, turnDue, stage, order, markers, events, eventDice, pendingDice, finalTurn, orders, turnStart, lineUp, snapshots, declared
     }
 
     public enum DecodingFailure: Error { case unknownTrack(String) }
@@ -532,6 +534,7 @@ public struct Race: Codable, Sendable {
         footDrivers = try c.decodeIfPresent([FootDriver].self, forKey: .footDrivers) ?? []
         driverChoices = try c.decodeIfPresent(Bool.self, forKey: .driverChoices)
         randomRamHorse = try c.decodeIfPresent(Bool.self, forKey: .randomRamHorse)
+        placesPay = try c.decodeIfPresent(Bool.self, forKey: .placesPay)
         footPlans = try c.decodeIfPresent([Faction: [SquareID]].self, forKey: .footPlans) ?? [:]
         footMovesDue = try c.decodeIfPresent(Int.self, forKey: .footMovesDue)
         pendingWreckRam = try c.decodeIfPresent(Attack.self, forKey: .pendingWreckRam)
@@ -565,6 +568,7 @@ public struct Race: Codable, Sendable {
         try c.encode(footDrivers, forKey: .footDrivers)
         try c.encodeIfPresent(driverChoices, forKey: .driverChoices)
         try c.encodeIfPresent(randomRamHorse, forKey: .randomRamHorse)
+        try c.encodeIfPresent(placesPay, forKey: .placesPay)
         if !footPlans.isEmpty { try c.encode(footPlans, forKey: .footPlans) }
         try c.encodeIfPresent(footMovesDue, forKey: .footMovesDue)
         try c.encodeIfPresent(pendingWreckRam, forKey: .pendingWreckRam)
@@ -1000,12 +1004,14 @@ public struct Race: Codable, Sendable {
     public func route(to target: SquareID) -> [MoveAction]? {
         let map = reach()
         guard let end = map[target] != nil ? target : finish(towards: target, in: map) else { return nil }
-        var path: [MoveAction] = []
-        var at = end
-        while let step = map[at] {
+        return path(to: end, in: map)
+    }
+
+    func path(to target: SquareID, in map: [SquareID: ReachStep]) -> [MoveAction] {
+        var path: [MoveAction] = [], at: SquareID? = target
+        while let id = at, let step = map[id] {
             path.insert(step.action, at: 0)
-            guard let from = step.from else { break }
-            at = from
+            at = step.from
         }
         return path
     }
