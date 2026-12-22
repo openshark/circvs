@@ -51,8 +51,8 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
 
     public var summary: String {
         switch self {
-        case .steady: "Light car, heads for lane 6 and keeps to corner safe speeds. Never whips or attacks. Extra careful in the wet."
-        case .brawler: "Heavy car, keeps its lane, takes corners up to 2 over the safe speed, whips only within that or when it has no speed left, and attacks anyone it draws level with."
+        case .steady: "Light car, heads for lane 6 when the way is clear and stays 1 under corner safe speeds. Never whips or attacks. Extra careful in the wet."
+        case .brawler: "Heavy car, keeps its lane unless blocked, takes corners up to 2 over the safe speed, whips only within that or when it has no speed left, and attacks anyone it draws level with."
         case .veteran: "Light car, whips when no corner is in reach, and takes corners up to 2 over the safe speed. Lashes rivals' horses into corners they are about to take near the limit, otherwise rams horses on the straights and lashes drivers in the corners."
         case .daredevil: "Normal car, flat out and whipping, takes corners up to 3 over the safe speed, and cuts to the inside lane in corners. Ignores the weather."
         case .holding: "Repeats its last Turn Speed in its lane."
@@ -65,7 +65,7 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
         switch self {
         // Tuned for even wins with `SimRun probe`, oval and Figure 8; a change to one preset moves them all.
         case .steady:
-            StyleBot(build: Preparation(driver: 2, car: .light, teamSpeed: 2, endurance: 0), lane: 6, wetMargin: 1,
+            StyleBot(build: Preparation(driver: 2, car: .light, teamSpeed: 2, endurance: 0), lane: 6, wetMargin: 2, dryMargin: 1,
                      spec: Spec(horses: [6, 5, 5, 6], driver: 1, hits: 8, whip: .none, leftWheel: 8, rightWheel: 8, endurance: 20), wheelCaution: 4)
         case .brawler:
             StyleBot(build: Preparation(driver: 0, car: .heavy, teamSpeed: 2, endurance: 0), lane: nil, whip: .always, attacks: .any, risk: 2,
@@ -80,9 +80,9 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
                      spec: Spec(horses: [6, 4, 4, 5], driver: 1, hits: 6, whip: .regular, leftWheel: 8, rightWheel: 8, endurance: 30),
                      armedSpec: .armed(Spec(horses: [6, 5, 4, 5], driver: 1, hits: 4, whip: .regular, leftWheel: 8, rightWheel: 6, endurance: 20),
                                        dust: true, knife: true))
-        case .holding: StyleBot(build: .walkAway, lane: nil, speed: .hold)
-        case .coasting: StyleBot(build: .walkAway, lane: nil, speed: .coast)
-        case .book: StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .hold, contest: false, throwsWeapons: false, byTheBook: true)
+        case .holding: StyleBot(build: .walkAway, lane: nil, speed: .hold, avoidsTraffic: false)
+        case .coasting: StyleBot(build: .walkAway, lane: nil, speed: .coast, avoidsTraffic: false)
+        case .book: StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .hold, contest: false, throwsWeapons: false, byTheBook: true, avoidsTraffic: false)
         }
     }
 }
@@ -101,7 +101,7 @@ extension BotKind {
 
     /// Ruling (ttt, 2026-12-17): a timeout repeats a written 0 (11.7); a book walk-away stand-in never parks at 0.
     static let missedTurnSpeed = StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .repeatLast, contest: false, throwsWeapons: false,
-                                          byTheBook: true)
+                                          byTheBook: true, avoidsTraffic: false)
 }
 
 /// Timeouts outside By the book (rulings.md, Timeouts).
@@ -154,11 +154,16 @@ public struct StyleBot: BotDriver {
     var ignoresWeather = false
     /// MFs its Turn Speed stays under the safe speed in the wet; in mud only until it is in the corner, or it falls too far behind.
     var wetMargin = 0
+    /// The same in the dry.
+    var dryMargin = 0
     /// False holds against every attack (no contest).
     var contest = true
     var throwsWeapons = true
     /// 11.3, ruling (ttt, 2026-12-18): blocked ahead, it sideslips outside if it can, else inside, never back onto a square this phase.
     var byTheBook = false
+    /// Pulls out before it is stuck behind a chariot, and heads for its lane only when that way is clear (ttt, 2026-12-22).
+    /// Off for the stand-ins that keep their lane.
+    var avoidsTraffic = true
     /// The 27.1 build when the race uses detailed specifications. Measured: faster, flimsier builds wrecked more whipping bots.
     var spec = Spec(horses: [6, 5, 4, 5], driver: 1, hits: 6, whip: .regular, leftWheel: 8, rightWheel: 8, endurance: 25)
 
@@ -198,8 +203,8 @@ public struct StyleBot: BotDriver {
     }
 
     private func margin(_ race: Race, _ c: RaceChariot) -> Int {
-        guard let w = race.weather, w.mud ? race.track.square(c.team).safeSpeed == nil : w.raining else { return 0 }
-        return wetMargin
+        guard let w = race.weather, w.mud || w.raining else { return dryMargin }
+        return w.mud && race.track.square(c.team).safeSpeed != nil ? 0 : wetMargin
     }
 
     private func isSafe(_ race: Race, _ c: RaceChariot, at speed: Int, ahead: Int) -> Bool {
@@ -271,15 +276,17 @@ public struct StyleBot: BotDriver {
     }
 
     private func choose(_ race: Race, for faction: Faction) -> BotMove {
-        if throwsWeapons, let weapon = pickWeapon(race) { return weapon }
-        if let attack = pickAttack(race, faction) { return attack }
+        // MFs left at the line decide the winner (10.4), so a finish in reach comes first.
+        if throwsWeapons, let weapon = pickWeapon(race), !race.canFinish(faction) { return weapon }
+        if let attack = pickAttack(race, faction), !race.canFinish(faction) { return attack }
         let c = race.chariot(faction)
         let here = race.track.square(c.team).lane
         var prefer: [MoveAction] = []
-        if let lane, !c.onLastLeg {
+        if let lane, !c.onLastLeg, !(avoidsTraffic && race.justPushedAside(faction)) {
             let target = min(lane, race.track.laneCount)
             if here > target { prefer.append(.laneChange(.inside)) }
             if here < target { prefer.append(.laneChange(.outside)) }
+            if avoidsTraffic { prefer.removeAll { !race.keepsWayClear($0) } }
         }
         // A daring line dives inside on its last two MFs as a corner ends, taking the strain check it costs.
         if cutsInside, race.currentPhase?.remaining == 2, let risk = risk(race, faction),
@@ -299,7 +306,29 @@ public struct StyleBot: BotDriver {
         }
         guard let risk = risk(race, faction) else { return .steps(legal) }
         let calm = legal.filter { strainPoints(race, $0) <= risk }
-        return .steps(calm + legal.filter { !calm.contains($0) })
+        let steps = calm + legal.filter { !calm.contains($0) }
+        return .steps(avoidsTraffic ? pullingOut(race, faction, steps, risk: risk) : steps)
+    }
+
+    /// Stuck behind a chariot, the only ways on are a 3 MF sideslip or braking. So rather than step up behind one, or jump
+    /// a wreck, it changes lane while it can, and it sideslips to the side with a way on, back where it has been only if there is no other.
+    /// It stays put when changing lane costs more strain, now or later in the move.
+    private func pullingOut(_ race: Race, _ faction: Faction, _ steps: [MoveAction], risk: Int) -> [MoveAction] {
+        guard let first = steps.first, let phase = race.currentPhase, let landed = race.landed(first), landed.blocked else { return steps }
+        let better: MoveAction?
+        if case .sideslip = first {
+            let slides = steps.filter { if case .sideslip = $0 { strainPoints(race, $0) <= risk } else { false } }
+            let fresh = slides.filter { race.landed($0).map { !phase.path.contains($0.team) } ?? false }
+            better = fresh.first { race.landed($0)?.blocked == false } ?? fresh.first
+        } else {
+            let most = strainPoints(race, first)
+            better = [MoveAction.laneChange(.outside), .laneChange(.inside)].first { change in
+                guard steps.contains(change), strainPoints(race, change) <= most, let to = race.landed(change), !to.blocked else { return false }
+                return isSafe(race, to.chariot, at: phase.strainSpeed - risk, ahead: phase.remaining - change.cost)
+            }
+        }
+        guard let better else { return steps }
+        return [better] + steps.filter { $0 != better }
     }
 
     /// Bought weapons go at the driver: a spear whenever it reaches, dust and the knife (from two squares) once.
@@ -389,6 +418,53 @@ extension Race {
             if let safe = dry ? track.square(id).safeSpeed : safeSpeed(track.square(id)), safe < speed { return false }
         }
         return true
+    }
+
+    /// The chariot can cross the finish line on the MFs it has left this move.
+    func canFinish(_ faction: Faction) -> Bool {
+        chariot(faction).onLastLeg && reach().values.contains(where: \.finishes)
+    }
+
+    /// Where the mover's step would put it, and whether it is then on a wreck or right behind one or a chariot; nil if it can't be taken
+    /// or takes the mover out. Crossing the line is never blocked.
+    func landed(_ action: MoveAction) -> (team: SquareID, chariot: RaceChariot, blocked: Bool)? {
+        guard let mover = currentPhase?.faction else { return nil }
+        var trial = scratch()
+        guard (try? trial.perform(action)) != nil else { return nil }
+        let c = trial.chariot(mover)
+        guard c.status == .racing || c.status == .finished else { return nil }
+        return (c.team, c, c.status == .racing && (trial.wreck(at: c.team) != nil || trial.clearSquares(ahead: c, upTo: 1) == 0))
+    }
+
+    /// Open squares straight ahead of the chariot, counted up to `limit`. The finish line clears the rest.
+    func clearSquares(ahead c: RaceChariot, upTo limit: Int) -> Int {
+        var id = c.team
+        for n in 0..<max(limit, 0) {
+            id = track.square(id).next
+            if finishes(c, team: id) { return limit }
+            if isOccupied(id, ignoring: c.faction) || wreck(at: id) != nil { return n }
+        }
+        return max(limit, 0)
+    }
+
+    /// The lane change leads at least as far, on the MFs it leaves, as driving on would.
+    func keepsWayClear(_ change: MoveAction) -> Bool {
+        guard let phase = currentPhase, let to = landed(change), !to.blocked else { return false }
+        let left = phase.remaining - change.cost
+        return clearSquares(ahead: to.chariot, upTo: left) >= clearSquares(ahead: chariot(phase.faction), upTo: left)
+    }
+
+    /// Its last move was sideways, by choice or forced, and it has not driven on since.
+    func justPushedAside(_ faction: Faction) -> Bool {
+        for event in events.reversed() {
+            switch event {
+            case .moved(faction, .brake, _, _): continue
+            case .moved(faction, .sideslip, _, _), .forcedSideslip(faction, _, _), .evaded(faction, _, _), .swerved(faction, _, _): return true
+            case .moved(faction, _, _, _): return false
+            default: continue
+            }
+        }
+        return false
     }
 
     /// The squares a chariot keeps sideslipping between, once it is back on one for a third turn with no other move made.
@@ -520,7 +596,7 @@ extension Race {
             case .steps(let steps):
                 for step in steps where (try? commit([step], dice: &dice)) != nil { return }
             }
-            let fallback = StyleBot(build: .walkAway, lane: nil).move(self, for: f)
+            let fallback = StyleBot(build: .walkAway, lane: nil, avoidsTraffic: false).move(self, for: f)
             if case .steps(let steps) = fallback {
                 for step in steps where (try? commit([step], dice: &dice)) != nil { return }
             }

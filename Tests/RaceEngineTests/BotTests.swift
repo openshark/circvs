@@ -177,7 +177,7 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         }
         let dry = Weather(), rain = Weather(raining: true), mud = Weather(raining: true, mud: true)
         // Lane 4 is safe at 15, or 12 in mud.
-        #expect([dry, rain, mud].map { speed(.steady, $0) } == [15, 14, 11])
+        #expect([dry, rain, mud].map { speed(.steady, $0) } == [14, 13, 10])
         for kind in [BotKind.brawler, .veteran] { #expect([dry, rain, mud].map { speed(kind, $0) } == [17, 15, 12], "\(kind)") }
         #expect([dry, rain, mud].map { speed(.daredevil, $0) } == [18, 18, 18])
     }
@@ -464,5 +464,91 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         let o = race.outcomes
         #expect(o[0].state.attacksMade == 2 && o[1].state.attacksReceived == 1 && o[2].state.attacksReceived == 1)
         #expect(o[1].state.attacksMade == 0)
+    }
+}
+
+/// ttt, 2026-12-22: bots avoid obvious blunders in traffic.
+@Suite struct BotTrafficTests {
+    private let track = Tracks.oval
+
+    private func at(_ faction: Faction, _ square: Square) -> RaceChariot {
+        RaceChariot(faction: faction, owner: faction.rawValue,
+                    stats: Chariot(faction: faction, driver: Driver(modifier: 0, hits: 7), car: Car(type: .normal),
+                                   team: Team(speeds: [5, 5, 5, 5], endurance: 40)),
+                    team: square.id, car: square.previous!)
+    }
+
+    /// Red mid-move with `speed` MFs in hand; plays out its phase and returns its steps and the race after it.
+    private func drive(_ bot: any BotDriver, speed: Int, red: Square, others: [(Faction, Square)],
+                       wrecks: [Square] = [], lastLeg: Bool = false) throws -> (steps: [MoveAction], race: Race) {
+        var markers = LapMarkers()
+        if lastLeg { (markers.dolphins, markers.eggs) = (0, 1) }
+        var race = Race(track: track, chariots: [at(.red, red)] + others.map { at($0.0, $0.1) }, turn: 3, markers: markers)
+        race.wrecks = wrecks.map { Wreck(faction: .purple, square: $0.id) }
+        if lastLeg { race.chariots[race.index(of: .red)].cornersEntered = LapMarkers.total - 1 }
+        race.stage = .moving(MovementPhase(faction: .red, turnSpeed: speed, remaining: speed, path: [red.id]))
+        var dice = SeededDice(seed: 1)
+        while race.currentPhase?.faction == .red, let (f, decision) = race.nextDecision {
+            try race.decide(f == .red ? bot : BotKind.steady.driver, f, decision, dice: &dice)
+        }
+        return (race.events.compactMap { if case .moved(.red, let action, _, _) = $0 { action } else { nil } }, race)
+    }
+
+    @Test func steadyGoesRoundAndDrivesOn() throws {
+        let lane = track.squares(lane: 6, segment: "turn1")
+        // Green's car is directly ahead, so red can only sideslip.
+        let (steps, race) = try drive(BotKind.steady.driver, speed: 15, red: lane[4], others: [(.green, lane[6])])
+        #expect(steps.filter { if case .sideslip = $0 { true } else { false } } == [.sideslip(.outside)])
+        #expect(steps.filter { $0 == .forward }.count >= 9, "\(steps)")
+        #expect(!race.isBlocked(.red))
+    }
+
+    @Test(arguments: BotKind.presets)
+    func presetsPullOutBeforeTheyAreStuck(_ kind: BotKind) throws {
+        let lane = track.squares(lane: 6, segment: "back")
+        for speed in 3...6 {
+            let (steps, race) = try drive(kind.driver, speed: speed, red: lane[4], others: [(.green, lane[4 + speed + 1])])
+            #expect(steps.contains(.laneChange(.outside)), "\(kind) \(speed)")
+            #expect(!steps.contains { if case .sideslip = $0 { true } else { false } }, "\(kind) \(speed)")
+            #expect(!race.isBlocked(.red), "\(kind) \(speed)")
+        }
+    }
+
+    @Test(arguments: BotKind.presets)
+    func presetsGoRoundAWreck(_ kind: BotKind) throws {
+        let lane = track.squares(lane: 6, segment: "back")
+        for ahead in 1...3 {
+            let (steps, race) = try drive(kind.driver, speed: 8, red: lane[4], others: [], wrecks: [lane[4 + ahead]])
+            #expect(steps.contains(.laneChange(.outside)), "\(kind) \(ahead)")
+            #expect(!race.events.contains { if case .wreckJump = $0 { true } else { false } }, "\(kind) \(ahead)")
+        }
+    }
+
+    /// Green is alongside, so both would attack if the line were out of reach.
+    @Test(arguments: [BotKind.brawler, .veteran])
+    func aFinishInReachComesBeforeAnAttack(_ kind: BotKind) throws {
+        let three = track.squares(lane: 3, segment: "back"), four = track.squares(lane: 4, segment: "back")
+        let attacks = { (race: Race) in race.events.contains { if case .attacked(let a) = $0 { a.attacker == .red } else { false } } }
+        let n = four.count
+        let near = try drive(kind.driver, speed: 8, red: four[n - 3], others: [(.green, three[n - 3])], lastLeg: true).race
+        #expect(!attacks(near) && near.chariot(.red).status == .finished)
+        let far = try drive(kind.driver, speed: 8, red: four[n - 20], others: [(.green, three[n - 20])], lastLeg: true).race
+        #expect(attacks(far))
+    }
+
+    @Test func aStandInKeepsItsLane() throws {
+        let lane = track.squares(lane: 6, segment: "back")
+        for kind in [BotKind.holding, .coasting, .book] {
+            #expect(try drive(kind.driver, speed: 3, red: lane[4], others: [(.green, lane[9])]).steps == [.forward, .forward, .forward], "\(kind)")
+        }
+    }
+
+    /// The only way round is lane 3, too tight for this speed in the corner ahead.
+    @Test func aLaneChangeThatWouldStrainIsNotWorthIt() throws {
+        let four = track.squares(lane: 4, segment: "back"), five = track.squares(lane: 5, segment: "back")
+        let n = four.count
+        let (steps, _) = try drive(BotKind.steady.driver, speed: 15, red: four[n - 6], others: [(.green, four[n - 3]), (.blue, five[n - 5])])
+        #expect(steps.first == .forward)
+        #expect(!steps.contains(.laneChange(.inside)))
     }
 }
