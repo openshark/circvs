@@ -185,7 +185,7 @@ export function initCoach({ panel, zoom, state }) {
     if (s.view && s.mine?.status !== "racing") return draw({ title: "Your chariot is out", text: "The others race on without you. Watch the finish, or go back to the lobby and start another.", button: close });
     if (!left.length) return draw({ title: "That's every lesson", text: `Finish the race, and good luck. The rest is in ${rules}.`, button: close });
     draw(s.busy ? { title: "The others are moving", text: "Watch them race: the glow shows whose turn it is, and in an attack the attacker glows gold and its target red. You'll get the next lesson when you need it." }
-      : { title: "Keep racing", text: `Still to come, when the moment arises: ${left.map((l) => l.title.toLowerCase()).join(", ")}.` });
+      : { title: "Keep racing", text: `Still to come, when the moment arises: ${left.map((l) => l.title.toLowerCase()).join(", ")}. Need a break? <b>Pause</b> stops the race; <b>Step away</b>, under your decision, picks a driver to race on without you.` });
   }
 
   function update() {

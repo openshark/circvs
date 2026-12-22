@@ -14,6 +14,8 @@ struct Member: Content, Hashable {
     var timeouts: Int?
     /// Two timeouts in a row: decisions are made at once until the player is back.
     var away: Bool?
+    /// Set when the player said they're away: who drives until they're back, for this race only. They're never abandoned.
+    var awayPick: BotKind?
     /// Since when a timed race has been waiting on this player, or they have been away, with no action from them.
     var idle: Date?
     /// Left by the abandon timer rather than by choice.
@@ -40,6 +42,7 @@ struct Member: Content, Hashable {
         var m = self
         m.timeouts = nil
         m.away = nil
+        m.awayPick = nil
         m.idle = nil
         m.abandoned = nil
         m.stableEntries = nil
@@ -625,7 +628,9 @@ actor Room {
         guard player != caller else { throw Abort(.badRequest, reason: "You can't hand over your own chariots") }
         if case .lobby = phase { throw Abort(.conflict, reason: "This race hasn't started") }
         // ttt: by the book, only for someone who has stopped answering.
-        let absent = members.first { $0.id == player }?.away == true
+        let member = members.first { $0.id == player }
+        guard member?.awayPick == nil else { throw Abort(.conflict, reason: "They chose who drives while they're away") }
+        let absent = member?.away == true
         if rules.byTheBook, !absent { throw Abort(.conflict, reason: "By the book, only an absent player's chariots can be handed over") }
         // Season races are played for money: a racer's chariots go to a bot only once they stop answering.
         if rules.season != nil, !absent, !admin {
@@ -640,7 +645,7 @@ actor Room {
         }
         members[i].left = true
         members[i].bot = stand ?? rules.walkAway.stand
-        members[i].idle = nil
+        present(player)
         handOverChariots()
         changed()
     }
@@ -664,6 +669,23 @@ actor Room {
         changed()
     }
 
+    /// "Step away" (ttt, 2026-12-22): their pick drives at once, until they're back or the race ends.
+    func stepAway(_ kind: BotKind?, by player: PlayerID) throws {
+        let pick = kind ?? .book
+        guard pick == .book || BotKind.presets.contains(pick) else { throw Abort(.badRequest, reason: "Unknown behaviour") }
+        guard !rules.byTheBook || pick == .book else { throw Abort(.badRequest, reason: "By the book, no bot can stand in") }
+        guard case .racing(var race) = phase, race.stage != .over else { throw Abort(.conflict, reason: "Only a race under way can be left to a stand-in") }
+        guard let i = members.firstIndex(where: { $0.id == player && $0.bot == nil }) else { throw Abort(.notFound, reason: "Not a player in this race") }
+        members[i].away = true
+        members[i].awayPick = pick
+        members[i].timeouts = nil
+        members[i].idle = nil
+        betForAway(&race)
+        playBots(&race)
+        phase = .racing(race)
+        changed()
+    }
+
     /// "I'm back": the player decides again, with a fresh timer.
     func back(_ player: PlayerID) throws {
         guard members.contains(where: { $0.id == player && $0.bot == nil }) else { throw Abort(.notFound, reason: "Not a player in this race") }
@@ -676,6 +698,7 @@ actor Room {
         guard let i = members.firstIndex(where: { $0.id == player }) else { return }
         members[i].timeouts = nil
         members[i].away = nil
+        members[i].awayPick = nil
         members[i].idle = nil
     }
 
@@ -786,7 +809,9 @@ actor Room {
 
     /// By the book, a player's own timeout choice gives way to the 11.3 and 11.7 penalties.
     private func timeoutDriver(_ m: Member) -> any BotDriver {
-        BotKind.onTimeout(m.onTimeout, byTheBook: rules.byTheBook)
+        // Away for good, perhaps: like a leaver's, the book stand-in never parks at 0.
+        if let pick = m.awayPick { return rules.byTheBook ? pick.driver : BotKind.onTimeout(pick, byTheBook: false) }
+        return BotKind.onTimeout(m.onTimeout, byTheBook: rules.byTheBook)
     }
 
     private func expire(_ id: UUID) {
@@ -917,6 +942,7 @@ actor Room {
         case .lobby: break
         case .setup(var setup): advance(&setup)
         case .racing(var race):
+            betForAway(&race)
             playBots(&race)
             phase = .racing(race)
         }
@@ -931,7 +957,7 @@ actor Room {
         return m.onTimeout.flatMap { BotKind.presets.contains($0) ? $0 : nil } ?? .steady
     }
 
-    /// Players a timed race is waiting on, and players away.
+    /// Players a timed race is waiting on, and players away, except those who said so.
     private var needed: Set<PlayerID> {
         var ids = Set(members.filter { $0.away == true }.map(\.id))
         switch phase {
@@ -939,7 +965,7 @@ actor Room {
         case .setup(let setup): ids.formUnion(setup.entrants.filter { setup.waitingFor.contains($0.faction) }.map(\.owner))
         case .racing(let race): if race.stage != .over, let (_, players) = timedDecision() { ids.formUnion(players) }
         }
-        return ids.intersection(members.filter { $0.bot == nil && $0.left != true }.map(\.id))
+        return ids.intersection(members.filter { $0.bot == nil && $0.left != true && $0.awayPick == nil }.map(\.id))
     }
 
     private func trackIdle() {
@@ -1233,6 +1259,15 @@ actor Room {
             book.sealed[id] = own.map { PlacedBet(id: UUID(), bettor: id, market: WinMarket.id, selections: [$0], stake: Book.defaultStake, timing: .pre) }
         }
         self.book = book
+    }
+
+    /// Betting would otherwise wait for a player who has said they're away.
+    private func betForAway(_ race: inout Race) {
+        guard pause == nil, book?.window == .pre, let waiting = book?.waitingFor(racers: racers(race)) else { return }
+        let gone = waiting.intersection(members.filter { $0.awayPick != nil }.map(\.id))
+        guard !gone.isEmpty else { return }
+        defaultBets(gone, race)
+        closeSealedBets(&race)
     }
 
     private func closeSealedBets(_ race: inout Race) {

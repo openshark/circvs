@@ -83,6 +83,7 @@ export const api = {
   removeBot: (id) => call("POST", `${base}/bots/remove`, { id }),
   handOver: (player) => call("POST", `${base}/handover`, { player }),
   onTimeout: (kind) => call("POST", `${base}/timeout`, { kind }),
+  away: (kind) => call("POST", `${base}/away`, { kind }),
   back: () => call("POST", `${base}/back`, {}),
   ready: (key) => call("POST", `${base}/ready`, { key }),
   pause: () => call("POST", `${base}/pause`, {}),

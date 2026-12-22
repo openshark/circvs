@@ -955,6 +955,27 @@ main.rules article a { color: var(--label); }
 #pause-banner .resume { flex: none; font-weight: 700; }
 body.paused #turn-timer .left { opacity: 0.6; }
 body.paused .controls :is(button, input, select) { pointer-events: none; opacity: 0.5; }
+body.paused .controls .away-box :is(button, input) { pointer-events: auto; opacity: 1; }
+#panel .away-box { margin-top: 0.75rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
+#panel .away-box > [data-away-open] { display: block; margin-left: auto; background: none; border: 1px dashed var(--muted); color: var(--muted); }
+#panel .away-box > [data-away-open]:is(:hover, :focus-visible) { border-style: solid; color: var(--text); }
+#panel .away-box.on { margin: 0.5rem 0 0.75rem; padding: 0.6rem 0.75rem; border: 1px solid var(--label); border-radius: 8px; }
+#panel .away-box :is(p, fieldset) { margin: 0 0 0.5rem; }
+#panel .away-box form { display: block; }
+#panel .away-box fieldset { min-width: 0; padding: 0; border: 0; }
+#panel .away-box legend { padding: 0; margin-bottom: 0.4rem; font-weight: 600; }
+#panel .away-box .drivers { display: flex; flex-wrap: wrap; gap: 0 1rem; margin-bottom: 0.35rem; }
+#panel .away-box .drivers label { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--control); cursor: pointer; }
+#panel .away-box .drivers input { flex: none; width: 1.1rem; height: 1.1rem; min-height: 0; margin: 0; accent-color: var(--text); }
+#panel .away-box .ask { font-size: 1.05rem; font-weight: 700; }
+/* Yellow means you're really away, so this isn't. */
+#panel .away-box .alone { color: #ff8a7a; font-size: 0.8125rem; }
+#panel .controls:has(.away-box form) p:has(> [data-next-turn]) { display: none; }
+#panel .away-box .alone:empty { display: none; }
+#panel .away-box .go { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+.presence-tag { margin-left: 0.4rem; padding: 0.05rem 0.4rem; border: 1px solid currentColor; border-radius: 999px; font-size: 0.92em; white-space: nowrap; }
+.presence-tag.away { color: var(--label); }
+.presence-tag.left { color: var(--muted); }
 #away-banner p { margin: 0; flex: 1; }
 #away-banner .back { flex: none; font-size: 1.1rem; font-weight: 700; padding: 0.55rem 1.3rem; border-radius: 8px;
   background: #1b1206; color: var(--label); border: none; cursor: pointer; }
@@ -1406,7 +1427,7 @@ body.coached #board { max-height: 56vh; }
   #panel form#name input { width: auto; flex: 1; min-width: 0; }
   #panel :is(.pill, .means, .hint, small, .what, .tab-build, .tab-state, .bot-tag, .bet-steps li, .book-what, legend, .spec-field, .note),
   #panel :is(.prep-charts, .result-card) :is(table, details.chart), #panel .lead-turns, #panel .horse-bars span, #panel .races .pill, :is(#panel, #results) .season-table .hint, #panel .prep-tab :is(.tab-build, .tab-state), #panel .result-card :is(summary, th, td), #panel .prep-charts :is(th, td), #roster .pips, #tools .submenu > summary, #tools .dice-preview-row,
-  #tools small, .attack-words, .result-card .tie, .scene .build dl, .tote-rows :is(th, .owner), #race-info .what, main.rules :is(figcaption, kbd), .draw-badge, .next-tag { font-size: 0.78rem; }
+  #tools small, .attack-words, .result-card .tie, .scene .build dl, .tote-rows :is(th, .owner), #race-info .what, main.rules :is(figcaption, kbd), .draw-badge, .next-tag, .presence-tag { font-size: 0.78rem; }
   #panel .stable-picks label { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; }
   #panel :is(input[type="checkbox"], input[type="radio"]):not(.bubbles input) { width: 1.25rem; height: 1.25rem; flex: none; }
   #panel details > summary, .drawer details > summary { min-height: 2.5rem; align-content: center; }
@@ -1417,7 +1438,7 @@ body.coached #board { max-height: 56vh; }
   #panel form#orders label.speed .tags { grid-column: 2 / -1; white-space: normal; }
   #panel form#orders label.speed .tags:empty { display: none; }
   #panel form#orders input[type="number"] { width: 100%; text-align: center; }
-  #panel .controls > .actions:last-child { position: sticky; bottom: -0.5rem; background: var(--bg); padding: 0.4rem 0 0.5rem; }
+  #panel .controls > .actions:is(:last-child, :has(+ .away-box)) { position: sticky; bottom: -0.5rem; background: var(--bg); padding: 0.4rem 0 0.5rem; }
   #panel .steps { display: flex; flex-wrap: wrap; gap: 0.15rem 0.9rem; list-style: none; margin: 0.3rem 0; padding: 0; }
   #panel .steps .cost { float: none; }
 
@@ -1551,7 +1572,7 @@ body.results-open { display: block !important; }
 body.results-open > main { display: none !important; }
 #results { padding: 0 1.25rem 2rem; }
 #results .hint, #panel .replay-links .hint { color: var(--muted); font-size: 0.82rem; }
-#panel .replay-links button.primary, #results :is(button, .button).primary { background: var(--label); border-color: var(--label); color: #1b1206; font-weight: 700; }
+#panel :is(.replay-links, .away-box) button.primary, #panel button.primary[data-next-turn], #results :is(button, .button).primary { background: var(--label); border-color: var(--label); color: #1b1206; font-weight: 700; }
 .results-page { max-width: 80rem; margin: 0 auto; }
 .results-hero { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1.5rem; padding: 1.25rem 1.5rem; border-radius: 10px;
   background: linear-gradient(90deg, rgb(29 31 36 / 0.94) 0%, rgb(29 31 36 / 0.75) 55%, rgb(29 31 36 / 0.35) 100%), #6b5638 url("/img/arena-finish.webp") 70% 60% / cover; border: 1px solid #3a3d44; }

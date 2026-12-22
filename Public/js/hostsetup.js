@@ -75,7 +75,7 @@ export function renderHostSetup(host, { onError }) {
         ${PAUSE_OPTIONS.map(([k, name]) => `<option value="${k}"${k === DEFAULT_ROUND_PAUSE ? " selected" : ""}>${name}</option>`).join("")}</select></label>
       <label class="lockable fill-lanes" title="Each lane the teams leave empty gets a bot with its own team theme. Bots are dealt so every type races before any races twice, each with its own temper"><input type="checkbox" name="fillLanes" checked> Fill empty lanes with bots</label>
       <label class="lockable" title="Players may take back steps that only moved their own chariot, and see the reachability map of every square their move can reach"><input type="checkbox" name="undo"> Allow undo and reachability map</label>
-      <label class="lockable">If a player leaves <select name="walkAway">${Object.entries(WALK_AWAY).map(([k, [name, what]]) =>
+      <label class="lockable" title="For a player who leaves or stops answering. One who steps away on purpose picks their own driver">If a player leaves <select name="walkAway">${Object.entries(WALK_AWAY).map(([k, [name, what]]) =>
         `<option value="${k}" title="${what}"${k === "book" ? " hidden" : ""}>${name}</option>`).join("")}</select></label>
       <p class="hint teams-hint"></p>
       <p class="hint"><a href="/rules/controls#by-the-book" target="_blank" rel="noopener">By the book and casual, compared</a></p>

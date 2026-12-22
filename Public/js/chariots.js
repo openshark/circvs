@@ -7,6 +7,7 @@ import { badge } from "./emblems.js";
 import { health } from "./health.js";
 import { raceLogo } from "./logos.js";
 import { teamName, teamTheme, themeOf } from "./botcard.js";
+import { presenceSlot, fillPresence } from "./presence.js";
 import { whoText } from "./names.js";
 import { strainTerms, roughStrain, skidText } from "./conditions.js";
 
@@ -413,7 +414,7 @@ export function renderRoster(table, entrants) {
     const cells = [
       `<span title="Currently in lane ${e.lane}">${e.lane}</span>`,
       e.drawn ? `<span class="draw-badge" title="Drawn ${ordinal(e.drawn)} to move this turn">${e.drawn}</span>` : "",
-      `<span class="swatch" title="${e.faction}"></span>${raceLogo(e.owner)}${c?.name ? `<span class="chariot-name">${esc(c.name)}</span> ` : ""}${teamName(e.owner, esc(e.ownerName ?? e.owner))}${teamTheme(e.owner)}`,
+      `<span class="swatch" title="${e.faction}"></span>${raceLogo(e.owner)}${c?.name ? `<span class="chariot-name">${esc(c.name)}</span> ` : ""}${teamName(e.owner, esc(e.ownerName ?? e.owner))}${teamTheme(e.owner)}${presenceSlot(e.owner, !out)}`,
       c ? driverCell(c.driver) : "–",
       c ? `<span class="car-type car-${c.car.type}" title="${c.car.type}">${CAR_LETTER[c.car.type]}</span>` : "–",
       c ? horsesCell(c.team) : "–",
@@ -431,4 +432,5 @@ export function renderRoster(table, entrants) {
     <th title="Car: light, normal, heavy">Car</th>
     <th>Horses</th><th class="num" title="Team speed">Spd</th><th class="num" title="Turn Speed locked in, shown once the chariot has moved">TS</th><th class="num" title="Endurance left">End</th>
     <th class="num" title="Wheel damage left / right">Whl</th><th></th></tr></thead><tbody>${rows.join("")}</tbody>`;
+  fillPresence(table);
 }
