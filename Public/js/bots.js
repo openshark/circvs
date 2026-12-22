@@ -1,5 +1,5 @@
 export const BOTS = {
-  steady: ["Steady", "Light car, heads for lane 6 when the way is clear and stays 1 under corner safe speeds. Never whips or attacks. Extra careful in the wet."],
+  steady: ["Steady", "Light car, heads for lane 6 when the way is clear and stays 1 under corner safe speeds. Doesn't whip or attack before its last two moves. Extra careful in the wet."],
   brawler: ["Brawler", "Heavy car, keeps its lane unless blocked, takes corners up to 2 over the safe speed, whips only within that or when it has no speed left, and attacks anyone it draws level with."],
   veteran: ["Veteran", "Light car, whips when no corner is in reach, and takes corners up to 2 over the safe speed. Rams horses on the straights and lashes drivers in the corners."],
   daredevil: ["Daredevil", "Normal car, flat out and whipping, takes corners up to 3 over the safe speed, and cuts to the inside lane in corners. Ignores the weather."],
@@ -7,6 +7,9 @@ export const BOTS = {
   coasting: ["Coasting", "Slows each turn and stays in its lane."],
   book: ["By the book", "Repeats its last Turn Speed, straight ahead, with no attacks."],
 };
+
+/// On every type's card.
+export const LAST_MOVES = "On its last two moves, any type drives to win: it whips if it has the endurance, takes a corner faster if only that can win, and attacks the likely winner if it can't win by driving.";
 
 /// How each temper changes a type's driving (BotTemper.swift); Even is the type as described above.
 /// With detailed specifications, Cautious also trades 2 driver hits for 5 endurance, and Bold 2 left-wheel boxes for 2 hits.
