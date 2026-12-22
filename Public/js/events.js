@@ -469,9 +469,13 @@ function resultLine(l, before, after) {
 
 const isForced = (e) => e.attacked?._0?.involuntary === true;
 
+/// The attack still being settled when a card opens with its defence or damage.
+export const lastAttack = (earlier) => earlier.findLast((e) => e.attacked)?.attacked._0;
+
 /// `stacked`: an older card, collapsed to its first line. A forced attack stays open until acknowledged.
-export function resultCard(events, id, dice = [], { stacked = false, acked = false } = {}) {
-  let attacker, attack, group = 0;
+/// `attack`: see `lastAttack`.
+export function resultCard(events, id, dice = [], { stacked = false, acked = false, attack } = {}) {
+  let attacker = attack?.attacker, group = 0;
   const lines = events.map((e, i) => {
     const [kind, p] = Object.entries(e)[0];
     if (kind === "attacked") attacker = p._0.attacker;

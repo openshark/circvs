@@ -3,7 +3,7 @@ import { drawTrack, setStartPhase } from "./track.js";
 import { drawChariots, drawWrecks, drawCombat, markClash, drawHistory, drawLapMarkers, renderRoster, ordinal, nextTags, speedBreakdown } from "./chariots.js";
 import { MovePlotter } from "./plotter.js";
 import { FootPlotter } from "./footplotter.js";
-import { resultCard, attackLine, loadTables, allCharts, withCdm, withHealth } from "./events.js";
+import { resultCard, attackLine, loadTables, allCharts, withCdm, withHealth, lastAttack } from "./events.js";
 import { moveFacts, moveCard } from "./movecard.js";
 import { raceLog } from "./racelog.js";
 import { playDice, initDicePreview, markPlayed } from "./dice.js";
@@ -120,7 +120,7 @@ function takeNewEvents(view) {
   // A refetch with nothing new keeps the stack; online, every action is seen twice.
   if (fresh.length) {
     if (fresh.some((e) => e.turnStarted)) stack = [];
-    stack.push({ id: ++cards, events: fresh, dice });
+    stack.push({ id: ++cards, events: fresh, dice, attack: lastAttack(view.events.slice(0, from)) });
   }
   card = renderStack();
   return { events: fresh, dice, id: cards, prior };
@@ -129,7 +129,7 @@ function takeNewEvents(view) {
 function turnCards(list) {
   const shown = list.filter((s) => resultCard(s.events, s.id, s.dice));
   const newest = shown.at(-1)?.id;
-  return shown.map((s) => resultCard(s.events, s.id, s.dice, { stacked: s.id !== newest, acked: true })).reverse().join("");
+  return shown.map((s) => resultCard(s.events, s.id, s.dice, { stacked: s.id !== newest, acked: true, attack: s.attack })).reverse().join("");
 }
 
 /// ttt: a runaway team doesn't get the whole pause between moves, and one runaway straight after
@@ -278,12 +278,12 @@ function drawFrame(before, view, { events, dice, prior, id }, fr) {
   rosterAt(chariotsAt(view, start + fr.to, before.chariots, at, start), fr.faction,
     movedSoFar(declared, before.turn === fr.turn ? before : null));
   if (fr.round) {
-    const ended = { id: `${id}-${fr.to}`, events: events.slice(turnAt + 1, fr.to), dice: dice.slice(turnAt + 1, fr.to) };
+    const ended = { id: `${id}-${fr.to}`, events: events.slice(turnAt + 1, fr.to), dice: dice.slice(turnAt + 1, fr.to), attack: lastAttack(events.slice(0, turnAt + 1)) };
     panel.innerHTML = `<div class="live-info">${turnCards(turnAt < 0 ? [...prior, ended] : [ended])}</div><div class="controls"><h2>End of turn ${fr.turn}</h2>
     <p class="hint" role="timer">Turn ${fr.turn + 1} starts in <b data-round-left>${roundLeft(fr.hold)}</b>.</p><p><button type="button" data-next-turn>Next turn</button></p></div>`;
     return;
   }
-  const shown = resultCard(events.slice(fr.cardFrom, fr.to), fr.card, dice.slice(fr.cardFrom, fr.to), { acked: true });
+  const shown = resultCard(events.slice(fr.cardFrom, fr.to), fr.card, dice.slice(fr.cardFrom, fr.to), { acked: true, attack: lastAttack(events.slice(0, fr.cardFrom)) ?? stack.at(-1)?.attack });
   panel.innerHTML = `<div class="live-info">${shown}</div><div class="controls"><h2 class="faction-${fr.faction}"><span class="swatch"></span><span class="cap">${who(fr.faction)}</span> moves</h2>
     <p class="hint">Turn ${fr.turn} · ${esc(nameOf(view, fr.faction))}</p>
     ${fr.runaway ? runawayRules(view, runawayLoad(view, events, fr)) : ""}
@@ -358,7 +358,7 @@ function skipPlayback() {
 function renderStack() {
   const shown = stack.filter((s) => resultCard(s.events, s.id, s.dice));
   const newest = shown.at(-1)?.id;
-  return shown.map((s) => resultCard(s.events, s.id, s.dice, { stacked: s.id !== newest, acked: acked.has(s.id) }))
+  return shown.map((s) => resultCard(s.events, s.id, s.dice, { stacked: s.id !== newest, acked: acked.has(s.id), attack: s.attack }))
     .reverse().join("");
 }
 
@@ -911,7 +911,7 @@ function showStep() {
     ? withCdm(e, [chariotsAt(view, s.from + k, view.chariots, at), table].map((t) => cdm(t, e.cornerStrain._0))) : e);
   if (table.exact) withHealth(logged, table.chariots);
   const facts = factsOf({ view, s, declared, table });
-  const past = resultCard(logged, 100000 + i, view.dice.slice(s.from, s.to), { acked: true });
+  const past = resultCard(logged, 100000 + i, view.dice.slice(s.from, s.to), { acked: true, attack: lastAttack(view.events.slice(0, s.from)) });
   panel.innerHTML = `<div class="live-info">${past}</div><div class="controls"><h2>${replayMode ? "Replay" : "Looking back"}: turn ${s.turn}, ${s.faction ? who(s.faction) : "move in progress"}</h2>
     ${facts ? moveCard(facts) : `<p class="hint">${table.exact ? "The board, table and results are as they were after this move."
       : "The board and results are as they were after this move. The table shows the chariots as they are now."}</p>`}</div>`;
