@@ -66,6 +66,8 @@ let card = "";
 let cards = 0;
 /// This turn's result cards, oldest first.
 let stack = [];
+/// Kept across batches: a reply or refetch can bring a defence without its attack.
+let declaredAttack = null;
 const acked = new Set();
 /// Set while looking back: the full log, its steps and the one on the board.
 let rewind = null;
@@ -114,16 +116,18 @@ function takeNewEvents(view) {
     weatherBanner(board.closest("#board-wrap"), room?.code ?? `demo${track?.id}`, view.conditions, f, who);
   }
   seen = view.eventCount;
+  const attack = lastAttack(view.events.slice(0, from)) ?? declaredAttack;
+  declaredAttack = view.phase?.pendingAttack ?? view.wreckRam ?? lastAttack(view.events) ?? declaredAttack;
   const dice = view.dice.slice(from);
   // The cards before this batch, for the end-of-turn pause: a new turn clears them.
   const prior = stack;
   // A refetch with nothing new keeps the stack; online, every action is seen twice.
   if (fresh.length) {
     if (fresh.some((e) => e.turnStarted)) stack = [];
-    stack.push({ id: ++cards, events: fresh, dice, attack: lastAttack(view.events.slice(0, from)) });
+    stack.push({ id: ++cards, events: fresh, dice, attack });
   }
   card = renderStack();
-  return { events: fresh, dice, id: cards, prior };
+  return { events: fresh, dice, id: cards, prior, attack };
 }
 
 function turnCards(list) {
@@ -247,7 +251,7 @@ function movedSoFar(declared, before) {
   return moved;
 }
 
-function drawFrame(before, view, { events, dice, prior, id }, fr) {
+function drawFrame(before, view, { events, dice, prior, id, attack: earlier }, fr) {
   const lineUp = Object.fromEntries(before.chariots.map((c) => [c.faction, { team: c.team, car: c.car, cornersEntered: c.cornersEntered }]));
   // Trails cover the whole game turn, as the live board's do: carry the earlier ones unless a new turn began.
   const turnAt = events.slice(0, fr.to).findLastIndex((e) => e.turnStarted);
@@ -280,12 +284,12 @@ function drawFrame(before, view, { events, dice, prior, id }, fr) {
   rosterAt(table, fr.faction,
     movedSoFar(declared, before.turn === fr.turn ? before : null));
   if (fr.round) {
-    const ended = { id: `${id}-${fr.to}`, events: events.slice(turnAt + 1, fr.to), dice: dice.slice(turnAt + 1, fr.to), attack: lastAttack(events.slice(0, turnAt + 1)) };
+    const ended = { id: `${id}-${fr.to}`, events: events.slice(turnAt + 1, fr.to), dice: dice.slice(turnAt + 1, fr.to), attack: lastAttack(events.slice(0, turnAt + 1)) ?? earlier };
     panel.innerHTML = `<div class="live-info">${turnCards(turnAt < 0 ? [...prior, ended] : [ended])}</div><div class="controls"><h2>End of turn ${fr.turn}</h2>
     <p class="hint" role="timer">Turn ${fr.turn + 1} starts in <b data-round-left>${roundLeft(fr.hold)}</b>.</p><p><button type="button" data-next-turn>Next turn</button></p></div>`;
     return;
   }
-  const shown = resultCard(events.slice(fr.cardFrom, fr.to), fr.card, dice.slice(fr.cardFrom, fr.to), { acked: true, attack: lastAttack(events.slice(0, fr.cardFrom)) ?? stack.at(-1)?.attack });
+  const shown = resultCard(events.slice(fr.cardFrom, fr.to), fr.card, dice.slice(fr.cardFrom, fr.to), { acked: true, attack: lastAttack(events.slice(0, fr.cardFrom)) ?? earlier });
   panel.innerHTML = `<div class="live-info">${shown}</div><div class="controls"><h2 class="faction-${fr.faction}"><span class="swatch"></span><span class="cap">${who(fr.faction)}</span> moves</h2>
     <p class="hint">Turn ${fr.turn} · ${esc(nameOf(view, fr.faction))}</p>
     ${fr.runaway ? runawayRules(view, runawayLoad(view, events, fr)) : ""}
@@ -1403,6 +1407,7 @@ try {
   if (path === "/demo") {
     newRace.addEventListener("click", () => {
       seen = null;
+      declaredAttack = null;
       demoRace += 1;
       api.newRace().then(refresh).catch(fail);
     });
