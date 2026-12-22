@@ -1,4 +1,4 @@
-import { BOTS, TEMPERS, temperNote } from "./bots.js";
+import { BOTS, LAST_MOVES, PRESET_BOTS, TEMPERS, temperNote } from "./bots.js";
 import { loadThemes, themeById } from "./themes.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -40,6 +40,7 @@ function open({ bot, name, theme, emblem, temper }) {
     ${emblem ? `<p class="motto"></p>` : ""}
     <p>${esc(what)}</p>
     ${note ? `<p><b>${mood}:</b> ${esc(note)}</p>` : ""}
+    ${PRESET_BOTS.includes(bot) ? `<p>${esc(LAST_MOVES)}</p>` : ""}
     <footer><a href="/rules/controls#bots" target="_blank" rel="noopener">All bot types</a>
       <form method="dialog"><button type="submit">Close</button></form></footer>`;
   // Race shortcuts listen on the document.

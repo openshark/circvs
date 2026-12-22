@@ -51,7 +51,7 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
 
     public var summary: String {
         switch self {
-        case .steady: "Light car, heads for lane 6 when the way is clear and stays 1 under corner safe speeds. Never whips or attacks. Extra careful in the wet."
+        case .steady: "Light car, heads for lane 6 when the way is clear and stays 1 under corner safe speeds. Doesn't whip or attack before its last two moves. Extra careful in the wet."
         case .brawler: "Heavy car, keeps its lane unless blocked, takes corners up to 2 over the safe speed, whips only within that or when it has no speed left, and attacks anyone it draws level with."
         case .veteran: "Light car, whips when no corner is in reach, and takes corners up to 2 over the safe speed. Lashes rivals' horses into corners they are about to take near the limit, otherwise rams horses on the straights and lashes drivers in the corners."
         case .daredevil: "Normal car, flat out and whipping, takes corners up to 3 over the safe speed, and cuts to the inside lane in corners. Ignores the weather."
@@ -80,9 +80,9 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
                      spec: Spec(horses: [6, 4, 4, 5], driver: 1, hits: 6, whip: .regular, leftWheel: 8, rightWheel: 8, endurance: 30),
                      armedSpec: .armed(Spec(horses: [6, 5, 4, 5], driver: 1, hits: 4, whip: .regular, leftWheel: 8, rightWheel: 6, endurance: 20),
                                        dust: true, knife: true))
-        case .holding: StyleBot(build: .walkAway, lane: nil, speed: .hold, avoidsTraffic: false)
-        case .coasting: StyleBot(build: .walkAway, lane: nil, speed: .coast, avoidsTraffic: false)
-        case .book: StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .hold, contest: false, throwsWeapons: false, byTheBook: true, avoidsTraffic: false)
+        case .holding: StyleBot(build: .walkAway, lane: nil, speed: .hold, avoidsTraffic: false, sprints: false)
+        case .coasting: StyleBot(build: .walkAway, lane: nil, speed: .coast, avoidsTraffic: false, sprints: false)
+        case .book: StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .hold, contest: false, throwsWeapons: false, byTheBook: true, avoidsTraffic: false, sprints: false)
         }
     }
 }
@@ -101,7 +101,7 @@ extension BotKind {
 
     /// Ruling (ttt, 2026-12-17): a timeout repeats a written 0 (11.7); a book walk-away stand-in never parks at 0.
     static let missedTurnSpeed = StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .repeatLast, contest: false, throwsWeapons: false,
-                                          byTheBook: true, avoidsTraffic: false)
+                                          byTheBook: true, avoidsTraffic: false, sprints: false)
 }
 
 /// Timeouts outside By the book (rulings.md, Timeouts).
@@ -164,6 +164,8 @@ public struct StyleBot: BotDriver {
     /// Pulls out before it is stuck behind a chariot, and heads for its lane only when that way is clear (ttt, 2026-12-22).
     /// Off for the stand-ins that keep their lane.
     var avoidsTraffic = true
+    /// Drives its last two moves to win, whatever its type (LastMoves.swift). Off for the stand-ins.
+    var sprints = true
     /// The 27.1 build when the race uses detailed specifications. Measured: faster, flimsier builds wrecked more whipping bots.
     var spec = Spec(horses: [6, 5, 4, 5], driver: 1, hits: 6, whip: .regular, leftWheel: 8, rightWheel: 8, endurance: 25)
 
@@ -178,6 +180,9 @@ public struct StyleBot: BotDriver {
     var extraReserve = 0
     /// A roll of six plus the corner risk must not empty the team mid-phase.
     var whipReserve: Int { max(Self.reserve, 7 + (risk ?? 0)) + extraReserve }
+
+    /// The most it writes while it spares a damaged wheel: 14 calls for a wheel check (7.4.1).
+    static let sparingSpeed = 13
 
     func nursing(_ c: RaceChariot) -> Bool {
         guard let wheelCaution else { return false }
@@ -200,6 +205,15 @@ public struct StyleBot: BotDriver {
         func calm(_ points: Int, _ modifier: Int) -> Double { CornerStrainChart.odds(points: points, modifier: modifier)[.none] ?? 0 }
         let plain = calm(risk, modifier)
         return (1...risk).last { calm($0, modifier - rougher) >= plain } ?? 0
+    }
+
+    /// Nil takes any corner.
+    func nerve(_ race: Race, _ faction: Faction) -> Nerve? {
+        guard let risk = risk(race, faction) else { return nil }
+        let c = race.chariot(faction)
+        let usual = Nerve(over: risk - margin(race, c), sparesWheel: nursing(c))
+        guard let finale = finale(race, faction) else { return usual }
+        return lastNerve(race, faction, finale, usual: usual)
     }
 
     private func margin(_ race: Race, _ c: RaceChariot) -> Int {
@@ -235,10 +249,10 @@ public struct StyleBot: BotDriver {
         case .coast: wanted = max(c.lastSpeed - 2, 2)
         }
         var s = min(wanted, top)
-        if nursing(c) { s = min(s, 13) }
-        if let risk = risk(race, faction) {
-            let margin = margin(race, c)
-            while s > 0, !isSafe(race, c, at: s + margin - risk, ahead: s) { s -= 1 }
+        let nerve = nerve(race, faction)
+        if nerve?.sparesWheel ?? nursing(c) { s = min(s, Self.sparingSpeed) }
+        if let nerve {
+            while s > 0, !isSafe(race, c, at: s - nerve.over, ahead: s) { s -= 1 }
         }
         return (s, wantsWhip(race, faction, speed: s))
     }
@@ -253,14 +267,17 @@ public struct StyleBot: BotDriver {
         if whip != .never, race.canStrain(faction), race.circled(by: faction) != nil { return true }
         // With no speed to write, the whip is its only way to move, and to wear out so the race can end (10.2).
         if whip != .never, race.canStrain(faction), race.chariot(faction).stats.maximumTurnSpeed == 0 { return true }
-        guard race.canStrain(faction), race.chariot(faction).stats.team.endurance >= whipReserve,
-              !nursing(race.chariot(faction)) else { return false }
+        guard race.canStrain(faction) else { return false }
+        let nerve = nerve(race, faction)
+        guard !(nerve?.sparesWheel ?? nursing(race.chariot(faction))) else { return false }
+        if let nerve, let finale = finale(race, faction) { return whipsHome(race, faction, finale, nerve: nerve, speed: speed) }
+        guard race.chariot(faction).stats.team.endurance >= whipReserve else { return false }
         switch whip {
         case .never: return false
         case .always:
             // A whip adds up to six, which must stay within the risk at every corner it could reach.
-            guard let risk = risk(race, faction) else { return true }
-            return isSafe(race, race.chariot(faction), at: speed + 6 - risk, ahead: speed + 6)
+            guard let nerve else { return true }
+            return isSafe(race, race.chariot(faction), at: speed + 6 - nerve.points, ahead: speed + 6)
         // A whip adds up to six; only when no corner can come of it.
         case .straights: return isSafe(race, race.chariot(faction), at: 99, ahead: speed + 6)
         }
@@ -277,6 +294,8 @@ public struct StyleBot: BotDriver {
 
     private func choose(_ race: Race, for faction: Faction) -> BotMove {
         // MFs left at the line decide the winner (10.4), so a finish in reach comes first.
+        let nerve = nerve(race, faction)
+        if let nerve, let move = spoil(race, faction, nerve: nerve) { return move }
         if throwsWeapons, let weapon = pickWeapon(race), !race.canFinish(faction) { return weapon }
         if let attack = pickAttack(race, faction), !race.canFinish(faction) { return attack }
         let c = race.chariot(faction)
@@ -289,7 +308,7 @@ public struct StyleBot: BotDriver {
             if avoidsTraffic { prefer.removeAll { !race.keepsWayClear($0) } }
         }
         // A daring line dives inside on its last two MFs as a corner ends, taking the strain check it costs.
-        if cutsInside, race.currentPhase?.remaining == 2, let risk = risk(race, faction),
+        if cutsInside, !c.onLastLeg, race.currentPhase?.remaining == 2, let risk = nerve?.points,
            let dive = race.options().first(where: { $0.action == .laneChange(.inside) }),
            race.track.square(dive.team).safeSpeed != nil, race.track.square(race.track.square(dive.team).next).safeSpeed == nil,
            (1...max(risk, 1)).contains(strainPoints(race, .laneChange(.inside))), risk >= 1 {
@@ -304,9 +323,10 @@ public struct StyleBot: BotDriver {
             // Sliding is free and never ends; braking wears the team out, which does (10.2).
             if whip == .never || !race.canStrain(faction) { return .steps(brakes + legal) }
         }
-        guard let risk = risk(race, faction) else { return .steps(legal) }
+        guard let risk = nerve?.points else { return .steps(legal) }
         let calm = legal.filter { strainPoints(race, $0) <= risk }
-        let steps = calm + legal.filter { !calm.contains($0) }
+        var steps = calm + legal.filter { !calm.contains($0) }
+        if sprints, c.onLastLeg { steps = shortestWay(race, faction, steps, points: risk) }
         return .steps(avoidsTraffic ? pullingOut(race, faction, steps, risk: risk) : steps)
     }
 
@@ -333,9 +353,9 @@ public struct StyleBot: BotDriver {
 
     /// Bought weapons go at the driver: a spear whenever it reaches, dust and the knife (from two squares) once.
     /// The small knife is kept for cutting free.
-    func pickWeapon(_ race: Race) -> BotMove? {
+    func pickWeapon(_ race: Race, at defender: Faction? = nil) -> BotMove? {
         let remaining = race.currentPhase?.remaining ?? 0
-        let o = race.weaponOptions().filter { $0.target == .car && $0.weapon != .smallKnife && remaining > $0.weapon.cost }
+        let o = race.weaponOptions().filter { (defender ?? $0.defender) == $0.defender && $0.target == .car && $0.weapon != .smallKnife && remaining > $0.weapon.cost }
             .first { $0.weapon != .knife || ($0.range ?? 99) <= 2 }
         return o.map { .weapon($0.weapon, defender: $0.defender, target: $0.target) }
     }
@@ -596,7 +616,7 @@ extension Race {
             case .steps(let steps):
                 for step in steps where (try? commit([step], dice: &dice)) != nil { return }
             }
-            let fallback = StyleBot(build: .walkAway, lane: nil, avoidsTraffic: false).move(self, for: f)
+            let fallback = StyleBot(build: .walkAway, lane: nil, avoidsTraffic: false, sprints: false).move(self, for: f)
             if case .steps(let steps) = fallback {
                 for step in steps where (try? commit([step], dice: &dice)) != nil { return }
             }

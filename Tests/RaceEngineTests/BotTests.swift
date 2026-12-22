@@ -188,10 +188,12 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         #expect(StyleBot.tolerated(2, modifier: 0, rougher: 4) == 0)
     }
 
-    @Test func steadyNeverStrains() throws {
+    @Test func steadyNeverStrainsBeforeItsLastTwoMoves() throws {
         let race = try botRace(Tracks.oval, kinds: Array(repeating: .steady, count: 4), seed: 11)
         #expect(race.stage == .over)
-        #expect(!race.events.contains { if case .cornerStrain = $0 { true } else { false } })
+        // It judges the end two turns off, and can be a turn early.
+        let ending = race.events.lastIndex { if case .turnStarted(race.turn - 2, _) = $0 { true } else { false } }!
+        #expect(!race.events[..<ending].contains { if case .cornerStrain = $0 { true } else { false } })
     }
 }
 

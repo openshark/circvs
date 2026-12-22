@@ -148,12 +148,20 @@
       <h3 id="bots">Bots</h3>
       <p>A bot has an asterisk before its name, such as <b>*Leonidas</b>, and an icon with a cog rim. Beside a themed team's emblem, the icon sits on the corner. Click or tap the name or the icon for a card that says how it drives, with its team's motto. There are four types:</p>
       <ul>
-        <li><b>Steady</b>: a light car. It heads for lane 6 when the way is clear, stays 1 under safe corner speeds, and never whips or attacks.</li>
+        <li><b>Steady</b>: a light car. It heads for lane 6 when the way is clear, stays 1 under safe corner speeds, and doesn't whip or attack before its last two moves.</li>
         <li><b>Brawler</b>: a heavy car. It keeps its lane unless blocked, takes corners up to 2 over the safe speed, and attacks anyone it draws level with.</li>
         <li><b>Veteran</b>: a light car. It whips when no corner is in reach, takes corners up to 2 over the safe speed, rams horses on the straights and lashes drivers in the corners.</li>
         <li><b>Daredevil</b>: a normal car. It runs flat out, whips, takes corners up to 3 over the safe speed, and cuts to the inside lane in corners. It ignores the weather.</li>
       </ul>
-      <p>No type drives up behind another chariot or onto a wreck when it could change lane and pass without extra strain, and after a sideslip none swings straight back in behind the chariot it went round. None attacks when it can cross the finish line on the MFs it has left.</p>
+      <p>No type drives up behind another chariot or onto a wreck when it could change lane and pass without extra strain, and after a sideslip none swings straight back in behind the chariot it went round.</p>
+      <p id="bots-last-moves"><b>The last two moves.</b> Once the race should end this turn or next, every type drives to win:</p>
+      <ul>
+        <li>It whips if it has the endurance: enough for the worst roll on the move before last, and whatever is left on the last, unless a corner is in reach.</li>
+        <li>On the last leg it takes the way to the line that costs the fewest MFs.</li>
+        <li>It takes the least corner risk that should still win. In front, that can be less than usual. Behind, it can be up to 6 over the safe speed, but never with more than a one in four chance of flipping.</li>
+        <li>If it can't win by driving, it attacks whoever is likely to win, if it can get to them. That goes for every type. If it can cross the line this move, it attacks only with MFs to spare, and still finishes.</li>
+        <li>In a season, a bot on course for a place in the first four keeps to that instead of gambling it.</li>
+      </ul>
       <p>In rain and mud, the other three take fewer corner risks, keep to mud's lower safe speeds, and avoid lane changes where a skid would cost them. Steady is the most careful, and often writes 2 under the safe speed. Daredevil drives as if it were dry, so it crashes more.</p>
       <p><b>Tempers.</b> Two bots of one type don't drive alike. Each is <b>Cautious</b>, <b>Even</b> or <b>Bold</b>, shown on its card. An Even bot drives as described above. The others change like this:</p>
       <ul>
