@@ -1172,7 +1172,10 @@ private func flippedRed(others: [RaceChariot] = []) throws -> Race {
         var dice = ScriptedDice([3, 3, 3, 3, 3, 3])
         let ram = Attack(attacker: .red, defender: .blue, kind: .ram, target: .team, side: .outside, involuntary: true, fromAhead: true)
         r.resolve(ram, horse: nil, dice: &dice)
-        #expect(r.events.contains { if case .horseInjured(.blue, _, 6, _, _, _) = $0 { true } else { false } })
+        let horses = r.chariots[1].stats.team.horses
+        #expect(r.events.contains {
+            if case .horseInjured(.blue, let horse, 6, _, _, _, let left) = $0 { left == horses[horse - 1].speed - horses[horse - 1].damage } else { false }
+        })
     }
 
     @Test func lopsidedBladesHurtWheelChecks() {

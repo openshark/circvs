@@ -240,7 +240,7 @@ private func moving(_ chariots: [RaceChariot], speeds: [Faction: Int], turn: Int
         #expect(roll.isExhausted)
         #expect(r.chariot(.red).stats.team.horses[1].damage == 1)
         #expect(r.chariot(.red).stats.team.horses[2].damage == 0)
-        #expect(r.events.contains { if case .horseInjured(.red, horse: 2, roll: _, points: _, dead: _, enduranceLost: _) = $0 { true } else { false } })
+        #expect(r.events.contains { if case .horseInjured(.red, horse: 2, roll: _, points: _, dead: _, enduranceLost: _, left: _) = $0 { true } else { false } })
     }
 }
 

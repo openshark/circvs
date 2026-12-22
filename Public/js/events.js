@@ -1,6 +1,6 @@
 import { trayHTML } from "./dice.js";
 import { settings } from "./settings.js";
-import { who, whoOwner } from "./names.js";
+import { carType, who, whoOwner } from "./names.js";
 import { COSTS } from "./spec.js";
 
 const plain = who;
@@ -106,11 +106,11 @@ export function describe(event, who = plain) {
     case "strained": return `${who(f)}: whipped, rolled ${p.roll}, +${p.added} MF`;
     case "cornerStrain":
       return p.roll == null ? null
-        : `${who(f)}: corner strain, ${p.points} points, −${p.enduranceLost} endurance. ${strainSum(p)}: ${RESULT[p.result]}`;
+        : `${who(f)}: corner strain, ${p.points} points, −${p.enduranceLost} endurance. Rolled ${strainTotal(p)}: ${RESULT[p.result]}`;
     case "forcedSideslip": return `${who(f)}: pushed one lane sideways`;
     case "jostled": return `${who(f)}: driver modifier now ${p.modifier}`;
     case "horseInjured":
-      return `${who(f)}: horse ${p.horse} rolled ${p.roll}, ${p.points} injury` + (p.dead ? `, dead (−${p.enduranceLost} endurance)` : "");
+      return `${who(f)}: horse ${p.horse} rolled ${p.roll}, ${p.points} injury${p.left != null && p.points ? `, health ${p.left + p.points} → ${p.left}` : ""}` + (p.dead ? `, dead (−${p.enduranceLost} endurance)` : "");
     case "wheelCheck":
       return `${who(f)}: ${p.left ? "left" : "right"} wheel check, rolled ${p.roll} against damage ${p.damage}: `
         + (p.roll > p.damage ? "holds" : p.roll === p.damage ? "holds, +1 damage" : "wheel lost");
@@ -254,6 +254,43 @@ function cornerChart(p, full = false, open = expanded()) {
 
 const signed = (n) => n < 0 ? `−${-n}` : `+${n}`;
 
+const CAR_MOD = { light: -3, normal: 0, heavy: 3 };
+const add = (faces) => faces.reduce((a, b) => a + b, 0);
+
+/// The parts of a roll's modifier, `a` being the attack it belongs to; empty when the event doesn't say where it came from.
+function modifierTerms(kind, p, mod, a, attacking) {
+  const split = (extra, name, rest = "CDM") => [[mod - extra, rest], [extra, name]];
+  switch (kind) {
+    case "wheelCheck": return [[mod, "lopsided car"]];
+    case "whipTangle": return [[mod, "hits left"]];
+    case "carRam": return split(a?.modifierPenalty ?? 0, "forced ram", "CDM difference");
+    case "weaponHit": return [[mod, "CDM"]];
+    case "defended": case "lashedTeam": case "lashedDriver":
+      return attacking ? split(a?.modifierPenalty ?? 0, "forced ram") : split(kind === "defended" && p._1 === "evade" && a?.approach === "rear" ? -2 : 0, "from behind");
+    case "horseInjured": case "wheelDamaged": case "driverHit": {
+      if (!a) return [];
+      const other = p._0 === a.attacker ? a.defender : a.attacker, type = carType(other), car = CAR_MOD[type] ?? 0;
+      return [[car, `${other === a.attacker ? "attacker" : "defender"}'s ${type} car`], [mod - car, "wheel blades"]];
+    }
+    default: return [];
+  }
+}
+
+/// "9 −3 attacker's light car = 6", or nothing for a roll with no modifier.
+function working(kind, p, faces, total, a, attacking) {
+  const terms = total === add(faces) ? [] : modifierTerms(kind, p, total - add(faces), a, attacking).filter(([n]) => n);
+  return terms.length ? `${add(faces)} ${terms.map(([n, w]) => `${signed(n)} ${w}`).join(" ")} = ${total < 0 ? signed(total) : total}` : "";
+}
+
+/// The calculation goes at the top of the roll's chart, or in a fold of its own when it has none.
+function withWorking(html, lines, tone = "") {
+  if (tone === "bad") html = html.replace('<details class="chart', '<details class="chart bad');
+  const calc = lines.filter(Boolean).map((l) => `<p class="working">${l}</p>`).join("");
+  if (!calc) return html;
+  return html.includes("</summary>") ? html.replace("</summary>", `</summary>${calc}`)
+    : `<details class="chart modifiers"${expanded()}><summary>Modifiers</summary>${calc}</details>`;
+}
+
 const strainTotal = ({ roll, detail: d }) => roll - (d?.modifier ?? 0) + (d?.weatherRoll ?? 0) + (d?.lopsided ?? 0);
 
 /// 7.3.2, 27.8.3, 27.9.2: the roll and what was added to reach its chart row.
@@ -262,7 +299,7 @@ function strainSum(p) {
   const terms = [d.modifier && `${signed(-d.modifier)} CDM`,
     d.weatherRoll && `<span class="weather">${signed(d.weatherRoll)} ${d.mud ? "mud" : "rain"}</span>`,
     d.lopsided && `${signed(d.lopsided)} lopsided car`].filter(Boolean);
-  return terms.length ? `${p.roll} ${terms.join(" ")} = ${strainTotal(p)}` : `Rolled ${p.roll}`;
+  return terms.length ? `${p.roll} ${terms.join(" ")} = ${strainTotal(p)}` : "";
 }
 
 /// Races logged before `StrainDetail` lack the CDM. It is taken from the table only if it accounts for the row.
@@ -272,6 +309,19 @@ export function withCdm(event, cdms) {
   const last = 3 + (tables?.corner.length ?? 15);
   const modifier = cdms.find((m) => Math.min(Math.max(p.roll - m, 4), last) === p.row);
   return modifier == null ? event : { cornerStrain: { ...p, detail: { modifier } } };
+}
+
+/// Races logged before `left` get it from `chariots` as they stood after these events, walked back through the injuries.
+export function withHealth(events, chariots) {
+  const left = {};
+  for (let k = events.length - 1; k >= 0; k--) {
+    const p = events[k].horseInjured;
+    const h = p && chariots.find((c) => c.faction === p._0)?.stats.team.horses[p.horse - 1];
+    if (!h || p.left != null) continue;
+    const key = `${p._0}${p.horse}`, now = left[key] ?? Math.max(h.speed - h.damage, 0);
+    left[key] = now + p.points;
+    events[k] = { horseInjured: { ...p, left: now } };
+  }
 }
 
 /// 6.5.1.1, 27.9.3: how a check's points came about, weather included.
@@ -302,7 +352,7 @@ function chart(event) {
   if (kind === "horseInjured") {
     return bandTable("Horse injury table", "2 dice ± car", tables.horse, p.roll, (r) => r ? `${r} point${r > 1 ? "s" : ""}` : "no injury");
   }
-  if (kind === "cornerStrain") return p.row == null ? "" : strainWorking(p) + cornerChart(p);
+  if (kind === "cornerStrain") return p.row == null ? "" : strainWorking(p) + withWorking(cornerChart(p), [strainSum(p)], toneOf(kind, p));
   if (kind !== "lashedDriver") return "";
   return lashChart(p);
 }
@@ -374,7 +424,7 @@ const saysOutcome = (l, next) => (l?.kind === "defended" && l.p.succeeded && ["b
   || (l?.kind === "lashedDriver" && next?.kind === "wounded");
 
 /// Ties go to the defender (9.3.2, 9.4.1); a driver lash has no winner, only a factor.
-function opposedLine({ e, kind, p, dice, attacker }, before, after) {
+function opposedLine({ e, kind, p, dice, attacker, attack }, before, after) {
   const tie = p.attackerTotal === p.defenderTotal;
   const winner = p.attackerTotal > p.defenderTotal ? "attacker" : tie && kind === "lashedDriver" ? null : "defender";
   const cls = (s) => winner ? winner === s ? "won" : "lost" : "";
@@ -388,11 +438,14 @@ function opposedLine({ e, kind, p, dice, attacker }, before, after) {
   }
   const chartRoll = kind === "lashedDriver" && dice.length >= 3
     ? side(`<span class="chart-label">Chart roll</span>`, trayHTML(dice.at(-1), p.roll, attacker), "chart-roll") : "";
+  const sums = [["Attack", dice[0], p.attackerTotal, true], ["Defence", dice[1], p.defenderTotal, false]].map(([word, faces, total, attacking]) => {
+    const sum = working(kind, p, faces, total, attack, attacking);
+    return sum && `${word}: ${sum}`;
+  });
   return `<li class="opposed">${side(tag(attacker), trayHTML(dice[0], p.attackerTotal, attacker), cls("attacker"))}`
     + (before?.kind === "attacked" ? attackWords(before.p._0) : "")
     + side(tag(p._0), trayHTML(dice[1], p.defenderTotal, p._0), cls("defender"))
-    + (tie && winner ? `<small class="tie">wins tie</small>` : "")
-    + `${chartRoll}<p>${text}</p>${chart(e)}</li>`;
+    + `${chartRoll}<p>${text}${tie && winner ? ` <small class="tie">defender wins tie</small>` : ""}</p>${withWorking(chart(e), sums, tone)}</li>`;
 }
 
 function resultLine(l, before, after) {
@@ -407,7 +460,9 @@ function resultLine(l, before, after) {
   const faction = typeof p._0 === "string" ? p._0 : null;
   const tone = toneOf(kind, p);
   const roll = tray(kind === "cornerStrain" && p.roll != null ? { ...p, roll: strainTotal(p) } : p, l.dice);
-  if (roll) return `<li class="rolled">${side(faction ? tag(faction) : "", roll)}<span class="detail">${detail(e, faction, tone)}</span>${chart(e)}</li>`;
+  const total = p.roll ?? p.total;
+  const sums = roll && kind !== "cornerStrain" ? [working(kind, p, l.dice.at(-1), total, l.attack)] : [];
+  if (roll) return `<li class="rolled">${side(faction ? tag(faction) : "", roll)}<span class="detail">${detail(e, faction, tone)}</span>${withWorking(chart(e), sums, tone)}</li>`;
   const text = describe(e, tag);
   return OUTCOMES.has(kind) ? `<li class="outcome ${tone}">${mark(tone)}${text}</li>` : `<li>${text}</li>`;
 }
@@ -416,12 +471,15 @@ const isForced = (e) => e.attacked?._0?.involuntary === true;
 
 /// `stacked`: an older card, collapsed to its first line. A forced attack stays open until acknowledged.
 export function resultCard(events, id, dice = [], { stacked = false, acked = false } = {}) {
-  let attacker, group = 0;
+  let attacker, attack, group = 0;
   const lines = events.map((e, i) => {
     const [kind, p] = Object.entries(e)[0];
     if (kind === "attacked") attacker = p._0.attacker;
-    if (OPENERS.has(kind) || kind === "moved") group += 1;
-    return { e, kind, p, dice: dice[i], attacker, group, text: describe(e) };
+    if (OPENERS.has(kind) || kind === "moved") {
+      group += 1;
+      attack = kind === "attacked" ? p._0 : null;
+    }
+    return { e, kind, p, dice: dice[i], attacker, attack, group, text: describe(e) };
   }).filter((l) => l.text);
   if (!lines.length) return "";
   const forced = events.some(isForced);

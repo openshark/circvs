@@ -3,7 +3,7 @@ import { drawTrack, setStartPhase } from "./track.js";
 import { drawChariots, drawWrecks, drawCombat, markClash, drawHistory, drawLapMarkers, renderRoster, ordinal, nextTags, speedBreakdown } from "./chariots.js";
 import { MovePlotter } from "./plotter.js";
 import { FootPlotter } from "./footplotter.js";
-import { resultCard, attackLine, loadTables, allCharts, withCdm } from "./events.js";
+import { resultCard, attackLine, loadTables, allCharts, withCdm, withHealth } from "./events.js";
 import { moveFacts, moveCard } from "./movecard.js";
 import { raceLog } from "./racelog.js";
 import { playDice, initDicePreview, markPlayed } from "./dice.js";
@@ -909,6 +909,7 @@ function showStep() {
   const cdm = (t, f) => t.chariots.find((c) => c.faction === f).stats.driver.currentModifier;
   const logged = view.events.slice(s.from, s.to).map((e, k) => e.cornerStrain && table.exact
     ? withCdm(e, [chariotsAt(view, s.from + k, view.chariots, at), table].map((t) => cdm(t, e.cornerStrain._0))) : e);
+  if (table.exact) withHealth(logged, table.chariots);
   const facts = factsOf({ view, s, declared, table });
   const past = resultCard(logged, 100000 + i, view.dice.slice(s.from, s.to), { acked: true });
   panel.innerHTML = `<div class="live-info">${past}</div><div class="controls"><h2>${replayMode ? "Replay" : "Looking back"}: turn ${s.turn}, ${s.faction ? who(s.faction) : "move in progress"}</h2>

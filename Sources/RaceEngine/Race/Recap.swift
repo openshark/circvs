@@ -193,7 +193,7 @@ extension Race {
                 goOut(f)
             case .driverKilled(let f, _):
                 effect(.driverKilled(f))
-            case .horseInjured(let f, _, _, let points, let dead, let lost):
+            case .horseInjured(let f, _, _, let points, let dead, let lost, _):
                 effect(dead ? .horseKilled(f) : .horseHurt(f, points: points))
                 if lost > 0 { effect(.endurance(f, lost)) }
             case .wounded(let f, let left, _):
