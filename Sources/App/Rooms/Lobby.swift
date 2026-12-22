@@ -157,6 +157,10 @@ struct Placing: Content, Equatable {
     /// A bot driving for itself, not one standing in for a player who left.
     var bot: BotKind? = nil
     var theme: String? = nil
+    /// Fewest MFs still needed to finish, for a chariot running at the end.
+    var mfToFinish: Int? = nil
+    /// Position in the final order, running chariots after the finishers; only `place` scores.
+    var finalOrder: Int? = nil
 }
 
 struct PastRace: Content {

@@ -85,10 +85,13 @@ public struct RaceRecap: Codable, Sendable, Hashable {
     /// The running order after every turn, for the results page's position chart.
     public var order: [Order] = []
     public var tallies: [Tally] = []
+    /// Chariots running at the end, nearest the finish first.
+    public var unfinished: [Unfinished] = []
 }
 
 extension Track {
     /// Distance along the course in half laps: corners entered, then the place within the segment.
+    /// The win odds are fitted to it; places go by `mfToFinish`.
     func progress(team: SquareID, cornersEntered: Int) -> Double {
         let sq = square(team)
         let lap = segments.filter { $0.kind != .start }
@@ -110,7 +113,7 @@ extension Race {
         var out: Set<Faction> = []
         var finished: [Faction] = []
         var hitsLeft = Dictionary(uniqueKeysWithValues: (snapshots.first?.rows ?? []).map { ($0.faction, $0.stats.driver.hitsLeft) })
-        let cornerIDs = Set(track.segments.filter { $0.kind == .corner }.map(\.id))
+        let cornerIDs = track.segments.filter { $0.kind == .corner }.map(\.id)
         var turn = 1
         var leaders: [RaceRecap.Lead] = []
         var wrecks: [RaceRecap.Wreck] = []
@@ -122,16 +125,23 @@ extension Race {
         var gone: [Faction] = []
         var tally = Dictionary(uniqueKeysWithValues: lineUp.keys.map { ($0, RaceRecap.Tally(faction: $0)) })
 
+        func needed(_ f: Faction) -> Int { track.mfToFinish(from: team[f]!, cornersEntered: corners[f, default: 0]) }
         func leader() -> Faction? {
             if let first = finished.first { return first }
-            let distance = { (f: Faction) in track.progress(team: team[f]!, cornersEntered: corners[f, default: 0]) }
-            return team.keys.filter { !out.contains($0) }.sorted().max { distance($0) < distance($1) }
+            let order = running()
+            // A tie isn't a lead change.
+            if let ahead = leaders.last?.leader, let first = order.first, order.contains(ahead), needed(ahead) == needed(first) { return ahead }
+            return order.first
         }
         func running() -> [Faction] {
-            let distance = { (f: Faction) in track.progress(team: team[f]!, cornersEntered: corners[f, default: 0]) }
-            let racing = team.keys.filter { !out.contains($0) && !finished.contains($0) }.sorted()
-                .sorted { distance($0) > distance($1) }
-            return finished + racing
+            let key = { (f: Faction) in (needed(f), track.square(team[f]!).lane, f) }
+            return finished + team.keys.filter { !out.contains($0) && !finished.contains($0) }.sorted { key($0) < key($1) }
+        }
+        func place(_ f: Faction, on square: SquareID) {
+            // 10.1: corners count in race order, as `passedMarker` counts them.
+            let entered = corners[f, default: 0]
+            if !cornerIDs.isEmpty, track.square(square).segment == cornerIDs[entered % cornerIDs.count] { corners[f] = entered + 1 }
+            team[f] = square
         }
         func closeHit() {
             // A backfire is shown but not scored: the list is for hits landed.
@@ -170,10 +180,9 @@ extension Race {
                     phase?.mfs += action.cost
                     tally[f]?.mfs += action.cost
                 }
-                if cornerIDs.contains(track.square(to).segment), !cornerIDs.contains(track.square(team[f] ?? to).segment) { corners[f, default: 0] += 1 }
-                team[f] = to
+                place(f, on: to)
             case .forcedSideslip(let f, let to, _), .braked(let f, let to, _), .evaded(let f, let to, _), .swerved(let f, let to, _):
-                team[f] = to
+                place(f, on: to)
             case .phaseEnded(let f):
                 if let p = phase, p.faction == f, p.mfs > (fastest?.mfs ?? 0) { fastest = .init(at: p.at, turn: turn, faction: f, mfs: p.mfs) }
                 phase = nil
@@ -218,7 +227,11 @@ extension Race {
         if let f = standings.first ?? leader(), leaders.last?.turn != turn { leaders.append(.init(turn: turn, leader: f)) }
         // The last turn's finishers go by the line (10.4, 10.5), not by the order they crossed it.
         var last = running()
-        if stage == .over { last = standings + last.filter { !standings.contains($0) } }
+        let unfinished = unfinished
+        if stage == .over {
+            let ranked = standings + unfinished.map(\.faction)
+            last = ranked + last.filter { !ranked.contains($0) }
+        }
         if order.last?.turn != turn { order.append(.init(turn: turn, running: last, out: gone)) }
 
         let changes = zip(leaders, leaders.dropFirst()).filter { $0.leader != $1.leader }.count
@@ -226,7 +239,7 @@ extension Race {
         let line = chariots.filter { $0.status == .finished }.compactMap(\.finishRemaining).sorted(by: >)
         return RaceRecap(leaders: leaders, leadChanges: changes, wrecks: wrecks, hits: top, fastest: fastest,
                          margin: line.count > 1 ? line[0] - line[1] : nil, order: order,
-                         tallies: tally.values.sorted { $0.faction < $1.faction })
+                         tallies: tally.values.sorted { $0.faction < $1.faction }, unfinished: unfinished)
     }
 
     /// A flip outranks any damage; the rest by how hard it is to recover from.

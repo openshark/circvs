@@ -27,7 +27,7 @@ import { report, reportContext } from "./report.js";
 import { problemContext } from "./problem.js";
 import { setChariotNames, who } from "./names.js";
 import { revealBuilds, winnerScene, once } from "./scenes.js";
-import { resultsHTML } from "./results.js";
+import { endPosition, mfShort, resultsHTML } from "./results.js";
 import { recapHTML } from "./recap.js";
 import { moneyHTML, carryOverHTML } from "./aftermath.js";
 import { renderBook, openFieldBets, toteBoard, tickTote } from "./betting.js";
@@ -248,10 +248,10 @@ function movedSoFar(declared, before) {
 }
 
 function drawFrame(before, view, { events, dice, prior, id }, fr) {
-  const lineUp = Object.fromEntries(before.chariots.map((c) => [c.faction, { team: c.team, car: c.car }]));
+  const lineUp = Object.fromEntries(before.chariots.map((c) => [c.faction, { team: c.team, car: c.car, cornersEntered: c.cornersEntered }]));
   // Trails cover the whole game turn, as the live board's do: carry the earlier ones unless a new turn began.
   const turnAt = events.slice(0, fr.to).findLastIndex((e) => e.turnStarted);
-  const { at, trails: fresh, clashes: newClashes, markers } = replay(lineUp, events, turnAt + 1, fr.to, undefined, before.markers);
+  const { at, trails: fresh, clashes: newClashes, markers } = replay(lineUp, events, turnAt + 1, fr.to, entersCorner, before.markers);
   const carried = turnAt < 0 ? before.trails ?? [] : [];
   const trails = [...carried.filter((t) => !fresh.some((x) => x.faction === t.faction)),
     ...fresh.map((t) => {
@@ -275,7 +275,9 @@ function drawFrame(before, view, { events, dice, prior, id }, fr) {
   drawCombat(board, track, attack, chariots);
   zoomToAttack(chariots, attack);
   // The draw and Turn Speeds start afresh each game turn; the latest view's belong to a later moment.
-  rosterAt(chariotsAt(view, start + fr.to, before.chariots, at, start), fr.faction,
+  const table = chariotsAt(view, start + fr.to, before.chariots, at, start);
+  for (const c of table.chariots) c.cornersEntered = at[c.faction].cornersEntered;
+  rosterAt(table, fr.faction,
     movedSoFar(declared, before.turn === fr.turn ? before : null));
   if (fr.round) {
     const ended = { id: `${id}-${fr.to}`, events: events.slice(turnAt + 1, fr.to), dice: dice.slice(turnAt + 1, fr.to), attack: lastAttack(events.slice(0, turnAt + 1)) };
@@ -648,30 +650,16 @@ function renderFootWaiting(view) {
     <p class="hint">${view.footMoves.map((a) => who(a.faction)).join(", ")}: on foot, about to run. Waiting for ${owners.join(", ")}.</p></div>`;
 }
 
-/// Distance along the course: half laps done, then position in the current segment.
-function progress(c) {
-  const sq = track.squares[c.team];
-  const seg = track.segments.find((x) => x.id === sq.segment);
-  const mid = (sq.span.lower + sq.span.upper) / 2;
-  if (seg.kind === "start") return mid / 100;
-  const len = Math.max(...track.squares.filter((x) => x.segment === sq.segment && x.lane === sq.lane).map((x) => x.span.upper));
-  const within = mid / len;
-  if (seg.kind === "corner") return c.cornersEntered + within / 2;
-  // Figure 8 runs several straights and bends between its corners; they share the second half of the half lap.
-  const lap = track.segments.filter((x) => x.kind !== "start");
-  const corners = lap.flatMap((x, i) => x.kind === "corner" ? [i] : []);
-  const i = lap.indexOf(seg);
-  const since = (from) => (i - from + lap.length) % lap.length;
-  const past = Math.min(...corners.map(since));
-  const legs = past + Math.min(...corners.map((k) => (k - i + lap.length) % lap.length)) - 1;
-  return c.cornersEntered + 0.5 + (past - 1 + within) / legs / 2;
-}
+/// Fewest MFs still needed to finish on a clear track, from the table sent with it.
+const mfToFinish = (c) => track.finishMFs[c.cornersEntered]?.[c.team] ?? 0;
 
-/// Finishers by place, then the rest by distance covered, flipped chariots last.
+/// Finishers by place, then the running by the fewest MFs they still need, then those out of it.
+/// Equal counts are a tie; inner lane first, so rows don't jump with each turn's draw.
 function finishingOrder(view) {
   const finishers = view.standings.map((f) => view.chariots.find((c) => c.faction === f));
+  const lane = (c) => track.squares[c.team].lane;
   const rest = view.chariots.filter((c) => c.status !== "finished")
-    .sort((a, b) => (a.status !== "racing") - (b.status !== "racing") || progress(b) - progress(a));
+    .sort((a, b) => (a.status !== "racing") - (b.status !== "racing") || mfToFinish(a) - mfToFinish(b) || lane(a) - lane(b));
   return [...finishers, ...rest];
 }
 
@@ -685,13 +673,13 @@ const UUID = /^[0-9a-f-]{36}$/i;
 
 function renderOver(view) {
   const rows = finishingOrder(view).map((c, i) => {
-    const note = c.status === "finished" ? `${c.finishRemaining} MF left` : c.status === "flipped" ? "flipped" : c.status === "runaway" ? "flipped, team running" : "did not finish";
-    return `<li class="faction-${c.faction} ${c.status}"><span class="place">${ordinal(i + 1)}</span>
+    const note = c.status === "finished" ? `${c.finishRemaining} MF left` : c.status === "flipped" ? "flipped" : c.status === "runaway" ? "flipped, team running" : mfShort(view.recap, c.faction) ?? "did not finish";
+    return `<li class="faction-${c.faction} ${c.status}"><span class="place">${ordinal(endPosition(view, c.faction) ?? i + 1)}</span>
       <span class="swatch" title="${c.faction}"></span>${raceLogo(c.owner)}<span class="name">${c.stats?.name ? `${esc(c.stats.name)} · ` : ""}${teamName(c.owner, esc(c.ownerName))}${teamTheme(c.owner)}</span><span class="note">${note}</span></li>`;
   }).join("");
   panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Race over</h2>
     <ol class="standings">${rows}</ol>
-    <p class="hint">Finishers by MFs left at the line, then draw order; the rest by distance covered. <a href="/rules#finish" target="_blank" rel="noopener">The finish</a></p>
+    <p class="hint">Finishers by MFs left at the line, then draw order; the running by the fewest MFs they still needed, ties inner lane first. <a href="/rules#finish" target="_blank" rel="noopener">The finish</a></p>
     ${recapHTML(view.recap, view.standings[0], { replay: online() })}
     ${moneyHTML(room?.book?.settlement, me?.id, chariotLabel(view))}
     ${carryOverHTML(room?.carryOver, me?.id, chariotLabel(view))}

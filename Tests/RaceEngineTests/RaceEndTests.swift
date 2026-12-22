@@ -161,3 +161,80 @@ private func play(_ race: inout Race, forward: [Faction: Int]) throws {
         #expect(race.finalTurn == nil)
     }
 }
+
+@Suite struct UnfinishedTests {
+    @Test func countsTheStepOverTheLine() {
+        for lane in 1...8 {
+            let back = oval.squares(lane: lane, segment: "back")
+            #expect(oval.mfToFinish(from: back.last!.id, cornersEntered: 5) == 1)
+            #expect(oval.mfToFinish(from: back[0].id, cornersEntered: 5) == back.count)
+        }
+    }
+
+    /// From turn 1 in lane 8 it pays to cut inside; the count is never more than going straight on.
+    @Test(arguments: [Tracks.oval, Tracks.figureEight]) func neverMoreThanStayingInLane(_ track: Track) {
+        let corners = track.segments.filter { $0.kind == .corner }.map(\.id)
+        for lane in [1, 4, 8] {
+            var id = track.squares(lane: lane, segment: corners[0])[0].id, entered = 5, straight = 0
+            let least = track.mfToFinish(from: id, cornersEntered: entered)
+            while entered < LapMarkers.total {
+                id = track.square(id).next
+                straight += 1
+                if track.square(id).segment == corners[entered % corners.count] { entered += 1 }
+            }
+            #expect(least <= straight && least > 0)
+            if track.id == oval.id, lane == 8 { #expect(least < straight) }
+            if track.id == oval.id, lane == 1 { #expect(least == straight) }
+        }
+    }
+
+    @Test(arguments: [Tracks.oval, Tracks.figureEight]) func countIsTheCheapestNextStepPlusTheRest(_ track: Track) {
+        let corners = track.segments.filter { $0.kind == .corner }.map(\.id)
+        for entered in 0..<LapMarkers.total {
+            for s in track.squares {
+                let steps = [(1, s.next)] + [(Track.Side.outside, 1), (.inside, 2)].compactMap { side, cost in
+                    track.laneChangeTarget(from: s.id, side: side).map { (cost, $0.id) }
+                }
+                let least = steps.map { cost, to in
+                    cost + track.mfToFinish(from: to, cornersEntered: entered + (track.square(to).segment == corners[entered % corners.count] ? 1 : 0))
+                }.min()
+                #expect(track.mfToFinish(from: s.id, cornersEntered: entered) == least)
+            }
+        }
+    }
+
+    /// The staggered start is fair: every lane needs the same MFs.
+    @Test func everyOvalStartNeedsTheSameMFs() {
+        let counts = Set(oval.startPositions.map { oval.mfToFinish(from: $0.team, cornersEntered: 0) })
+        #expect(oval.startPositions.count == 8 && counts.count == 1)
+    }
+
+    /// Lanes 2 and 3 stand level on the back straight, so blue and green tie.
+    @Test func tiesShareAPositionInnerLaneFirst() throws {
+        var race = try ordered([chariot(.red, lane: 1, "back", at: 33, corners: 5), chariot(.blue, lane: 3, "back", at: 28, corners: 5),
+                                chariot(.green, lane: 2, "back", at: 28, corners: 5), chariot(.black, lane: 5, "back", at: 20, corners: 5)],
+                               speeds: [.red: 3], markers: lastStretch)
+        try play(&race, forward: [.red: 1])
+        #expect(race.unfinished.map(\.faction) == [.green, .blue, .black])
+        #expect(race.unfinished[0].mfToFinish == race.unfinished[1].mfToFinish)
+        let order = Dictionary(uniqueKeysWithValues: race.outcomes.map { ($0.faction, $0.finalOrder) })
+        #expect(order == [.red: 1, .green: 2, .blue: 2, .black: 4])
+    }
+
+    @Test func ranksTheRunningByMFsNeededWithoutPlacingThem() throws {
+        var race = try ordered([chariot(.red, lane: 1, "back", at: 33, corners: 5), chariot(.blue, lane: 2, "back", at: 20, corners: 5),
+                                chariot(.green, lane: 3, "back", at: 28, corners: 5), chariot(.black, lane: 5, "home", at: 10, corners: 4)],
+                               speeds: [.red: 3], markers: lastStretch)
+        #expect(race.unfinished.isEmpty)
+        try play(&race, forward: [.red: 1])
+        #expect(race.stage == .over && race.standings == [.red])
+        #expect(race.unfinished.map(\.faction) == [.green, .blue, .black])
+        #expect(race.unfinished.prefix(2).map(\.mfToFinish) == [6, 14])
+        let green = try #require(race.outcomes.first { $0.faction == .green })
+        #expect(green.place == nil && green.mfToFinish == 6 && green.finalOrder == 2)
+        let red = try #require(race.outcomes.first { $0.faction == .red })
+        #expect(red.place == 1 && red.mfToFinish == nil && red.finalOrder == 1)
+        #expect(race.recap.unfinished == race.unfinished)
+        #expect(race.recap.order.last?.running == [.red, .green, .blue, .black])
+    }
+}

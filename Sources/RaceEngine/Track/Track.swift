@@ -110,6 +110,8 @@ public struct Track: Codable, Sendable {
     /// Lane runs by segment, so `beside` doesn't scan the whole track on every move.
     private var runs: [String: [Int: [Square]]] = [:]
     private var besides: [[[SquareID]]] = []
+    /// [corners entered][square]: fewest MFs still needed to finish, which ranks chariots during and after a race.
+    public private(set) var finishMFs: [[Int]] = []
 
     private enum CodingKeys: String, CodingKey {
         case id, name, laneCount, segments, squares, startPositions, finishSegment, spina
@@ -146,6 +148,7 @@ public struct Track: Codable, Sendable {
                 (runs[s.segment]?[s.lane + side.laneDelta] ?? []).filter { $0.span.overlaps(s.span) }.map(\.id)
             }
         }
+        finishMFs = finishTable()
     }
 
     public func square(_ id: SquareID) -> Square { squares[id] }
