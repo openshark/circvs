@@ -34,6 +34,10 @@ public struct ChariotOutcome: Codable, Sendable, Hashable {
     public var state: State
     /// Squares to the next chariot behind, for the 23.1 bonuses; nil for a placer with no chariot left behind.
     public var margin: Int? = nil
+    /// Fewest MFs still needed to finish; only for a chariot running at the end.
+    public var mfToFinish: Int? = nil
+    /// Position in the final order: finishers by place, then the running by `mfToFinish`, ties sharing a position. Not a placing (10.5).
+    public var finalOrder: Int? = nil
 }
 
 extension Race {
@@ -57,6 +61,7 @@ extension Race {
         }
         let line = standings.map { f in chariots.first { $0.faction == f }?.finishRemaining ?? 0 }
         let stillRunning = chariots.contains { [.racing, .runaway].contains($0.status) }
+        let unfinished = unfinished
         return chariots.map { c in
             let f = c.faction
             let fate: ChariotOutcome.Fate =
@@ -71,10 +76,12 @@ extension Race {
             let margin: Int? = place.flatMap { p in
                 p + 1 < line.count ? line[p] - line[p + 1] : stillRunning ? line[p] + 1 : nil
             }
+            let short = unfinished.first { $0.faction == f }?.mfToFinish
             return ChariotOutcome(faction: f, owner: c.owner, place: place.map { $0 + 1 }, fate: fate,
                                   halfLaps: c.status == .finished ? LapMarkers.total : c.cornersEntered,
                                   state: .init(chariot: c.stats, attacksMade: made[f, default: 0], attacksReceived: received[f, default: 0]),
-                                  margin: margin)
+                                  margin: margin, mfToFinish: short,
+                                  finalOrder: place.map { $0 + 1 } ?? short.map { mfs in standings.count + unfinished.count { $0.mfToFinish < mfs } + 1 })
         }
     }
 }

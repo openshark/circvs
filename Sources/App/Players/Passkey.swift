@@ -55,6 +55,10 @@ final class RaceResult: Model, @unchecked Sendable {
     /// The player's net from the race's bets, side bets and plots; season races only, and on one of the player's rows per race.
     @OptionalField(key: "money") var money: Int?
     @OptionalField(key: "ended_at") var endedAt: Date?
+    /// Fewest MFs still needed to finish; only for a chariot running at the end.
+    @OptionalField(key: "mf_to_finish") var mfToFinish: Int?
+    /// Finishers by place, then the running by MFs still needed; nil for a chariot that went out.
+    @OptionalField(key: "final_order") var finalOrder: Int?
 
     init() {}
 
@@ -82,6 +86,19 @@ final class RaceResult: Model, @unchecked Sendable {
         buildClass = placing.preparation?.buildClass
         bot = placing.bot
         theme = placing.theme
+        mfToFinish = placing.mfToFinish
+        finalOrder = placing.finalOrder
+    }
+}
+
+/// How far short of the finish a running chariot was. Rows from earlier races stay empty.
+struct AddUnfinishedOrder: AsyncMigration {
+    func prepare(on db: Database) async throws {
+        for key: FieldKey in ["mf_to_finish", "final_order"] { try await db.schema(RaceResult.schema).field(key, .int).update() }
+    }
+
+    func revert(on db: Database) async throws {
+        for key: FieldKey in ["mf_to_finish", "final_order"] { try await db.schema(RaceResult.schema).deleteField(key).update() }
     }
 }
 

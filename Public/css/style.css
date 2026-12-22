@@ -1584,6 +1584,8 @@ body.results-open > main { display: none !important; }
 .book-card .recap.money > h3 { display: none; }
 .results-field tr.out td { color: var(--muted); }
 .results-field td.place { font-weight: 700; font-variant-numeric: tabular-nums; }
+.results-field td.place .unplaced { font-weight: 400; font-style: italic; }
+.results-field td.result .hint { display: block; }
 .results-field :is(th, td).num, .results-field td.place { white-space: nowrap; }
 #results .results-field td { vertical-align: middle; }
 .results-field .chariot-cell .who { display: flex; align-items: center; gap: 0.1rem; white-space: nowrap; }

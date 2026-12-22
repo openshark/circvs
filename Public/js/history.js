@@ -112,8 +112,8 @@ function drawLog(races) {
     <td>${rulesLabel(r)}${r.season ? `<br><a href="/s/${r.season}">${esc(r.seasonName ?? "season")}${r.seasonRace ? ` race ${r.seasonRace}` : ""}</a>` : ""}</td>
     <td class="who">${r.mine.map((c) => `<span class="dot faction-${esc(c.faction)}"></span>${esc(c.name)}`).join("<br>")}</td>
     <td>${r.mine.map((c) => c.buildCode ? `<a class="build-code" href="/leaderboard?build=${encodeURIComponent(c.buildCode)}" title="${esc(buildLabel(c.buildCode))}">${esc(c.buildCode)}</a>` : "–").join("<br>")}</td>
-    <td class="num">${r.mine.map((c) => c.place ? `${ordinal(c.place)} of ${r.field}` : "–").join("<br>")}</td>
-    <td>${r.mine.map((c) => FATES[c.fate] ?? c.fate).join("<br>")}${r.turns ? `<br><small>${plural(r.turns, "turn")}</small>` : ""}</td>
+    <td class="num">${r.mine.map((c) => c.place ? `${ordinal(c.place)} of ${r.field}` : c.finalOrder ? `<i title="Order at the end, not a placing: it didn't finish">${ordinal(c.finalOrder)} of ${r.field}</i>` : "–").join("<br>")}</td>
+    <td>${r.mine.map((c) => (FATES[c.fate] ?? c.fate) + (c.mfToFinish == null ? "" : `, ${c.mfToFinish} MF short`)).join("<br>")}${r.turns ? `<br><small>${plural(r.turns, "turn")}</small>` : ""}</td>
     <td>${r.won ? "<strong>You</strong>" : esc(r.winner ?? "nobody")}</td>
     <td class="num">${r.money == null ? "–" : coins(r.money)}${r.bets?.placed ? `<br><small>${plural(r.bets.placed, "bet")}</small>` : ""}</td>
     <td class="links"><a class="button" href="/r/${r.code}/results">Results</a> <a class="button" href="/r/${r.code}/replay?watch">Replay</a></td></tr>`).join("")

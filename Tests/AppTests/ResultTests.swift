@@ -80,6 +80,11 @@ import VaporTesting
             let winner = try #require(race.standings.first)
             let others = race.chariots.indices.filter { race.chariots[$0].faction != winner }
             for i in others { race.chariots[i].status = .flipped; race.chariots[i].finishRemaining = nil }
+            // One is still on the track, a square into the last stretch.
+            let last = others[2]
+            race.chariots[last].status = .racing
+            race.chariots[last].cornersEntered = LapMarkers.total - 1
+            race.chariots[last].team = race.track.squares(lane: 1, segment: "back")[0].id
             race.events.append(.driverKilled(race.chariots[others[0]].faction, overWreck: false))
             saved.phase = .racing(race)
             let finished = try Room(saved, store: nil)
@@ -94,7 +99,10 @@ import VaporTesting
             #expect(Set(rows.compactMap(\.player)) == Set(players.compactMap(\.id)))
             #expect(rows.filter { $0.place == 1 }.map(\.faction) == [winner.rawValue])
             #expect(rows.filter { $0.fate == .finished }.count == 1 && rows.filter { $0.fate == .driverKilled }.count == 1)
-            #expect(rows.filter { $0.fate == .flipped }.count == 2)
+            #expect(rows.filter { $0.fate == .flipped }.count == 1)
+            let stillOut = try #require(rows.first { $0.fate == .running })
+            #expect(stillOut.place == nil && stillOut.mfToFinish == 34 && stillOut.finalOrder == 2)
+            #expect(rows.filter { $0.mfToFinish != nil }.count == 1 && rows.filter { $0.finalOrder != nil }.count == 2)
             for row in rows {
                 let chariot = race.chariot(try #require(Faction(rawValue: row.faction)))
                 #expect(row.state.chariot == chariot.stats)
