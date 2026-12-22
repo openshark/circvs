@@ -340,7 +340,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 #panel .risk .danger { color: #ff6b5b; font-weight: 600; }
 .result-card { --good: var(--label); --bad: #ff8a7a; border: 1px solid var(--label); border-radius: 4px; padding: 0.15rem 0.7rem 0.3rem; margin: 0.5rem 0; font-size: 0.8rem; }
 .result-card h3 { margin: 0.1rem 0 0.15rem; font-size: 0.85rem; color: var(--label); }
-.result-card .event { list-style: none; margin: 0 -0.4rem; padding: 0.15rem 0.4rem 0.2rem 0.35rem; border-left: 4px solid var(--faction, var(--muted)); border-radius: 5px; background: #282b32; }
+.result-card .event { list-style: none; margin: 0 -0.4rem; padding: 0.2rem 0.4rem 0.2rem 0.35rem; border-left: 4px solid var(--faction, var(--muted)); border-radius: 5px; background: #282b32; }
 .result-card .event.faction-black { border-left-color: var(--on); }
 .result-card .event + .event { margin-top: 0.35rem; }
 .result-card .event > li + li { margin-top: 0.3rem; }
@@ -375,14 +375,14 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 .attacks { flex-wrap: wrap; align-items: center; }
 button.attack { border-color: #ff6b5b; }
 
-.result-card li.rolled, .result-card li.opposed, .result-card li.unopposed { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.9rem; }
-.result-card li.rolled { align-items: flex-end; gap: 0.1rem 0.7rem; }
+.result-card li.rolled, .result-card li.opposed, .result-card li.unopposed { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.9rem; }
+.result-card li.rolled { align-items: flex-end; gap: 0 0.7rem; }
 .result-card li.unopposed { gap: 0.3rem 0.55rem; }
 .result-card li.opposed:has(.chart-roll) { column-gap: 0.7rem; }
 .result-card .rolled .detail { flex: 1 1 7rem; padding-bottom: 0.25rem; }
-.result-card .opposed p { flex: 1 0 100%; margin: 0.25rem 0 0; }
+.result-card .opposed p { flex: 1 0 100%; margin: 0; }
 .result-card .side { display: grid; gap: 0.32rem; flex: none; justify-items: start; max-width: 46%; }
-.result-card .rolled .side { max-width: 11rem; }
+.result-card .rolled .side { align-self: flex-start; max-width: 11rem; margin-bottom: 0.25rem; }
 /* The badge inside takes the tag's own colours. */
 .name-tag { display: inline-block; max-width: 100%; padding: 0 0.4em 0 0.1em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom;
   border-radius: 999px; background: var(--faction); color: var(--on); font-weight: 600; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14); }
@@ -398,7 +398,7 @@ button.attack { border-color: #ff6b5b; }
 /* Not while the dice still roll: it would give the winner away. */
 .result-card:not(.rolling) .side.lost .die { opacity: 0.5; }
 .result-card.rolling .tie { visibility: hidden; }
-.result-card .tie { width: 2rem; font-size: 0.65rem; line-height: 1.15; text-transform: uppercase; letter-spacing: 0.04em; color: var(--good); }
+.result-card .tie { margin-left: 0.4em; font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--good); }
 .side.chart-roll .total, .chart-label { color: #7fb8ff; }
 .chart-label { font-weight: 600; }
 .tray { display: inline-flex; align-items: center; gap: 0.25rem; flex: none; }
@@ -515,12 +515,17 @@ button.attack { border-color: #ff6b5b; }
 #panel .warn { color: var(--label); font-size: 0.8rem; border-left: 2px solid var(--label); padding-left: 0.4rem; }
 
 /* Charts behind a roll, inside the result card */
-.result-card details.chart { flex-basis: 100%; min-width: 0; overflow-x: auto; margin: 0.1rem 0 0.15rem; font-size: 0.75rem; }
+.result-card details.chart { flex-basis: 100%; min-width: 0; overflow-x: auto; margin: 0; font-size: 0.75rem; }
+.result-card .chart .working { margin: 0.1rem 0; color: var(--text); font-size: 0.8rem; }
+.result-card .opposed:has(> .modifiers:not([open])) p { flex-basis: calc(100% - 7.5rem); }
+.result-card details.modifiers:not([open]) { flex: none; }
 .result-card details.chart summary { cursor: pointer; color: var(--muted); }
 .result-card details.chart table { border-collapse: collapse; margin-top: 0.25rem; }
 .result-card details.chart th, .result-card details.chart td { padding: 0.05rem 0.4rem; border-bottom: 1px solid var(--line); text-align: center; color: var(--muted); font-weight: 400; }
 .result-card details.chart tr.hit td, .result-card details.chart td.hit, .result-card details.chart th.hit { color: #1b1206; background: var(--label); font-weight: 700; }
+.result-card details.chart.bad :is(tr.hit td, td.hit, th.hit) { background: var(--bad); }
 .result-card details.chart tr.hit-row td, .result-card details.chart tr.hit-row th { color: var(--text); }
+.result-card details.chart tr.hit-row td.hit { color: #1b1206; }
 .result-card details.chart .hint { margin: 0.25rem 0 0; }
 .result-card .strain-working { margin: 0.25rem 0; font-size: 0.85rem; line-height: 1.35; }
 .result-card .weather { color: var(--label); font-weight: 600; }
@@ -1399,7 +1404,6 @@ body.coached #board { max-height: 56vh; }
   #panel form#name input { width: auto; flex: 1; min-width: 0; }
   #panel :is(.pill, .means, .hint, small, .what, .tab-build, .tab-state, .bot-tag, .bet-steps li, .book-what, legend, .spec-field, .note),
   #panel :is(.prep-charts, .result-card) :is(table, details.chart), #panel .lead-turns, #panel .horse-bars span, #panel .races .pill, :is(#panel, #results) .season-table .hint, #panel .prep-tab :is(.tab-build, .tab-state), #panel .result-card :is(summary, th, td), #panel .prep-charts :is(th, td), #roster .pips, #tools .submenu > summary, #tools .dice-preview-row,
-  .result-card .tie { width: auto; margin-left: auto; }
   #tools small, .attack-words, .result-card .tie, .scene .build dl, .tote-rows :is(th, .owner), #race-info .what, main.rules :is(figcaption, kbd), .draw-badge, .next-tag { font-size: 0.78rem; }
   #panel .stable-picks label { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; }
   #panel :is(input[type="checkbox"], input[type="radio"]):not(.bubbles input) { width: 1.25rem; height: 1.25rem; flex: none; }
