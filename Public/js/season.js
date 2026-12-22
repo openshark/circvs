@@ -47,7 +47,7 @@ export async function renderSeasons(panel, me, { onError }) {
   document.body.classList.add("home-page");
   panel.innerHTML = `<div class="home"><div class="home-grid">
     <section class="home-card"><h2>Seasons</h2>
-      <p class="hint">A season is ten races run by the same stables. Each player gets five chariots and 10,000 sesterces; injuries carry from race to race. <a href="/rules/seasons">How seasons work</a></p>
+      <p class="hint">A season is up to ten races run by the same stables. Each player gets five chariots and 10,000 sesterces; injuries carry from race to race. <a href="/rules/seasons">How seasons work</a></p>
       <ul id="seasons" class="races"><li class="hint">…</li></ul></section>
     <section class="home-card"><h2>Start a season</h2>
       ${claimed(me) ? `<form id="new-season"><label>Name <input name="name" maxlength="40" placeholder="Ludi Romani"></label>

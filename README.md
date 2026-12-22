@@ -1,6 +1,6 @@
 # circvs
 
-An online chariot race for 2 to 8 players, in the browser. Lock in your speed in secret, take the corners, and ram or lash anyone in your way. Race friends or bots, or run a stable through a ten-race season.
+An online chariot race for 2 to 8 players, in the browser. Lock in your speed in secret, take the corners, and ram or lash anyone in your way. Race friends or bots, or run a stable through a season of up to ten races.
 
 **Play it at [circvs.openshark.com](https://circvs.openshark.com).** No sign-up needed.
 
