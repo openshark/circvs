@@ -61,7 +61,7 @@ Flipped chariots leave a **wreck** that lands per a 2d6 scatter table; **runaway
 
 ## Campaign (layer 3)
 
-Ten-race season: 10,000 coins and a five-chariot stable per player; buy horses, drivers and cars; injuries heal one point per race; finishers earn experience to raise skill, speed and endurance; **betting** with pari-mutuel odds; **skullduggery** (bribery, drugging, sabotage) versus purchased security.
+Season of up to ten races: 10,000 coins and a five-chariot stable per player; buy horses, drivers and cars; injuries heal one point per race; finishers earn experience to raise skill, speed and endurance; **betting** with pari-mutuel odds; **skullduggery** (bribery, drugging, sabotage) versus purchased security.
 
 ## Optional rules and variant
 

@@ -48,7 +48,7 @@ export function renderHome(panel, me, { onError }) {
             <button type="submit">Go</button></form>
           <h3>Open races</h3><ul id="open" class="races"></ul></section>
         <section class="home-card seasons-card"><h2>Seasons</h2>
-          <p>Ten races, one stable of five chariots, and injuries that carry from race to race.</p>
+          <p>Up to ten races, one stable of five chariots, and injuries that carry from race to race.</p>
           <div id="seasons-panel"><p class="hint">…</p></div></section>
       </div>
       <div class="home-col col-host">
