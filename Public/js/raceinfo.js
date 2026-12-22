@@ -2,7 +2,8 @@ import { raceLogo } from "./logos.js";
 import { teamName, teamTheme } from "./botcard.js";
 import { TEAMS, OPTIONALS, TIMERS, PAUSES } from "./hostsetup.js";
 import { esc } from "./lobby.js";
-import { BOTS, WALK_AWAY } from "./bots.js";
+import { WALK_AWAY } from "./bots.js";
+import { presence } from "./presence.js";
 import { otherWays, reportLink } from "./problem.js";
 
 const row = (name, value, what) => `<tr><th scope="row">${name}</th><td><strong>${value}</strong>${what ? `<span class="what">${what}</span>` : ""}</td></tr>`;
@@ -26,8 +27,8 @@ export function raceInfo(track, room, names, me) {
     ${row("Teams", teams, cited(TEAMS[rules.teams]))}
     ${room && rules.fillLanes ? row("Empty lanes", "Filled with bots", "each lane the teams left empty gets a bot with its own theme; every type races before any type races twice, and bots of one type get different tempers") : ""}
     ${room ? row("Turn timer", rules.turnTimer ? (TIMERS[rules.turnTimer] ?? `${rules.turnTimer} s`) : "Off", rules.turnTimer
-      ? rules.byTheBook ? "for each Turn Speed, start and step; a missed Turn Speed repeats the last one, a missed move runs straight ahead with no attacks. Two in a row marks the player away"
-        : "for each Turn Speed, start, step and defence, starting once replays are over; then the player's chosen behaviour decides (Settings). Two in a row marks the player away, and their decisions are made at once" : "") : ""}
+      ? rules.byTheBook ? "for each Turn Speed, start and step; a missed Turn Speed repeats the last one, a missed move runs straight ahead with no attacks. Two in a row marks the player away; so does stepping away on purpose"
+        : "for each Turn Speed, start, step and defence, starting once replays are over; then the player's chosen behaviour decides (Settings). Two in a row marks the player away, and their decisions are made at once. A player can also step away and pick who drives for this race" : "") : ""}
     ${room ? row("End-of-turn pause", rules.roundPause ? (PAUSES[rules.roundPause] ?? `${rules.roundPause} s`) : "Off",
       rules.roundPause ? "replays hold on each finished turn before the next, counting down; no one's timer runs until their replay and this pause are over" : "") : ""}
     ${room ? row("If a player leaves", (WALK_AWAY[rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[0], cited(WALK_AWAY[rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)) : ""}
@@ -64,9 +65,9 @@ function players(room, me) {
   const inRace = room.members.some((m) => m.id === me?.id && !m.left);
   const live = room.phase !== "lobby";
   const line = (m) => {
-    const what = m.away ? "away" : m.left ? `${m.abandoned ? "abandoned" : "left"} · ${(BOTS[m.bot]?.[0] ?? "").toLowerCase()}` : m.bot ? "" : m.id === room.host ? "host" : "";
+    const what = [m.id === room.host && "host", presence(m)].filter(Boolean).join(" · ");
     // By the book, and in a season race unless an admin does it, only an absent player's chariots change hands.
-    const hand = live && inCharge && !m.bot && m.id !== me.id && (m.away || (!room.rules.byTheBook && (!room.rules.season || me?.admin)))
+    const hand = live && inCharge && !m.bot && !m.awayPick && m.id !== me.id && (m.away || (!room.rules.byTheBook && (!room.rules.season || me?.admin)))
       ? ` <button type="button" data-hand-over="${esc(m.id)}" title="${esc(m.away ? walkAway : WALK_AWAY.bot[1])}">Hand over</button>` : "";
     return `<li>${raceLogo(m.id)}${teamName(m.id, esc(m.name))}${teamTheme(m.id)}${what ? ` <span class="hint">${esc(what)}</span>` : ""}${m.id === me?.id ? " · you" : ""}${hand}</li>`;
   };

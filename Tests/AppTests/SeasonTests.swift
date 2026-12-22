@@ -107,6 +107,22 @@ import VaporTesting
         }
     }
 
+    @Test func aPlayerWhoStepsAwayBeforeBettingGetsTheLateBet() async throws {
+        try await withApp { app in
+            let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp()
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 1, bots: 0), as: SeasonView.self))
+            try await bo.call(.POST, "api/seasons/\(season.id)/join", Empty(), as: SeasonView.self)
+            let base = "api/rooms/\(try #require(try await ann.call(.POST, "api/seasons/\(season.id)/next", Empty())).code)"
+            try await ann.call(.POST, "\(base)/start", Empty())
+            let room = try #require(try await bo.call(.POST, "\(base)/away", BotRequest(kind: .steady)))
+            #expect(room.book?.window == .pre && room.book?.waitingFor == [room.host])
+            let annFaction = try #require(room.race?.chariots.first { $0.owner == room.host }).faction
+            let open = try #require(try await ann.call(.POST, "\(base)/bets", BetsRequest(bets: [.init(selections: [annFaction], stake: 1_000)])))
+            #expect(open.book?.window == nil && open.book?.bets.contains { $0.bettor == room.you && $0.stake == Book.defaultStake } == true)
+            #expect(open.race?.awaitingOrders == [annFaction])
+        }
+    }
+
     @Test func everyoneBetsBeforeTheRaceAndTheWinnerPays() async throws {
         try await withApp { app in
             let ann = try await Client(app).signedUp(), bo = try await Client(app).signedUp(), cy = try await Client(app).signedUp()

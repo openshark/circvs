@@ -24,6 +24,7 @@
       <a class="sub" href="#phone">On a phone</a>
       <a class="sub" href="#undo">Undo</a>
       <a class="sub" href="#timers">Timers and replays</a>
+      <a class="sub" href="#away">Stepping away</a>
       <a class="sub" href="#results">After the race</a>
       <a class="sub" href="#bots">Bots</a>
       <a class="sub" href="#private">Private races</a>
@@ -122,9 +123,17 @@
         <li>A safe habit: plot up to a risky corner or attack, send that with Move so far, then decide.</li>
       </ul>
       <h3 id="timers">Timers and replays</h3>
-      <p>With a turn timer, each decision has its own countdown. It doesn't run while your screen is still replaying the other chariots' moves or showing the field before the first turn, or during the end-of-turn pause, which counts down to the next turn. It starts in full once the decision is in front of you, so the replay and the pause never use up your time or count as a missed countdown. Skipping the replay (<kbd>Esc</kbd>) or pressing <b>Next turn</b> starts it sooner. If a browser stops answering, its countdown starts anyway after <span data-site="holdLimit" data-unit="second">60 seconds</span>, plus the end-of-turn pause.</p>
+      <p>With a turn timer, each decision has its own countdown. It doesn't run while your screen is still replaying the other chariots' moves or showing the field before the first turn, or during the end-of-turn pause, which counts down to the next turn. It starts in full once the decision is in front of you, so the replay and the pause never use up your time or count as a missed countdown. Skipping the replay (<kbd>Esc</kbd>) or pressing <b>Skip the wait</b> at the end of a turn starts it sooner. Both change only your own screen. If a browser stops answering, its countdown starts anyway after <span data-site="holdLimit" data-unit="second">60 seconds</span>, plus the end-of-turn pause.</p>
       <p><b>Pause</b> freezes the whole race for everyone: turn timers, bots, the replay of moves already made and the end-of-turn countdown all wait until it resumes. A player's pause lasts up to <span data-site="pauseLength" data-unit="minute">10 minutes</span>. Each player's pauses in a race: <span data-site="pausesPerPlayer">2</span>; the number on the button is how many you have left.</p>
       <p>A runaway team needs nothing from its owner. It moves as soon as it is drawn, with no button and no timer, and while it moves the panel lists the rules it runs by. You still choose its defence when it is attacked. The first time a team runs off, its rules stay up for <span data-site="runawayFirst" data-unit="second">5 seconds</span>; <kbd>Esc</kbd> cuts that short. After that, replays give it at most <span data-site="runawayPause" data-unit="second">0.6 seconds</span> of your <b>Pause between moves</b>, and one runaway straight after another plays with next to no pause.</p>
+      <h3 id="away">Stepping away</h3>
+      <p>Need to go for a while, or for good? Press <b>Step away…</b> at the bottom right of the pane with your decisions (the <b>Move</b> tab on a phone). Pick who drives for you, then confirm with the gold button, which says what will happen. Until then you're still driving, and <b>Keep driving</b> closes the choice. To take over again, press <b>I'm back</b> at the top of the same pane.</p>
+      <ul>
+        <li><b>Who drives.</b> By the book (your last Turn Speed, straight ahead, no attacks) or one of the four <a href="#bots">bots</a>. It starts on your choice under <b>When my time runs out</b> in Settings, and counts for this race only. In a race by the book no bot can stand in: your chariots miss every countdown.</li>
+        <li><b>How long.</b> Your pick drives until you're back, to the end of the race if need be. You're never taken to have left, and the host can't hand your chariots over.</li>
+        <li><b>The race doesn't wait.</b> Your decisions are made at once. If nobody else is driving, the race runs straight on to the finish. To stop the race for everyone, use <b>Pause</b>.</li>
+        <li><b>Everyone can see it.</b> The chariots table and Race info tag a player who is away, has left or is taken to have left, with who is driving, such as <b>Away · Steady</b>.</li>
+      </ul>
       <h3 id="results">After the race</h3>
       <p>When a race ends, its results page comes up under the winner scene. It puts the whole race on one screen:</p>
       <ul>
@@ -183,11 +192,12 @@
           <tr><td>When time runs out</td><td data-label="Casual">Your choice under <b>When my time runs out</b> in Settings decides: by the book, or a bot of your pick. A chariot barred from straining is held to the corner's safe speed. Defences have a timer too.</td><td data-label="Book">A missed Turn Speed repeats your last one, or the fastest you can now manage. A missed move runs straight ahead at your Turn Speed, with no attacks. Defences and chart checks have no timer.</td></tr>
           <tr><td>Dragged drivers and drivers on foot</td><td colspan="2">You choose whether a dragged driver tries to cut free, and plot where a driver on foot goes, as the book says. If time runs out, he tries to cut free, or runs for the nearer wall.</td></tr>
           <tr><td>Two timeouts in a row</td><td colspan="2">You're marked away, and your decisions are made at once, in the same way, until you come back.</td></tr>
+          <tr><td>You <a href="#away">step away</a></td><td data-label="Casual">By the book or a bot drives, as you pick, until you're back or the race ends.</td><td data-label="Book">Your chariots miss every countdown until you're back, but never stay parked at 0.</td></tr>
           <tr><td>Undo and reachability map</td><td data-label="Casual">On unless the host turns them off: take back steps that only moved your chariot, and see every square your move can reach. Click ahead and the cheapest route fills in, with its strain odds.</td><td data-label="Book">Off. Each step is sent as you take it and is final. No Move so far, no plotting ahead and no route or strain forecast, because squares may not be counted out ahead.</td></tr>
           <tr><td>Empty lanes</td><td data-label="Casual">The host picks the teams: one each, equal teams, or the book's share. Spare lanes stay empty unless the host fills them with bots; a Quick race always does. Host setup starts on a Quick race.</td><td data-label="Book">None: every lane is filled, and a roll-off decides who gets the extra teams.</td></tr>
           <tr><td>A player who leaves</td><td data-label="Casual">The host's choice under <b>If a player leaves</b>: a Steady bot takes over (the default), hold speed, coast, or retire.</td><td data-label="Book">Their chariots miss every countdown, as above, but never stay parked at 0.</td></tr>
           <tr><td>A player who stops answering</td><td data-label="Casual">In a timed race, after <span data-site="abandonAfter" data-unit="minute">5 minutes</span> of waiting on them, they count as gone, and the host's choice for a player who leaves applies: a bot (the one picked in their Settings, or Steady), Hold speed, Coast or Retire.</td><td data-label="Book">The same <span data-site="abandonAfter" data-unit="minute">5 minutes</span>, then their chariots miss every countdown.</td></tr>
-          <tr><td>The host hands a chariot over</td><td data-label="Casual">Any player's, to a Steady bot. For a player marked away, the host's <b>If a player leaves</b> choice applies instead.</td><td data-label="Book">Only a player marked away, and no bot drives: the chariot misses every countdown.</td></tr>
+          <tr><td>The host hands a chariot over</td><td data-label="Casual">Any player's, to a Steady bot. For a player marked away, the host's <b>If a player leaves</b> choice applies instead. Never a player who stepped away on purpose.</td><td data-label="Book">Only a player marked away by timeouts, and no bot drives: the chariot misses every countdown.</td></tr>
         </tbody>
       </table>
       <p>Either way, a player can open the race again and take back any chariot still racing. The calls behind these are listed under <a href="/rules/rulings#variants">Ways to play</a>.</p>

@@ -21,6 +21,7 @@ import { playEvents, playSound } from "./sound.js";
 import { initTabs } from "./tabs.js";
 import { initCoach, ahead } from "./coach.js";
 import { announce } from "./alerts.js";
+import { setPresence, initAway } from "./presence.js";
 import { raceInfo } from "./raceinfo.js";
 import { setConditions, skyBadge, conditionsSection, setCornerSpeeds, weatherBanner, drawSkyBoard, skyStrip } from "./conditions.js";
 import { report, reportContext } from "./report.js";
@@ -282,7 +283,7 @@ function drawFrame(before, view, { events, dice, prior, id }, fr) {
   if (fr.round) {
     const ended = { id: `${id}-${fr.to}`, events: events.slice(turnAt + 1, fr.to), dice: dice.slice(turnAt + 1, fr.to), attack: lastAttack(events.slice(0, turnAt + 1)) };
     panel.innerHTML = `<div class="live-info">${turnCards(turnAt < 0 ? [...prior, ended] : [ended])}</div><div class="controls"><h2>End of turn ${fr.turn}</h2>
-    <p class="hint" role="timer">Turn ${fr.turn + 1} starts in <b data-round-left>${roundLeft(fr.hold)}</b>.</p><p><button type="button" data-next-turn>Next turn</button></p></div>`;
+    <p class="hint" role="timer">Turn ${fr.turn + 1} starts in <b data-round-left>${roundLeft(fr.hold)}</b>.</p><p><button type="button" class="primary" data-next-turn title="Don't wait for the countdown: go to turn ${fr.turn + 1} now, on your screen only">Skip the wait</button></p></div>`;
     return;
   }
   const shown = resultCard(events.slice(fr.cardFrom, fr.to), fr.card, dice.slice(fr.cardFrom, fr.to), { acked: true, attack: lastAttack(events.slice(0, fr.cardFrom)) ?? stack.at(-1)?.attack });
@@ -1282,7 +1283,8 @@ function drawTimer() {
   turnTimer.hidden = left == null;
   turnTimer.querySelector(".left").textContent = left == null ? "" : `${frozen !== undefined ? "⏸" : "⏱"} ${left}s`;
   turnTimer.classList.toggle("urgent", left != null && left <= 10);
-  awayBanner.hidden = !mine?.away && !mine?.left;
+  // A player who said they're away has "I'm back" at the top of the pane.
+  awayBanner.hidden = (!mine?.away || !!mine.awayPick) && !mine?.left;
   // Redrawn every second: an unchanged alert must not be read out again.
   if (awayBanner.hidden || awayBanner.dataset.left === String(!!mine.left)) return;
   awayBanner.dataset.left = String(!!mine.left);
@@ -1303,7 +1305,7 @@ function drawCountdown() {
   // The bets summary sits above the decision during the race; the countdown belongs to the decision.
   const controls = panel.querySelector(".controls:not(.book-summary .controls)");
   // Side-bet offers sit at the top of the decision but aren't it.
-  const decides = controls?.querySelector("button:not([disabled]):not([hidden]):not([data-side-action]), form#orders");
+  const decides = controls?.querySelector("button:not([disabled]):not([hidden]):not([data-side-action]):not(.away-box *), form#orders");
   const left = room?.pause ? room.pause.timerLeft ?? null : timerEnds == null ? null : Math.max(0, (timerEnds - Date.now()) / 1000);
   let bar = controls?.querySelector(".countdown");
   // Only a decision of this player's, or the Turn Speeds everyone writes at once; not another mover's clock.
@@ -1315,7 +1317,7 @@ function drawCountdown() {
     bar.className = "countdown";
     bar.setAttribute("role", "timer");
     bar.innerHTML = `<b></b><span class="bar"><i></i></span>`;
-    const anchor = controls.querySelector(".actions:not(.attacks)") ?? controls.querySelector("form#orders button[type=submit], button:not([disabled]):not([hidden]):not([data-side-action])");
+    const anchor = controls.querySelector(".actions:not(.attacks)") ?? controls.querySelector("form#orders button[type=submit], button:not([disabled]):not([hidden]):not([data-side-action]):not(.away-box *)");
     anchor.before(bar);
   }
   const total = room?.rules?.turnTimer ?? left;
@@ -1329,6 +1331,11 @@ awayBanner.querySelector(".back").addEventListener("click", () => {
 });
 pauseButton.addEventListener("click", () => api.pause().then(() => loadRoom()).catch(fail));
 pauseBanner.querySelector(".resume").addEventListener("click", () => api.resume().then(() => loadRoom()).catch(fail));
+const showAway = initAway({
+  panel,
+  onAway: (kind) => api.away(kind).then(() => loadRoom()).catch(fail),
+  onBack: () => api.back().then(() => loadRoom()).catch(fail),
+});
 const syncOnTimeout = () => {
   const mine = room?.members.find((m) => m.id === me?.id && !m.bot);
   if (mine && room.phase !== "lobby" && (mine.onTimeout ?? "book") !== settings.onTimeout) api.onTimeout(settings.onTimeout).catch(() => {});
@@ -1353,6 +1360,8 @@ async function drawRoom() {
   // A pause restarts the hold for the same decision, so this browser must report again.
   if (!fresh.timerHeld?.includes(me?.id)) readyFor = null;
   timerEnds = fresh.timerLeft == null || fresh.pause ? null : Date.now() + fresh.timerLeft * 1000;
+  setPresence(fresh);
+  showAway(fresh, me);
   drawPause();
   drawTimer();
   syncOnTimeout();

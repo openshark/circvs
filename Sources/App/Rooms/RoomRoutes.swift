@@ -271,6 +271,12 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
             return HTTPStatus.noContent
         }
     }
+    room.post("away") { req in
+        try await handle(req) { room, me in
+            try await room.stepAway(try req.content.decode(BotRequest.self).kind, by: me)
+            return await room.view(for: me, since: nil)
+        }
+    }
     room.post("back") { req in
         try await handle(req) { room, me in
             try await room.back(me)
