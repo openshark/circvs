@@ -665,6 +665,13 @@ function finishingOrder(view) {
 
 const raceRanks = (view) => new Map(finishingOrder(view).map((c, i) => [c.faction, i]));
 
+/// The place to print: chariots needing the same MFs share one, where `raceRanks` gives each its own row.
+function placeOf(view, f) {
+  const c = view.chariots.find((x) => x.faction === f);
+  if (c.status !== "racing") return raceRanks(view).get(f) + 1;
+  return view.standings.length + view.chariots.filter((x) => x.status === "racing" && mfToFinish(x) < mfToFinish(c)).length + 1;
+}
+
 const chariotLabel = (view) => (f) => {
   const c = view.chariots.find((x) => x.faction === f);
   return `<span class="faction-${f}"><span class="swatch"></span>${esc(c?.stats?.name ?? who(f))}${c && UUID.test(c.owner) ? ` · ${esc(c.ownerName ?? names[c.owner] ?? "")}` : ""}</span>`;
@@ -873,7 +880,7 @@ function factsOf({ view, s, declared, table }) {
   for (const c of start.chariots) c.cornersEntered = at[c.faction].cornersEntered;
   const row = (t) => t.chariots.find((c) => c.faction === s.faction);
   return moveFacts({ d, events: view.events.slice(d.at, s.to), before: row(start), after: row(table), track, dry: !view.conditions,
-    places: [start, table].map((t) => raceRanks(t).get(s.faction) + 1) });
+    places: [start, table].map((t) => placeOf(t, s.faction)) });
 }
 
 function showStep() {
