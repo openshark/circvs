@@ -405,7 +405,8 @@ actor Room {
                     return Placing(entrant: stableFactions[o.faction].map { "stable:\($0.uuidString)" } ?? m?.entrant ?? o.owner, player: UUID(uuidString: o.owner) == nil ? nil : o.owner,
                                    name: m?.name ?? o.owner, faction: o.faction, place: o.place, fate: o.fate,
                                    halfLaps: o.halfLaps, state: o.state, margin: o.margin, preparation: builds[o.faction],
-                                   bot: m?.isBot == true ? m?.bot : nil, theme: m?.theme?.id)
+                                   bot: m?.isBot == true ? m?.bot : nil, theme: m?.theme?.id,
+                                   mfToFinish: o.mfToFinish, finalOrder: o.finalOrder)
                 }
                 if let first = race.outcomes.first(where: { $0.place == 1 }) {
                     winner = "\(byID[first.owner]?.name ?? first.owner) (\(first.faction.rawValue))"

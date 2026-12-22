@@ -15,7 +15,19 @@ const signed = (n) => n > 0 ? `+${money(n)}` : n < 0 ? `−${money(-n)}` : "±0"
 const UUID = /^[0-9a-f-]{36}$/i;
 const RULESET = { standard: "Standard Game", advanced: "Advanced Game" };
 
-/// `ordered`: every chariot, finishers by place, then the rest by distance covered.
+/// "7 MF short of the line" for a chariot running at the end.
+export function mfShort(recap, f) {
+  const u = recap?.unfinished?.find((x) => x.faction === f);
+  return u ? `${u.mfToFinish} MF short of the line` : null;
+}
+
+/// Position at the end of a chariot still running; ties share one. Null for any other.
+export function endPosition(view, f) {
+  const all = view.recap?.unfinished ?? [], u = all.find((x) => x.faction === f);
+  return u ? view.standings.length + all.filter((x) => x.mfToFinish < u.mfToFinish).length + 1 : null;
+}
+
+/// `ordered`: every chariot, finishers by place, then the running by MFs still needed, then the rest.
 export function resultsHTML({ room, view, ordered, names, me, track, season, live }) {
   const recap = view.recap ?? { leaders: [], wrecks: [], hits: [], order: [], tallies: [], leadChanges: 0 };
   const chariot = (f) => view.chariots.find((c) => c.faction === f);
@@ -97,7 +109,9 @@ function fate(c, recap, name) {
     const how = CAUSE[wreck.cause] ?? wreck.cause;
     return `${c.status === "runaway" ? "Car wrecked" : "Out"} on turn ${wreck.turn}: ${how}${wreck.by ? `, hit by ${name(wreck.by)}` : ""}${c.status === "runaway" ? "; the team ran on" : ""}`;
   }
-  return c.status === "racing" ? "Running at the end" : "Did not finish";
+  if (c.status !== "racing") return "Did not finish";
+  const short = mfShort(recap, c.faction);
+  return `Running at the end${short ? `<span class="hint">${short}</span>` : ""}`;
 }
 
 function fieldHTML({ view, recap, ordered, owner, name, me, settlement }) {
@@ -110,10 +124,13 @@ function fieldHTML({ view, recap, ordered, owner, name, me, settlement }) {
   const rows = ordered.map((c, i) => {
     const t = tally(c.faction) ?? {};
     const placed = c.status === "finished";
+    const at = endPosition(view, c.faction);
+    const place = placed ? ordinal(view.standings.indexOf(c.faction) + 1)
+      : at ? `<span class="unplaced" title="Order at the end, not a placing: it didn't finish">${ordinal(at)}</span>` : "—";
     const o = owner(c);
     const n = showMoney ? net(c) : null;
     return `<tr class="${placed ? "finished" : "out"}${c.owner === me?.id ? " you" : ""}">
-      <td class="place">${placed ? ordinal(view.standings.indexOf(c.faction) + 1) : "—"}</td>
+      <td class="place">${place}</td>
       <td class="chariot-cell"><span class="who">${raceLogo(c.owner)}${teamName(c.owner, name(c.faction))}</span>${o ? `<span class="hint">${esc(o)}</span>` : ""}${teamTheme(c.owner)}</td>
       <td class="result">${fate(c, recap, name)}</td>
       <td class="num" title="Attacks that hurt a rival, of attacks made">${t.attacks ? `${t.landed} / ${t.attacks}` : "—"}</td>
@@ -127,7 +144,7 @@ function fieldHTML({ view, recap, ordered, owner, name, me, settlement }) {
     <th class="num" title="Harm done to rivals / taken from them: a flip 100, a killed driver 80, a killed horse 40, a critical 25, each wound 10…">Harm</th>
     <th class="num" title="Movement factors used over the race">MFs</th>${showMoney ? `<th class="num" title="The owner's net on bets, side bets and skullduggery">Purse</th>` : ""}</tr></thead>
     <tbody>${rows}</tbody></table></div>
-    <p class="hint">Finishers by MFs left at the line, then draw order; the rest by distance covered.</p>`;
+    <p class="hint">Finishers by MFs left at the line, then draw order. Chariots still running follow, by the fewest MFs they needed to finish on a clear track. Equal counts tie, inner lane listed first; that order is not a placing.</p>`;
 }
 
 /// Place after each turn, from 0; null once out of the race.

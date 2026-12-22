@@ -29,8 +29,9 @@ import VaporTesting
         try await withApp { app in
             try await app.testing().test(.GET, "api/tracks/oval") { res async throws in
                 #expect(res.status == .ok)
-                let track = try res.content.decode(Track.self)
-                #expect(track.squares.count == Tracks.oval.squares.count)
+                let view = try res.content.decode(TrackView.self)
+                #expect(view.track.squares.count == Tracks.oval.squares.count)
+                #expect(view.finishMFs == Tracks.oval.finishMFs)
             }
         }
     }

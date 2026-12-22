@@ -34,7 +34,7 @@ export function openAttack(events, to, pending = null) {
 /// order after `entered` corners (10.1), as the engine counts them, for the lap dots.
 /// `markers` are the lap markers before the first event; the result has them after `to`.
 export function replay(lineUp, events, from, to, entersCorner = () => false, markers = null) {
-  const at = Object.fromEntries(Object.entries(lineUp).map(([f, p]) => [f, { ...p, status: "racing", cornersEntered: 0 }]));
+  const at = Object.fromEntries(Object.entries(lineUp).map(([f, p]) => [f, { cornersEntered: 0, ...p, status: "racing" }]));
   const paths = {};
   const clashes = [];
   const wrecks = [];

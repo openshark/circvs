@@ -72,6 +72,36 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         #expect(try JSONDecoder().decode(RaceRecap.self, from: saved) == recap)
     }
 
+    /// The recap's order after each turn, against the table's own corner counts. It never reads the draw, and a tie is no lead change.
+    @Test(arguments: [UInt64(1), 2, 3, 4, 5, 6, 7, 8], [Tracks.oval, Tracks.figureEight])
+    func recapRanksEachTurnByMFsToFinish(seed: UInt64, track: Track) throws {
+        let race = try botRace(track, kinds: BotKind.presets + BotKind.presets, ruleset: .advanced, seed: seed)
+        let recap = race.recap
+        var team = race.lineUp.mapValues(\.team), turns = recap.order.makeIterator(), ahead: Faction?
+        for (i, event) in race.events.enumerated() {
+            switch event {
+            case .turnStarted(let turn, _):
+                if turn > 1 {
+                    let next = turns.next()
+                    let ended = try #require(next)
+                    var corners: [Faction: Int] = [:]
+                    for row in race.snapshots.filter({ $0.at <= i }).flatMap(\.rows) { corners[row.faction] = row.cornersEntered }
+                    let key = { (f: Faction) in (track.mfToFinish(from: team[f]!, cornersEntered: corners[f]!), track.square(team[f]!).lane) }
+                    let ranked = ended.running.sorted { key($0) < key($1) }
+                    #expect(ended.running == ranked, "turn \(ended.turn)")
+                    let leader = try #require(recap.leaders.first { $0.turn == ended.turn }?.leader)
+                    #expect(key(leader).0 == key(ranked[0]).0)
+                    if let ahead, ahead != leader, ranked.contains(ahead) { #expect(key(ahead).0 > key(leader).0, "turn \(ended.turn)") }
+                    ahead = leader
+                }
+            case .moved(let f, _, let to, _), .forcedSideslip(let f, let to, _), .braked(let f, let to, _), .evaded(let f, let to, _),
+                 .swerved(let f, let to, _):
+                team[f] = to
+            default: break
+            }
+        }
+    }
+
     @Test(arguments: [UInt64(9), 10])
     func figureEightFinishes(seed: UInt64) throws {
         let race = try botRace(Tracks.figureEight, kinds: BotKind.presets + BotKind.presets, ruleset: .advanced, seed: seed)

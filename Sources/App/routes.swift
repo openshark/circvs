@@ -71,9 +71,9 @@ func routes(_ app: Application) async throws {
 
     let tracks = app.grouped("api", "tracks")
     tracks.get { _ in Tracks.all.map { TrackSummary(id: $0.id, name: $0.name) } }
-    tracks.get(":id") { req -> Track in
+    tracks.get(":id") { req -> TrackView in
         guard let track = Tracks.track(id: req.parameters.get("id") ?? "") else { throw Abort(.notFound) }
-        return track
+        return TrackView(track)
     }
 }
 
@@ -108,6 +108,27 @@ struct TablesView: Content {
     var dust: [WeaponResult]
     var knife: [WeaponResult]
     var spear: [WeaponResult]
+}
+
+/// The track plus its MF counts, which the page ranks chariots by.
+struct TrackView: Content {
+    var track: Track
+    var finishMFs: [[Int]]
+
+    private enum CodingKeys: String, CodingKey { case finishMFs }
+
+    init(_ track: Track) { (self.track, finishMFs) = (track, track.finishMFs) }
+
+    init(from decoder: Decoder) throws {
+        track = try Track(from: decoder)
+        finishMFs = try decoder.container(keyedBy: CodingKeys.self).decode([[Int]].self, forKey: .finishMFs)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        try track.encode(to: encoder)
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(finishMFs, forKey: .finishMFs)
+    }
 }
 
 struct TrackSummary: Content {
