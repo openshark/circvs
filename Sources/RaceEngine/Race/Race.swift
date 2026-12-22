@@ -341,7 +341,7 @@ public enum RaceEvent: Codable, Sendable, Hashable {
                       row: Int? = nil, detail: StrainDetail? = nil)
     case forcedSideslip(Faction, team: SquareID, car: SquareID)
     case jostled(Faction, modifier: Int)
-    case horseInjured(Faction, horse: Int, roll: Int, points: Int, dead: Bool, enduranceLost: Int)
+    case horseInjured(Faction, horse: Int, roll: Int, points: Int, dead: Bool, enduranceLost: Int, left: Int? = nil)
     case wheelCheck(Faction, left: Bool, roll: Int, damage: Int)
     case attacked(Attack)
     case defended(Faction, Defence, attackerTotal: Int?, defenderTotal: Int?, succeeded: Bool)
@@ -1355,7 +1355,8 @@ public struct Race: Codable, Sendable {
             capSpeed(i, to: 0)
         }
         if announce || dead {
-            events.append(.horseInjured(chariots[i].faction, horse: horse + 1, roll: roll, points: points, dead: dead, enduranceLost: lost))
+            events.append(.horseInjured(chariots[i].faction, horse: horse + 1, roll: roll, points: points, dead: dead, enduranceLost: lost,
+                                        left: team.horses[horse].speed - team.horses[horse].damage))
         }
         loseEndurance(i, lost)
         // 9.5.1: Turn Speed falls with team speed.

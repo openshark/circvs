@@ -3,7 +3,8 @@ import { drawTrack, setStartPhase } from "./track.js";
 import { drawChariots, drawWrecks, drawCombat, markClash, drawHistory, drawLapMarkers, renderRoster, ordinal, nextTags, speedBreakdown } from "./chariots.js";
 import { MovePlotter } from "./plotter.js";
 import { FootPlotter } from "./footplotter.js";
-import { resultCard, attackLine, loadTables, allCharts } from "./events.js";
+import { resultCard, attackLine, loadTables, allCharts, withCdm, withHealth } from "./events.js";
+import { moveFacts, moveCard } from "./movecard.js";
 import { raceLog } from "./racelog.js";
 import { playDice, initDicePreview, markPlayed } from "./dice.js";
 import { canJoin, renderHome, renderLobby, renderSetup, esc } from "./lobby.js";
@@ -654,8 +655,16 @@ function progress(c) {
   const mid = (sq.span.lower + sq.span.upper) / 2;
   if (seg.kind === "start") return mid / 100;
   const len = Math.max(...track.squares.filter((x) => x.segment === sq.segment && x.lane === sq.lane).map((x) => x.span.upper));
-  const within = mid / len / 2;
-  return c.cornersEntered + (seg.kind === "corner" ? within : 0.5 + within);
+  const within = mid / len;
+  if (seg.kind === "corner") return c.cornersEntered + within / 2;
+  // Figure 8 runs several straights and bends between its corners; they share the second half of the half lap.
+  const lap = track.segments.filter((x) => x.kind !== "start");
+  const corners = lap.flatMap((x, i) => x.kind === "corner" ? [i] : []);
+  const i = lap.indexOf(seg);
+  const since = (from) => (i - from + lap.length) % lap.length;
+  const past = Math.min(...corners.map(since));
+  const legs = past + Math.min(...corners.map((k) => (k - i + lap.length) % lap.length)) - 1;
+  return c.cornersEntered + 0.5 + (past - 1 + within) / legs / 2;
 }
 
 /// Finishers by place, then the rest by distance covered, flipped chariots last.
@@ -867,6 +876,18 @@ function entersCorner(id, entered) {
   return corners.length > 0 && track.squares[id].segment === corners[entered % corners.length];
 }
 
+/// The numbers for a finished move; null for a runaway's, or in a race logged before table snapshots.
+function factsOf({ view, s, declared, table }) {
+  const d = declared.findLast((x) => x.faction === s.faction && x.at >= s.from);
+  if (!d || !table.exact) return null;
+  const { at } = replay(view.lineUp, view.events, d.at, d.at, entersCorner);
+  const start = chariotsAt(view, d.at, view.chariots, at);
+  for (const c of start.chariots) c.cornersEntered = at[c.faction].cornersEntered;
+  const row = (t) => t.chariots.find((c) => c.faction === s.faction);
+  return moveFacts({ d, events: view.events.slice(d.at, s.to), before: row(start), after: row(table), track, dry: !view.conditions,
+    places: [start, table].map((t) => raceRanks(t).get(s.faction) + 1) });
+}
+
 function showStep() {
   const { view, steps, i } = rewind;
   const s = steps[i];
@@ -885,10 +906,15 @@ function showStep() {
   for (const c of table.chariots) c.cornersEntered = at[c.faction].cornersEntered;
   rosterAt(table, s.faction, movedSoFar(declared));
   playEvents(view.events.slice(s.from, s.to), view.dice.slice(s.from, s.to));
-  const past = resultCard(view.events.slice(s.from, s.to), 100000 + i, view.dice.slice(s.from, s.to), { acked: true });
+  const cdm = (t, f) => t.chariots.find((c) => c.faction === f).stats.driver.currentModifier;
+  const logged = view.events.slice(s.from, s.to).map((e, k) => e.cornerStrain && table.exact
+    ? withCdm(e, [chariotsAt(view, s.from + k, view.chariots, at), table].map((t) => cdm(t, e.cornerStrain._0))) : e);
+  if (table.exact) withHealth(logged, table.chariots);
+  const facts = factsOf({ view, s, declared, table });
+  const past = resultCard(logged, 100000 + i, view.dice.slice(s.from, s.to), { acked: true });
   panel.innerHTML = `<div class="live-info">${past}</div><div class="controls"><h2>${replayMode ? "Replay" : "Looking back"}: turn ${s.turn}, ${s.faction ? who(s.faction) : "move in progress"}</h2>
-    <p class="hint">${table.exact ? "The board, table and results are as they were after this move."
-      : "The board and results are as they were after this move. The table shows the chariots as they are now."}</p></div>`;
+    ${facts ? moveCard(facts) : `<p class="hint">${table.exact ? "The board, table and results are as they were after this move."
+      : "The board and results are as they were after this move. The table shows the chariots as they are now."}</p>`}</div>`;
   rewindBar.querySelector(".where").textContent = `${i + 1} / ${steps.length}`;
   drawReplayBar();
 }

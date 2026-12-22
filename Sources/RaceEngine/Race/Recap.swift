@@ -91,11 +91,15 @@ extension Track {
     /// Distance along the course in half laps: corners entered, then the place within the segment.
     func progress(team: SquareID, cornersEntered: Int) -> Double {
         let sq = square(team)
-        let kind = segments.first { $0.id == sq.segment }?.kind
-        if kind == .start { return sq.span.mid / 100 }
+        let lap = segments.filter { $0.kind != .start }
+        guard let here = lap.firstIndex(where: { $0.id == sq.segment }) else { return sq.span.mid / 100 }
         let length = squares(lane: sq.lane, segment: sq.segment).map(\.span.upper).max() ?? 1
-        let within = sq.span.mid / length / 2
-        return Double(cornersEntered) + (kind == .corner ? within : 0.5 + within)
+        let within = sq.span.mid / length
+        if lap[here].kind == .corner { return Double(cornersEntered) + within / 2 }
+        // Figure 8 runs several straights and bends between its corners; they share the second half of the half lap.
+        func steps(_ way: Int) -> Int { (1..<lap.count).first { lap[(here + way * $0 + lap.count * $0) % lap.count].kind == .corner } ?? 1 }
+        let past = steps(-1), legs = past + steps(1) - 1
+        return Double(cornersEntered) + 0.5 + (Double(past - 1) + within) / Double(legs) / 2
     }
 }
 
@@ -189,7 +193,7 @@ extension Race {
                 goOut(f)
             case .driverKilled(let f, _):
                 effect(.driverKilled(f))
-            case .horseInjured(let f, _, _, let points, let dead, let lost):
+            case .horseInjured(let f, _, _, let points, let dead, let lost, _):
                 effect(dead ? .horseKilled(f) : .horseHurt(f, points: points))
                 if lost > 0 { effect(.endurance(f, lost)) }
             case .wounded(let f, let left, _):
