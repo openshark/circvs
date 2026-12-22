@@ -66,7 +66,7 @@ export function initAway({ panel, onAway, onBack }) {
     if (e.key === "Escape" && box.querySelector("form")) shut();
     e.stopPropagation();
   });
-  let shown = null;
+  let shown = false;
   let drawn = "";
   let focused = null;
   let placed = null;
@@ -101,8 +101,6 @@ export function initAway({ panel, onAway, onBack }) {
     box.querySelector("button").focus({ preventScroll: true });
   }
 
-  const alone = () => (shown.alone ? "Nobody else is driving, so the race will run on to the finish at once." : "");
-
   function open() {
     const choice = rules.byTheBook
       ? `<p class="hint">By the book, no bot can drive for you: your chariots will miss every countdown. They'll repeat the last Turn Speed, go straight ahead and not attack.</p>`
@@ -113,7 +111,6 @@ export function initAway({ panel, onAway, onBack }) {
       <p>You're still driving until you confirm.</p>
       ${choice}
       <p class="hint">For this race only, until you press I'm back.</p>
-      <p class="alone"></p>
       <div class="go"><button type="submit" class="primary"></button> <button type="button" data-away-shut>Keep driving</button></div></form>`);
     describe();
     box.querySelector("input:checked, button[type=submit]").focus({ preventScroll: true });
@@ -121,7 +118,6 @@ export function initAway({ panel, onAway, onBack }) {
   }
 
   function confirmText(pick) {
-    if (shown.alone) return "Step away and finish the race";
     if (rules.byTheBook) return "Step away, miss every countdown";
     return pick === "book" ? "Step away, go by the book" : `Step away, ${BOTS[pick][0]} drives`;
   }
@@ -130,7 +126,6 @@ export function initAway({ panel, onAway, onBack }) {
     if (!box.querySelector("form")) return;
     const pick = box.querySelector("input:checked")?.value;
     if (pick) box.querySelector(".driver-what").textContent = driving(pick);
-    box.querySelector(".alone").textContent = alone();
     box.querySelector("[type=submit]").textContent = confirmText(pick);
   }
 
@@ -154,12 +149,11 @@ export function initAway({ panel, onAway, onBack }) {
     const mine = room?.members.find((m) => m.id === me?.id && !m.bot);
     const race = room?.phase === "racing" && room.race?.stage?.kind !== "over" ? room.race : null;
     if (!mine || !race) {
-      shown = null;
+      shown = false;
       draw("");
       return attach();
     }
-    const here = new Set(room.members.filter((m) => !m.bot && !m.left && !m.away && m.id !== me.id).map((m) => m.id));
-    shown = { alone: !race.chariots.some((c) => c.status === "racing" && here.has(c.owner)) };
+    shown = true;
     box.classList.toggle("on", !!mine.away);
     if (mine.away) {
       draw(`<p><b>You're away.</b> ${rules.byTheBook || driverOf(mine) === "book" ? "Your chariots go by the book" : `${BOTS[driverOf(mine)][0]} drives for you`} until you're back.</p>

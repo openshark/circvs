@@ -59,13 +59,62 @@ import Vapor
         #expect(race.awaitingOrders == race.chariots.filter { $0.owner == "p1" }.map(\.faction))
     }
 
-    @Test(arguments: [BotKind.steady, .book]) func withEveryoneAwayTheRaceRunsToTheFinish(pick: BotKind) async throws {
-        let room = try await racing(ManualClock())
+    private func turn(_ room: Room) async throws -> Int { try #require(await room.view(for: "p1", since: nil).race).turn }
+
+    @Test(arguments: [BotKind.steady, .book]) func withEveryoneAwayTheRaceGoesOnTurnByTurn(pick: BotKind) async throws {
+        let clock = ManualClock()
+        let room = try await racing(clock)
         try await room.stepAway(pick, by: "p1")
-        #expect(await room.status == .racing)
+        #expect(try await turn(room) == 1)
         try await room.stepAway(pick, by: "p2")
+        #expect(try await turn(room) == 2, "The turn under way plays out at once")
+        #expect(await room.entry(for: "p1").need == nil)
+        await clock.advance(by: 4)
+        #expect(try await turn(room) == 2, "The next one waits while the last is watched")
+        await clock.advance(by: Double(RaceRules.defaultRoundPause) - 1)
+        #expect(try await turn(room) > 2, "but not for the end-of-turn pause")
+        await clock.advance(by: 3600)
         #expect(await room.status == .finished)
         await #expect(throws: Abort.self) { try await room.stepAway(pick, by: "p2") }
+    }
+
+    @Test func comingBackInTheWaitStopsTheRaceForThatPlayer() async throws {
+        let clock = ManualClock()
+        let room = try await racing(clock, rules: RaceRules(teams: .oneEach))
+        try await room.stepAway(.steady, by: "p1")
+        try await room.stepAway(.steady, by: "p2")
+        try await room.back("p1")
+        let race = try #require(await room.view(for: "p1", since: nil).race)
+        #expect(race.turn == 2)
+        #expect(race.awaitingOrders == race.chariots.filter { $0.owner == "p1" }.map(\.faction))
+        await clock.advance(by: 3600)
+        #expect(try await turn(room) == 2, "An untimed race waits for them")
+    }
+
+    @Test func thePaceHoldsThroughAPauseAndARestart() async throws {
+        let clock = ManualClock()
+        let room = try await racing(clock)
+        try await room.stepAway(.steady, by: "p1")
+        try await room.stepAway(.steady, by: "p2")
+        try await room.pause(by: "p1")
+        await clock.advance(by: 120)
+        #expect(try await turn(room) == 2)
+        try await room.resume(by: "p1")
+        #expect(try await turn(room) == 2)
+        let restored = try Room(await room.snapshot, store: nil, clock: clock)
+        await restored.resumeTimer()
+        #expect(try await turn(restored) == 2)
+        await clock.advance(by: 3600)
+        #expect(await restored.status == .finished)
+    }
+
+    @Test func onceEveryoneHasLeftTheRaceFinishesAtOnce() async throws {
+        let room = try await racing(ManualClock())
+        try await room.stepAway(.steady, by: "p2")
+        try await room.handOver("p1", by: "admin", admin: true)
+        #expect(await room.status == .racing, "P2 may still come back")
+        try await room.leave("p2")
+        #expect(await room.status == .finished)
     }
 
     @Test func steppingAwayInAPauseWaitsForTheRace() async throws {

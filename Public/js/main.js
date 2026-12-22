@@ -309,11 +309,21 @@ function drawRoundLeft() {
   else if (playback.endsAt) el.textContent = roundLeft(playback.endsAt - Date.now());
 }
 
+/// ttt (2026-12-22): a player who is away doesn't sit through the end-of-turn pause. With every driver away nobody
+/// does: the server's pace leaves it out, and a watcher would fall behind.
+function skipsWait() {
+  if (!online() || replayMode) return false;
+  if (room.members.find((m) => m.id === me?.id)?.away) return true;
+  const driving = new Set(room.race?.chariots.filter((c) => c.status === "racing").map((c) => c.owner));
+  const people = room.members.filter((m) => !m.bot && driving.has(m.id));
+  return people.length > 0 && people.every((m) => m.away);
+}
+
 /// Holds a frame for ms of unpaused time: a race pause (issue 105) freezes the replay and the end-of-turn countdown.
-async function holdFrame(run, ms) {
+async function holdFrame(run, ms, round) {
   let left = ms;
   run.next = false;
-  while (left > 0 && !run.next && !run.skip && !rewind) {
+  while (left > 0 && !run.next && !run.skip && !rewind && !(round && skipsWait())) {
     if (room?.pause) {
       run.frozenLeft = left;
       await new Promise((resolve) => { run.wake = resolve; });
@@ -338,10 +348,11 @@ async function play(frames, draw) {
   for (const fr of frames) {
     if (run.skip || rewind) break;
     if (timerEnds != null && timerEnds - Date.now() < URGENT_MS && waitingOnMe(latest)[0]) break;
+    if (fr.round && skipsWait()) continue;
     if (fr.runaway && firstRun(fr.faction)) fr.hold = RUNAWAY_FIRST_MS;
     run.endsAt = Date.now() + fr.hold;
     draw(fr);
-    await holdFrame(run, fr.hold);
+    await holdFrame(run, fr.hold, fr.round);
   }
   playback = null;
   rewindBar.classList.remove("playing");
@@ -490,7 +501,16 @@ function ordersNotes(view) {
   return notes.length ? `<ul class="conditions-notes">${notes.map((n) => `<li>${n}</li>`).join("")}</ul>` : "";
 }
 
+/// Everyone who could write a Turn Speed is away: the server starts the turn by itself in a moment.
+const resting = (view) => online() && !replayMode && view.awaitingOrders.length > 0
+  && view.awaitingOrders.every((f) => { const m = room.members.find((x) => x.id === ownerOf(view, f)); return m?.away || m?.bot; });
+
 function renderOrders(view) {
+  if (resting(view)) {
+    panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Turn ${view.turn}</h2>
+      <p class="hint">Everyone is away, so their stand-ins drive. This turn starts by itself in a moment.</p></div>`;
+    return;
+  }
   const due = view.chariots.filter((c) => c.status === "racing" && mine(view, c.faction) && view.awaitingOrders.includes(c.faction));
   if (!due.length) {
     const others = [...new Set(view.awaitingOrders.map((f) => nameOf(view, f)))];
@@ -733,6 +753,7 @@ function raceState(view) {
 
 /// What the race waits on from this player, and a key that changes with each new ask.
 function waitingOnMe(view) {
+  if (online() && room.members.find((m) => m.id === me.id)?.away) return [null];
   const defender = (view.phase?.pendingAttack ?? view.wreckRam)?.defender;
   if (defender) return mine(view, defender) ? ["defence", `d${view.eventCount}`] : [null];
   if (view.cutLoose) return mine(view, view.cutLoose.faction) ? ["dragged driver", `c${view.eventCount}`] : [null];
@@ -1366,6 +1387,7 @@ async function drawRoom() {
   timerEnds = fresh.timerLeft == null || fresh.pause ? null : Date.now() + fresh.timerLeft * 1000;
   setPresence(fresh);
   showAway(fresh, me);
+  if (skipsWait()) wakePlayback();
   drawPause();
   drawTimer();
   syncOnTimeout();
