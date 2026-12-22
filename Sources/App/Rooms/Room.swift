@@ -322,6 +322,10 @@ actor Room {
     /// Ended pauses, oldest first.
     private var pauses: [Pause] = []
     private var abandonCheck: UUID?
+    /// The turn everyone away is waiting to see start.
+    private var rest: (turn: Int, id: UUID)?
+    /// The last turn let past `resting`.
+    private var openTurn: Int?
     private let settings: SiteSettings
     /// A private race's invite token; the host may replace it before the start.
     private(set) var invite: String?
@@ -454,8 +458,8 @@ actor Room {
     }
 
     func entry(for player: PlayerID) -> YourRace {
-        let s = summary
-        return YourRace(code: code, track: track.name, hosting: player == host, status: s.status, turn: s.turn, need: need(of: player), paused: s.paused,
+        let s = summary, away = members.contains { $0.id == player && $0.away == true }
+        return YourRace(code: code, track: track.name, hosting: player == host, status: s.status, turn: s.turn, need: away ? nil : need(of: player), paused: s.paused,
                         season: rules.season == nil ? nil : true)
     }
 
@@ -519,6 +523,7 @@ actor Room {
     private func changed() {
         if case .racing(let race) = phase { book?.follow(race) }
         scheduleTimer()
+        scheduleRest()
         trackIdle()
         version += 1
         updated = Date()
@@ -542,6 +547,7 @@ actor Room {
                 members[i].bot = nil
                 members[i].abandoned = nil
                 members[i].idle = nil
+                playOn()
                 changed()
             }
             return
@@ -676,6 +682,8 @@ actor Room {
         guard !rules.byTheBook || pick == .book else { throw Abort(.badRequest, reason: "By the book, no bot can stand in") }
         guard case .racing(var race) = phase, race.stage != .over else { throw Abort(.conflict, reason: "Only a race under way can be left to a stand-in") }
         guard let i = members.firstIndex(where: { $0.id == player && $0.bot == nil }) else { throw Abort(.notFound, reason: "Not a player in this race") }
+        // The turn they were playing goes on at once; only later ones wait.
+        if members[i].away != true { openTurn = race.turn }
         members[i].away = true
         members[i].awayPick = pick
         members[i].timeouts = nil
@@ -690,6 +698,7 @@ actor Room {
     func back(_ player: PlayerID) throws {
         guard members.contains(where: { $0.id == player && $0.bot == nil }) else { throw Abort(.notFound, reason: "Not a player in this race") }
         present(player)
+        playOn()
         timer = nil
         changed()
     }
@@ -804,7 +813,56 @@ actor Room {
             return
         }
         scheduleTimer()
+        scheduleRest()
         trackIdle()
+    }
+
+    // MARK: Pace with everyone away
+
+    /// ttt (2026-12-22): with everyone away, each turn waits until the last could be watched, so "I'm back" still finds a race.
+    private func resting(_ race: Race) -> Bool {
+        guard openTurn != race.turn, book?.window != .pre, let (_, decision) = race.nextDecision, decision == .orders else { return false }
+        let waiting = Set(race.awaitingOrders.map { race.chariot($0).owner })
+        let people = members.filter { $0.bot == nil && waiting.contains($0.id) }
+        return !people.isEmpty && people.allSatisfy { $0.away == true }
+    }
+
+    private func scheduleRest() {
+        guard pause == nil, case .racing(let race) = phase, resting(race) else { rest = nil; return }
+        if rest?.turn == race.turn { return }
+        let id = UUID()
+        rest = (race.turn, id)
+        clock.schedule(at: clock.now.addingTimeInterval(watchTime(race))) { [weak self] in await self?.restOver(id) }
+    }
+
+    /// Roughly how long the last turn's replay runs at the site's default pace. No end-of-turn pause: players away skip it.
+    private func watchTime(_ race: Race) -> TimeInterval {
+        var moves = 0.0, attacks = 0.0
+        scan: for event in race.events.reversed() {
+            switch event {
+            case .turnStarted: break scan
+            case .phaseEnded: moves += 1
+            case .attacked: attacks += 1
+            default: break
+            }
+        }
+        let replay = moves * (settings.seconds(.moveDelay) + settings.seconds(.rollExtra)) + attacks * settings.seconds(.attackHold)
+        return max(min(replay, settings.seconds(.holdLimit)), 1)
+    }
+
+    private func restOver(_ id: UUID) {
+        guard rest?.id == id, case .racing(let race) = phase else { return }
+        rest = nil
+        openTurn = race.turn
+        playOn()
+        changed()
+    }
+
+    /// Someone coming back during the wait frees the drivers of those still away.
+    private func playOn() {
+        guard case .racing(var race) = phase else { return }
+        playBots(&race)
+        phase = .racing(race)
     }
 
     /// By the book, a player's own timeout choice gives way to the 11.3 and 11.7 penalties.
@@ -1054,6 +1112,7 @@ actor Room {
             for _ in 0..<5_000 {
                 book?.follow(race)
                 botsBet(&race)
+                if resting(race) { break }
                 guard try runRunaway(&race) || race.play(bots: bots, dice: &dice, limit: 1) else { break }
                 undoable = []
             }
