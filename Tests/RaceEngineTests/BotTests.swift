@@ -538,6 +538,37 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         #expect(attacks(far))
     }
 
+    /// ttt, 2026-12-22: race UATJ9Y, turn 13. Lane 7 is shut by purple; lane 8 has a wreck two squares on with purple alongside.
+    @Test func steadySlidesInsideRatherThanOntoAWreckItCantDodge() throws {
+        let seven = track.squares(lane: 7, segment: "turn2"), eight = track.squares(lane: 8, segment: "turn2")
+        let (steps, race) = try drive(BotKind.steady.driver, speed: 21, red: seven[14], others: [(.purple, seven[16])], wrecks: [eight[17]])
+        #expect(steps.first == .sideslip(.inside), "\(steps)")
+        #expect(!race.events.contains { if case .wreckJump(.red, _, _, _, _, _) = $0 { true } else { false } })
+    }
+
+    /// Green sits beside the last squares before the wreck, so red must leave its lane earlier.
+    @Test(arguments: BotKind.presets)
+    func presetsLeaveTheLaneBeforeTheWayRoundAWreckShuts(_ kind: BotKind) throws {
+        let five = track.squares(lane: 5, segment: "back"), six = track.squares(lane: 6, segment: "back"), seven = track.squares(lane: 7, segment: "back")
+        let (steps, race) = try drive(kind.driver, speed: 8, red: six[4], others: [(.green, seven[9]), (.blue, five[9])], wrecks: [six[9]])
+        #expect(!race.events.contains { if case .wreckJump(.red, _, _, _, _, _) = $0 { true } else { false } }, "\(kind) \(steps)")
+        #expect(race.wreck(at: race.chariot(.red).team) == nil, "\(kind) \(steps)")
+    }
+
+    /// ttt, 2026-12-22: *Apollo rammed the horses of *Dutch, long flipped, in race UATJ9Y.
+    @Test(arguments: BotKind.presets)
+    func presetsLeaveARunawayTeamAlone(_ kind: BotKind) throws {
+        let three = track.squares(lane: 3, segment: "back"), four = track.squares(lane: 4, segment: "back")
+        for status in [RaceChariot.Status.racing, .runaway] {
+            var race = Race(track: track, chariots: [at(.red, four[4]), at(.green, three[3])], turn: 3)
+            race.chariots[race.index(of: .green)].status = status
+            race.stage = .moving(MovementPhase(faction: .red, turnSpeed: 8, remaining: 8, path: [four[4].id]))
+            #expect(race.attackOptions().contains { $0.defender == .green })
+            let attacks = if case .attack = kind.driver.move(race, for: .red) { true } else { false }
+            #expect(attacks == (status == .racing && [.brawler, .veteran].contains(kind)), "\(kind) \(status)")
+        }
+    }
+
     @Test func aStandInKeepsItsLane() throws {
         let lane = track.squares(lane: 6, segment: "back")
         for kind in [BotKind.holding, .coasting, .book] {

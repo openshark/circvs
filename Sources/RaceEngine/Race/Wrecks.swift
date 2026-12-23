@@ -48,6 +48,13 @@ public enum RunningOverWrecksChart {
         default: .flip
         }
     }
+
+    /// Chance of each result for a driver with the endurance to pay.
+    static func odds(modifier: Int) -> [WreckJumpResult: Double] {
+        var counts: [WreckJumpResult: Int] = [:]
+        for a in 1...6 { for b in 1...6 { for c in 1...6 { counts[result(total: a + b + c - modifier), default: 0] += 1 } } }
+        return counts.mapValues { Double($0) / 216 }
+    }
 }
 
 extension Race {
