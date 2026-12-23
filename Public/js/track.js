@@ -148,6 +148,26 @@ function crossLine(squares, x, cls) {
   return g;
 }
 
+/// Neutral ground has no inside or outside: the squares both ways of a Figure 8 share.
+export const isNeutral = (track, id) => track.squares[id]?.coincident != null;
+
+/// "left" or "right" for a side at a square, from the driver's seat.
+export function hand(track, id, side) {
+  const insideOnLeft = track.segments.find((s) => s.id === track.squares[id]?.segment)?.insideOnLeft ?? true;
+  return (side === "inside") === insideOnLeft ? "left" : "right";
+}
+
+/// A light tint and a dashed edge round the shared squares.
+function neutralGround(track) {
+  const shared = track.squares.filter((s) => s.id < s.coincident);
+  if (!shared.length) return [];
+  const points = shared.flatMap((s) => s.shape.polygon.points);
+  // The block stands on one corner, so its corners are its outermost points.
+  const far = (key, way) => points.reduce((a, b) => (way * b[key] > way * a[key] ? b : a));
+  const edge = [far("x", -1), far("y", -1), far("x", 1), far("y", 1)];
+  return [el("path", { d: `M${edge.map((p) => `${p.x} ${p.y}`).join("L")}Z`, class: "neutral-ground" })];
+}
+
 let drawn;
 
 /// Painting takes a moment and a lot of memory, so the flat arenas skip it.
@@ -221,7 +241,7 @@ export function drawTrack(svg, track) {
     const cls = ["square", `seg-${sq.segment}`, sq.lane % 2 ? "lane-odd" : "lane-even"];
     if (sq.isStart) cls.push("start");
     const path = el("path", { d: shapePath(sq.shape), class: cls.join(" "), "data-id": sq.id });
-    const where = `Lane ${sq.lane} · ${sq.segment} ${sq.index + 1}`;
+    const where = `Lane ${sq.lane} · ${sq.segment} ${sq.index + 1}${isNeutral(track, sq.id) ? " · neutral ground: any lane change here costs 1 MF" : ""}`;
     // conditions.js lowers the safe speeds in mud, from data-safe.
     path.append(el("title", sq.safeSpeed ? { "data-safe": sq.safeSpeed, "data-base": where } : {},
       where + (sq.safeSpeed ? ` · safe speed ${sq.safeSpeed}` : "")));
@@ -241,7 +261,7 @@ export function drawTrack(svg, track) {
   // The crossing has no raked grain: two courses share its squares.
   const grain = track.squares.filter((s) => !s.isStart && s.coincident == null);
   const raked = el("path", { d: grain.flatMap((s) => [0.35, 0.65].map((f) => rake(s.shape, f))).join(""), class: "rake" });
-  svg.append(squares, raked, labels, startBoxes, startLabels);
+  svg.append(squares, raked, ...neutralGround(track), labels, startBoxes, startLabels);
 
   const homeStart = track.squares.filter((s) => s.segment === "home" && s.index === 0 && s.shape.rect);
   if (homeStart.length) svg.append(crossLine(homeStart, homeStart[0].shape.rect.origin.x, "start-line"));

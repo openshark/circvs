@@ -65,8 +65,10 @@ final class ChaosSeat {
             let horses = race.chariot(faction).stats.team.horses.indices
             let horse = horses.isEmpty ? nil : pick(Array(horses))
             let defence = pick(race.defenceOptions()), rear = pick([RearDamage.leftWheel, .rightWheel, .driver])
+            // One pick only where there is a choice, so other seeds keep their dice.
+            let ways = race.evadeOptions(), side = ways.count > 1 ? pick(ways) : nil
             return attempt(&race, "defence \(defence) horse \(horse ?? -1) rear \(rear)") {
-                try $0.defend(defence, horse: horse, rearDamage: rear, dice: &dice)
+                try $0.defend(defence, side: side, horse: horse, rearDamage: rear, dice: &dice)
             }
         case .move:
             return move(&race, dice: &dice)

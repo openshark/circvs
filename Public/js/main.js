@@ -1,5 +1,5 @@
 import { api, SOCKETS_FULL, socketRetry, socketsFull } from "./api.js";
-import { drawTrack, seatFans, setMood, setStartPhase } from "./track.js";
+import { drawTrack, hand, seatFans, setMood, setStartPhase } from "./track.js";
 import { drawChariots, drawWrecks, drawCombat, markClash, drawHistory, drawLapMarkers, renderRoster, ordinal, nextTags, speedBreakdown } from "./chariots.js";
 import { MovePlotter } from "./plotter.js";
 import { FootPlotter } from "./footplotter.js";
@@ -638,16 +638,20 @@ function renderDefence(view, a) {
     brake: "back one square, −2 endurance",
     evade: "lane change away, paid from the next move",
   };
+  // On neutral ground both ways cost the same, so the driver picks one.
+  const ways = view.evadeOptions?.length > 1 ? view.evadeOptions.map((side) => [side, hand(track, track.squares[d.team].next, side)]) : [];
+  ways.sort((x, y) => x[1].localeCompare(y[1]));
+  const button = (o, label, side = "") => `<button type="button" data-defence="${o}" data-side="${side}" title="${side ? "1 MF, paid from the next move" : help[o]}">${label}</button>`;
   panel.innerHTML = top(view, a.defender) + `<div class="controls"><h2 class="faction-${a.defender}"><span class="swatch"></span><span class="cap">${who(a.defender)}</span> defends</h2>
     <p>${attackLine(a)}.</p>
     <p class="hint">${a.fromWreck ? "Brake or evade needs 2 dice + CDM at least equal to the wreck's 2 dice, which have no driver modifier. Staying on the wreck means jumping it at the start of your move."
       : `Brake or evade needs 2 dice + CDM at least equal to the attacker's.${a.approach === "rear" ? " From behind: no braking, and evading rolls at −2." : ""}`} <a href="/rules/combat" target="_blank" rel="noopener">Combat rules</a></p>
     ${pick}
-    <div class="actions">${view.defenceOptions.map((o) =>
-      `<button type="button" data-defence="${o}" title="${help[o]}">${o[0].toUpperCase() + o.slice(1)}</button>`).join("")}</div></div>`;
+    <div class="actions">${view.defenceOptions.flatMap((o) => (o === "evade" && ways.length
+      ? ways.map(([side, way]) => button(o, `Evade ${way}`, side)) : [button(o, o[0].toUpperCase() + o.slice(1))])).join("")}</div></div>`;
   panel.querySelectorAll("[data-defence]").forEach((b) => b.addEventListener("click", () => {
     const horse = panel.querySelector("input[name=horse]:checked");
-    api.defend(b.dataset.defence, horse ? Number(horse.value) : undefined, panel.querySelector("#rear")?.value).then(refresh).catch(fail);
+    api.defend(b.dataset.defence, horse ? Number(horse.value) : undefined, panel.querySelector("#rear")?.value, b.dataset.side || undefined).then(refresh).catch(fail);
   }));
 }
 

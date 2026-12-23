@@ -2,18 +2,24 @@ import { api } from "./api.js";
 import { settings, saveSetting } from "./settings.js";
 import { APPROACH, TARGET } from "./events.js";
 import { who } from "./names.js";
+import { hand, isNeutral } from "./track.js";
 
-const LABEL = {
-  forward: () => "Forward",
-  laneChange: (a) => `Lane change ${a.side}`,
-  sideslip: (a) => `Sideslip ${a.side}`,
-  brake: (a) => `Brake ${a.count}`,
-};
+/// A step as the panel lists it. Neutral ground has no inside, so there it goes by the driver's left and right.
+function label(track, a, square) {
+  const way = a.side && isNeutral(track, square) ? hand(track, square, a.side) : a.side;
+  switch (a.type) {
+    case "forward": return "Forward";
+    case "laneChange": return `Lane change ${way}`;
+    case "sideslip": return `Sideslip ${way}`;
+    default: return `Brake ${a.count}`;
+  }
+}
 
-function cost(a) {
+/// As the engine charges it (Track.cost): by the square the team lands on.
+function cost(track, a, square) {
   switch (a.type) {
     case "forward": return 1;
-    case "laneChange": return a.side === "inside" ? 2 : 1;
+    case "laneChange": return a.side === "inside" && !isNeutral(track, square) ? 2 : 1;
     case "sideslip": return 3;
     default: return a.count;
   }
@@ -22,15 +28,21 @@ function cost(a) {
 // Field-wise: the server's JSON key order is not stable on Linux.
 const same = (a, b) => a.type === b.type && a.count === b.count && a.side === b.side;
 
-/// Consecutive identical steps as one line each.
-function runs(path) {
+/// Consecutive identical steps as one line each. `steps`: each action with the square it lands on.
+function runs(track, steps) {
   const out = [];
-  for (const a of path) {
-    const last = out.at(-1);
-    if (last && same(last.action, a)) last.n += 1;
-    else out.push({ action: a, n: 1 });
+  for (const { action, square } of steps) {
+    const line = { label: label(track, action, square), cost: cost(track, action, square), n: 1 }, last = out.at(-1);
+    if (last && last.label === line.label && last.cost === line.cost) last.n += 1;
+    else out.push(line);
   }
   return out;
+}
+
+/// The plotted steps with their landing squares: the last of the move's `squares`, as a brake stays put.
+function landed(path, squares) {
+  let at = squares.length - path.filter((a) => a.type !== "brake").length;
+  return path.map((action) => ({ action, square: action.type === "brake" ? squares[at - 1] : squares[at++] }));
 }
 
 const coarse = matchMedia("(pointer: coarse)");
@@ -128,7 +140,7 @@ export class MovePlotter {
       const last = route.at(-1);
       const pct = last.strainChance > 0 && last.strainChance < 0.01 ? "<1" : Math.round(last.strainChance * 100);
       tip.innerHTML = `<strong>${last.cost} MF · ${last.finishes ? `crosses the finish line, ${last.left} MF to spare` : last.left ? `${last.left} left` : "ends the move here"}</strong>
-        <span>${runs(route.map((s) => s.action)).map(({ action, n }) => `${LABEL[action.type](action)}${n > 1 ? ` ×${n}` : ""}`).join(", ")}</span>
+        <span>${runs(this.track, route).map(({ label, n }) => `${label}${n > 1 ? ` ×${n}` : ""}`).join(", ")}</span>
         ${last.checks ? `<span class="danger">${last.checks} strain check${last.checks > 1 ? "s" : ""} · ${pct}% chance of an effect</span>` : ""}`;
       tip.hidden = false;
     }
@@ -167,8 +179,7 @@ export class MovePlotter {
   /// Whether Lane 1 lies on the driver's left where a lane change from the head lands. The
   /// engine reads the side one square ahead (Track.laneChangeTarget), so this does too.
   insideOnLeft() {
-    const ahead = this.track.squares[this.track.squares[this.head].next];
-    return this.track.segments.find((s) => s.id === ahead?.segment)?.insideOnLeft ?? true;
+    return hand(this.track, this.track.squares[this.head].next, "inside") === "left";
   }
 
   get head() {
@@ -366,8 +377,8 @@ export class MovePlotter {
       ${this.start.phase.lashAdded ? `<p class="hint">Lashed: +${this.start.phase.lashAdded}</p>` : ""}
       ${this.start.phase.standingStartRoll ? `<p class="hint">Standing start: −${this.start.phase.standingStartRoll}</p>` : ""}
       ${this.start.phase.strainRoll ? `<p class="hint">Whipped: +${this.start.phase.strainAdded}</p>` : ""}
-      <ol class="steps">${runs(this.path).map(({ action, n }) =>
-        `<li>${LABEL[action.type](action)}${n > 1 ? ` ×${n}` : ""} <span class="cost">${cost(action) * n}</span></li>`).join("")}</ol>
+      <ol class="steps">${runs(this.track, landed(this.path, squares)).map(({ label, cost, n }) =>
+        `<li>${label}${n > 1 ? ` ×${n}` : ""} <span class="cost">${cost * n}</span></li>`).join("")}</ol>
       ${risk ? `<ul class="risk">${risk}<li><a href="/rules#corners" target="_blank" rel="noopener">How corners work</a></li></ul>` : ""}
       ${this.strict ? `<p class="hint">By the book: each step is final and there is no plotting ahead. Out of time, the team runs straight ahead at its Turn Speed.</p>` : ""}
       ${finishing ? `<p class="hint">Across the finish line with ${spare} MF to spare. Spare MFs count for placing: more is better. ${coarse.matches ? "Tap Finish" : "Press Finish or Enter"} to make the move, or undo a step.</p>`
@@ -382,7 +393,7 @@ export class MovePlotter {
       ${attackButtons ? `<div class="actions attacks"><span class="hint">Attack (1 MF):</span> ${attackButtons}</div>` : ""}
       ${weaponButtons ? `<div class="actions attacks"><span class="hint">Weapons:</span> ${weaponButtons}</div>` : ""}
       <div class="actions">
-        ${extras.map((o, i) => `<button type="button" data-extra="${i}">${LABEL[o.action.type](o.action)} (${cost(o.action)})</button>`).join("")}
+        ${extras.map((o, i) => `<button type="button" data-extra="${i}">${label(this.track, o.action, o.team)} (${cost(this.track, o.action, o.team)})</button>`).join("")}
         <button type="button" id="undo" ${this.canUndo ? "" : "disabled"}${this.strict ? " hidden" : ""}>Undo</button>
         <button type="button" id="commit" ${this.done || this.path.length ? "" : "disabled"}${this.strict ? " hidden" : ""}>${finishing ? `Finish (${spare} MF spare)` : this.done ? "End move" : "Move so far"}</button>
       </div></div>`;

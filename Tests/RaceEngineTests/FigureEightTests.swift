@@ -278,3 +278,79 @@ private func bolts(_ race: Race) -> [Int] {
         #expect(race.chariot(.red).boltRolled == nil)
     }
 }
+
+/// House rule (ttt, 2026-12-22): the squares both legs share are neutral ground, by the book too.
+@Suite struct NeutralCrossingTests {
+    @Test func onlyTheSharedSquaresAreNeutral() {
+        #expect(track.squares.filter { track.isNeutral($0.id) }.count == 128)
+        #expect(!Tracks.oval.squares.contains { Tracks.oval.isNeutral($0.id) })
+    }
+
+    @Test(arguments: [Track.Side.inside, .outside]) func aLaneChangeOntoSharedGroundCostsOneEitherWay(_ side: Track.Side) throws {
+        for segment in ["cross1a", "cross1b", "cross2a", "cross2b"] {
+            var race = try moving([chariot(.red, team: sq(4, segment.hasSuffix("a") ? 2 : 1, segment))])
+            try race.perform(.laneChange(side))
+            #expect(track.isNeutral(race.chariot(.red).team))
+            #expect(race.currentPhase?.used == 1 && race.currentPhase?.remaining == 9)
+        }
+        var race = try moving([chariot(.red, team: sq(4, 0, "cross1a"))])
+        try race.perform(.laneChange(side))
+        #expect(race.currentPhase?.used == (side == .inside ? 2 : 1))
+    }
+
+    @Test func oneMFIsEnoughToGoInside() throws {
+        #expect(try moving([chariot(.red, team: sq(4, 2, "cross1a"))], speed: 1).check(.laneChange(.inside)) == nil)
+        #expect(try moving([chariot(.red, team: sq(4, 0, "cross1a"))], speed: 1).check(.laneChange(.inside)) == .notEnoughMovement)
+    }
+
+    @Test func aBanOnMovingInsideDoesNotApply() throws {
+        for (index, failure) in [(2, nil), (0, .insideBanned)] as [(Int, Race.Failure?)] {
+            var red = chariot(.red, team: sq(4, index, "cross1a"))
+            red.noInsideThroughTurn = 2
+            #expect(try moving([red]).check(.laneChange(.inside)) == failure)
+        }
+    }
+
+    @Test(arguments: [Track.Side.inside, .outside]) func aSideslipStillCostsThree(_ side: Track.Side) throws {
+        var red = chariot(.red, team: sq(4, 3, "cross1a"))
+        red.noInsideThroughTurn = 2
+        var race = try moving([red, chariot(.blue, team: sq(4, 5, "cross1a"))])
+        try race.perform(.sideslip(side))
+        #expect(race.currentPhase?.used == 3)
+    }
+
+    @Test func theDefenderPicksWhichWayToEvade() throws {
+        for (side, lane) in [(.inside, 3), (.outside, 5), (nil, 5)] as [(Track.Side?, Int)] {
+            var race = try crossing({ $0.previous! }, of: \.car)
+            try race.attack(.blue, kind: .ram, target: .car, approach: .rear)
+            #expect(race.evadeOptions() == [.outside, .inside])
+            var dice = ScriptedDice([1, 1, 6, 6])
+            try race.defend(.evade, side: side, dice: &dice)
+            #expect(track.square(race.chariot(.blue).team).lane == lane)
+            #expect(race.chariot(.blue).next.speedLoss == 1)
+        }
+    }
+
+    /// The attacker's car fills the square ahead, and a lane change starts with a step forward (6.7.1).
+    @Test func aHeadOnAttackCannotBeEvaded() throws {
+        var race = try crossing({ $0.next }, of: \.team)
+        try race.attack(.blue, kind: .ram, target: .team, approach: .front)
+        #expect(race.defenceOptions() == [.hold, .brake] && race.evadeOptions().isEmpty)
+    }
+
+    @Test func theMoveMapAndDistanceToTheFinishUseTheNewCost() throws {
+        let far = sq(8, 0, "cross1b")
+        let map = try moving([chariot(.red, team: far)], speed: 16).reach()
+        #expect(map.filter { track.square($0.key).lane == 1 && track.square($0.key).segment == "bend2" }.map(\.value.cost).min() == 11)
+        #expect(map.values.allSatisfy { $0.cost + $0.left == 16 })
+
+        var squares = track.squares
+        for i in squares.indices { squares[i].coincident = nil }
+        let plain = Track(id: track.id, name: track.name, laneCount: track.laneCount, segments: track.segments, squares: squares,
+                          startPositions: track.startPositions, finishSegment: track.finishSegment, spina: track.spina)
+        #expect(track.mfToFinish(from: far, cornersEntered: 0) < plain.mfToFinish(from: far, cornersEntered: 0))
+        for start in track.startPositions {
+            #expect(track.mfToFinish(from: start.team, cornersEntered: 0) == plain.mfToFinish(from: start.team, cornersEntered: 0), "lane \(start.lane)")
+        }
+    }
+}

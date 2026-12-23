@@ -193,7 +193,7 @@ private func play(_ race: inout Race, forward: [Faction: Int]) throws {
         for entered in 0..<LapMarkers.total {
             for s in track.squares {
                 let steps = [(1, s.next)] + [(Track.Side.outside, 1), (.inside, 2)].compactMap { side, cost in
-                    track.laneChangeTarget(from: s.id, side: side).map { (cost, $0.id) }
+                    track.laneChangeTarget(from: s.id, side: side).map { ($0.coincident != nil ? 1 : cost, $0.id) }
                 }
                 let least = steps.map { cost, to in
                     cost + track.mfToFinish(from: to, cornersEntered: entered + (track.square(to).segment == corners[entered % corners.count] ? 1 : 0))

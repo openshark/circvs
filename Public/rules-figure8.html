@@ -226,7 +226,15 @@
       </figure>
       <h3 id="figure8-crossing">The crossing</h3>
       <p>The two legs share the middle squares. A chariot there sits on both legs at once and blocks both. Lane 1 is always the lane next to the spina being raced round, so lane numbers flip halfway across: an inside lane becomes an outside one.</p>
-      <p>The arrow keys follow your chariot, not the lane numbers: <kbd>←</kbd> is always a lane to the driver's left and <kbd>→</kbd> a lane to the right. Round the first spina that is inside and outside, as on the oval. Round the second, where the course turns right, <kbd>→</kbd> moves you inside (2 MF) and <kbd>←</kbd> outside (1 MF). See <a href="/rules/controls">Controls</a>.</p>
+      <p id="figure8-neutral"><b>Neutral ground.</b> The squares both legs share, tinted with a dashed edge on the board, have no inside or outside. What counts is the square your horses land on:</p>
+      <ul>
+        <li>A lane change onto a shared square costs 1 MF, left or right. Bends and the rest of each leg keep the usual 2 MF inside and 1 MF outside.</li>
+        <li>A ban on moving inside, such as after a slide in a bend, doesn't apply there.</li>
+        <li>An evade there costs 1 MF off your next move, either way. If you can dodge both ways, as from a ram from behind, you pick left or right.</li>
+        <li>A sideslip still costs 3 MF.</li>
+      </ul>
+      <p>Neutral ground is a circvs house rule. It holds in every Figure 8 race, by the book too.</p>
+      <p>The arrow keys follow your chariot, not the lane numbers: <kbd>←</kbd> is always a lane to the driver's left and <kbd>→</kbd> a lane to the right. Round the first spina that is inside and outside, as on the oval. Round the second, where the course turns right, <kbd>→</kbd> moves you inside (2 MF) and <kbd>←</kbd> outside (1 MF). On neutral ground either costs 1 MF. See <a href="/rules/controls">Controls</a>.</p>
       <figure class="corner-figure combat-figure f8-figure">
         <svg viewBox="0 0 412 366" role="img" aria-labelledby="f8-cross-title">
           <title id="f8-cross-title">The crossing, turned so leg 1 runs right to left and leg 2 top to bottom. The shaded middle squares belong to both legs. Lane numbers flip at the dashed lines: lane 1 is always the lane next to the spina being raced round.</title>
@@ -399,7 +407,7 @@
 <text x="60" y="60" class="note" text-anchor="end">leg 2</text>
 <text x="382" y="190" class="note">lane</text>
         </svg>
-        <figcaption>The crossing, turned so leg 1 runs right to left and leg 2 top to bottom. The dark middle squares belong to both legs, so a chariot there blocks traffic on both. Lane numbers flip at the dashed lines, because lane 1 is always the lane next to the spina being raced round: the one behind you on the way in, the one ahead on the way out.</figcaption>
+        <figcaption>The crossing, turned so leg 1 runs right to left and leg 2 top to bottom. The dark middle squares belong to both legs, so a chariot there blocks traffic on both. They are the neutral ground. Lane numbers flip at the dashed lines, because lane 1 is always the lane next to the spina being raced round: the one behind you on the way in, the one ahead on the way out.</figcaption>
       </figure>
       <h3 id="figure8-attacks">Attacks in the crossing</h3>
       <p>Besides the usual <a href="/rules/combat#combat-examples">attacks to either side</a>, your car can reach a chariot crossing your path on the other leg:</p>
@@ -708,7 +716,7 @@
       <p>Red, with a +1 driver, comes into the crossing on leg 1 with 5 MF left. Blue and Green are crossing on leg 2.</p>
       <ol>
         <li><b>From behind.</b> Red's car is directly behind Blue's car. Red rams it for 1 MF. Blue can't brake back, and evading would cost Blue 2 on its roll, so Blue holds. Red rolls three dice plus 1, less Blue's modifier, on the <a href="/lobby#chart-car" target="_blank" rel="noopener">car damage table</a>: 13 or more and Blue picks where the damage lands, on either wheel or on the driver; 7 to 9 and both cars take it.</li>
-        <li><b>Head-on.</b> Red steps forward for 1 MF. Its car is now directly in front of Green's horses, coming the other way. Red lashes them for 1 MF; Green tries to evade, outside first, and fails. One die each plus the modifiers, and Red is higher, so Green's horses rear: Green, a +0 driver, rolls five dice and needs more than its speed this turn. At 14 MF that holds about 4 times in 5; at 18, only 2 in 5. Otherwise Green flips, and in the Advanced Game its team runs away.</li>
+        <li><b>Head-on.</b> Red steps forward for 1 MF. Its car is now directly in front of Green's horses, coming the other way. Red lashes them for 1 MF; with Red in the way Green can't evade, so it tries to brake back, and fails. One die each plus the modifiers, and Red is higher, so Green's horses rear: Green, a +0 driver, rolls five dice and needs more than its speed this turn. At 14 MF that holds about 4 times in 5; at 18, only 2 in 5. Otherwise Green flips, and in the Advanced Game its team runs away.</li>
         <li><b>Bolting.</b> Green's team is still in the crossing, so it rolls when it next moves: on a 1 or a 6 it turns onto leg 1, maybe against the traffic, and can meet Red head-on. Red has 2 MF left, enough for a lane change out of its path.</li>
       </ol>
 

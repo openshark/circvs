@@ -154,10 +154,24 @@ extension Race {
         return options
     }
 
-    /// Away from a side attacker; from a crossing attack either way, outside first as it is cheaper.
-    func evadeSide(_ c: RaceChariot, _ attack: Attack) -> Track.Side? {
+    /// Away from a side attacker; from a crossing attack or a falling wreck either way, outside first as it is cheaper.
+    /// Where both ways cost the same, on neutral ground, the defender may pick: both are listed.
+    func evadeSides(_ c: RaceChariot, _ attack: Attack) -> [Track.Side] {
         let sides: [Track.Side] = attack.approach == nil && attack.fromWreck != true ? [attack.side.opposite] : [.outside, .inside]
-        return sides.first { evadeLanding(c, side: $0) != nil }
+        let open = sides.compactMap { side in evadeLanding(c, side: side).map { (side, track.cost(of: .laneChange(side), to: $0.team)) } }
+        guard let first = open.first else { return [] }
+        return open.filter { $0.1 == first.1 }.map(\.0)
+    }
+
+    func evadeSide(_ c: RaceChariot, _ attack: Attack, picked: Track.Side? = nil) -> Track.Side? {
+        let sides = evadeSides(c, attack)
+        return picked.flatMap { sides.contains($0) ? $0 : nil } ?? sides.first
+    }
+
+    /// The ways the defender may evade the attack it faces, when it can evade at all.
+    public func evadeOptions() -> [Track.Side] {
+        guard let attack = currentPhase?.pendingAttack ?? pendingWreckRam, defenceOptions().contains(.evade) else { return [] }
+        return evadeSides(chariot(attack.defender), attack)
     }
 
     /// 6.6.2: back one square for two endurance, if nothing is directly behind (8.4.2).
@@ -173,7 +187,7 @@ extension Race {
               let car = carSquare(behind: target, from: c), !isOccupied(target.id, ignoring: c.faction), !isOccupied(car, ignoring: c.faction)
         else { return nil }
         if side == .inside {
-            if (c.noInsideThroughTurn ?? 0) >= turn { return nil }
+            if !track.isNeutral(target.id), (c.noInsideThroughTurn ?? 0) >= turn { return nil }
             // 9.3.1.2: an inside evasion over the safe speed strains; not if straining is barred.
             let overSafe = [target.id, car].compactMap { safeSpeed(track.square($0)) }.contains { $0 < movingSpeed(c) }
             if overSafe, isStrainBanned(c.faction) || c.stats.team.endurance <= 0 { return nil }
@@ -188,9 +202,11 @@ extension Race {
     }
 
     /// `horse`: the defender's pick when rammed from directly ahead (9.6.1, 28.5).
-    public mutating func defend(_ defence: Defence, horse: Int? = nil, rearDamage: RearDamage? = nil, dice: inout some Dice) throws {
+    /// `side`: the way to evade, where `evadeOptions` offers both.
+    public mutating func defend(_ defence: Defence, side: Track.Side? = nil, horse: Int? = nil, rearDamage: RearDamage? = nil,
+                                dice: inout some Dice) throws {
         if currentPhase?.pendingAttack == nil, pendingWreckRam != nil {
-            try defendWreck(defence, horse: horse, dice: &dice)
+            try defendWreck(defence, side: side, horse: horse, dice: &dice)
             return
         }
         guard var phase = currentPhase, let attack = phase.pendingAttack else { throw Failure.wrongStage }
@@ -213,7 +229,7 @@ extension Race {
             if avoided {
                 if defence == .brake {
                     brakeBack(di)
-                } else if let side = evadeSide(chariots[di], attack) {
+                } else if let side = evadeSide(chariots[di], attack, picked: side) {
                     evade(di, side: side, dice: &dice)
                 }
             }
@@ -250,8 +266,9 @@ extension Race {
         chariots[i].team = team
         chariots[i].car = car
         chariots[i].pendingDrag?.trail?.append(car)
-        chariots[i].next.speedLoss += MoveAction.laneChange(side).cost
-        chariots[i].next.evaded = (chariots[i].next.evaded ?? 0) + MoveAction.laneChange(side).cost
+        let cost = track.cost(of: .laneChange(side), to: team)
+        chariots[i].next.speedLoss += cost
+        chariots[i].next.evaded = (chariots[i].next.evaded ?? 0) + cost
         events.append(.evaded(chariots[i].faction, team: team, car: car))
         if passedMarker(i) { return }
         // 15.2.4: a runaway has no car to strain.

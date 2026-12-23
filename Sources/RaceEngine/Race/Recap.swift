@@ -177,8 +177,8 @@ extension Race {
             case .moved(let f, let action, let to, _):
                 if phase?.faction != f { phase = (f, i, 0) }
                 if case .brake = action {} else {
-                    phase?.mfs += action.cost
-                    tally[f]?.mfs += action.cost
+                    phase?.mfs += track.cost(of: action, to: to)
+                    tally[f]?.mfs += track.cost(of: action, to: to)
                 }
                 place(f, on: to)
             case .forcedSideslip(let f, let to, _), .braked(let f, let to, _), .evaded(let f, let to, _), .swerved(let f, let to, _):

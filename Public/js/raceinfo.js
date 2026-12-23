@@ -8,6 +8,11 @@ import { otherWays, reportLink } from "./problem.js";
 
 const row = (name, value, what) => `<tr><th scope="row">${name}</th><td><strong>${value}</strong>${what ? `<span class="what">${what}</span>` : ""}</td></tr>`;
 
+/// The oval has no crossing.
+function crossing(track) {
+  return !track.squares.some((s) => s.coincident != null) ? "" : row("The crossing", "Neutral ground", "no inside or outside on the squares both legs share: a lane change costs 1 MF either way, a ban on moving inside doesn't apply, and a chariot that can evade either way picks which");
+}
+
 const cited = ([, what = ""] = []) => what;
 
 /// Rules in force for this race; room is null in the hot-seat demo.
@@ -19,6 +24,7 @@ export function raceInfo(track, room, names, me) {
     ${room ? row("Race", room.code, `hosted by ${esc(host)} · ${field(room)}`) : row("Race", "Hot-seat demo")}
     ${room?.rules.isPrivate ? row("Entry", "Private", rules.season ? "a private season's race: left out of the lobby, raced by the season's players; anyone with the race link can watch" : "left out of the lobby; players join with the invite link, and anyone with the race link can watch") : ""}
     ${row("Track", esc(track.name))}
+    ${crossing(track)}
     ${rules.ruleset === "advanced" ? row("Ruleset", "Advanced Game", "the Standard Game, plus wrecks, critical injuries, runaway teams, dragged drivers and drivers on foot")
       : row("Ruleset", "Standard Game", "the core rules: moving, corners, endurance, combat and the finish")}
     ${(rules.optionals ?? []).length ? row("Optional rules", rules.optionals.map((k) => OPTIONALS[k]?.[0] ?? k).join(", "),

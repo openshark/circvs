@@ -201,7 +201,7 @@ public enum MoveAction: Sendable, Hashable {
         }
     }
 
-    /// 6.3, 6.4, 6.6.1, 6.7.3.
+    /// 6.3, 6.4, 6.6.1, 6.7.3. A lane change onto neutral ground costs less: see `Track.cost(of:to:)`.
     public var cost: Int {
         switch self {
         case .forward: 1
@@ -210,6 +210,11 @@ public enum MoveAction: Sendable, Hashable {
         case .sideslip: 3
         case .brake(let n): n
         }
+    }
+
+    var isSideslip: Bool {
+        if case .sideslip = self { return true }
+        return false
     }
 
     var isBrake: Bool {
@@ -893,7 +898,7 @@ public struct Race: Codable, Sendable {
             let after = next.chariot(faction)
             if after.status == .finished { return true }
             guard after.status == .racing else { continue }
-            if action.cost == phase.remaining || next.spendsAll(faction, dead: &dead) { return true }
+            if track.cost(of: action, to: after.team) == phase.remaining || next.spendsAll(faction, dead: &dead) { return true }
         }
         dead.insert(key)
         return false
@@ -947,21 +952,30 @@ public struct Race: Codable, Sendable {
         strainWeather(c) + (c.stats.car.lopsided ? 2 : 0)
     }
 
+    /// A lane change or sideslip onto neutral ground, which has no inside.
+    private func landsNeutral(_ action: MoveAction, for c: RaceChariot) -> Bool {
+        guard let side = action.side else { return false }
+        let target = action.isSideslip ? sideslipTarget(from: c.team, side: side) : track.laneChangeTarget(from: c.team, side: side)
+        return target.map { track.isNeutral($0.id) } ?? false
+    }
+
     public func check(_ action: MoveAction) -> Failure? {
         guard let phase = currentPhase else { return .wrongStage }
         if phase.pendingCheck != nil { return .strainCheckPending }
         if phase.pendingJump != nil || phase.pendingRunDown == true || phase.pendingSkid != nil { return .wreckJumpPending }
         if phase.pendingAttack != nil { return .attackPending }
-        guard action.cost > 0, action.cost <= phase.remaining else { return .notEnoughMovement }
         let c = chariot(phase.faction)
+        let neutral = landsNeutral(action, for: c)
+        let cost = neutral && !action.isSideslip ? 1 : action.cost
+        guard cost > 0, cost <= phase.remaining else { return .notEnoughMovement }
         if case .brake(let n) = action, c.stats.team.endurance < n || phase.cuttingFree { return .notEnoughEndurance }
-        if action == .laneChange(.inside) || action == .sideslip(.inside), (c.noInsideThroughTurn ?? 0) >= turn {
+        if !neutral, action == .laneChange(.inside) || action == .sideslip(.inside), (c.noInsideThroughTurn ?? 0) >= turn {
             return .insideBanned
         }
         if (c.stats.driver.daze?.straightThrough ?? 0) >= turn, let side = action.side {
             // 27.2.1 6-8: sideways only to avoid a chariot, and outside where possible.
             if check(.forward) == nil { return .mustGoStraight }
-            if side == .inside, check(.laneChange(.outside)) == nil { return .mustGoStraight }
+            if side == .inside, !neutral, check(.laneChange(.outside)) == nil { return .mustGoStraight }
         }
         switch landing(action, for: c) {
         case .failure(let failure):
@@ -1056,11 +1070,11 @@ public struct Race: Codable, Sendable {
                 }
                 next.skipPendingCheck()
                 let square = next.chariot(faction).team
-                let cost = node.cost + action.cost
+                let spent = track.cost(of: action, to: square), cost = node.cost + spent
                 guard square != start, !settled.contains(square) else { continue }
                 if let old = map[square], !better(old, cost, checks) { continue }
                 map[square] = ReachStep(from: node.square == start ? nil : node.square, action: action, cost: cost,
-                                        left: p.remaining - action.cost, checks: checks, strainChance: 1 - safe,
+                                        left: p.remaining - spent, checks: checks, strainChance: 1 - safe,
                                         finishes: next.chariot(faction).status == .finished)
                 frontier.append((next, square, cost, checks, safe))
             }
@@ -1139,8 +1153,9 @@ public struct Race: Codable, Sendable {
         if case .laneChange(let side) = action, skidFaces(chariots[i]) != nil { phase.pendingSkid = side }
         chariots[i].team = team
         chariots[i].car = car
-        phase.remaining -= action.cost
-        phase.used += action.cost
+        let cost = track.cost(of: action, to: team)
+        phase.remaining -= cost
+        phase.used += cost
         if team != phase.path.last { phase.path.append(team) }
         stage = .moving(phase)
         events.append(.moved(phase.faction, action, team: team, car: car))
