@@ -1,6 +1,6 @@
 import { shapeCenter, shapePath } from "./track.js";
 import { seeded } from "./random.js";
-import { crowd, paintCrowd, stairs } from "./crowd.js";
+import { paintCrowd, stairs } from "./crowd.js";
 
 /// The Realistic arena: an aerial view painted once into a bitmap that sits under the squares,
 /// so zooming moves one image instead of redrawing textures.
@@ -18,7 +18,7 @@ function canvas(w, h) {
 /// Phone browsers cap total canvas memory, and wait for garbage collection to give it back.
 const release = (c) => { c.width = c.height = 0; };
 
-export function paintTrack(track, [vx, vy, vw, vh], teams, scale = Math.min(64, 3600 / vw)) {
+export function paintTrack(track, [vx, vy, vw, vh], people, scale = Math.min(64, 3600 / vw)) {
   const random = seeded(7);
   const W = vw * scale, H = vh * scale;
 
@@ -102,7 +102,7 @@ export function paintTrack(track, [vx, vy, vw, vh], teams, scale = Math.min(64, 
     board.setLineDash([]);
   }
   texture(board, 0.7, 0.9);
-  paintCrowd(board, crowd(track, [vx, vy, vw, vh], teams));
+  paintCrowd(board, people);
   ring(walled, WALL + 0.14, "rgb(50 36 20 / 0.5)");
   ring(walled, WALL, "#cfc1a3");
   ring(walled, WALL - 0.12, "#e2d6bc");

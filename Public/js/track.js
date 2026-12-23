@@ -1,4 +1,4 @@
-import { crowd, crowdStrokes } from "./crowd.js";
+import { crowd, crowdStrokes, moodStrokes } from "./crowd.js";
 import { paintTrack } from "./realtrack.js";
 import { settings } from "./settings.js";
 
@@ -152,10 +152,10 @@ let drawn;
 
 /// Painting takes a moment and a lot of memory, so the flat arenas skip it.
 function layRealistic() {
-  if (!drawn?.teams || settings.arenaLook !== "real" || drawn.svg.querySelector(".painting")) return;
-  const { svg, track, box, teams } = drawn;
+  if (!drawn?.people || settings.arenaLook !== "real" || drawn.svg.querySelector(".painting")) return;
+  const { svg, track, box, people } = drawn;
   const [x, y, width, height] = box;
-  const canvas = paintTrack(track, box, teams);
+  const canvas = paintTrack(track, box, people);
   const href = canvas.toDataURL("image/jpeg", 0.9);
   canvas.width = canvas.height = 0;
   const image = (attrs) => el("image", { href, x, y, width, height, preserveAspectRatio: "none", class: "painting", ...attrs });
@@ -168,9 +168,9 @@ function layRealistic() {
 
 /// The flat arenas' crowd, under the wall so a front-row shoulder never overlaps it.
 function seatCrowd() {
-  if (!drawn?.teams || settings.arenaLook === "real" || drawn.svg.querySelector(".crowd")) return;
+  if (!drawn?.people || settings.arenaLook === "real" || drawn.svg.querySelector(".crowd")) return;
   const g = el("g", { class: "crowd" });
-  for (const path of crowdStrokes(crowd(drawn.track, drawn.box, drawn.teams))) g.append(el("path", path));
+  for (const path of crowdStrokes(drawn.people)) g.append(el("path", path));
   drawn.svg.querySelector(".stands .wall-edge").before(g);
 }
 
@@ -183,9 +183,24 @@ export function seatFans(teams = []) {
   if (!drawn) return;
   const key = teams.map((t) => `${t.faction}:${t.theme ?? ""}`).sort().join();
   if (drawn.key === key) return;
-  Object.assign(drawn, { key, teams });
-  drawn.svg.querySelectorAll(".painting, #start-yard, .crowd").forEach((old) => old.remove());
+  Object.assign(drawn, { key, people: crowd(drawn.track, drawn.box, teams), mood: "" });
+  drawn.svg.querySelectorAll(".painting, #start-yard, .crowd, .mood").forEach((old) => old.remove());
   dressArena();
+}
+
+/// `first` is the leading faction, whose fans cheer; the fans of the factions in `glum` slump. Neither is set before there is a lead.
+export function setMood({ first, glum = [] } = {}) {
+  const mood = `${first ?? ""}/${[...glum].sort()}`;
+  if (!drawn?.people || drawn.mood === mood) return;
+  drawn.mood = mood;
+  drawn.svg.querySelector(".mood")?.remove();
+  // Flags at the rim reach past the arena image, and a phone shows what is outside it.
+  const [x, y, width, height] = drawn.box, edge = el("clipPath", { id: "mood-edge" });
+  edge.append(el("rect", { x, y, width, height }));
+  const g = el("g", { class: "mood", "clip-path": "url(#mood-edge)" });
+  g.append(edge);
+  for (const path of moodStrokes(drawn.people, { first, glum })) g.append(el("path", path));
+  drawn.svg.querySelector(".track-squares").before(g);
 }
 
 export function drawTrack(svg, track) {

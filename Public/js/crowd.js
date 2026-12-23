@@ -167,3 +167,26 @@ export function crowdStrokes(people) {
   }
   return [...cloths.values(), ...heads.values()];
 }
+
+/// Share of the leader's fans on their feet, and with a flag.
+const CHEERING = 0.6, FLAGS = 0.16;
+
+/// Laid over the crowd, so a change of leader redraws a few strokes and not the arena: raised arms and team flags for the
+/// leader's fans; the glum sit in shadow, heads in hands. Each is { class, d }.
+export function moodStrokes(people, { first, glum = [] }) {
+  const at = (n) => n.toFixed(2), paths = { gloom: "", hands: "", arms: "", poles: "", flags: "" };
+  for (const { x, y, away, faction, tone } of people) {
+    const c = cos(away), s = sin(away), point = (u, v) => `${at(x + u * c - v * s)} ${at(y + u * s + v * c)}`;
+    if (glum.includes(faction)) {
+      paths.gloom += `M${point(0, -0.09)}L${point(0, 0.09)}`;
+      if (tone * 23 % 1 < 0.5) paths.hands += `M${point(-0.02, -0.14)}L${point(-0.07, -0.05)}M${point(-0.02, 0.14)}L${point(-0.07, 0.05)}`;
+    } else if (faction === first && tone * 23 % 1 < CHEERING) {
+      if (tone * 41 % 1 >= FLAGS / CHEERING) paths.arms += `M${point(0, -0.14)}L${point(-0.2, -0.2)}M${point(0, 0.14)}L${point(-0.2, 0.2)}`;
+      else {
+        paths.poles += `M${at(x)} ${at(y)}v-0.55`;
+        paths.flags += `M${at(x)} ${at(y - 0.57)}l0.5 0.14l-0.5 0.16Z`;
+      }
+    }
+  }
+  return Object.entries(paths).filter(([, d]) => d).map(([cls, d]) => ({ class: cls === "flags" ? `flags faction-${first}` : cls, d }));
+}
