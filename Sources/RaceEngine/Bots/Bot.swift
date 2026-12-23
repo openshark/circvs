@@ -52,7 +52,7 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
     public var summary: String {
         switch self {
         case .steady: "Light car, heads for lane 6 when the way is clear and stays 1 under corner safe speeds. Doesn't whip or attack before its last two moves. Extra careful in the wet."
-        case .brawler: "Heavy car, keeps its lane unless blocked, takes corners up to 2 over the safe speed, whips only within that or when it has no speed left, and attacks anyone it draws level with."
+        case .brawler: "Heavy car, keeps its lane unless blocked, takes corners up to 2 over the safe speed, whips only within that or when it has no speed left, and attacks any driver it draws level with."
         case .veteran: "Light car, whips when no corner is in reach, and takes corners up to 2 over the safe speed. Lashes rivals' horses into corners they are about to take near the limit, otherwise rams horses on the straights and lashes drivers in the corners."
         case .daredevil: "Normal car, flat out and whipping, takes corners up to 3 over the safe speed, and cuts to the inside lane in corners. Ignores the weather."
         case .holding: "Repeats its last Turn Speed in its lane."
@@ -332,23 +332,69 @@ public struct StyleBot: BotDriver {
 
     /// Stuck behind a chariot, the only ways on are a 3 MF sideslip or braking. So rather than step up behind one, or jump
     /// a wreck, it changes lane while it can, and it sideslips to the side with a way on, back where it has been only if there is no other.
-    /// It stays put when changing lane costs more strain, now or later in the move.
+    /// It stays put when that costs more strain, unless a wreck it can't dodge later is the bigger gamble.
     private func pullingOut(_ race: Race, _ faction: Faction, _ steps: [MoveAction], risk: Int) -> [MoveAction] {
-        guard let first = steps.first, let phase = race.currentPhase, let landed = race.landed(first), landed.blocked else { return steps }
+        guard let first = steps.first, let phase = race.currentPhase, let landed = race.landed(first) else { return steps }
+        // A finish in reach is worth a wreck: MFs left at the line decide the winner (10.4).
+        let minds = !race.canFinish(faction)
+        let dodges = { (step: MoveAction, bold: Bool) in !minds || dodgesWreck(race, faction, step, risk: risk, bold: bold) }
+        guard landed.blocked || !dodges(first, false) else { return steps }
+        let open = { (step: MoveAction) in race.landed(step)?.blocked == false }
         let better: MoveAction?
         if case .sideslip = first {
-            let slides = steps.filter { if case .sideslip = $0 { strainPoints(race, $0) <= risk } else { false } }
-            let fresh = slides.filter { race.landed($0).map { !phase.path.contains($0.team) } ?? false }
-            better = fresh.first { race.landed($0)?.blocked == false } ?? fresh.first
+            let fresh = steps.filter { if case .sideslip = $0 { race.landed($0).map { !phase.path.contains($0.team) } ?? false } else { false } }
+            let calm = fresh.filter { strainPoints(race, $0) <= risk }
+            let usual = calm.first(where: open) ?? calm.first
+            better = calm.first { open($0) && dodges($0, false) }
+                ?? (dodges(usual ?? first, true) ? usual : fresh.first { open($0) && dodges($0, true) && beatsWreck(race, faction, $0) } ?? usual)
         } else {
             let most = strainPoints(race, first)
-            better = [MoveAction.laneChange(.outside), .laneChange(.inside)].first { change in
-                guard steps.contains(change), strainPoints(race, change) <= most, let to = race.landed(change), !to.blocked else { return false }
-                return isSafe(race, to.chariot, at: phase.strainSpeed - risk, ahead: phase.remaining - change.cost)
-            }
+            let changes = Self.laneChanges.filter { steps.contains($0) && open($0) }
+            let calm = changes.filter { strainPoints(race, $0) <= most && staysCalm(race, $0, risk: risk) }
+            better = calm.first { dodges($0, false) } ?? calm.first
+                ?? (dodges(first, true) ? nil : changes.first { dodges($0, true) && beatsWreck(race, faction, $0) })
         }
         guard let better else { return steps }
         return [better] + steps.filter { $0 != better }
+    }
+
+    private static let laneChanges = [MoveAction.laneChange(.outside), .laneChange(.inside)]
+
+    /// The new lane takes the rest of the move within `risk`.
+    private func staysCalm(_ race: Race, _ change: MoveAction, risk: Int) -> Bool {
+        guard let phase = race.currentPhase, let to = race.landed(change) else { return false }
+        return isSafe(race, to.chariot, at: phase.strainSpeed - risk, ahead: phase.remaining - change.cost)
+    }
+
+    /// After `step`, driving straight on meets no wreck this move, or a lane change gets round it first.
+    /// `bold` also counts a lane change that risks strain to do so.
+    private func dodgesWreck(_ race: Race, _ faction: Faction, _ step: MoveAction, risk: Int, bold: Bool) -> Bool {
+        guard var r = race.after(step) else { return true }
+        while r.wreck(at: r.chariot(faction).team) == nil {
+            guard let phase = r.currentPhase, phase.faction == faction, r.meetsWreck(faction, within: phase.remaining) else { return true }
+            let out = Self.laneChanges.contains { change in
+                guard r.check(change) == nil, r.landed(change)?.blocked == false else { return false }
+                return strainPoints(r, change) <= risk && staysCalm(r, change, risk: risk) || bold && beatsWreck(r, faction, change)
+            }
+            if out { return true }
+            guard let next = r.after(.forward) else { return true }
+            r = next
+        }
+        return false
+    }
+
+    /// The corner strain it risks is no likelier to go wrong, or to flip it, than running over a wreck (14.3).
+    private func beatsWreck(_ race: Race, _ faction: Faction, _ step: MoveAction) -> Bool {
+        let c = race.chariot(faction)
+        guard c.stats.team.endurance >= Self.reserve, let phase = race.currentPhase, let to = race.landed(step) else { return false }
+        let now = strainPoints(race, step), ahead = phase.remaining - step.cost
+        guard now <= 6, let later = (0...6).first(where: { isSafe(race, to.chariot, at: phase.strainSpeed - $0, ahead: ahead) }) else { return false }
+        let points = max(now, later)
+        guard points > 0 else { return true }
+        let modifier = c.stats.driver.currentModifier
+        let strain = CornerStrainChart.odds(points: points, modifier: modifier - race.strainRollBonus(c) + (ignoresWeather ? race.strainWeather(c) : 0))
+        let wreck = RunningOverWrecksChart.odds(modifier: modifier)
+        return strain[.none] ?? 0 >= wreck[.none] ?? 0 && strain[.flip] ?? 0 <= wreck[.flip] ?? 0
     }
 
     /// Bought weapons go at the driver: a spear whenever it reaches, dust and the knife (from two squares) once.
@@ -362,7 +408,8 @@ public struct StyleBot: BotDriver {
 
     func pickAttack(_ race: Race, _ faction: Faction) -> BotMove? {
         guard attacks != .never, (race.currentPhase?.remaining ?? 0) > 1 else { return nil }
-        let options = race.attackOptions()
+        // ttt, 2026-12-22: hurting a runaway team gains nothing, and a horse killed leaves one more wreck (15.2.5).
+        let options = race.attackOptions().filter { race.chariot($0.defender).status == .racing }
         let inCorner = race.track.square(race.chariot(faction).car).safeSpeed != nil
         let choices: [(AttackOption, AttackKind)] = options.flatMap { o in o.kinds.map { (o, $0) } }
         let pick: (AttackOption, AttackKind)?
@@ -454,6 +501,26 @@ extension Race {
         let c = trial.chariot(mover)
         guard c.status == .racing || c.status == .finished else { return nil }
         return (c.team, c, c.status == .racing && (trial.wreck(at: c.team) != nil || trial.clearSquares(ahead: c, upTo: 1) == 0))
+    }
+
+    /// The race once the mover's step is taken and its rolls come to nothing; nil if it can't be taken.
+    func after(_ action: MoveAction) -> Race? {
+        var trial = scratch()
+        guard (try? trial.perform(action)) != nil else { return nil }
+        trial.skipPendingCheck()
+        return trial
+    }
+
+    /// A wreck lies in the chariot's lane within `limit` squares, before any chariot or the finish line.
+    func meetsWreck(_ faction: Faction, within limit: Int) -> Bool {
+        let c = chariot(faction)
+        var id = c.team
+        for _ in 0..<max(limit, 0) {
+            id = track.square(id).next
+            if finishes(c, team: id) || isOccupied(id, ignoring: faction) { return false }
+            if wreck(at: id) != nil { return true }
+        }
+        return false
     }
 
     /// Open squares straight ahead of the chariot, counted up to `limit`. The finish line clears the rest.
