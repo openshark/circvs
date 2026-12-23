@@ -1,5 +1,5 @@
 import { api, SOCKETS_FULL, socketRetry, socketsFull } from "./api.js";
-import { drawTrack, hand, setStartPhase } from "./track.js";
+import { drawTrack, hand, seatFans, setMood, setStartPhase } from "./track.js";
 import { drawChariots, drawWrecks, drawCombat, markClash, drawHistory, drawLapMarkers, renderRoster, ordinal, nextTags, speedBreakdown } from "./chariots.js";
 import { MovePlotter } from "./plotter.js";
 import { FootPlotter } from "./footplotter.js";
@@ -10,7 +10,7 @@ import { playDice, initDicePreview, markPlayed } from "./dice.js";
 import { canJoin, renderHome, renderLobby, renderSetup, esc } from "./lobby.js";
 import { renderUserMenu } from "./account.js";
 import { raceLogo, setRaceLogos } from "./logos.js";
-import { setTeams, teamName, teamTheme } from "./botcard.js";
+import { setTeams, teamName, teamTheme, themeOf } from "./botcard.js";
 import { loadThemes } from "./themes.js";
 import { replaySteps, replay, openAttack, PLACED } from "./rewind.js";
 import { renderSeasons, renderSeason } from "./season.js";
@@ -239,6 +239,7 @@ function chariotsAt(view, to, base, at, since = -1) {
 /// `moved`: the game turn's movers so far, in draw order, each with the Turn Speed revealed when its counter came up.
 function rosterAt({ chariots, standings }, active, moved) {
   const ranks = raceRanks({ chariots, standings });
+  setMood(moodOf(chariots, ranks));
   const order = moved.map((m) => m.faction);
   renderRoster(roster, chariots.map((c) => ({ ...c, ownerName: names[c.owner] ?? c.owner, active: c.faction === active,
     lane: track.squares[c.team].lane, chariot: c.stats, place: standings.indexOf(c.faction) + 1 || null,
@@ -431,6 +432,7 @@ function show(view) {
   drawCombat(board, track, view.phase?.pendingAttack, view.chariots);
   zoomToAttack(view.chariots, attack);
   const ranks = raceRanks(view);
+  setMood(moodOf(view.chariots, ranks));
   renderRoster(roster, view.chariots.map((c) => ({
     ...c, lane: track.squares[c.team].lane, chariot: c.stats, place: view.standings.indexOf(c.faction) + 1 || null,
     drawn: view.order.indexOf(c.faction) + 1 || null, rank: ranks.get(c.faction),
@@ -694,6 +696,15 @@ function finishingOrder(view) {
 
 const raceRanks = (view) => new Map(finishingOrder(view).map((c, i) => [c.faction, i]));
 
+/// The leader's fans cheer; those of the last chariot still racing, and of any that went out, slump. Nobody does before the
+/// first corner, where the order is mostly the starting lanes. A leader who went out leads nothing.
+function moodOf(chariots, ranks) {
+  if (!chariots.some((c) => c.cornersEntered)) return {};
+  const inIt = chariots.filter((c) => c.status === "racing" || c.status === "finished").sort((a, b) => ranks.get(a.faction) - ranks.get(b.faction));
+  const last = inIt.length > 1 && inIt.at(-1).status === "racing" ? [inIt.at(-1)] : [];
+  return { first: inIt[0]?.faction, glum: [...last, ...chariots.filter((c) => !inIt.includes(c))].map((c) => c.faction) };
+}
+
 /// The place to print: chariots needing the same MFs share one, where `raceRanks` gives each its own row.
 function placeOf(view, f) {
   const c = view.chariots.find((x) => x.faction === f);
@@ -791,6 +802,8 @@ function closeIn(view) {
   }
 }
 
+const teamsIn = (view) => view.chariots.map((c) => ({ faction: c.faction, theme: themeOf(c.owner)?.id }));
+
 async function refresh(view, instant = false) {
   view ??= await api.race();
   // An action's reply holds only the events it made. Attacking mid-plot commits the path first and keeps only the
@@ -798,6 +811,7 @@ async function refresh(view, instant = false) {
   if (online() && seen != null && view.eventCount - view.events.length > seen) view = (await api.room(seen)).race ?? view;
   setChariotNames(view.chariots, names);
   await useTrack(view.trackID);
+  seatFans(teamsIn(view));
   latest = view;
   if (online()) announce(...waitingOnMe(view));
   rewindBar.hidden = !online() || replayMode;
@@ -1118,6 +1132,7 @@ async function startReplay(code) {
   setRaceLogos(room);
   setTeams(room.members);
   await useTrack(room.trackID);
+  seatFans(room.race ? teamsIn(room.race) : []);
   if (room.race?.stage?.kind !== "over") {
     status.textContent = `Race ${room.code}`;
     panel.innerHTML = `<div class="controls"><h2>Not finished yet</h2><p class="hint">A replay opens once the race is over.</p>
@@ -1396,7 +1411,10 @@ async function drawRoom() {
   drawTimer();
   syncOnTimeout();
   await useTrack(fresh.trackID);
-  if (fresh.phase !== "racing") await loadThemes();
+  if (fresh.phase !== "racing") {
+    seatFans();
+    await loadThemes();
+  }
   names = Object.fromEntries(fresh.members.map((m) => [m.id, m.name]));
   setRaceLogos(fresh);
   setTeams(fresh.members);
@@ -1438,6 +1456,7 @@ try {
   zoom.reset();
   const newRace = document.getElementById("new-race");
   const path = location.pathname;
+  if (path !== "/demo" && !path.startsWith("/r/")) seatFans();
   const code = path.match(/^\/r\/([A-Za-z0-9]+)/)?.[1]?.toUpperCase();
   if (path === "/demo") {
     newRace.addEventListener("click", () => {

@@ -1,19 +1,12 @@
 import { shapeCenter, shapePath } from "./track.js";
+import { seeded } from "./random.js";
+import { paintCrowd, stairs } from "./crowd.js";
 
 /// The Realistic arena: an aerial view painted once into a bitmap that sits under the squares,
 /// so zooming moves one image instead of redrawing textures.
 
 const SUN = { x: 0.8, y: 0.6 };
 const TIERS = 16, TIER_DEPTH = 0.8, WALL = 0.3;
-
-function seeded(seed) {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 function canvas(w, h) {
   const c = document.createElement("canvas");
@@ -25,7 +18,7 @@ function canvas(w, h) {
 /// Phone browsers cap total canvas memory, and wait for garbage collection to give it back.
 const release = (c) => { c.width = c.height = 0; };
 
-export function paintTrack(track, [vx, vy, vw, vh], scale = Math.min(64, 3600 / vw)) {
+export function paintTrack(track, [vx, vy, vw, vh], people, scale = Math.min(64, 3600 / vw)) {
   const random = seeded(7);
   const W = vw * scale, H = vh * scale;
 
@@ -101,22 +94,15 @@ export function paintTrack(track, [vx, vy, vw, vh], scale = Math.min(64, 3600 / 
     ring(course, foot + 0.1, "#6a5b44");
     ring(course, foot + 0.04, "#c3b496");
   }
-  const aisles = rim.filter((s, i) => s.shape.rect ? s.index % 6 === 3 : s.shape.sector && s.segment.startsWith("turn") && s.index % 4 === 2);
-  for (const { shape } of aisles) {
-    const at = (f) => {
-      const [x, y] = rakeMid(shape, f);
-      return { x, y };
-    };
-    const a = at(0), b = at(1);
-    const out = shape.rect ? { x: 0, y: Math.sign(a.y + b.y) } : { x: b.x - a.x, y: b.y - a.y };
-    const edge = shape.rect ? { x: a.x, y: shape.rect.origin.y + (out.y > 0 ? 1 : 0) } : b;
-    const line = new Path2D(`M${edge.x} ${edge.y}L${edge.x + out.x * 14} ${edge.y + out.y * 14}`);
+  for (const { x, y, dx, dy } of stairs(track)) {
+    const line = new Path2D(`M${x} ${y}L${x + dx * 14} ${y + dy * 14}`);
     board.lineWidth = 0.62; board.strokeStyle = "#75664e"; board.stroke(line);
     board.lineWidth = 0.5; board.strokeStyle = "#b7a88a"; board.stroke(line);
     board.setLineDash([0.05, 0.15]); board.strokeStyle = "#85765b"; board.stroke(line);
     board.setLineDash([]);
   }
   texture(board, 0.7, 0.9);
+  paintCrowd(board, people);
   ring(walled, WALL + 0.14, "rgb(50 36 20 / 0.5)");
   ring(walled, WALL, "#cfc1a3");
   ring(walled, WALL - 0.12, "#e2d6bc");

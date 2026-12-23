@@ -18,6 +18,7 @@ Themes are flavour only. They never change a rule, a price or how a given bot ty
 | Chariot names | The 🎲 button in setup and the stable builder; bots; replacements | 14 or more per theme, so a 5-chariot stable can replace its losses twice from the pool. Preset names are 12 characters or fewer, except Vercingetorix |
 | Emblem | The default generated logo | A charge and field colour from the existing emblem set (red, blue, green, purple, ochre, teal, slate, rust). An uploaded logo still wins |
 | Motto | One line on the race entry page and the stable page | Optional |
+| Fans | The crowd in the stands | Hats, masks and clothes seen from above, in `Public/js/fans.js`; a test checks that every preset has them |
 | Bot pairing | Which bot type this theme leans towards | Spartans are usually Brawlers, not always. The host's own choice of type wins |
 
 **Faction colours stay as they are.** The eight lane colours are drawn by the rules and are how everyone tells chariots apart on the board, so a theme never recolours a counter. Its colour appears only in the emblem field and as an accent on its own stable page.
