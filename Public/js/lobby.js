@@ -4,7 +4,7 @@ import { heroArt } from "./home.js";
 import { showVersion } from "./version.js";
 import { reportLink } from "./problem.js";
 import { fillSlot, latestNews, slotHTML } from "./slot.js";
-import { renderHostSetup, TEAMS, TIMERS } from "./hostsetup.js";
+import { raceKind, renderHostSetup, TEAMS, TIMERS } from "./hostsetup.js";
 import { setupCharts, setupRanges } from "./events.js";
 import { settings } from "./settings.js";
 import * as spec from "./spec.js";
@@ -126,23 +126,23 @@ export function renderHome(panel, me, { onError }) {
     busy = yours.length > 0;
     offerFirstRace();
     panel.querySelector("#yours").innerHTML = yours.length ? `<h3>Your races</h3><ul class="races yours">${yours.map((r) => `<li>
-      <span><span class="code">${r.code}</span> ${r.need ? `<span class="pill need">${NEEDS[r.need]}</span>` : ""}<span class="where">${esc(r.track)} · ${r.status === "open" ? "waiting to start" : r.turn ? `turn ${r.turn}` : "building chariots"}${r.paused ? " · <strong>paused</strong>" : ""}</span></span>
+      <span><span class="code">${r.code}</span> ${r.need ? `<span class="pill need">${NEEDS[r.need]}</span>` : ""}<span class="where">${raceKind(r.track, r.rules)} · ${r.status === "open" ? "waiting to start" : r.turn ? `turn ${r.turn}` : "building chariots"}${r.paused ? " · <strong>paused</strong>" : ""}</span></span>
       <span><a class="button${r.need ? " go" : ""}" href="/r/${r.code}" target="${tabName(r.code)}">Open</a>
         ${endButton(r, r.hosting)}</span></li>`).join("")}</ul>
       ${yours.length > 1 ? `<p class="hint">Each race opens in its own tab. Turn on Your-turn notifications in Settings to hear when a background race waits on you.</p>` : ""}` : "";
     panel.querySelector("#open").innerHTML = lobby.open.map((r) => `<li>
-      <span>${logos(r)}<strong>${esc(r.host)}</strong> · ${r.rules?.quick ? `quick race · ${r.players.length} in` : `${r.players.length} of ${r.seats} players`} · ${esc(r.track)}${r.rules?.teams && r.rules.teams !== "byTheBook" && !r.rules.quick ? ` · ${TEAMS[r.rules.teams][0].toLowerCase()}` : ""}${r.rules?.ruleset === "advanced" ? " · advanced" : ""}${r.rules?.byTheBook ? " · by the book" : r.rules?.undo === false ? " · no undo" : ""} · ${ago(r.created)}</span>
+      <span>${logos(r)}<strong>${esc(r.host)}</strong> · ${r.rules?.quick ? `quick race · ${r.players.length} in` : `${r.players.length} of ${r.seats} players`}${r.rules?.teams && r.rules.teams !== "byTheBook" && !r.rules.quick ? ` · ${TEAMS[r.rules.teams][0].toLowerCase()}` : ""}${!r.rules?.byTheBook && r.rules?.undo === false ? " · no undo" : ""} · ${ago(r.created)}<span class="where">${raceKind(r.track, r.rules)}</span></span>
       ${mine.has(r.code) ? `<a class="button" href="/r/${r.code}" target="${tabName(r.code)}">Open</a>`
         : `<span>${r.rules?.season ? `<a class="button" href="/r/${r.code}">Watch</a>`
           : r.players.length >= r.seats ? "" : `<a class="button" href="/r/${r.code}">Join</a>`} ${endButton(r)}</span>`}</li>`).join("")
       || `<li class="hint">None yet.</li>`;
     panel.querySelector("#running").innerHTML = lobby.running.map((r) => `<li>
-      <span>${logos(r)}${r.players.map(esc).join(", ")} · ${r.turn ? `turn ${r.turn}` : "preparing chariots"}${r.paused ? " · <strong>paused</strong>" : ""}</span>
+      <span>${logos(r)}${r.players.map(esc).join(", ")} · ${r.turn ? `turn ${r.turn}` : "preparing chariots"}${r.paused ? " · <strong>paused</strong>" : ""}<span class="where">${raceKind(r.track, r.rules)}</span></span>
       <span><a class="button" href="/r/${r.code}"${mine.has(r.code) ? ` target="${tabName(r.code)}">Open` : ">Watch"}</a>${mine.has(r.code) ? "" : ` ${endButton(r)}`}</span></li>`).join("")
       || `<li class="hint">None right now.</li>`;
     panel.querySelector("#recent").innerHTML = lobby.recent.map((r) => `<li>
       <span>${logos(r)}${r.players.map(esc).join(", ")} · ${r.status === "finished"
-        ? `won by <strong>${esc(r.winner ?? "nobody")}</strong>` : r.turn ? `ended on turn ${r.turn}` : "ended before the start"}${r.turn && r.status === "finished" ? `, ${r.turn} turns` : ""}</span>
+        ? `won by <strong>${esc(r.winner ?? "nobody")}</strong>` : r.turn ? `ended on turn ${r.turn}` : "ended before the start"}${r.turn && r.status === "finished" ? `, ${r.turn} turns` : ""}<span class="where">${raceKind(r.track, r)}</span></span>
       <span class="hint">${r.ended ? ago(r.ended) : ""}</span>${r.status === "finished" ? ` <a class="button" href="/r/${r.code}/results">Results</a>` : ""}</li>`).join("")
       || `<li class="hint">None yet.</li>`;
   };

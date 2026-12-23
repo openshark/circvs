@@ -46,6 +46,15 @@ export const OPTIONALS = {
 export const gameOf = (r) => r.ruleset !== "advanced" ? "basic"
   : (r.optionals ?? []).length ? "all" : "advanced";
 
+/// What kind of race it is, in host setup's words: "Advanced + optional · Figure 8 · by the book".
+/// Older races may lack a ruleset; they show the track alone.
+export function raceKind(track, r) {
+  const names = (r?.optionals ?? []).map((k) => OPTIONALS[k]?.[0]).filter(Boolean);
+  const type = r?.ruleset ? GAMES[gameOf(r)][0] : null;
+  return [type && names.length ? `<span title="${esc(names.join(", "))}">${type}</span>` : type,
+    esc(track).replaceAll(" ", "&nbsp;"), r?.byTheBook ? "by the book" : null].filter(Boolean).join(" · ");
+}
+
 export function renderHostSetup(host, { onError }) {
   host.innerHTML = `<form id="create" class="host-setup">
     <section class="setup-block"><h3>Race type</h3>

@@ -115,6 +115,14 @@ import VaporTesting
             #expect(record.winner == winnerRow.player?.uuidString ?? "bot:steady")
             let past = try #require(try await directory.recent().first { $0.code == summary.code })
             #expect(past.players.prefix(2) == ["Ann", "Bo"] && Set(past.players) == Set(summary.players) && past.winner == "\(winnerRow.name) (\(winnerRow.faction))")
+            #expect(past.track == "Oval" && past.ruleset == .standard && past.optionals == [] && past.byTheBook == false)
+            // Races from before the row kept its kind take it from their results; which optional rules they had isn't known.
+            record.ruleset = nil
+            record.optionals = nil
+            record.byTheBook = nil
+            try await record.save(on: app.db)
+            let older = try #require(try await directory.recent().first { $0.code == summary.code })
+            #expect(older.ruleset == .standard && older.optionals == nil && older.byTheBook == false)
 
             // A late summary can't take the win away, even while the finish is still being recorded.
             for status in [Room.Status.finished, .racing] {
