@@ -460,7 +460,7 @@ actor Room {
     func entry(for player: PlayerID) -> YourRace {
         let s = summary, away = members.contains { $0.id == player && $0.away == true }
         return YourRace(code: code, track: track.name, hosting: player == host, status: s.status, turn: s.turn, need: away ? nil : need(of: player), paused: s.paused,
-                        season: rules.season == nil ? nil : true)
+                        season: rules.season == nil ? nil : true, rules: rules)
     }
 
     /// What the race waits on from `player` right now.

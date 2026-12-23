@@ -767,6 +767,38 @@ struct Empty: Encodable {}
         try await app.asyncShutdown()
     }
 
+    /// ttt, 2026-12-23: every race list says what kind of race it is.
+    @Test func everyListCarriesTheKindOfRace() async throws {
+        try await withApp { app in
+            let ann = Client(app), bo = Client(app)
+            var body = CreateRoomRequest(seats: 2)
+            body.track = "figure8"
+            body.ruleset = .advanced
+            body.optionals = [.weather, .horseCarcasses]
+            let room = try #require(try await ann.call(.POST, "api/rooms", body))
+            let base = "api/rooms/\(room.code)"
+            let expected: Set<OptionalRule> = [.weather, .horseCarcasses]
+
+            try await bo.call(.POST, "\(base)/join", Empty())
+            let open = try #require(try await ann.call(.GET, "api/lobby", as: LobbyView.self))
+            let listed = try #require(open.open.first { $0.code == room.code })
+            #expect(listed.track == "Figure 8" && listed.rules.ruleset == .advanced && listed.rules.optionals == expected)
+            let mine = try #require(open.yours.first)
+            #expect(mine.track == "Figure 8" && mine.rules.ruleset == .advanced && mine.rules.optionals == expected)
+
+            try await ann.call(.POST, "\(base)/start", Empty())
+            let started = try #require(try await ann.call(.GET, "api/lobby", as: LobbyView.self))
+            let running = try #require(started.running.first { $0.code == room.code })
+            #expect(running.track == "Figure 8" && running.rules.optionals == expected)
+
+            try await ann.call(.POST, "\(base)/stop", Empty(), as: String.self, status: .noContent)
+            let ended = try #require(try await bo.call(.GET, "api/lobby", as: LobbyView.self))
+            let past = try #require(ended.recent.first { $0.code == room.code })
+            #expect(past.track == "Figure 8" && past.ruleset == .advanced && past.byTheBook == false)
+            #expect(past.optionals == ["horseCarcasses", "weather"])
+        }
+    }
+
     @Test func lobbyListsRacesAndLetsAPlayerJoinSeveral() async throws {
         try await withApp { app in
             let ann = Client(app), bo = Client(app), cy = Client(app)

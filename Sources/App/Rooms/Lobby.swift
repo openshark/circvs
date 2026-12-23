@@ -22,6 +22,10 @@ final class RaceRecord: Model, @unchecked Sendable {
     @OptionalField(key: "end_reason") var endReason: RaceEndReason?
     /// A private race: left out of the lobby's recent races.
     @OptionalField(key: "private") var isPrivate: Bool?
+    /// The kind of race, for the lobby's recent results; nil on races from before these were recorded.
+    @OptionalField(key: "ruleset") var ruleset: Ruleset?
+    @OptionalField(key: "optionals") var optionals: [String]?
+    @OptionalField(key: "by_the_book") var byTheBook: Bool?
 
     init() {}
 }
@@ -119,6 +123,19 @@ struct AddRacePrivacy: AsyncMigration {
     }
 }
 
+struct AddRaceKind: AsyncMigration {
+    func prepare(on db: Database) async throws {
+        // SQLite adds one column per ALTER.
+        try await db.schema(RaceRecord.schema).field("ruleset", .string).update()
+        try await db.schema(RaceRecord.schema).field("optionals", .array(of: .string)).update()
+        try await db.schema(RaceRecord.schema).field("by_the_book", .bool).update()
+    }
+
+    func revert(on db: Database) async throws {
+        for field: FieldKey in ["ruleset", "optionals", "by_the_book"] { try await db.schema(RaceRecord.schema).deleteField(field).update() }
+    }
+}
+
 struct RaceSummary: Content, Equatable {
     var code: String
     var host: String
@@ -171,6 +188,12 @@ struct PastRace: Content {
     var winner: String?
     var turn: Int?
     var ended: Date?
+    var track: String
+    /// nil when it wasn't recorded: an older race that was stopped.
+    var ruleset: Ruleset?
+    /// Optional rules in play, sorted; nil when they weren't recorded.
+    var optionals: [String]?
+    var byTheBook: Bool?
 }
 
 /// One of the viewer's own races, and what it waits on from them.
@@ -185,6 +208,7 @@ struct YourRace: Content, Equatable {
     var paused: Bool?
     /// Ended from the season's page, not by the race's own host.
     var season: Bool?
+    var rules: RaceRules
 }
 
 struct LobbyView: Content {
@@ -244,6 +268,7 @@ struct RaceDirectory: Sendable {
         let names = try await names(of: Set(rows.flatMap { $0.players ?? [] }))
         let winners = try await winners(of: rows.compactMap { $0.winner == nil ? nil : $0.id })
         let raced = try await botNames(of: rows.compactMap(\.id))
+        let older = try await kinds(of: rows.filter { $0.ruleset == nil }.compactMap(\.id))
         return rows.map { row in
             var bots = row.id.flatMap { raced[$0] } ?? [:]
             let players = (row.players ?? []).map { entrant in
@@ -251,7 +276,9 @@ struct RaceDirectory: Sendable {
             }
             return PastRace(code: row.id ?? "", players: players,
                      entrants: row.players ?? [], status: Room.Status(rawValue: row.status) ?? .stopped,
-                     winner: row.id.flatMap { winners[$0] } ?? row.winner.map { names[$0] ?? "?" }, turn: row.lastTurn, ended: row.endedAt)
+                     winner: row.id.flatMap { winners[$0] } ?? row.winner.map { names[$0] ?? "?" }, turn: row.lastTurn, ended: row.endedAt,
+                     track: row.track, ruleset: row.ruleset ?? row.id.flatMap { older[$0]?.ruleset }, optionals: row.optionals,
+                     byTheBook: row.byTheBook ?? row.id.flatMap { older[$0]?.byTheBook })
         }
     }
 
@@ -276,6 +303,13 @@ struct RaceDirectory: Sendable {
             if found[row.race]?[row.entrant]?.contains(row.name) != true { found[row.race, default: [:]][row.entrant, default: []].append(row.name) }
         }
         return found
+    }
+
+    /// What race_results say about races recorded before the race's own row kept its kind.
+    private func kinds(of races: [String]) async throws -> [String: RaceResult] {
+        guard !races.isEmpty else { return [:] }
+        let rows = try await RaceResult.query(on: db).filter(\.$race ~~ races).all()
+        return Dictionary(rows.map { ($0.race, $0) }, uniquingKeysWith: { a, _ in a })
     }
 
     /// The winning chariot of each finished race, as "name (faction)".
@@ -331,6 +365,9 @@ struct RaceDirectory: Sendable {
         row.track = summary.track
         row.seats = summary.seats
         row.isPrivate = summary.rules.isPrivate ? true : nil
+        row.ruleset = summary.rules.ruleset
+        row.optionals = summary.rules.optionals.map(\.rawValue).sorted()
+        row.byTheBook = summary.rules.byTheBook
         let settling = summary.status == .finished && old != .finished
         row.status = (settling ? Room.Status.racing : summary.status).rawValue
         row.players = summary.entrants
