@@ -52,7 +52,7 @@ const feather = (i) => `<path class="feather" d="M-.4 0C-.2-.2.2-.2.45 0 .2.16-.
 /// The board's squares close up, turned so the two legs come in from the top corners at their true right angle.
 const squares = () => {
   let out = "";
-  for (let i = -8; i < 8; i++) for (let j = -8; j < 8; j++) out += `<rect x="${i * 2.2}" y="${j * 2.2}" width="2.2" height="2.2" fill="${(i + j) & 1 ? "#caa468" : "#d8b77d"}"/>`;
+  for (let i = -14; i < 14; i++) for (let j = -14; j < 14; j++) out += `<rect x="${i * 2.2}" y="${j * 2.2}" width="2.2" height="2.2" fill="${(i + j) & 1 ? "#caa468" : "#d8b77d"}"/>`;
   return `<g transform="translate(12 6.4) rotate(45)" stroke="#8b6c3c" stroke-width=".05">${out}</g>`;
 };
 
@@ -98,14 +98,14 @@ function fightArt(p, looks) {
     <g class="racer">${chariot(p._0, looks[p._0])}</g><g class="racer">${chariot(p.defender, looks[p.defender])}</g>
     ${p.crash ? `<g transform="translate(12 ${at})"><g class="boom">${star(3.4, 1.7, 13, "#c8423b")}${star(2.5, 1.2, 12, "#f2a23a")}${star(1.5, 0.7, 10, "#fff4c8")}</g></g>` : ""}
     <g transform="translate(12 ${at})">${Array.from({ length: p.crash ? 34 : 16 }, (_, i) => `<g class="fly">${feather(i)}</g>`).join("")}</g>
-    <rect x="-20" y="-20" width="64" height="52" fill="url(#sd-fade)"/>
+    <rect x="-20" y="-50" width="64" height="114" fill="url(#sd-fade)"/>
     <text x="12" y="1.35" class="comic small" font-size="1.25">IT’S CHICKEN TIME</text>
     ${caption(p._0, p.pick, 0.5, "start")}${caption(p.defender, p.answer, 23.5, "end")}
     <g class="shout"><text x="12" y="4.3" class="comic" font-size="${Math.min(3, 34 / shout.length).toFixed(2)}">${shout}</text></g>${parade}</g>
     <title>${who(p._0)} ${pickWords[p.pick]}, ${who(p.defender)} ${pickWords[p.answer]}. ${text}</title>`;
 }
 
-const FADE = `<defs><linearGradient id="sd-fade" x1="0" y1="0" x2="0" y2="1"><stop offset=".38" stop-color="#0e0f12" stop-opacity=".75"/><stop offset=".46" stop-color="#0e0f12" stop-opacity="0"/>
+const FADE = `<defs><linearGradient id="sd-fade" gradientUnits="userSpaceOnUse" x1="0" y1="-20" x2="0" y2="32"><stop offset=".38" stop-color="#0e0f12" stop-opacity=".75"/><stop offset=".46" stop-color="#0e0f12" stop-opacity="0"/>
   <stop offset=".54" stop-color="#0e0f12" stop-opacity="0"/><stop offset=".6" stop-color="#0e0f12" stop-opacity=".85"/></linearGradient></defs>`;
 
 const move = (el, frames, delay, duration, more = {}) => el?.animate(frames, { delay, duration, fill: "both", easing: "ease-out", ...more });
@@ -166,7 +166,7 @@ function animateFight(svg, at, p) {
   // A chicken crosses the road, notices, and thinks better of it.
   move(bird, [{ transform: "translate(3px, 8.6px) scale(1.2)" }, { transform: "translate(11.6px, 8.2px) scale(1.2)", offset: 0.6 }, { transform: "translate(11.6px, 8.2px) scale(-1.2, 1.2)", offset: 0.62 },
     { transform: "translate(11.6px, 8.2px) scale(-1.2, 1.2)", offset: 0.75 }, { transform: "translate(11.6px, 8.2px) scale(1.2)", offset: 0.77 }, { transform: "translate(11.8px, 8.2px) scale(1.2, 1.4)" }], at, CHARGE + PICKS * 0.5, { easing: "linear" });
-  move(bird, [{ transform: "translate(11.8px, 8.2px) scale(1.2, 1.4)" }, { transform: "translate(12.4px, -4px) scale(1.6) rotate(-500deg)" }], picks + PICKS * 0.5, 900, { easing: "ease-in" });
+  move(bird, [{ transform: "translate(11.8px, 8.2px) scale(1.2, 1.4)", opacity: 1 }, { opacity: 1, offset: 0.8 }, { transform: "translate(12.4px, -4px) scale(1.6) rotate(-500deg)", opacity: 0 }], picks + PICKS * 0.5, 900, { easing: "ease-in" });
   svg.querySelectorAll(".pick").forEach((el, k) => slam(el, picks + k * 350));
   move($(".boom"), [{ transform: "scale(0)", opacity: 1 }, { transform: "scale(1.5) rotate(20deg)", opacity: 1, offset: 0.25 }, { transform: "scale(1.1) rotate(10deg)", opacity: 1, offset: 0.6 }, { transform: "scale(.7)", opacity: 0 }], pass + 240, 1700);
   if (p.crash) move(svg, Array.from({ length: 14 }, (_, i) => ({ transform: `translate(${(i % 2 ? 1 : -1) * (13 - i) * 0.9}px, ${(i % 3 - 1) * (13 - i) * 0.8}px)` })), pass + 260, 600, { easing: "linear", fill: "none" });
@@ -175,10 +175,11 @@ function animateFight(svg, at, p) {
     move(el, [{ transform: "scale(0)", opacity: 0 }, { transform: `translate(${x}px, ${y - 1}px) rotate(${i * 80}deg)`, opacity: 1, offset: 0.18 },
       { transform: `translate(${x + 0.8}px, ${y + 0.6}px) rotate(${i * 80 + 60}deg)`, opacity: 1, offset: 0.55 }, { transform: `translate(${x - 0.5}px, ${y + 3.4}px) rotate(${i * 80 - 40}deg)`, opacity: 1 }], pass + (p.crash ? 260 : 500), OUTCOME + PASS, { easing: "linear" });
   });
+  // The stage shows above y = 0 on any window taller than 16:9, so a bird offstage must be invisible too.
   svg.querySelectorAll(".walk").forEach((el, k) => {
     strut(el, end - 200);
     const x = Number(el.dataset.x);
-    move(el, [{ transform: `translate(${x}px, -4px) scale(2.6)` }, { transform: `translate(${x}px, 8.3px) scale(2.9, 2)`, offset: 0.16 }, { transform: `translate(${x}px, 7.7px) scale(2.6)`, offset: 0.24 },
+    move(el, [{ transform: `translate(${x}px, -4px) scale(2.6)`, opacity: 0 }, { transform: `translate(${x}px, 8.3px) scale(2.9, 2)`, opacity: 1, offset: 0.16 }, { transform: `translate(${x}px, 7.7px) scale(2.6)`, offset: 0.24 },
       ...Array.from({ length: 12 }, (_, i) => ({ transform: `translate(${x + Math.sin(i * 1.1 + k) * 1.1}px, ${7.7 - (i % 2) * 0.5}px) scale(2.6) rotate(${(i % 2 ? 1 : -1) * 9}deg)`, offset: 0.3 + i * 0.06 }))], end - 200, OUTCOME, { easing: "linear" });
   });
   slam($(".shout"), p.crash ? pass + 700 : end, -4);
