@@ -101,6 +101,16 @@ import VaporTesting
         }
     }
 
+    /// The crowd dresses for each team's theme; a preset with no entry in fans.js would get plain clothes.
+    @Test func everyThemeHasFans() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Public").standardized
+        let fans = try String(contentsOf: folder.appendingPathComponent("js/fans.js"), encoding: .utf8)
+        struct Preset: Decodable { var id: String }
+        let presets = try JSONDecoder().decode([Preset].self, from: Data(contentsOf: folder.appendingPathComponent("data/themes.json")))
+        #expect(!presets.isEmpty)
+        for preset in presets { #expect(fans.contains("\n  \"\(preset.id)\": {"), "\(preset.id)") }
+    }
+
     @Test func theVersionIsOnHealthAndTheApi() async throws {
         try await withApp { app async throws in
             let expected = SiteVersion(directory: app.directory)
