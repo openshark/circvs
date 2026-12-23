@@ -509,17 +509,17 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
         self.lose_endurance(c, lost)
         return points, lost
 
-    def strain_result(self, c, result):
+    def strain_result(self, c, result, slip="outside", flip="cornerStrain"):
         sub = {"sideslip": "S", "doubleSideslip": "SS", "jostle": "J", "leftHorse": "LH/RH", "rightHorse": "LH/RH", "flip": "FP"}.get(result)
         if sub:
             self.ok("7.3.3 " + sub, True)
         if result == "sideslip":
             c.no_inside_through = self.turn
-            self.expect_forced_sideways(c, 1, "7.3.3")
+            self.expect_forced_sideways(c, 1, "7.3.3", swerve_side=slip)
         elif result == "doubleSideslip":
             c.no_inside_through = self.turn
             c.no_strain_through = max(c.no_strain_through, self.turn + 1)
-            self.expect_forced_sideways(c, 2, "7.3.3")
+            self.expect_forced_sideways(c, 2, "7.3.3", swerve_side=slip)
         elif result == "jostle":
             def j(b, c=c):
                 self.ok("7.3.5.6", b["modifier"] == c.cdm - 3, "%s jostled to %s from %d" % (c.f, b["modifier"], c.cdm))
@@ -534,7 +534,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
             horse = 1 if result == "leftHorse" else len(c.horses)
             self.expect("horseInjured", c.f, "7.3.3", lambda b, c=c, horse=horse: self.injure(c, b, horse, 0, "7.3.3"))
         elif result == "flip":
-            self.expect("flipped", c.f, "7.3.3", lambda b: b["_1"] == "cornerStrain")
+            self.expect("flipped", c.f, "7.3.3", lambda b: b["_1"] == flip)
 
     def expect_forced_sideways(self, c, lanes, rule, swerve_side="outside", swerve=False):
         """7.3.3 S/SS and 9.4.3 S: free sideways move; blocked rams (7.3.4, 9.6); wall flips."""
@@ -1249,7 +1249,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
             self.expect("lashedDriver", dfn.f, "9.4.2", lambda e: self.lash_driver(att, dfn, e, acdm, dcdm, a))
         elif a["target"] == "team":
             horse = 1 if self.t.is_left(a["side"], dfn.team) else len(dfn.horses)
-            side_on = a.get("approach") == "front" or not (a.get("fromAhead") or a.get("fromWreck"))
+            side_on = not (a.get("fromAhead") or a.get("fromWreck"))
             mod = CAR_MOD[att.car_type] + (self.blade(att, a, attacker=True) if side_on else 0)
             if a.get("fromAhead"):
                 self.expect("horseInjured", dfn.f, "9.6.1",

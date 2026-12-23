@@ -28,6 +28,7 @@ const CAUSE = {
   wreck: "came to grief on a wreck and flipped",
   thrownOut: "lost its driver to the dust; the team runs away with the car",
   slain: "lost its driver to a blade; the team runs away with the car",
+  swerve: "flipped swerving out of a head-on ram",
 };
 
 const WEAPON = { dust: "dust", knife: "a knife", smallKnife: "the small knife", spear: "the spear" };
@@ -85,6 +86,8 @@ export function attackLine(a) {
     + (a.involuntary ? ` (ram${a.modifierPenalty ? `, attacker CDM ${a.modifierPenalty}` : ""})` : "");
 }
 
+const SWERVE = { stay: "stays the course", left: "swerves left", right: "swerves right" };
+
 /// Plain-language lines for chance results, for the result card.
 export function describe(event, who = plain) {
   const [kind, p] = Object.entries(event)[0];
@@ -106,7 +109,7 @@ export function describe(event, who = plain) {
     case "strained": return `${who(f)}: whipped, rolled ${p.roll}, +${p.added} MF`;
     case "cornerStrain":
       return p.roll == null ? null
-        : `${who(f)}: corner strain, ${p.points} points, −${p.enduranceLost} endurance. Rolled ${strainTotal(p)}: ${RESULT[p.result]}`;
+        : `${who(f)}: ${p.detail?.swerve ? "swerve" : "corner"} strain, ${p.points} points, −${p.enduranceLost} endurance. Rolled ${strainTotal(p)}: ${RESULT[p.result]}`;
     case "forcedSideslip": return `${who(f)}: pushed one lane sideways`;
     case "jostled": return `${who(f)}: driver modifier now ${p.modifier}`;
     case "horseInjured":
@@ -115,6 +118,9 @@ export function describe(event, who = plain) {
       return `${who(f)}: ${p.left ? "left" : "right"} wheel check, rolled ${p.roll} against damage ${p.damage}: `
         + (p.roll > p.damage ? "holds" : p.roll === p.damage ? "holds, +1 damage" : "wheel lost");
     case "attacked": return attackLine(p._0);
+    case "showdown":
+      return `Chicken: ${who(f)} ${SWERVE[p.pick]}, ${who(p.defender)} ${SWERVE[p.answer]}: `
+        + (p.crash ? "head-on crash, both hurt" : p.pick === "stay" ? `${who(p.defender)} strains the team` : p.answer === "stay" ? `${who(f)} strains the team` : "a clean miss");
     case "defended":
       return p._1 === "hold" ? `${who(f)} holds`
         : `${who(f)} tries to ${p._1} out of the attack: 2 dice + CDM, ${p.defenderTotal} against the attacker's ${p.attackerTotal}: `
@@ -189,6 +195,7 @@ export function brief(event) {
   const [kind, p] = Object.entries(event)[0];
   const f = p._0;
   switch (kind) {
+    case "showdown": return p.crash ? "chicken: head-on crash" : p.pick === "stay" ? `chicken: ${who(p.defender)} swerves` : p.answer === "stay" ? `chicken: ${who(f)} swerves` : "chicken: both swerve";
     case "defended":
       return p._1 === "hold" ? `${who(f)} holds`
         : `${who(f)} ${p._1}s ${p.defenderTotal}–${p.attackerTotal}: ${p.succeeded ? "escapes" : "fails"}`;
@@ -270,7 +277,7 @@ function modifierTerms(kind, p, mod, a, attacking) {
     case "horseInjured": case "wheelDamaged": case "driverHit": {
       if (!a) return [];
       const other = p._0 === a.attacker ? a.defender : a.attacker, type = carType(other), car = CAR_MOD[type] ?? 0;
-      return [[car, `${other === a.attacker ? "attacker" : "defender"}'s ${type} car`], [mod - car, "wheel blades"]];
+      return [[car, `${other === a.attacker ? "attacker" : "defender"}'s ${type} car`], [mod - car, a.approach === "front" ? "head-on crash" : "wheel blades"]];
     }
     default: return [];
   }
@@ -327,6 +334,7 @@ export function withHealth(events, chariots) {
 /// 6.5.1.1, 27.9.3: how a check's points came about, weather included.
 export function strainWorking(p) {
   const d = p.detail;
+  if (d?.swerve) return `<p class="strain-working">Swerving out of a head-on ram: ${p.points} points</p>`;
   if (d?.speed == null) return "";
   const parts = [d.turnSpeed != null ? `Turn Speed ${d.turnSpeed}` : "speed of its last move",
     d.strainAdded && `whip +${d.strainAdded}`, d.lashAdded && `lash +${d.lashAdded}`, d.evasion && `evasion owed +${d.evasion}`].filter(Boolean);
@@ -373,7 +381,7 @@ function tray(p, groups) {
 
 /// What a roll did to a chariot, as opposed to the roll itself.
 const OUTCOMES = new Set(["braked", "evaded", "swerved", "movementLoss", "wounded", "whipGrabbed", "flipped", "whipTangle",
-  "forcedSideslip", "jostled", "exhausted", "stuck", "finished", "finalTurn", "raceOver"]);
+  "forcedSideslip", "jostled", "exhausted", "stuck", "showdown", "finished", "finalTurn", "raceOver"]);
 
 /// Kinds that open a new event on the card; the rest are consequences of the one before.
 const OPENERS = new Set(["attacked", "cornerStrain", "wreckJump", "weaponThrown", "blindRecovery", "strained", "cutFree", "cutLoose", "skid",

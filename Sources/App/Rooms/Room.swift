@@ -475,6 +475,9 @@ actor Room {
             if case .footMove = decision {
                 return race.awaitingFootMoves.contains { race.chariot($0).owner == player } ? .move : nil
             }
+            if case .swerve = decision {
+                return race.showdownAwaiting.contains { race.chariot($0).owner == player } ? .move : nil
+            }
             if case .orders = decision {
                 return race.chariots.contains { $0.owner == player && race.awaitingOrders.contains($0.faction) } ? .orders : nil
             }
@@ -725,12 +728,16 @@ actor Room {
         guard let (faction, decision) = race.nextDecision else { return nil }
         let people = Set(members.filter { $0.bot == nil && $0.away != true }.map(\.id))
         switch decision {
-        case .defend where rules.byTheBook:
+        case .defend where rules.byTheBook, .swerve where rules.byTheBook:
             // 11.5: no time limit on attacks and chart checks.
             return nil
         case .orders:
             let waiting = Set(race.chariots.filter { race.awaitingOrders.contains($0.faction) }.map(\.owner)).intersection(people)
             return waiting.isEmpty ? nil : ("orders-\(race.turn)", waiting)
+        case .swerve:
+            // Both drivers pick at once, on one clock.
+            let waiting = Set(race.showdownAwaiting.map { race.chariot($0).owner }).intersection(people)
+            return waiting.isEmpty ? nil : ("showdown-\(race.turn)-\(race.events.count)", waiting)
         case .footMove:
             // 17.6: every driver on foot is sent at once, on one clock.
             let waiting = Set(race.awaitingFootMoves.map { race.chariot($0).owner }).intersection(people)
@@ -835,18 +842,22 @@ actor Room {
         clock.schedule(at: clock.now.addingTimeInterval(watchTime(race))) { [weak self] in await self?.restOver(id) }
     }
 
+    /// The interlude a head-on showdown plays in the browser (showdown.js).
+    static let showdownSeconds = 10.0
+
     /// Roughly how long the last turn's replay runs at the site's default pace. No end-of-turn pause: players away skip it.
     private func watchTime(_ race: Race) -> TimeInterval {
-        var moves = 0.0, attacks = 0.0
+        var moves = 0.0, attacks = 0.0, showdowns = 0.0
         scan: for event in race.events.reversed() {
             switch event {
             case .turnStarted: break scan
             case .phaseEnded: moves += 1
             case .attacked: attacks += 1
+            case .showdown: showdowns += 1
             default: break
             }
         }
-        let replay = moves * (settings.seconds(.moveDelay) + settings.seconds(.rollExtra)) + attacks * settings.seconds(.attackHold)
+        let replay = moves * (settings.seconds(.moveDelay) + settings.seconds(.rollExtra)) + attacks * settings.seconds(.attackHold) + showdowns * Self.showdownSeconds
         return max(min(replay, settings.seconds(.holdLimit)), 1)
     }
 
@@ -897,6 +908,9 @@ actor Room {
                 // 17.6: one clock for every driver on foot, so each late owner's go at once.
                 let late = Set(bots.keys)
                 while race.awaitingFootMoves.contains(where: late.contains) { try race.play(bots: bots, dice: &dice, limit: 1) }
+            } else if race.showdown != nil {
+                let late = Set(bots.keys)
+                while race.showdownAwaiting.contains(where: late.contains) { try race.play(bots: bots, dice: &dice, limit: 1) }
             } else if let (f, decision) = race.nextDecision, decision == .start || decision == .move {
                 let turn = race.turn
                 while let (g, d) = race.nextDecision, g == f, d == .start || d == .move, race.turn == turn {
@@ -1602,6 +1616,16 @@ actor Room {
         }
     }
 
+    /// Both drivers of a head-on ram pick in secret; it is settled once both are in.
+    func swerve(_ request: SwerveRequest, by player: PlayerID) throws -> RaceView {
+        try requireRunning()
+        present(player)
+        return try act { race in
+            try race.pickSwerve(request.pick, for: request.faction, by: player, dice: &dice)
+            return nil
+        }
+    }
+
     /// 16.2: the owner of a dragged driver says whether he tries to cut free.
     func cutLoose(_ request: CutLooseRequest, by player: PlayerID) throws -> RaceView {
         try requireRunning()
@@ -1656,6 +1680,7 @@ actor Room {
                 return "Turn Speeds from " + names(owners)
             case .awaitingStart(let f): return "\(f.rawValue) to start moving"
             case .moving(let m):
+                if race.showdown != nil { return "head-on showdown picks from " + names(Set(race.showdownAwaiting.map { race.chariot($0).owner })) }
                 if let attack = m.pendingAttack { return "defence by \(attack.defender.rawValue)" }
                 return "\(m.faction.rawValue) to finish moving"
             }

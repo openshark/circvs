@@ -1775,3 +1775,20 @@ main.history .history-pager { display: flex; gap: 0.6rem; align-items: center; j
 #panel .record a { color: var(--label); }
 #board .sky-board .chip.next rect { fill: none; stroke: none; }
 #board .sky-board .chip.next text { font-weight: 500; fill: #e6eaf0; }
+
+/* It's chicken time (showdown.js): the interlude for a head-on ram on the Figure 8. */
+.scene.showdown { padding: 0; overflow: hidden; background: #0e0f12; display: block; cursor: pointer; }
+.showdown svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.showdown svg text { font-family: Impact, "Arial Black", "Haettenschweiler", system-ui, sans-serif; font-weight: 900; user-select: none; }
+.showdown .comic { fill: #fff4c8; stroke: #1b1a18; stroke-width: 0.32; paint-order: stroke; stroke-linejoin: round; text-anchor: middle; }
+.showdown .comic.huge { fill: #ffd83a; stroke-width: 0.6; }
+.showdown .comic.small { stroke-width: 0.2; fill: #ffd83a; letter-spacing: 0.06px; }
+.showdown .name { fill: #fff; stroke: #0e0f12; stroke-width: 0.12; paint-order: stroke; }
+.showdown .call { fill: color-mix(in srgb, var(--faction) 45%, #fff); stroke: #0e0f12; stroke-width: 0.16; paint-order: stroke; }
+.showdown .trail { stroke: var(--faction); }
+.showdown .verdict-line { position: absolute; left: 0.75rem; bottom: 0.9rem; margin: 0; max-width: calc(100vw - 14rem); padding: 0.4rem 0.9rem;
+  border-radius: 8px; background: rgba(14, 15, 18, 0.85); color: #fff4c8; font-size: clamp(0.95rem, 1.9vw, 1.4rem); }
+.showdown .scene-close { position: absolute; right: 1rem; bottom: 1rem; margin: 0; }
+.chicken-title { color: #ffd83a; font-family: Impact, "Arial Black", system-ui, sans-serif; font-size: 1.7rem; letter-spacing: 0.03em; text-transform: uppercase; }
+@media (max-width: 40rem) { .showdown .verdict-line { bottom: 4.5rem; max-width: calc(100vw - 1.5rem); } }
+.actions.swerves { display: flex; flex-wrap: wrap; gap: 0.5rem; }

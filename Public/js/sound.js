@@ -65,6 +65,29 @@ function crowd(ac, out, t, { gain, attack, hold, dur }) {
   }
 }
 
+/// One syllable of chicken: a buzzing voice through two throat resonances. `bend`: [share of `dur`, pitch] pairs.
+function bawk(ac, out, t, { pitch, bend = [[1, 0.75]], dur, gain, rasp = 0.25 }) {
+  const env = envelope(ac, out, t, { gain, attack: 0.012, hold: dur * 0.55, dur: dur * 0.45 });
+  const voice = ac.createOscillator();
+  voice.type = "sawtooth";
+  voice.frequency.setValueAtTime(pitch, t);
+  for (const [at, by] of bend) voice.frequency.linearRampToValueAtTime(pitch * by, t + dur * at);
+  for (const [freq, q, level] of [[1050, 5, 1.6], [2500, 7, 1]]) {
+    const throat = ac.createBiquadFilter(), part = ac.createGain();
+    throat.type = "bandpass";
+    throat.frequency.value = freq * between(0.93, 1.07);
+    throat.Q.value = q;
+    part.gain.value = level;
+    voice.connect(throat).connect(part).connect(env.node);
+  }
+  voice.start(t);
+  voice.stop(env.end);
+  noise(ac, out, t, { freq: 2100, q: 2, gain: gain * rasp, attack: 0.01, hold: dur * 0.4, dur: dur * 0.4 });
+}
+
+const buk = (ac, out, t, gain = 0.8) => bawk(ac, out, t, { pitch: between(430, 520), dur: 0.09, gain });
+const gawk = (ac, out, t, gain = 1) => bawk(ac, out, t, { pitch: between(500, 560), bend: [[0.25, 1.75], [0.6, 1.6], [1, 0.8]], dur: 0.48, gain, rasp: 0.5 });
+
 /// Each sound starts at `t` on the context's clock; `amount` is how many events asked for it.
 export const SOUNDS = {
   hooves(ac, out, t, amount = 4) {
@@ -102,6 +125,17 @@ export const SOUNDS = {
   gasp: (ac, out, t) => crowd(ac, out, t, { gain: 0.6, attack: 0.15, hold: 0.1, dur: 0.9 }),
   cheer: (ac, out, t) => crowd(ac, out, t, { gain: 0.7, attack: 0.3, hold: 0.4, dur: 1.2 }),
   roar: (ac, out, t) => crowd(ac, out, t, { gain: 1, attack: 0.4, hold: 1.6, dur: 2 }),
+  cluck(ac, out, t) {
+    for (const at of [0, 0.2, 0.46]) buk(ac, out, t + at + between(0, 0.03));
+  },
+  squawk: (ac, out, t) => gawk(ac, out, t),
+  /// Buk, buk, buk, ba-GAWK, and a second hen joins in.
+  cackle(ac, out, t) {
+    [0, 0.17, 0.34, 0.5].forEach((at) => buk(ac, out, t + at));
+    gawk(ac, out, t + 0.64);
+    [1.22, 1.35, 1.47].forEach((at) => buk(ac, out, t + at, 0.5));
+    gawk(ac, out, t + 1.6, 0.7);
+  },
   tick(ac, out, t) {
     thump(ac, out, t, { freq: 1050, to: 800, dur: 0.05, gain: 0.5 });
     noise(ac, out, t, { freq: 2600, q: 3, dur: 0.015, gain: 0.5 });
@@ -123,6 +157,7 @@ function cueFor(event) {
     case "strained": return ["whip"];
     case "attacked": return [p._0.kind === "lash" ? "whip" : "ram"];
     case "wreckJump": return ["ram"];
+    case "showdown": return p.crash ? ["crash"] : ["skid", "cluck"];
     case "skid": return p.skidded ? ["skid"] : [];
     case "forcedSideslip": case "swerved": case "braked": return ["skid"];
     case "flipped": return ["crash", "gasp"];

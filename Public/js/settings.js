@@ -4,7 +4,7 @@ import { site, pickTime } from "./site.js";
 const KEY = "circvs.settings";
 const DEFAULTS = {
   expandCharts: true, showPaths: true, showClashes: true, allowUndo: true, showReach: true, showMarkers: false, turnHalo: true, zoomAttacks: true, turnAlerts: false,
-  winnerScene: true, buildReveal: true,
+  winnerScene: true, buildReveal: true, showdownScene: true,
   sound: false, volume: "60",
   diceStyle: "bone", arenaLook: "real", counterStyle: "figures", diceMotion: "cube", motion: "auto", onTimeout: "book", playback: site.playback, moveDelay: String(site.moveDelay),
 };

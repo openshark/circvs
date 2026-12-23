@@ -4,7 +4,7 @@ export const CAUSE = {
   cornerStrain: "flipped in a corner", wall: "hit the wall", exhaustedInCorner: "cornered with no endurance left",
   wheel: "lost a wheel", driverDown: "lost its driver", noHorses: "cut its last horse free", reared: "reared and flipped",
   pulledOut: "lost its driver to the whip", wreck: "came to grief on a wreck", thrownOut: "lost its driver to the dust",
-  slain: "lost its driver to a blade",
+  slain: "lost its driver to a blade", swerve: "flipped playing chicken",
 };
 export const KIND = { lash: "lashed", ram: "rammed", dust: "threw dust at", knife: "knifed", smallKnife: "knifed", spear: "speared" };
 const CRITICAL = {

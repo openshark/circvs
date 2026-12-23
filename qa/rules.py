@@ -182,7 +182,7 @@ RULES = {
     "28.2": ("Rear ram", True, "no brake, evade at -2; the defender puts the damage on a wheel or the driver"),
     "28.3": ("Front attack across the crossing", True, "car directly ahead of the defender's team; a front lash rears the horses"),
     "28.4": ("Bolting runaways", True, "a die on entering the crossing; 1 or 6 turns onto the other leg"),
-    "28.5": ("Front ram", True, "from ahead: the defender picks the horse; evade outside first"),
+    "28.5": ("Front ram", True, "house rule: chicken; both drivers pick stay, left or right"),
 }
 
 # 3.6.1: index die + modifier, 1..8.

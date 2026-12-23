@@ -110,7 +110,10 @@ extension Race {
         let attack = Attack(attacker: a.faction, defender: defender, kind: kind, target: target, side: option.side,
                             fromAhead: approach == .front, approach: approach)
         phase.pendingAttack = attack
+        swerves = [:]
         stage = .moving(phase)
+        // A team that can't leave its line has nothing to pick.
+        if showdown != nil, !canSwerve(defender) { swerves[defender] = .stay }
         events.append(.attacked(attack))
         breakBribe(attacker: a.faction, defender: defender)
     }
@@ -137,8 +140,9 @@ extension Race {
 
     // MARK: Defending
 
-    /// 9.3: hold always; brake or evade only if the move itself would be possible.
+    /// 9.3: hold always; brake or evade only if the move itself would be possible. A head-on ram has picks instead: see `showdown`.
     public func defenceOptions() -> [Defence] {
+        if showdown != nil { return [] }
         guard let attack = currentPhase?.pendingAttack ?? pendingWreckRam else { return [] }
         let d = chariot(attack.defender)
         // 15.2.3, 16.5: a runaway is never braked; its dragged driver takes what comes.
@@ -309,7 +313,7 @@ extension Race {
             let nearest = track.isLeft(attack.side, at: chariots[di].team) ? 0 : horses.count - 1
             let pick = attack.fromAhead ? aheadHorse(di, choice: horse, dice: &dice) : nil
             // Rulings 27.1.2c: blades cut only side-on, so not from the car ahead or a falling wreck.
-            let sideOn = attack.fromWreck != true && (!attack.fromAhead || attack.approach == .front)
+            let sideOn = attack.fromWreck != true && !attack.fromAhead
             let blades = sideOn ? chariots[ai].stats.car.bladeBonus(left: track.isLeft(attack.side.opposite, at: chariots[ai].car)) : 0
             injureHorse(di, horse: pick ?? nearest, modifier: chariots[ai].stats.car.type.opponentDamageModifier + blades, critical: true, dice: &dice)
         case (.ram, .car) where attack.approach == .rear: ramRear(ai, di, attack, pick: rearDamage, dice: &dice)

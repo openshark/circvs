@@ -29,6 +29,7 @@ import { problemContext } from "./problem.js";
 import { setChariotNames, who } from "./names.js";
 import { revealBuilds, winnerScene, once } from "./scenes.js";
 import { endPosition, mfShort, resultsHTML } from "./results.js";
+import { chickenTime, playShowdown } from "./showdown.js";
 import { recapHTML } from "./recap.js";
 import { moneyHTML, carryOverHTML } from "./aftermath.js";
 import { renderBook, openFieldBets, toteBoard, tickTote } from "./betting.js";
@@ -78,6 +79,10 @@ let drawn = null;
 /// The weather as last shown, for the banner when it changes.
 /// Set while other chariots' moves play back; Skip or Esc ends it.
 let playback = null;
+/// Set while a chicken interlude has the screen; a refresh that comes in meanwhile waits for it, as for playback.
+let interlude = false;
+/// The head-on ram whose announcement this browser has shown.
+let announcedShowdown = null;
 let me = null;
 let room = null;
 let names = {};
@@ -343,13 +348,27 @@ function wakePlayback() {
   if (playback && !playback.skip) playback.wake?.();
 }
 
-async function play(frames, draw) {
+/// The interlude for each head-on ram settled in `events`. Other people's are left out when their turns are Instant.
+async function playShowdowns(view, events) {
+  for (const p of events.map((e) => e.showdown).filter(Boolean)) {
+    if (settings.playback === "instant" && !mine(view, p._0) && !mine(view, p.defender)) continue;
+    const looks = Object.fromEntries(view.chariots.map((c) => [c.faction, c.stats]));
+    const announced = announcedShowdown === `${p._0}>${p.defender}`;
+    announcedShowdown = null;
+    interlude = true;
+    try { await playShowdown(p, looks, { announced }); } finally { interlude = false; }
+  }
+}
+
+async function play(frames, draw, before) {
   const run = playback = { skip: false, next: false, wake: null, endsAt: null, frozenLeft: null };
   rewindBar.classList.add("playing");
   for (const fr of frames) {
     if (run.skip || rewind) break;
     if (timerEnds != null && timerEnds - Date.now() < URGENT_MS && waitingOnMe(latest)[0]) break;
     if (fr.round && skipsWait()) continue;
+    await before(fr);
+    if (run.skip || rewind) break;
     if (fr.runaway && firstRun(fr.faction)) fr.hold = RUNAWAY_FIRST_MS;
     run.endsAt = Date.now() + fr.hold;
     draw(fr);
@@ -410,7 +429,7 @@ function zoomToAttack(chariots, attack) {
 
 function show(view) {
   const attack = view.phase?.pendingAttack ?? view.wreckRam;
-  const active = attack?.defender ?? view.stage.faction;
+  const active = view.showdown?.waiting[0] ?? attack?.defender ?? view.stage.faction;
   for (const c of view.chariots) {
     c.ownerName = names[c.owner] ?? c.owner;
     c.active = c.faction === active;
@@ -655,6 +674,35 @@ function renderDefence(view, a) {
   }));
 }
 
+/// A head-on ram on the Figure 8: both drivers pick in secret, and nobody sees either pick until both are in.
+function renderShowdown(view, ask) {
+  const f = ask.waiting.find((x) => mine(view, x)), ours = [ask.attacker, ask.defender].filter((x) => mine(view, x));
+  const title = `<h2 class="chicken-title">It’s chicken time!</h2>`;
+  if (!f) {
+    const held = ours.some((x) => !ask.canSwerve.includes(x));
+    panel.innerHTML = top(view) + `<div class="controls">${title}
+      <p>${who(ask.attacker)} and ${who(ask.defender)} are heading straight at each other.</p>
+      <p class="hint">${ours.length && !watching() ? held ? "A dead horse holds your team in line, so it stays the course. " : "Your pick is in. " : ""}Waiting for ${[...new Set(ask.waiting.map((x) => nameOf(view, x)))].join(" and ")}.</p></div>`;
+    return;
+  }
+  const rival = f === ask.attacker ? ask.defender : ask.attacker;
+  const button = (pick, label) => `<button type="button" data-swerve="${pick}">${label}</button>`;
+  panel.innerHTML = top(view, f) + `<div class="controls">${title}
+    <h3 class="faction-${f}"><span class="swatch"></span><span class="cap">${who(f)}</span> against ${who(rival)}</h3>
+    <p class="hint">${ours.length > 1 ? `Only ${who(f)}'s driver should look now.` : "Your pick is secret until both are in."}${ask.canSwerve.includes(rival) ? "" : ` A dead horse holds ${who(rival)}'s team in line: it can only stay.`}</p>
+    <div class="actions swerves">${button("left", "← Swerve left")}${button("stay", "Stay the course")}${button("right", "Swerve right →")}</div>
+    <ul class="hint">
+      <li><b>One stays, one swerves:</b> the chicken strains the team for ${ask.points} points and loses ${ask.points} endurance. The other is unhurt.</li>
+      <li><b>Both stay:</b> a head-on crash. Each takes a horse injury and wheel damage, both rolled at +2.</li>
+      <li><b>Both swerve:</b> a miss if both go left or both go right. One left and one right is the same spot, so they crash.</li>
+    </ul>
+    <p class="hint"><a href="/rules/figure8#chicken" target="_blank" rel="noopener">Rules for chicken</a></p></div>`;
+  panel.querySelectorAll("[data-swerve]").forEach((b) => b.addEventListener("click", () => {
+    panel.querySelectorAll("[data-swerve]").forEach((x) => { x.disabled = true; });
+    api.swerve(f, b.dataset.swerve).then(refresh).catch(fail);
+  }));
+}
+
 /// 16.2: the dragged driver's one chance to cut free, or to hang on hoping his team carries him over the line.
 function renderCutLoose(view, ask) {
   const f = ask.faction;
@@ -769,6 +817,7 @@ function raceState(view) {
 /// What the race waits on from this player, and a key that changes with each new ask.
 function waitingOnMe(view) {
   if (online() && room.members.find((m) => m.id === me.id)?.away) return [null];
+  if (view.showdown) return view.showdown.waiting.some((f) => mine(view, f)) ? ["chicken showdown", `s${view.eventCount}`] : [null];
   const defender = (view.phase?.pendingAttack ?? view.wreckRam)?.defender;
   if (defender) return mine(view, defender) ? ["defence", `d${view.eventCount}`] : [null];
   if (view.cutLoose) return mine(view, view.cutLoose.faction) ? ["dragged driver", `c${view.eventCount}`] : [null];
@@ -793,7 +842,7 @@ function closeIn(view) {
   const chariot = (faction) => view.chariots.find((c) => c.faction === faction);
   const attacked = view.wreckRam ?? view.phase?.pendingAttack;
   if (attacked) {
-    if (mine(view, attacked.defender)) zoom.frame([attacked.defender, view.stage.faction].map(chariot).filter(Boolean).flatMap((c) => [c.team, c.car]));
+    if (mine(view, attacked.defender) || view.showdown && mine(view, attacked.attacker)) zoom.frame([attacked.defender, view.stage.faction].map(chariot).filter(Boolean).flatMap((c) => [c.team, c.car]));
   } else if (view.footMoves?.some((a) => mine(view, a.faction))) {
     zoom.frame([view.footMoves.find((a) => mine(view, a.faction)).square], 3);
   } else if (view.stage.kind === "moving" && mine(view, view.stage.faction)) {
@@ -826,7 +875,7 @@ async function refresh(view, instant = false) {
     rewindBar.classList.add("behind");
     return;
   }
-  if (playback) return;
+  if (playback || interlude) return;
   plotter?.stop();
   plotter = null;
   const fresh = takeNewEvents(view);
@@ -836,12 +885,18 @@ async function refresh(view, instant = false) {
     playEvents(fresh.events.slice(heard, to), fresh.dice.slice(heard, to));
     heard = to;
   };
+  let staged = 0;
+  const stage = async (to) => {
+    const next = fresh.events.slice(staged, to);
+    staged = Math.max(staged, to);
+    await playShowdowns(view, next);
+  };
   if (frames.length) {
     const before = drawn;
     const skipped = await play(frames, (fr) => {
       drawFrame(before, view, fresh, fr);
       hear(fr.to);
-    });
+    }, (fr) => stage(fr.to));
     markPlayed(fresh.id);
     if (rewind) return;
     if (!skipped) hear(fresh.events.length);
@@ -849,7 +904,23 @@ async function refresh(view, instant = false) {
       drawn = view;
       return refresh(latest, skipped);
     }
-  } else if (!instant) hear(fresh.events.length);
+  } else if (!instant) {
+    if (drawn) await stage(fresh.events.length);
+    hear(fresh.events.length);
+  }
+  if (view.showdown && drawn && !instant && !rewind) {
+    const { attacker, defender } = view.showdown, key = `${attacker}>${defender}`;
+    if (announcedShowdown !== key) {
+      announcedShowdown = key;
+      interlude = true;
+      try { await chickenTime(); } finally { interlude = false; }
+    }
+  } else if (!view.showdown) announcedShowdown = null;
+  if (rewind) return;
+  if (latest !== view) {
+    drawn = view;
+    return refresh(latest);
+  }
   drawn = view;
   if (!chartsPanel.hidden) showCharts(true);
   if (!tote.el.hidden) tote.show(true);
@@ -879,6 +950,7 @@ async function refresh(view, instant = false) {
   }
   else if (view.stage.kind === "orders") renderOrders(view);
   else if (view.stage.kind === "awaitingStart") renderAwaitingStart(view);
+  else if (view.showdown) renderShowdown(view, view.showdown);
   else if (view.phase.pendingAttack) renderDefence(view, view.phase.pendingAttack);
   else if (!mine(view, view.stage.faction)) waiting(view, view.stage.faction, "moving");
   else {
@@ -993,6 +1065,12 @@ async function step(dir) {
   if (i < 0) return;
   if (i >= rewind.steps.length || (i === rewind.steps.length - 1 && !rewind.steps[i].faction)) return step("live");
   rewind.i = i;
+  // Forward onto a head-on ram, or straight to it from a "Watch" link, plays its interlude; a fast replay leaves it out.
+  if ((dir === 1 || dir.at >= 0) && replaySpeed <= 2) {
+    const s = rewind.steps[i];
+    await playShowdowns(rewind.view, rewind.view.events.slice(s.from, s.to));
+    if (!rewind) return;
+  }
   showStep();
 }
 

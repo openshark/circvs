@@ -40,7 +40,7 @@
       <h2 id="about">About this page</h2>
       <p>circvs follows the second edition of the rules, and the numbers in brackets, such as (7.2.1), are that book's. In some places the book is unclear, leaves a case out, or assumes players sitting round one table. This page lists every call circvs makes in those places, and every house option it adds. The <a href="/rules">rules page</a> explains the game itself.</p>
       <p>Most calls come from play and from automated test races. When a ruling surprises you in a race, look for it here. <a href="https://github.com/openshark/circvs/issues/new?template=rules_question.yml" target="_blank" rel="noopener">Ask a rules question on GitHub</a> and say what you expected.</p>
-      <p class="updated">Updated <time datetime="2026-12-22">22 December 2026</time>.</p>
+      <p class="updated">Updated <time datetime="2026-12-23">23 December 2026</time>.</p>
 
       <h2 id="variants">Ways to play</h2>
       <p>The host picks these when setting up a race. <b>By the book</b> switches every house option off and plays the rules as written. Without it, the race is <b>casual</b> and the host's options apply.</p>
@@ -52,7 +52,7 @@
           <tr><td>Undo and reachability map</td><td data-label="Casual">If the host allows it: take back steps that only moved your own chariot, and see every square your move can reach with its cheapest route. Any roll or attack ends what can be undone. The two always come together.</td><td data-label="Book">Off. Steps are final (11.2, 11.4).</td></tr>
           <tr><td>Plotting ahead</td><td data-label="Casual">Click ahead and the cheapest path fills in. Previews show the strain odds.</td><td data-label="Book">One square at a time.</td></tr>
           <tr><td>Turn timer</td><td data-label="Casual">Off to <span data-site="turnTimerMax" data-unit="second">10 minutes</span>; <span data-site="turnTimer" data-unit="second" data-zero="off">20 seconds</span> by default.</td><td data-label="Book">The book's 5 s, which the host may lengthen (11).</td></tr>
-          <tr><td>A ram on your horses from ahead</td><td data-label="Casual">One of your living horses is hit at random. This covers the ram on a stuck chariot, a wreck falling on your team and a head-on ram on the Figure 8.</td><td data-label="Book">You pick the horse (6.7.4, 12.4). A timed-out chariot takes it on the outside horse.</td></tr>
+          <tr><td>A ram on your horses from ahead</td><td data-label="Casual">One of your living horses is hit at random. This covers the ram on a stuck chariot and a wreck falling on your team.</td><td data-label="Book">You pick the horse (6.7.4, 12.4). A timed-out chariot takes it on the outside horse.</td></tr>
           <tr><td>A missed Turn Speed</td><td data-label="Casual">Your chosen stand-in decides. A chariot barred from straining in a corner is capped at the corner's safe speed.</td><td data-label="Book">The last speed written is repeated, up to the most you could write, even into a corner (11.7).</td></tr>
           <tr><td>A missed move</td><td data-label="Casual">Your chosen stand-in decides.</td><td data-label="Book">Straight ahead, no attacks, and the rest of the phase is lost (11.3, 11.6).</td></tr>
           <tr><td>If a player leaves</td><td data-label="Casual">The host chooses: a Steady bot takes over (the default), hold speed, coast, or retire.</td><td data-label="Book">Their chariots miss every countdown, as above, except that a stopped chariot doesn't stay at 0.</td></tr>
@@ -175,7 +175,7 @@
       <h2 id="optional">Optional rules (27)</h2>
       <ul>
         <li><b>27.1 Detailed chariots.</b> Up to 32 points; unspent points are lost. Every car is a normal car. Mixed blades cost 4 + 6.</li>
-        <li><b>Scythe blades</b> add to damage only in side rams from the wheel facing the target, including the Figure 8 front ram. Not in rear rams, team rams from ahead, or falling wrecks.</li>
+        <li><b>Scythe blades</b> add to damage only in side rams from the wheel facing the target. Not in rear rams, team rams from ahead, head-on rams on the Figure 8, or falling wrecks.</li>
         <li><b>27.1 Long whip.</b> +2 to the lash factor on drivers only, added after the factor is held to −4 to +5, and still no more than +5: a badly lost lash reads −2, not −4. A grabbed long whip stays long.</li>
         <li><b>27.2 Special weapons</b> are bought from the 32 points. Without Detailed chariots only the small knife is in play. Dust and spears reach targets beside the thrower; a knife reaches 3 squares plus the thrower's modifier in any direction. Table rolls are kept within 2–12.</li>
         <li><b>Dust push.</b> A dust sideslip into an inner corner lane is strain-checked. If that check throws the chariot back out into a ram, the ram is resolved first with the chariot staying put (9.6.3), then the rest of the push goes on from there, unless the ram wrecked it. The push ends at once if the strain check flips the chariot or kills one of its horses.</li>
@@ -195,6 +195,7 @@
         <li><b>Start grid.</b> Staggered like the oval's board: 16 boxes in Lane 1 down to 9 in Lane 8.</li>
         <li><b>28.1, 28.2 Rear attack.</b> Ram only. The defender can't brake, evades at −2, outside first (on neutral ground a defender who can go either way picks which, and from a falling wreck too), and picks a wheel or the driver for the damage. A driver hit this way makes no movement-loss roll.</li>
         <li><b>28.3, 28.5 Front attack.</b> The attacker fills the square ahead, so the defender can't evade. A front lash that hits makes the defender roll 5 dice plus modifier against this turn's MFs, or flip.</li>
+        <li><b>28.5 Chicken (house rule, every Figure 8 race).</b> A head-on ram is a game of chicken in place of the book's defences. Both drivers secretly pick stay, left or right. Both stay, or one left and one right: a crash, where each takes a horse injury (random horse) and wheel damage (random wheel) at +2 plus the other car's modifier, the defender first. Both left or both right: a miss. A lone swerve is a 4-point strain on the corner strain chart and 4 endurance, at the current driver modifier, with a sideslip going the way of the swerve. A driver barred from straining may still swerve. A team held by a dead horse stays, and so does a driver who is out of time or away. By the book there is no time limit on the picks. <a href="/rules/figure8#chicken">How it plays</a>.</li>
         <li><b>28.4 Bolting.</b> A runaway rolls each time it enters the crossing. On a 1 or 6 it turns onto the other leg, maybe against the traffic. A wrong-way team takes no lap markers.</li>
       </ul>
 

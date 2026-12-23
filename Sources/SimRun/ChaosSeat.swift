@@ -70,6 +70,9 @@ final class ChaosSeat {
             return attempt(&race, "defence \(defence) horse \(horse ?? -1) rear \(rear)") {
                 try $0.defend(defence, side: side, horse: horse, rearDamage: rear, dice: &dice)
             }
+        case .swerve:
+            let way = race.canSwerve(faction) ? pick(Swerve.allCases) : .stay
+            return attempt(&race, "showdown \(way)") { try $0.pickSwerve(way, for: faction, by: $0.chariot(faction).owner, dice: &dice) }
         case .move:
             return move(&race, dice: &dice)
         case .cutLoose:
