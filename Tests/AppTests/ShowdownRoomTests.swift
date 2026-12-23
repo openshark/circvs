@@ -10,7 +10,7 @@ import Vapor
     /// p1 has just rammed p2's team head-on. Returns the attacker and the defender.
     private func headOn(_ clock: ManualClock, timer: Int? = 20) async throws -> (Room, Faction, Faction) {
         let room = Room(code: "BAWK01", track: track, host: Member(id: "p1", name: "P1"), seats: 2,
-                        rules: RaceRules(teams: .oneEach, ruleset: .basic, turnTimer: timer), seed: 1, store: nil, clock: clock)
+                        rules: RaceRules(teams: .oneEach, ruleset: .standard, turnTimer: timer), seed: 1, store: nil, clock: clock)
         try await room.join(Member(id: "p2", name: "P2"))
         try await room.start(by: "p1")
         for e in try #require(await room.view(for: "p1", since: nil).setup).entrants {
