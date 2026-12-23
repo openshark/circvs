@@ -20,7 +20,7 @@ extension Track {
         for s in squares {
             into[s.next].append((s.id, MoveAction.forward.cost))
             for side in [Side.outside, .inside] {
-                if let target = laneChangeTarget(from: s.id, side: side) { into[target.id].append((s.id, MoveAction.laneChange(side).cost)) }
+                if let target = laneChangeTarget(from: s.id, side: side) { into[target.id].append((s.id, cost(of: .laneChange(side), to: target.id))) }
             }
         }
         var table: [[Int]] = []

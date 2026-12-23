@@ -31,7 +31,7 @@ RULES = {
     "6.3": ("Forward move costs 1 MF", True, "team to next square in lane, car to team's old square"),
     "6.3.1": ("Corner safe speed", True, "see 7.2"),
     "6.3.2": ("Safe speed applies while team or car is in the corner", True, "trigger on team or car square"),
-    "6.4": ("Lane change cost (inside 2, outside 1)", True, "cost per step"),
+    "6.4": ("Lane change cost (inside 2, outside 1)", True, "cost per step; 1 either way onto neutral ground in the Figure 8 crossing"),
     "6.4.1": ("Straight lane change: forward then sideways", True, "landing square geometry"),
     "6.4.2": ("Corner lane change geometry", True, "landing square per docs/rulings.md 6.4.2"),
     "6.4.3": ("Inside lane change into a lower safe speed", True, "strain check on entering"),

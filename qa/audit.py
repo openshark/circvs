@@ -45,6 +45,14 @@ class Track:
         twin = self.sq[i].get("coincident")
         return min(i, twin) if twin is not None else i
 
+    def neutral(self, i):
+        """Rulings 28: the shared crossing squares have no inside or outside."""
+        return i is not None and self.sq[i].get("coincident") is not None
+
+    def change_cost(self, side, target):
+        """6.4, or 1 MF either way onto neutral ground."""
+        return 2 if side == "inside" and not self.neutral(target) else 1
+
     def is_left(self, side, i):
         return (side == "inside") == self.inside_left[self.sq[i]["segment"]]
 
@@ -324,9 +332,9 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
         p = self.phase
         speed = (p["cap"] if p["cap"] is not None else self.avail()) + p["evasion"]
         nxt = self.t.sq[c.team]["next"]
-        moves = [[nxt, c.team]] + [[t, self.t.car_behind(t, c.car)] for t in
-                                    (self.t.lane_change_target(c.team, side) for side in ("inside", "outside")
-                                     if side == "outside" or c.no_inside_through < self.turn) if t is not None]
+        moves = [[nxt, c.team]] + [[t, self.t.car_behind(t, c.car)] for side in ("inside", "outside")
+                                    for t in [self.t.lane_change_target(c.team, side)]
+                                    if t is not None and not self.inside_barred(c, side, t)]
 
         def possible(m):
             if any(x is not None and self.occupied(x, c.f) for x in m):
@@ -350,15 +358,15 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
             if (team, car, left, end, checked, loss) in dead:
                 return False
             nxt = self.t.sq[team]["next"]
-            sides = [side for side in ("outside", "inside") if side == "outside" or c.no_inside_through < self.turn]
+            sides = [side for side in ("outside", "inside") if not self.inside_barred(c, side, self.t.lane_change_target(team, side))]
             # 27.2.1 6-8: dazed, it leaves the lane only when straight ahead is no way on, and outside where it can.
             if c.straight_through >= self.turn and not ahead_shut(team, nxt, checked, end):
                 sides = []
-            changes = [(t, self.t.car_behind(t, car), 2 if side == "inside" else 1)
+            changes = [(t, self.t.car_behind(t, car), self.t.change_cost(side, t))
                        for side in sides for t in [self.t.lane_change_target(team, side)] if t is not None]
             if c.straight_through >= self.turn and changes and sides[0] == "outside" \
                     and not (changes[0][1] is None or self.occupied(changes[0][0], c.f) or self.occupied(changes[0][1], c.f)):
-                changes = changes[:1]
+                changes = changes[:1] + [m for m in changes[1:] if self.t.neutral(m[0])]
             moves = [] if self.occupied(nxt, c.f) is not None else [(nxt, team, 1)] + changes
             for t, ncar, cost in moves:
                 if cost > left or ncar is None or self.occupied(t, c.f) or self.occupied(ncar, c.f):
@@ -381,8 +389,12 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
             return False
         return not spends(c.team, c.car, rest, c.endurance, p["checked"], p["strain_loss"])
 
+    def inside_barred(self, c, side, target):
+        """7.3.3 S: no move inside this turn. Neutral ground has no inside (rulings 28)."""
+        return side == "inside" and c.no_inside_through >= self.turn and not self.t.neutral(target)
+
     def slip_barred(self, c, side, rest):
-        if side == "inside" and c.no_inside_through >= self.turn:
+        if self.inside_barred(c, side, self.t.sideslip_target(c.team, side)):
             return True
         if not self.strain_banned(c):
             return False
@@ -994,7 +1006,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
         old_team, old_car = c.team, c.car
         cost = {"forward": 1, "sideslip": 3}.get(t)
         if t == "laneChange":
-            cost = 2 if a["side"] == "inside" else 1
+            cost = self.t.change_cost(a["side"], b["team"])
         if t == "brake":
             cost = a["count"]
         if t == "forward":
@@ -1005,7 +1017,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
             self.ok("6.7.1", not self.blocked(c), "%s changed lanes while blocked" % c.f)
             self.ok("6.4.4", not self.lane_change_wall(old_team, side), "%s changed lanes %s into a wall" % (c.f, side))
             if side == "inside":
-                self.ok("7.3.3", c.no_inside_through < self.turn, "%s moved inside after a sideslip result" % c.f)
+                self.ok("7.3.3", not self.inside_barred(c, side, b["team"]), "%s moved inside after a sideslip result" % c.f)
             tgt = self.t.lane_change_target(old_team, side)
             ncar = self.t.car_behind(tgt, old_car) if tgt is not None else None
             rule = "6.4.2" if self.t.seg_kind(self.t.sq[old_team]["next"]) == "corner" else "6.4.1"
@@ -1019,7 +1031,7 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
             rest = (p["cap"] if p["cap"] is not None else self.avail()) - p["used"]
             self.ok("6.7", self.blocked(c) or self.boxed_in(c, rest), "%s sideslipped while not blocked or boxed in" % c.f)
             if side == "inside":
-                self.ok("7.3.3", c.no_inside_through < self.turn, "%s slipped inside after a sideslip result" % c.f)
+                self.ok("7.3.3", not self.inside_barred(c, side, b["team"]), "%s slipped inside after a sideslip result" % c.f)
             tgt = self.t.sideslip_target(old_team, side)
             ncar = self.t.car_behind(tgt, old_car) if tgt is not None else None
             self.ok("6.7.3", (b["team"], b["car"]) == (tgt, ncar), "%s sideslip %s to %s/%s, want %s/%s" % (c.f, side, b["team"], b["car"], tgt, ncar))
@@ -1175,17 +1187,19 @@ class Audit(AdvancedMixin, OptionalMixin, FigureEightMixin, TimeoutMixin, Scramb
             if b["succeeded"]:
                 self.ok("9.3.1.3", a.get("fromWreck") or (free and not cutting), "%s evaded %s but cannot change lanes" % (dfn.f, away))
                 def ev(e, dfn=dfn, tgt=tgt, ncar=ncar, away=away):
-                    if a.get("fromWreck") and e["team"] != tgt:
-                        # 12.4: a wreck falls from above, so the defender may evade to either side.
+                    either = a.get("approach") and self.t.neutral(tgt) and self.t.neutral(e["team"])
+                    if (a.get("fromWreck") or either) and e["team"] != tgt:
+                        # 12.4: a wreck falls from above, so the defender may evade to either side. Rulings 28: on neutral
+                        # ground both ways out of a crossing attack cost the same, so the defender picks.
                         away = "inside" if away == "outside" else "outside"
                         tgt = self.t.lane_change_target(dfn.team, away)
                         ncar = self.t.car_behind(tgt, dfn.car) if tgt is not None else None
                         if dfn.status == "runaway" and not dfn.dragged and not getattr(dfn, "empty_car", False):
                             ncar = tgt
                     if away == "inside":
-                        self.ok("7.3.3", dfn.no_inside_through < self.turn, "%s evaded inside after a sideslip result" % dfn.f)
+                        self.ok("7.3.3", not self.inside_barred(dfn, "inside", e["team"]), "%s evaded inside after a sideslip result" % dfn.f)
                     self.ok("9.3.1", (e["team"], e["car"]) == (tgt, ncar), "%s evaded to %s/%s want %s/%s" % (dfn.f, e["team"], e["car"], tgt, ncar))
-                    cost = 2 if away == "inside" else 1
+                    cost = self.t.change_cost(away, e["team"])
                     in_phase = self.phase and self.phase["f"] == dfn.f
                     runaway = dfn.status == "runaway"
                     if not runaway:

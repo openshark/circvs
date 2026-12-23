@@ -1597,7 +1597,7 @@ actor Room {
         let race = try race()
         try requireOwner(race.currentPhase?.pendingAttack?.defender ?? race.pendingWreckRam?.defender, player, race)
         return try act { race in
-            try race.defend(request.defence, horse: request.horse, rearDamage: request.rearDamage, dice: &dice)
+            try race.defend(request.defence, side: request.side, horse: request.horse, rearDamage: request.rearDamage, dice: &dice)
             return nil
         }
     }

@@ -47,6 +47,8 @@ struct RaceView: Content {
     var attackOptions: [AttackOption]
     var weaponOptions: [WeaponOption]
     var defenceOptions: [Defence]
+    /// The ways the defender may evade; two only where both cost the same.
+    var evadeOptions: [Track.Side]
     var markers: LapMarkers
     var finalTurn: Int?
     var standings: [Faction]
@@ -113,6 +115,7 @@ struct RaceView: Content {
         attackOptions = race.attackOptions()
         weaponOptions = race.weaponOptions()
         defenceOptions = race.defenceOptions()
+        evadeOptions = race.evadeOptions()
         markers = race.markers
         finalTurn = race.finalTurn
         standings = race.standings
@@ -183,6 +186,7 @@ extension RaceView {
         attackOptions = []
         weaponOptions = []
         defenceOptions = []
+        evadeOptions = []
         recap = nil
         if let end = events.lastIndex(of: .phaseEnded(mover)) {
             eventCount -= events.count - (end + 1)
@@ -277,6 +281,8 @@ struct FootOptionsResponse: Content {
 
 struct DefendRequest: Content {
     var defence: Defence
+    /// The way to evade, where the race offers both.
+    var side: Track.Side?
     var horse: Int?
     var rearDamage: RearDamage?
 }
@@ -347,7 +353,7 @@ actor DemoRace {
 
     func defend(_ request: DefendRequest) throws -> RaceView {
         let before = race.events.count
-        try race.defend(request.defence, horse: request.horse, rearDamage: request.rearDamage, dice: &dice)
+        try race.defend(request.defence, side: request.side, horse: request.horse, rearDamage: request.rearDamage, dice: &dice)
         return RaceView(race, since: before)
     }
 

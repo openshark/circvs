@@ -65,7 +65,7 @@ Season of up to ten races: 10,000 coins and a five-chariot stable per player; bu
 
 ## Optional rules and variant
 
-Point-buy chariot design, thrown weapons (dust, knife, spear), horse carcasses, critical horse hits, harsher first-turn start, written strain orders, rain and mud. A figure-8 track variant adds rear and front attacks and bolting runaways at the crossing.
+Point-buy chariot design, thrown weapons (dust, knife, spear), horse carcasses, critical horse hits, harsher first-turn start, written strain orders, rain and mud. A figure-8 track variant adds rear and front attacks and bolting runaways at the crossing. House rule: the squares both legs share are neutral ground, where a lane change costs 1 movement point either way.
 
 ## Gaps in the PDF
 

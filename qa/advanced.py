@@ -458,7 +458,7 @@ class AdvancedMixin:
             self.ok("15.2.1", self.occupied(ahead, c.f) is not None or ahead in self.wrecks,
                     "runaway %s went %s with nothing ahead" % (c.f, b["_1"]))
         self.ok("15.2.3", t != "brake", "runaway %s braked" % c.f)
-        cost = {"forward": 1, "sideslip": 3}.get(t) or (2 if b["_1"].get("side") == "inside" else 1)
+        cost = {"forward": 1, "sideslip": 3}.get(t) or self.t.change_cost(b["_1"].get("side"), b["team"])
         p["used"] += cost
         p["moved"] = True
         old = c.team

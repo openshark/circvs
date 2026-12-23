@@ -243,7 +243,7 @@ extension StyleBot {
         let c = race.chariot(faction)
         let costs = ways.compactMap { way -> (way: MoveAction, cost: Int)? in
             guard way == .forward || race.strainPoints(way, dry: ignoresWeather) <= straight, let to = race.landed(way), !to.blocked else { return nil }
-            return (way, way.cost + race.track.mfToFinish(from: to.team, cornersEntered: c.cornersEntered))
+            return (way, race.track.cost(of: way, to: to.team) + race.track.mfToFinish(from: to.team, cornersEntered: c.cornersEntered))
         }
         guard let least = costs.map(\.cost).min(), let best = costs.first(where: { $0.cost == least })?.way else { return steps }
         return [best] + steps.filter { $0 != best }

@@ -216,7 +216,7 @@ extension Race {
         bolt(i, dice: &dice)
         while left > 0, chariots[i].status == .runaway {
             guard let (action, team) = runawayStep(chariots[i], budget: left) else { break }
-            left -= action.cost
+            left -= track.cost(of: action, to: team)
             let car = chariots[i].trailing ? (runawayCar(behind: track.square(team), from: chariots[i]) ?? chariots[i].team) : team
             chariots[i].team = team
             chariots[i].car = car
@@ -245,11 +245,10 @@ extension Race {
         let chariotAhead = isOccupied(ahead, ignoring: c.faction)
         for side in [Track.Side.outside, .inside] {
             let action: MoveAction = chariotAhead ? .sideslip(side) : .laneChange(side)
-            guard action.cost <= budget else { continue }
             let target = wrongWay
                 ? track.beside(chariotAhead ? c.team : ahead, side: side).first
                 : chariotAhead ? sideslipTarget(from: c.team, side: side) : track.laneChangeTarget(from: c.team, side: side)
-            guard let target, clear(target.id) else { continue }
+            guard let target, track.cost(of: action, to: target.id) <= budget, clear(target.id) else { continue }
             if c.trailing, let car = runawayCar(behind: target, from: c), isOccupied(car, ignoring: c.faction) { continue }
             return (action, target.id)
         }
@@ -640,7 +639,7 @@ extension Race {
 
 extension Race {
     /// 12.4: brake or evade as against any ram, against 2 dice with no modifier.
-    mutating func defendWreck(_ defence: Defence, horse: Int?, dice: inout some Dice) throws {
+    mutating func defendWreck(_ defence: Defence, side: Track.Side? = nil, horse: Int?, dice: inout some Dice) throws {
         guard let attack = pendingWreckRam else { throw Failure.wrongStage }
         guard defenceOptions().contains(defence) else { throw Failure.cannotDefend }
         pendingWreckRam = nil
@@ -654,7 +653,7 @@ extension Race {
             avoided = dt >= at
             events.append(.defended(attack.defender, defence, attackerTotal: at, defenderTotal: dt, succeeded: avoided))
             if avoided {
-                if defence == .brake { brakeBack(di) } else if let side = evadeSide(chariots[di], attack) { evade(di, side: side, dice: &dice) }
+                if defence == .brake { brakeBack(di) } else if let side = evadeSide(chariots[di], attack, picked: side) { evade(di, side: side, dice: &dice) }
             }
         }
         if !avoided { resolve(attack, horse: horse, dice: &dice) }

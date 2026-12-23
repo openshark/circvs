@@ -64,6 +64,7 @@ export function renderHostSetup(host, { onError }) {
         ${Object.entries(OPTIONALS).map(([k, [name, what]]) => `<label title="${what}"><input type="checkbox" name="optional" value="${k}"> ${name}</label>`).join("")}
       </div>
       <label class="track">Race track <select name="track"><option value="oval">Oval</option></select></label>
+      <p class="hint crossing-hint" hidden>Where the legs cross is neutral ground: a lane change there costs 1 MF, left or right. <a href="/rules/figure8" target="_blank" rel="noopener">About the Figure 8</a></p>
     </section>
     <section class="setup-block"><h3>Race options</h3>
     <label class="book-switch quick-switch"><input type="checkbox" name="quick" role="switch"><span class="switch" aria-hidden="true"></span>
@@ -165,6 +166,7 @@ export function renderHostSetup(host, { onError }) {
       ? `Optional rules: ${now.optionals.length} of ${Object.keys(OPTIONALS).length} on`
       : "Optional rules: none on, so this is a plain Advanced race";
     const book = now.byTheBook;
+    form.querySelector(".crossing-hint").hidden = now.track !== "figure8";
     form.querySelector(".by-book").classList.toggle("on", book);
     form.querySelector(".book-what").textContent = book
       ? `${TIMERS[now.turnTimer] ?? `${now.turnTimer} s`} to lock in a Turn Speed, start a move or take each step (the book says 5 s; pick the pace below); time out and the book decides. Steps are final. No plotting ahead. Other house options follow the book.`

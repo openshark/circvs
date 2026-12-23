@@ -69,9 +69,9 @@ const LESSONS = [
   {
     id: "plot", title: "Plot your move",
     during: (s) => myMove(s) && moveKey(s),
-    text: ({ coarse, plotter }) => `${plotter?.showReach
+    text: ({ coarse, plotter, track }) => `${plotter?.showReach
       ? `The shaded squares are every place this move can reach. ${coarse ? "Tap one" : "Hover one to see the route and its cost, click it"} to plot the cheapest route there, or step one green square at a time. Red shading means a corner strain check on the way.`
-      : `${coarse ? "Tap" : "Click"} a green square, or any square further ahead.`}${coarse ? "" : " The keys work too: ↑ forward, ← a lane to your left, → a lane to your right."} Straight on costs 1, a lane outward 1, a lane inward 2. Inside lanes are shorter but their corners are slower. Use up every movement factor, then press <b>End move</b>. Undo is free until you do.${coarse ? " Pinch to zoom the board, drag to move it, and tap <b>Fit</b> for the whole track." : ""}`,
+      : `${coarse ? "Tap" : "Click"} a green square, or any square further ahead.`}${coarse ? "" : " The keys work too: ↑ forward, ← a lane to your left, → a lane to your right."} Straight on costs 1, a lane outward 1, a lane inward 2${track.squares.some((s) => s.coincident != null) ? " (1 either way in the marked middle of the crossing)" : ""}. Inside lanes are shorter but their corners are slower. Use up every movement factor, then press <b>End move</b>. Undo is free until you do.${coarse ? " Pinch to zoom the board, drag to move it, and tap <b>Fit</b> for the whole track." : ""}`,
     ring: [".controls .mf", "#undo"],
     zoom: ({ view, mine, track }) => [mine.car, ...ahead(track, mine.team, view.phase?.remaining ?? 0)],
   },

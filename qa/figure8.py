@@ -26,7 +26,7 @@ class FigureEightMixin:
                 and not self.occupied(tgt, dfn.f) and not self.occupied(ncar, dfn.f))
 
     def approach_away(self, dfn):
-        """Rulings 28: evasion from a crossing attack tries the outside first, then the inside."""
+        """Rulings 28: evasion from a crossing attack tries the outside first, then the inside, unless the defender picks."""
         return "outside" if self.evade_free(dfn, "outside") else "inside"
 
     def lash_front(self, att, dfn, e, acdm, dcdm):

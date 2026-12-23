@@ -363,7 +363,7 @@ public struct StyleBot: BotDriver {
     /// The new lane takes the rest of the move within `risk`.
     private func staysCalm(_ race: Race, _ change: MoveAction, risk: Int) -> Bool {
         guard let phase = race.currentPhase, let to = race.landed(change) else { return false }
-        return isSafe(race, to.chariot, at: phase.strainSpeed - risk, ahead: phase.remaining - change.cost)
+        return isSafe(race, to.chariot, at: phase.strainSpeed - risk, ahead: phase.remaining - race.track.cost(of: change, to: to.team))
     }
 
     /// After `step`, driving straight on meets no wreck this move, or a lane change gets round it first.
@@ -387,7 +387,7 @@ public struct StyleBot: BotDriver {
     private func beatsWreck(_ race: Race, _ faction: Faction, _ step: MoveAction) -> Bool {
         let c = race.chariot(faction)
         guard c.stats.team.endurance >= Self.reserve, let phase = race.currentPhase, let to = race.landed(step) else { return false }
-        let now = strainPoints(race, step), ahead = phase.remaining - step.cost
+        let now = strainPoints(race, step), ahead = phase.remaining - race.track.cost(of: step, to: to.team)
         guard now <= 6, let later = (0...6).first(where: { isSafe(race, to.chariot, at: phase.strainSpeed - $0, ahead: ahead) }) else { return false }
         let points = max(now, later)
         guard points > 0 else { return true }
@@ -537,7 +537,7 @@ extension Race {
     /// The lane change leads at least as far, on the MFs it leaves, as driving on would.
     func keepsWayClear(_ change: MoveAction) -> Bool {
         guard let phase = currentPhase, let to = landed(change), !to.blocked else { return false }
-        let left = phase.remaining - change.cost
+        let left = phase.remaining - track.cost(of: change, to: to.team)
         return clearSquares(ahead: to.chariot, upTo: left) >= clearSquares(ahead: chariot(phase.faction), upTo: left)
     }
 

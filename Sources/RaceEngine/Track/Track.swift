@@ -163,6 +163,15 @@ public struct Track: Codable, Sendable {
     /// One id per patch of ground: a crossing square and its coincident twin share it.
     public func cell(_ id: SquareID) -> SquareID { min(id, square(id).coincident ?? id) }
 
+    /// House rule (ttt, 2026-12-22), by the book too: the squares both ways share have no inside or outside.
+    public func isNeutral(_ id: SquareID) -> Bool { square(id).coincident != nil }
+
+    /// MFs for a step landing its team on `target`: a lane change onto neutral ground costs 1 either way.
+    public func cost(of action: MoveAction, to target: SquareID) -> Int {
+        if case .laneChange = action, isNeutral(target) { return 1 }
+        return action.cost
+    }
+
     public func isLeft(_ side: Side, at id: SquareID) -> Bool {
         (side == .inside) == (segment(square(id).segment)?.insideOnLeft ?? true)
     }
