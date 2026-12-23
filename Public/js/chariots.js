@@ -90,7 +90,9 @@ export function lookOf({ team, car, driver }) {
     wheels: [true, false].map((l) => ({ boxes: boxes(car, l), left: boxes(car, l) - (l ? car.leftWheelDamage : car.rightWheelDamage), blades: l ? car.leftBlades : car.rightBlades })),
     hits: Math.min(driver.hitsTaken, driver.hits), hitBoxes: driver.hits,
     modifier: driver.currentModifier, weakened: driver.currentModifier < driver.modifier, whip: driver.hasWhip,
-    horses, speed, reduced: speed < start, stamina: team.endurance / team.startingEndurance,
+    horses, speed, reduced: speed < start,
+    // Endurance can end a few points below zero.
+    stamina: Math.max(team.endurance, 0) / team.startingEndurance,
     // Cut points fall between the Performance Chart's three speed columns.
     quality: start >= 20 ? "fast" : start >= 17 ? "average" : "slow",
   };
