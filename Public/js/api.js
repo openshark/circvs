@@ -99,6 +99,7 @@ export const api = {
   weapon: (weapon, defender, target) => call("POST", `${base}/weapon`, { weapon, defender, target }),
   attack: (defender, kind, target, approach) => call("POST", `${base}/attack`, { defender, kind, target, approach }),
   defend: (defence, horse, rearDamage, side) => call("POST", `${base}/defend`, { defence, horse, rearDamage, side }),
+  swerve: (faction, pick) => call("POST", `${base}/swerve`, { faction, pick }),
   cutLoose: (faction, cut) => call("POST", `${base}/cutloose`, { faction, cut }),
   foot: (faction, path) => call("POST", `${base}/foot`, { faction, path }),
   footOptions: (faction, path) => call("POST", `${base}/foot/options`, { faction, path }),

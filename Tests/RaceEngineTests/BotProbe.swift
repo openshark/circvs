@@ -10,6 +10,7 @@ private struct Built: BotDriver {
     func start(_ race: Race, for faction: Faction) -> (strain: Bool, boost: Bool) { base.start(race, for: faction) }
     func move(_ race: Race, for faction: Faction) -> BotMove { base.move(race, for: faction) }
     func defend(_ race: Race, for faction: Faction) -> Defence { base.defend(race, for: faction) }
+    func courage(_ race: Race, for faction: Faction) -> Int { base.courage(race, for: faction) }
 }
 
 /// Four of `a` against four of `b`; distance in half laps, wins and wrecks for each side.

@@ -6,6 +6,8 @@ public protocol BotDriver: Sendable {
     func start(_ race: Race, for faction: Faction) -> (strain: Bool, boost: Bool)
     func move(_ race: Race, for faction: Faction) -> BotMove
     func defend(_ race: Race, for faction: Faction) -> Defence
+    /// The percent chance it stays the course in a head-on showdown rather than swerve.
+    func courage(_ race: Race, for faction: Faction) -> Int
     /// 16.2: try to cut free (true) or hang on.
     func cutLoose(_ race: Race, for faction: Faction) -> Bool
     /// 17.2: the squares the driver on foot runs through this end of turn.
@@ -13,6 +15,8 @@ public protocol BotDriver: Sendable {
 }
 
 public extension BotDriver {
+    /// A timeout or stand-in never swerves.
+    func courage(_ race: Race, for faction: Faction) -> Int { 100 }
     /// The automatic choice: always try.
     func cutLoose(_ race: Race, for faction: Faction) -> Bool { true }
     /// The automatic run for the nearer wall.
@@ -66,20 +70,21 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
         // Tuned for even wins with `SimRun probe`, oval and Figure 8; a change to one preset moves them all.
         case .steady:
             StyleBot(build: Preparation(driver: 2, car: .light, teamSpeed: 2, endurance: 0), lane: 6, wetMargin: 2, dryMargin: 1,
-                     spec: Spec(horses: [6, 5, 5, 6], driver: 1, hits: 8, whip: .none, leftWheel: 8, rightWheel: 8, endurance: 20), wheelCaution: 4)
+                     spec: Spec(horses: [6, 5, 5, 6], driver: 1, hits: 8, whip: .none, leftWheel: 8, rightWheel: 8, endurance: 20), wheelCaution: 4,
+                     courage: 40)
         case .brawler:
             StyleBot(build: Preparation(driver: 0, car: .heavy, teamSpeed: 2, endurance: 0), lane: nil, whip: .always, attacks: .any, risk: 2,
                      spec: Spec(horses: [6, 5, 5, 6], driver: 1, hits: 8, whip: .none, leftWheel: 8, rightWheel: 8, endurance: 20), wheelCaution: 4,
                      armedSpec: .armed(Spec(horses: [7, 5, 5, 6], driver: 1, hits: 2, whip: .none, leftWheel: 6, rightWheel: 6, endurance: 20),
-                                       spear: true))
+                                       spear: true), courage: 70)
         case .veteran:
             StyleBot(build: Preparation(driver: 2, car: .light, teamSpeed: 1, endurance: 1), lane: nil, whip: .straights, attacks: .tactical, risk: 2, wheelCaution: 4,
-                     armedSpec: Spec(horses: [6, 5, 4, 5], driver: 1, hits: 4, whip: .long, leftWheel: 8, rightWheel: 8, endurance: 20))
+                     armedSpec: Spec(horses: [6, 5, 4, 5], driver: 1, hits: 4, whip: .long, leftWheel: 8, rightWheel: 8, endurance: 20), courage: 50)
         case .daredevil:
             StyleBot(build: Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1), lane: nil, whip: .always, risk: 3, cutsInside: true, ignoresWeather: true,
                      spec: Spec(horses: [6, 4, 4, 5], driver: 1, hits: 6, whip: .regular, leftWheel: 8, rightWheel: 8, endurance: 30),
                      armedSpec: .armed(Spec(horses: [6, 5, 4, 5], driver: 1, hits: 4, whip: .regular, leftWheel: 8, rightWheel: 6, endurance: 20),
-                                       dust: true, knife: true))
+                                       dust: true, knife: true), courage: 65)
         case .holding: StyleBot(build: .walkAway, lane: nil, speed: .hold, avoidsTraffic: false, sprints: false)
         case .coasting: StyleBot(build: .walkAway, lane: nil, speed: .coast, avoidsTraffic: false, sprints: false)
         case .book: StyleBot(build: .walkAway, lane: nil, risk: nil, speed: .hold, contest: false, throwsWeapons: false, byTheBook: true, avoidsTraffic: false, sprints: false)
@@ -178,6 +183,8 @@ public struct StyleBot: BotDriver {
     static let reserve = 8
     /// Endurance a cautious temper keeps back on top of that before it whips.
     var extraReserve = 0
+    /// Percent chance it stays the course in a head-on showdown; the stand-ins never swerve.
+    var courage = 100
     /// A roll of six plus the corner risk must not empty the team mid-phase.
     var whipReserve: Int { max(Self.reserve, 7 + (risk ?? 0)) + extraReserve }
 
@@ -436,6 +443,8 @@ public struct StyleBot: BotDriver {
         return !race.isSafe(d, at: pushed, ahead: pushed)
     }
 
+    public func courage(_ race: Race, for faction: Faction) -> Int { courage }
+
     public func defend(_ race: Race, for faction: Faction) -> Defence {
         guard contest else { return .hold }
         let options = race.defenceOptions()
@@ -447,6 +456,8 @@ public struct StyleBot: BotDriver {
 
 public enum BotDecision: Sendable, Hashable {
     case orders, start, move, defend
+    /// The pick in a head-on showdown, asked of both drivers.
+    case swerve
     /// 16.2, 17.2
     case cutLoose, footMove
 }
@@ -622,6 +633,7 @@ extension Race {
         case .orders: return awaitingOrders.first.map { ($0, .orders) }
         case .awaitingStart(let f): return (f, .start)
         case .moving(let p):
+            if let f = showdownAwaiting.first { return (f, .swerve) }
             if let attack = p.pendingAttack { return (attack.defender, .defend) }
             return (p.faction, .move)
         case .over: return nil
@@ -650,6 +662,13 @@ extension Race {
                 acted = true
                 continue
             }
+            // Both picks of a showdown are made at once, so a bot doesn't wait on a person's.
+            if let f = showdownAwaiting.first(where: { bots[$0] != nil }) {
+                try decide(bots[f]!, f, .swerve, dice: &dice)
+                landFallingWrecks(dice: &dice)
+                acted = true
+                continue
+            }
             guard let (f, decision) = nextDecision, let bot = bots[f] else { return acted }
             try decide(bot, f, decision, dice: &dice)
             landFallingWrecks(dice: &dice)
@@ -671,6 +690,9 @@ extension Race {
             let (strain, boost) = bot.start(self, for: f)
             do { try beginMove(strain: strain && !has(.voluntaryStraining), boost: boost, dice: &dice) }
             catch { try beginMove(strain: false, boost: boost, dice: &dice) }
+        case .swerve:
+            let stays = !canSwerve(f) || dice.next(below: 100) < bot.courage(self, for: f)
+            try pickSwerve(stays ? .stay : dice.next(below: 2) == 0 ? .left : .right, for: f, by: chariot(f).owner, dice: &dice)
         case .defend:
             let d = bot.defend(self, for: f)
             do { try defend(d, dice: &dice) } catch { try defend(.hold, dice: &dice) }

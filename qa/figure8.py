@@ -2,7 +2,7 @@
 
 Written from the rules text and docs/rulings.md, never from the engine's code.
 """
-from rules import CAR_MOD, car_damage, wheel_damage
+from rules import CAR_MOD, car_damage, corner_strain, wheel_damage
 
 
 class FigureEightMixin:
@@ -48,6 +48,46 @@ class FigureEightMixin:
             if r["flipped"]:
                 self.expect("flipped", c.f, "28.3", lambda x: x["_1"] == "reared")
         self.expect("reared", dfn.f, "28.3", rear)
+
+    def on_showdown(self, kind, b):
+        """House rule (rulings 28.5): a head-on ram is a game of chicken, settled by both drivers' picks."""
+        a, self.attack = self.attack, None
+        ok = a is not None and a.get("approach") == "front" and a["kind"] == "ram" and (b["_0"], b["defender"]) == (a["attacker"], a["defender"])
+        self.ok("28.5", ok, "showdown %s after %s" % (b, a))
+        if not ok:
+            return
+        att, dfn = self.c[a["attacker"]], self.c[a["defender"]]
+        picks = {att.f: b["pick"], dfn.f: b["answer"]}
+        for c in (att, dfn):
+            self.ok("9.5.2", picks[c.f] == "stay" or not c.dead_horse(), "%s swerved with a dead horse" % c.f)
+        # Face to face, so one's left is the other's right.
+        crash = (b["pick"], b["answer"]) in (("stay", "stay"), ("left", "right"), ("right", "left"))
+        self.ok("28.5", b["crash"] == crash, "showdown %s, want crash %s" % (b, crash))
+        if crash:
+            for v, o in ((dfn, att), (att, dfn)):
+                self.expect("horseInjured", v.f, "28.5", lambda e, v=v, o=o: self.horse_ram(v, e, e["horse"], CAR_MOD[o.car_type] + 2, "9.5"))
+                self.expect("wheelDamaged", v.f, "28.5", lambda e, v=v, o=o: self.wheel_damage(v, o, e, e["left"], 2))
+        elif "stay" in picks.values():
+            c = dfn if b["pick"] == "stay" else att
+            self.swerve_strain(c, picks[c.f])
+
+    def swerve_strain(self, c, way):
+        """Rulings 28.5: a lone swerve strains the team for 4 points, and it slips the way it swerved."""
+        for w in ("left", "right"):
+            if c.wheels[w] > 0:
+                self.expect("wheelCheck", c.f, "7.4.1", lambda b, w=w: b["left"] == (w == "left"))
+        slip = "inside" if self.t.is_left("inside", c.team) == (way == "left") else "outside"
+        lost = min(4, max(c.endurance, 0))
+
+        def check(b):
+            roll = sum(self.faces(0))
+            net = roll - c.cdm + self.strain_weather(c) + (2 if self.lopsided(c) else 0)
+            want = corner_strain(net, 4)
+            self.ok("28.5", len(self.faces(0)) == 3 and b["roll"] == roll and b["points"] == 4 and b["enduranceLost"] == lost and b["result"] == want,
+                    "%s swerve strain %s, want %s" % (c.f, b, want))
+            self.strain_result(c, b["result"], slip, "swerve")
+        self.expect("cornerStrain", c.f, "28.5", check)
+        self.lose_endurance(c, lost)
 
     def ram_rear(self, att, dfn, e, acdm, dcdm):
         """28.2: the car ram from behind; the defender puts its damage on either wheel or the driver."""

@@ -14,7 +14,7 @@ export function moveFacts({ d, events, before, after, places, track, dry }) {
   const whipped = of("strained")[0]?.added ?? 0;
   const moves = of("moved");
   // A check forced by a sideslip is on a square the chariot never moved to.
-  const strains = of("cornerStrain");
+  const strains = of("cornerStrain").filter((s) => !s.detail?.swerve);
   const squares = [...moves.filter((m) => m._1.type !== "brake").map((m) => m.team), ...strains.map((s) => s.square)];
   const safe = squares.map((id) => track.squares[id].safeSpeed).filter(Boolean);
   const { endurance, startingEndurance } = after.stats.team;

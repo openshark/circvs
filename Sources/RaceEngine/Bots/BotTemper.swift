@@ -44,6 +44,7 @@ extension StyleBot {
     /// The car stays the type's; the other points shift (ttt, 2026-12-20: teams mustn't all look alike).
     func tempered(_ temper: BotTemper, as kind: BotKind) -> StyleBot {
         var bot = self
+        bot.courage += temper == .bold ? 25 : temper == .cautious ? -25 : 0
         switch (kind, temper) {
         case (.steady, .cautious):
             bot.wetMargin += 1

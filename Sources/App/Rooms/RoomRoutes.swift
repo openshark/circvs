@@ -352,6 +352,9 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     room.post("foot", "options") { req in
         try await handle(req) { room, me in try await room.footOptions(try req.content.decode(FootRequest.self), by: me) }
     }
+    room.post("swerve") { req in
+        try await handle(req) { room, me in try await room.swerve(try req.content.decode(SwerveRequest.self), by: me) }
+    }
     room.post("defend") { req in
         try await handle(req) { room, me in try await room.defend(try req.content.decode(DefendRequest.self), by: me) }
     }

@@ -162,6 +162,8 @@ public struct StrainDetail: Codable, Sendable, Hashable {
     public var raining: Bool? = nil
     public var lopsided: Int? = nil
     public var modifier: Int? = nil
+    /// A lone swerve in a head-on showdown, not a corner: there is no speed to compare.
+    public var swerve: Bool? = nil
 }
 
 /// The rulebook's game layers; optional rules join a layer as they are built.
@@ -186,6 +188,8 @@ public enum FlipCause: String, Codable, Sendable {
     case reared
     /// 27.2: dust or a blade took the driver out; the car stays with the team.
     case thrownOut, slain
+    /// The strain of swerving out of a head-on ram: see `Showdown`.
+    case swerve
 }
 
 public enum MoveAction: Sendable, Hashable {
@@ -350,6 +354,8 @@ public enum RaceEvent: Codable, Sendable, Hashable {
     case wheelCheck(Faction, left: Bool, roll: Int, damage: Int)
     case attacked(Attack)
     case defended(Faction, Defence, attackerTotal: Int?, defenderTotal: Int?, succeeded: Bool)
+    /// House rule: both picks of a head-on ram, the attacker's first.
+    case showdown(Faction, pick: Swerve, defender: Faction, answer: Swerve, crash: Bool)
     case braked(Faction, team: SquareID, car: SquareID)
     case evaded(Faction, team: SquareID, car: SquareID)
     case lashedTeam(Faction, attackerTotal: Int, defenderTotal: Int, enduranceLost: Int, boost: Int, forced: Bool)
@@ -459,6 +465,8 @@ public struct Race: Codable, Sendable {
     /// 6.7.4, 12.4: a ram on the horses from ahead hits a horse picked at random instead of the
     /// defender's pick (ruling, ttt 2026-12-21; on outside by the book). Off (nil) is the book's way.
     public var randomRamHorse: Bool?
+    /// The picks so far in a head-on showdown, secret until both are in.
+    var swerves: [Faction: Swerve] = [:]
     /// 23.1: places earn points and experience, as in a season, so bots don't gamble one away.
     public var placesPay: Bool?
     /// 17.2: the squares each driver on foot was sent through this end of turn, by faction.
@@ -521,7 +529,7 @@ public struct Race: Codable, Sendable {
 
     // Saved races name their track instead of embedding it.
     private enum CodingKeys: String, CodingKey {
-        case trackID, ruleset, chariots, wrecks, fallingWrecks, landedOn, footDrivers, driverChoices, randomRamHorse, placesPay, footPlans, footMovesDue, pendingWreckRam, optionals, strainOrders, weather, turn, turnDue, stage, order, markers, events, eventDice, pendingDice, finalTurn, orders, turnStart, lineUp, snapshots, declared
+        case trackID, ruleset, chariots, wrecks, fallingWrecks, landedOn, footDrivers, driverChoices, randomRamHorse, placesPay, swerves, footPlans, footMovesDue, pendingWreckRam, optionals, strainOrders, weather, turn, turnDue, stage, order, markers, events, eventDice, pendingDice, finalTurn, orders, turnStart, lineUp, snapshots, declared
     }
 
     public enum DecodingFailure: Error { case unknownTrack(String) }
@@ -540,6 +548,7 @@ public struct Race: Codable, Sendable {
         driverChoices = try c.decodeIfPresent(Bool.self, forKey: .driverChoices)
         randomRamHorse = try c.decodeIfPresent(Bool.self, forKey: .randomRamHorse)
         placesPay = try c.decodeIfPresent(Bool.self, forKey: .placesPay)
+        swerves = try c.decodeIfPresent([Faction: Swerve].self, forKey: .swerves) ?? [:]
         footPlans = try c.decodeIfPresent([Faction: [SquareID]].self, forKey: .footPlans) ?? [:]
         footMovesDue = try c.decodeIfPresent(Int.self, forKey: .footMovesDue)
         pendingWreckRam = try c.decodeIfPresent(Attack.self, forKey: .pendingWreckRam)
@@ -574,6 +583,7 @@ public struct Race: Codable, Sendable {
         try c.encodeIfPresent(driverChoices, forKey: .driverChoices)
         try c.encodeIfPresent(randomRamHorse, forKey: .randomRamHorse)
         try c.encodeIfPresent(placesPay, forKey: .placesPay)
+        if !swerves.isEmpty { try c.encode(swerves, forKey: .swerves) }
         if !footPlans.isEmpty { try c.encode(footPlans, forKey: .footPlans) }
         try c.encodeIfPresent(footMovesDue, forKey: .footMovesDue)
         try c.encodeIfPresent(pendingWreckRam, forKey: .pendingWreckRam)
@@ -1217,9 +1227,9 @@ public struct Race: Codable, Sendable {
         return result
     }
 
-    /// 7.3.2, 7.3.3; also for chariots forced inside outside their own phase.
+    /// 7.3.2, 7.3.3; also for chariots forced inside outside their own phase. `slip`: the way S and SS go.
     @discardableResult
-    mutating func strainCheck(_ i: Int, _ check: StrainCheck, dice: inout some Dice) -> CornerStrainResult {
+    mutating func strainCheck(_ i: Int, _ check: StrainCheck, slip: Track.Side = .outside, dice: inout some Dice) -> CornerStrainResult {
         let faction = chariots[i].faction
         // 7.4.1: a damaged wheel is also checked whenever the chariot strains in a corner.
         guard wheelChecks(i, dice: &dice) else { return .flip }
@@ -1243,17 +1253,17 @@ public struct Race: Codable, Sendable {
             break
         case .sideslip:
             chariots[i].noInsideThroughTurn = turn
-            _ = forcedSideways(i, lanes: 1, side: .outside, swerve: false, dice: &dice)
+            _ = forcedSideways(i, lanes: 1, side: slip, swerve: false, dice: &dice)
         case .doubleSideslip:
             chariots[i].noInsideThroughTurn = turn
             chariots[i].noStrainThroughTurn = turn + 1
-            _ = forcedSideways(i, lanes: 2, side: .outside, swerve: false, dice: &dice)
+            _ = forcedSideways(i, lanes: 2, side: slip, swerve: false, dice: &dice)
         case .jostle:
             jostle(i)
         case .leftHorse, .rightHorse:
             injureHorse(i, horse: result == .leftHorse ? 0 : chariots[i].stats.team.horses.count - 1, dice: &dice)
         case .flip:
-            flip(i, .cornerStrain)
+            flip(i, check.detail?.swerve == true ? .swerve : .cornerStrain)
         }
         return result
     }

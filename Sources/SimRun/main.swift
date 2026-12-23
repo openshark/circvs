@@ -90,6 +90,7 @@ struct LoggedDriver: BotDriver {
     func start(_ race: Race, for faction: Faction) -> (strain: Bool, boost: Bool) { base.start(race, for: faction) }
     func move(_ race: Race, for faction: Faction) -> BotMove { base.move(race, for: faction) }
     func defend(_ race: Race, for faction: Faction) -> Defence { base.defend(race, for: faction) }
+    func courage(_ race: Race, for faction: Faction) -> Int { base.courage(race, for: faction) }
     func cutLoose(_ race: Race, for faction: Faction) -> Bool { base.cutLoose(race, for: faction) }
     func footPath(_ race: Race, for faction: Faction) -> [SquareID] { base.footPath(race, for: faction) }
 }
@@ -307,17 +308,19 @@ func playWithChaos(_ race: inout Race, bots: [Faction: LoggedDriver], chaos: Cha
         guard let (f, d) = race.nextDecision else { break }
         let name = "\(d)"
         var driver: any BotDriver = bots[f]!
-        if d != .defend, let (g, turn) = forfeitedPhase, g == f, turn == race.turn {
+        // 9.3: an answer to an attack is no part of a movement phase.
+        let answers = d == .defend || d == .swerve
+        if !answers, let (g, turn) = forfeitedPhase, g == f, turn == race.turn {
             // 11.3: a missed start or move forfeits the whole movement phase, as a room plays it out, even past a walk-away.
             driver = timeoutDriver(f)
             log(f, name, "forfeit")
         } else if let s = stand[f] {
             driver = s.1
-        } else if !(chaos.book && d == .defend), timesOut() {
+        } else if !(chaos.book && answers), timesOut() {
             // 11.5: By the book, defences have no countdown.
             driver = timeoutDriver(f)
             log(f, name, "timeout")
-            if d != .defend { forfeitedPhase = (f, race.turn) }
+            if !answers { forfeitedPhase = (f, race.turn) }
         }
         try race.play(bots: [f: driver], dice: &dice, limit: 1)
     }

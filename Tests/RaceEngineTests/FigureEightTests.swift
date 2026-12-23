@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import RaceEngine
 
@@ -209,13 +210,103 @@ private func crossing(_ step: (Square) -> SquareID, of blueSquare: (RaceChariot)
         #expect(race.chariot(.blue).next == NextPhase())
     }
 
-    @Test func frontRamLetsTheDefenderPickTheHorse() throws {
+}
+
+/// A head-on ram is a game of chicken (ttt, 2026-12-23).
+@Suite struct ShowdownTests {
+    private func headOn() throws -> Race {
         var race = try crossing({ $0.next }, of: \.team)
         try race.attack(.blue, kind: .ram, target: .team, approach: .front)
-        #expect(race.currentPhase?.pendingAttack?.fromAhead == true)
-        var dice = ScriptedDice([3, 3])
-        try race.defend(.hold, horse: 2, dice: &dice)
-        #expect(race.chariot(.blue).stats.team.horses[2].damage == 1)
+        return race
+    }
+
+    private func settled(_ a: Swerve, _ d: Swerve, _ faces: [Int] = Array(repeating: 3, count: 40)) throws -> Race {
+        var race = try headOn(), dice = ScriptedDice(faces)
+        try race.pickSwerve(d, for: .blue, by: "p", dice: &dice)
+        try race.pickSwerve(a, for: .red, by: "p", dice: &dice)
+        return race
+    }
+
+    @Test func threeOfNineCrashTwoMissAndFourLeaveOneStraining() throws {
+        var crashes = 0, misses = 0, strains = 0
+        for a in Swerve.allCases {
+            for d in Swerve.allCases {
+                let race = try settled(a, d)
+                let hurt = race.events.contains { if case .wheelDamaged = $0 { true } else { false } }
+                let strained = race.events.compactMap { if case .cornerStrain(let f, _, _, _, _, _, _, _) = $0 { f } else { nil } }
+                #expect(race.events.contains(.showdown(.red, pick: a, defender: .blue, answer: d, crash: hurt)))
+                #expect(race.showdown == nil && race.swerves.isEmpty)
+                if hurt { crashes += 1; #expect(strained.isEmpty) }
+                else if strained.isEmpty { misses += 1; #expect(a != .stay && a == d) }
+                else { strains += 1; #expect(strained == [a == .stay ? .blue : .red]) }
+            }
+        }
+        #expect(crashes == 3 && misses == 2 && strains == 4)
+    }
+
+    @Test func aCrashHurtsAHorseAndAWheelOnBothSides() throws {
+        let race = try settled(.stay, .stay)
+        for f in [Faction.red, .blue] {
+            let c = race.chariot(f).stats
+            #expect(c.team.horses.map(\.damage).reduce(0, +) > 0)
+            #expect(c.car.leftWheelDamage + c.car.rightWheelDamage > 0)
+        }
+        let hurt = race.events.compactMap { if case .horseInjured(let f, _, let roll, _, _, _, _) = $0 { "\(f) \(roll)" } else { nil } }
+        #expect(hurt == ["blue 8", "red 8"], "3 + 3 + 2 for the crash, the defender first")
+    }
+
+    @Test func aCleanMissCostsNothing() throws {
+        let before = try headOn(), after = try settled(.left, .left)
+        #expect(after.chariots == before.chariots)
+    }
+
+    @Test func theSwerverPaysFourPointsAndTheOtherNothing() throws {
+        let before = try headOn(), after = try settled(.stay, .right)
+        #expect(after.chariot(.red) == before.chariot(.red))
+        #expect(after.chariot(.blue).stats.team.endurance == 36)
+        let points = after.events.compactMap { if case .cornerStrain(_, _, let p, _, _, _, _, let detail) = $0 { detail?.swerve == true ? p : nil } else { nil } }
+        #expect(points == [Showdown.swervePoints])
+    }
+
+    @Test(arguments: [(3, 3), (0, 0)]) func aTiredSwerverLosesOnlyWhatItHas(left: Int, lost: Int) throws {
+        var race = try headOn(), dice = ScriptedDice(Array(repeating: 3, count: 40))
+        let i = race.index(of: .blue)
+        race.chariots[i].stats.team.endurance = left
+        race.chariots[i].exhausted = left == 0
+        try race.pickSwerve(.right, for: .blue, by: "p", dice: &dice)
+        try race.pickSwerve(.stay, for: .red, by: "p", dice: &dice)
+        #expect(race.chariot(.blue).stats.team.endurance == 0)
+        let costs = race.events.compactMap { if case .cornerStrain(_, _, _, let cost, _, _, _, _) = $0 { cost } else { nil } }
+        #expect(costs == [lost])
+    }
+
+    @Test func nothingIsSettledOrToldUntilBothHavePicked() throws {
+        var race = try headOn(), dice = ScriptedDice(Array(repeating: 3, count: 40))
+        #expect(race.showdownAwaiting == [.blue, .red])
+        #expect(race.defenceOptions().isEmpty)
+        let events = race.events
+        try race.pickSwerve(.left, for: .red, by: "p", dice: &dice)
+        #expect(race.showdownAwaiting == [.blue] && race.events == events)
+        #expect(throws: Race.Failure.self) { try race.pickSwerve(.stay, for: .red, by: "p", dice: &dice) }
+        #expect(throws: Race.Failure.self) { try race.pickSwerve(.stay, for: .blue, by: "someone else", dice: &dice) }
+    }
+
+    @Test func aDeadHorseHoldsTheTeamInLine() throws {
+        var race = try crossing({ $0.next }, of: \.team)
+        let i = race.index(of: .blue)
+        race.chariots[i].stats.team.horses[0].damage = race.chariots[i].stats.team.horses[0].speed
+        try race.attack(.blue, kind: .ram, target: .team, approach: .front)
+        #expect(race.showdownAwaiting == [.red] && !race.canSwerve(.blue))
+        var dice = ScriptedDice(Array(repeating: 3, count: 40))
+        try race.pickSwerve(.stay, for: .red, by: "p", dice: &dice)
+        #expect(race.events.contains(.showdown(.red, pick: .stay, defender: .blue, answer: .stay, crash: true)))
+    }
+
+    @Test func aSavedRaceKeepsTheFirstPick() throws {
+        var race = try headOn(), dice = ScriptedDice([])
+        try race.pickSwerve(.left, for: .blue, by: "p", dice: &dice)
+        let back = try JSONDecoder().decode(Race.self, from: JSONEncoder().encode(race))
+        #expect(back.swerves == [.blue: .left])
     }
 }
 
@@ -334,7 +425,7 @@ private func bolts(_ race: Race) -> [Int] {
     /// The attacker's car fills the square ahead, and a lane change starts with a step forward (6.7.1).
     @Test func aHeadOnAttackCannotBeEvaded() throws {
         var race = try crossing({ $0.next }, of: \.team)
-        try race.attack(.blue, kind: .ram, target: .team, approach: .front)
+        try race.attack(.blue, kind: .lash, target: .team, approach: .front)
         #expect(race.defenceOptions() == [.hold, .brake] && race.evadeOptions().isEmpty)
     }
 

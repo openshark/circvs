@@ -413,7 +413,7 @@
       <p>Besides the usual <a href="/rules/combat#combat-examples">attacks to either side</a>, your car can reach a chariot crossing your path on the other leg:</p>
       <ul>
         <li><b>From behind:</b> ram a car that is directly ahead of you on its own leg. The defender picks where the damage lands (either wheel or the driver), evades at −2 and can't brake out of it. Hits on the driver roll no movement loss, unlike a lash wound.</li>
-        <li><b>Head-on:</b> ram or lash a team whose horses are coming straight at you. A ram hits one of its horses at random, or the one its owner picks in a by-the-book race. A lash in the face doesn't tire the horses, but if it lands they rear: the driver must roll 5 dice plus driver modifier over this turn's speed or the chariot flips.</li>
+        <li><b>Head-on:</b> ram or lash a team whose horses are coming straight at you. A ram is a game of <a href="#chicken">chicken</a>. A lash in the face doesn't tire the horses, but if it lands they rear: the driver must roll 5 dice plus driver modifier over this turn's speed or the chariot flips.</li>
       </ul>
       <figure class="corner-figure combat-figure f8-figure">
         <svg viewBox="0 0 568 568" role="img" aria-labelledby="f8-attack-title">
@@ -711,6 +711,25 @@
         </svg>
         <figcaption>A runaway team (Advanced Game) rolls one die as it enters the crossing, once each time it passes through. On a 1 it turns left and on a 6 right, onto the other leg. Heading the wrong way, it can meet chariots head-on.</figcaption>
       </figure>
+
+      <h3 id="chicken">Chicken: the head-on ram</h3>
+      <p>When a chariot rams a team head-on, it's chicken time. Both drivers secretly pick: <b>stay the course</b>, <b>swerve left</b> or <b>swerve right</b>. Nobody sees either pick until both are in.</p>
+      <table class="keys">
+        <thead><tr><th>Picks</th><th>What happens</th></tr></thead>
+        <tbody>
+          <tr><td>Both stay</td><td data-label="What happens"><b>Crash.</b> Each chariot has a horse injury and wheel damage.</td></tr>
+          <tr><td>One left, one right</td><td data-label="What happens"><b>Crash.</b> Face to face, your left is their right, so you both swerve into the same gap.</td></tr>
+          <tr><td>Both left, or both right</td><td data-label="What happens"><b>Miss.</b> Nobody is hurt.</td></tr>
+          <tr><td>One stays, one swerves</td><td data-label="What happens">The one who swerves <b>strains the team</b>. The one who stayed is unhurt.</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li><b>The crash.</b> Each chariot rolls on the <a href="/lobby#chart-horse" target="_blank" rel="noopener">horse injury table</a> for a random horse, then on the <a href="/lobby#chart-wheel" target="_blank" rel="noopener">wheel damage chart</a> for a random wheel. Both rolls add 2 and the other car's usual modifier. Blades don't reach.</li>
+        <li><b>The swerve.</b> It costs 4 endurance (or all you have left) and a 4-point roll on the <a href="/lobby#chart-strain" target="_blank" rel="noopener">corner strain chart</a>, with wheel checks as in a corner. A sideslip goes the way you swerved. Otherwise you pull aside and back, and end on the same squares.</li>
+        <li>You can't brake or evade out of it. A team with a dead horse still in harness can't swerve, so it stays.</li>
+        <li>A driver who runs out of time or is away stays the course. Bots pick by nerve: Brawlers and Daredevils stay more often than Steady bots, and a Bold bot more often than a Cautious one.</li>
+        <li>The showdown plays as a short scene for everyone watching. Skip it with a click or any key, or turn it off in <b>Menu › Game play</b>.</li>
+      </ul>
 
       <h3 id="figure8-example">A crossing, step by step</h3>
       <p>Red, with a +1 driver, comes into the crossing on leg 1 with 5 MF left. Blue and Green are crossing on leg 2.</p>

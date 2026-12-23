@@ -364,6 +364,8 @@ import Vapor
             _ = try await room.cutLoose(CutLooseRequest(faction: f, cut: bot.cutLoose(race, for: f)), by: owner)
         case .footMove:
             _ = try await room.sendOnFoot(FootRequest(faction: f, path: bot.footPath(race, for: f)), by: owner)
+        case .swerve:
+            _ = try await room.swerve(SwerveRequest(faction: f, pick: .stay), by: owner)
         case .defend:
             do { _ = try await room.defend(DefendRequest(defence: bot.defend(race, for: f)), by: owner) } catch {
                 _ = try await room.defend(DefendRequest(defence: .hold), by: owner)

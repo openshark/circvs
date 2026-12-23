@@ -47,6 +47,8 @@ struct RaceView: Content {
     var attackOptions: [AttackOption]
     var weaponOptions: [WeaponOption]
     var defenceOptions: [Defence]
+    /// A head-on ram waiting on both drivers' picks.
+    var showdown: ShowdownAsk?
     /// The ways the defender may evade; two only where both cost the same.
     var evadeOptions: [Track.Side]
     var markers: LapMarkers
@@ -116,6 +118,10 @@ struct RaceView: Content {
         weaponOptions = race.weaponOptions()
         defenceOptions = race.defenceOptions()
         evadeOptions = race.evadeOptions()
+        showdown = race.showdown.map { a in
+            ShowdownAsk(attacker: a.attacker, defender: a.defender, waiting: race.showdownAwaiting,
+                        canSwerve: [a.attacker, a.defender].filter(race.canSwerve), points: Showdown.swervePoints)
+        }
         markers = race.markers
         finalTurn = race.finalTurn
         standings = race.standings
@@ -148,6 +154,16 @@ struct CutLooseAsk: Content {
     var need: Int
     var chance: Double
     var hitsLeft: Int
+}
+
+/// Who has picked, never what.
+struct ShowdownAsk: Content {
+    var attacker: Faction
+    var defender: Faction
+    var waiting: [Faction]
+    var canSwerve: [Faction]
+    /// Strain points of a lone swerve.
+    var points: Int
 }
 
 struct FootAsk: Content {
@@ -279,6 +295,11 @@ struct FootOptionsResponse: Content {
     var options: [FootOption]
 }
 
+struct SwerveRequest: Content {
+    var faction: Faction
+    var pick: Swerve
+}
+
 struct DefendRequest: Content {
     var defence: Defence
     /// The way to evade, where the race offers both.
@@ -354,6 +375,13 @@ actor DemoRace {
     func defend(_ request: DefendRequest) throws -> RaceView {
         let before = race.events.count
         try race.defend(request.defence, side: request.side, horse: request.horse, rearDamage: request.rearDamage, dice: &dice)
+        return RaceView(race, since: before)
+    }
+
+    func swerve(_ request: SwerveRequest) throws -> RaceView {
+        let before = race.events.count
+        guard let owner = race.chariots.first(where: { $0.faction == request.faction })?.owner else { throw Race.Failure.notYourFaction(request.faction) }
+        try race.pickSwerve(request.pick, for: request.faction, by: owner, dice: &dice)
         return RaceView(race, since: before)
     }
 
@@ -448,6 +476,7 @@ func demoRaceRoutes(_ app: Application, demos: DemoRaces) {
         return try await demo(req).begin(strain: body.strain, boost: body.boost ?? false)
     }
     r.post("attack") { req in try await demo(req).attack(try req.content.decode(AttackRequest.self)) }
+    r.post("swerve") { req in try await demo(req).swerve(try req.content.decode(SwerveRequest.self)) }
     r.post("defend") { req in try await demo(req).defend(try req.content.decode(DefendRequest.self)) }
     r.post("preview") { req in try await demo(req).preview(try req.content.decode(PathRequest.self).path) }
     r.post("route") { req in
