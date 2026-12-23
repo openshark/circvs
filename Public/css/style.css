@@ -1734,14 +1734,19 @@ main.history .tile { display: flex; flex-direction: column; padding: 0.6rem 0.75
 main.history .tile b { font-size: 1.5rem; color: var(--label); font-variant-numeric: tabular-nums; white-space: nowrap; }
 main.history .tile span { font-size: 0.85rem; }
 main.history .tile small { color: var(--muted); font-size: 0.75rem; }
-main.history .history-splits { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.4rem 1.4rem; }
+main.history .history-splits { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 23rem), 1fr)); gap: 0.4rem 1.4rem; }
 main.history .split { min-width: 0; }
+main.history .split .who { white-space: normal; }
 main.history .build-code { display: inline-block; max-width: 6rem; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 main.history a .build-code { text-decoration: underline; }
 main.history .split h3 { font-size: 0.9rem; color: var(--muted); margin: 0.8rem 0 0.2rem; }
 main.history .table-scroll { overflow-x: auto; }
 main.history table.board { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
 main.history table.board :is(th, td) { padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; white-space: nowrap; }
+@media (max-width: 480px) {
+  main.history .split table.board :is(th, td) { padding-inline: 0.25rem; }
+  main.history .split .build-code { max-width: 4.5rem; }
+}
 main.history table.board th { color: var(--muted); font-weight: 600; }
 main.history table.board .num { text-align: right; font-variant-numeric: tabular-nums; }
 main.history table.board a:not(.button) { color: var(--label); }
