@@ -83,7 +83,7 @@ class FigureEightMixin:
             roll = sum(self.faces(0))
             net = roll - c.cdm + self.strain_weather(c) + (2 if self.lopsided(c) else 0)
             want = corner_strain(net, 4)
-            self.ok("28.5", len(self.faces(0)) == 3 and b["roll"] == roll and b["points"] == 4 and b["result"] == want,
+            self.ok("28.5", len(self.faces(0)) == 3 and b["roll"] == roll and b["points"] == 4 and b["enduranceLost"] == lost and b["result"] == want,
                     "%s swerve strain %s, want %s" % (c.f, b, want))
             self.strain_result(c, b["result"], slip, "swerve")
         self.expect("cornerStrain", c.f, "28.5", check)

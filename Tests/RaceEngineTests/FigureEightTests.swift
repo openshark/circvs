@@ -268,6 +268,18 @@ private func crossing(_ step: (Square) -> SquareID, of blueSquare: (RaceChariot)
         #expect(points == [Showdown.swervePoints])
     }
 
+    @Test(arguments: [(3, 3), (0, 0)]) func aTiredSwerverLosesOnlyWhatItHas(left: Int, lost: Int) throws {
+        var race = try headOn(), dice = ScriptedDice(Array(repeating: 3, count: 40))
+        let i = race.index(of: .blue)
+        race.chariots[i].stats.team.endurance = left
+        race.chariots[i].exhausted = left == 0
+        try race.pickSwerve(.right, for: .blue, by: "p", dice: &dice)
+        try race.pickSwerve(.stay, for: .red, by: "p", dice: &dice)
+        #expect(race.chariot(.blue).stats.team.endurance == 0)
+        let costs = race.events.compactMap { if case .cornerStrain(_, _, _, let cost, _, _, _, _) = $0 { cost } else { nil } }
+        #expect(costs == [lost])
+    }
+
     @Test func nothingIsSettledOrToldUntilBothHavePicked() throws {
         var race = try headOn(), dice = ScriptedDice(Array(repeating: 3, count: 40))
         #expect(race.showdownAwaiting == [.blue, .red])

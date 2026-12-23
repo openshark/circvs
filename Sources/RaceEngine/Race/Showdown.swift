@@ -83,8 +83,10 @@ extension Race {
         let square = track.square(chariots[i].team)
         let side: Track.Side = track.isLeft(.inside, at: square.id) == (way == .left) ? .inside : .outside
         let points = Showdown.swervePoints
-        loseEndurance(i, points)
+        // A spent team has nothing left to lose (8.5).
+        let lost = min(points, max(chariots[i].stats.team.endurance, 0))
+        loseEndurance(i, lost)
         let detail = StrainDetail(speed: 0, lane: square.lane, laneSpeed: 0, cornerSpeed: 0, swerve: true)
-        strainCheck(i, StrainCheck(square: square.id, points: points, enduranceLost: points, detail: detail), slip: side, dice: &dice)
+        strainCheck(i, StrainCheck(square: square.id, points: points, enduranceLost: lost, detail: detail), slip: side, dice: &dice)
     }
 }

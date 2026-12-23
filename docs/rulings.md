@@ -148,7 +148,7 @@ Neighbouring squares sharing an edge are "parallel"; otherwise "partially behind
 - Front ram, "chicken" (28.5; ttt, 2026-12-23; house rule in every Figure 8 race, by the book included). It replaces hold, brake and evade. Both drivers secretly pick stay, left or right (`Showdown.swift`):
   - Face to face, one's left is the other's right. Both stay, or one left and one right: a crash (3 of 9). Both left or both right: a miss (2 of 9). Otherwise one swerves alone (4 of 9).
   - Crash: the defender first, then the attacker, each takes a horse injury on a random living horse (critical horse hits apply) and wheel damage on a random wheel, both at +2 plus the other car's modifier. Then both check the spear.
-  - Lone swerve: 4 strain points on the Corner Strain Chart at the CDM, and 4 endurance, with the usual wheel checks. S and SS go the way of the swerve. A flip is recorded as `swerve`. The other is unhurt. A driver barred from straining may still swerve.
+  - Lone swerve: 4 strain points on the Corner Strain Chart at the CDM, and 4 endurance (or all it has left), with the usual wheel checks. S and SS go the way of the swerve. A flip is recorded as `swerve`. The other is unhurt. A driver barred from straining may still swerve.
   - No square changes: the swerve is aside and back, so all three picks are always open. A team held by a dead horse stays (9.5.2).
   - A timeout, an absent player and every stand-in stay. Bots stay by courage: Steady 40%, Veteran 50%, Daredevil 65%, Brawler 70%; Bold +25, Cautious −25.
   - The two pick on one shared clock; by the book there is none (11.5). The view says who has still to pick, never what was picked.
