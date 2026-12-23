@@ -91,6 +91,14 @@ body.arena-evening #board .chariot .body, body.arena-evening #board .chariot .yo
 #board .stands path { fill: none; stroke-linejoin: round; }
 #board .stands .tier { stroke: var(--arena-tier); }
 #board .stands .tier-edge { stroke: var(--arena-tier-edge); }
+/* Quieter than the counters, which wear the same colours. */
+#board .stands .crowd { opacity: 0.75; }
+#board .stands .crowd path { stroke: var(--faction); stroke-width: 0.18; stroke-linecap: round; }
+#board .stands .crowd .linen { stroke: #d8c8a4; }
+#board .stands .crowd .wool { stroke: #8f6a4a; }
+#board .stands .crowd .head { stroke: #3b2a1d; stroke-width: 0.13; }
+#board .stands .crowd .wide { stroke-width: 0.16; }
+body.arena-evening #board .stands .crowd { opacity: 0.45; }
 #board .stands .wall { stroke: var(--arena-wall); }
 #board .stands .wall-edge { stroke: var(--arena-wall-edge); }
 #board .stands .ground { fill: var(--arena-ground); }

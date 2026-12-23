@@ -1,3 +1,4 @@
+import { crowd, crowdStrokes } from "./crowd.js";
 import { paintTrack } from "./realtrack.js";
 import { settings } from "./settings.js";
 
@@ -151,10 +152,10 @@ let drawn;
 
 /// Painting takes a moment and a lot of memory, so the flat arenas skip it.
 function layRealistic() {
-  if (!drawn || settings.arenaLook !== "real" || drawn.svg.querySelector(".painting")) return;
-  const { svg, track, box } = drawn;
+  if (!drawn?.teams || settings.arenaLook !== "real" || drawn.svg.querySelector(".painting")) return;
+  const { svg, track, box, teams } = drawn;
   const [x, y, width, height] = box;
-  const canvas = paintTrack(track, box);
+  const canvas = paintTrack(track, box, teams);
   const href = canvas.toDataURL("image/jpeg", 0.9);
   canvas.width = canvas.height = 0;
   const image = (attrs) => el("image", { href, x, y, width, height, preserveAspectRatio: "none", class: "painting", ...attrs });
@@ -165,7 +166,27 @@ function layRealistic() {
   svg.querySelector(".start-boxes").prepend(image({ "clip-path": "url(#start-yard)" }));
 }
 
-document.addEventListener("arenatheme", layRealistic);
+/// The flat arenas' crowd, under the wall so a front-row shoulder never overlaps it.
+function seatCrowd() {
+  if (!drawn?.teams || settings.arenaLook === "real" || drawn.svg.querySelector(".crowd")) return;
+  const g = el("g", { class: "crowd" });
+  for (const path of crowdStrokes(crowd(drawn.track, drawn.box, drawn.teams))) g.append(el("path", path));
+  drawn.svg.querySelector(".stands .wall-edge").before(g);
+}
+
+const dressArena = () => { layRealistic(); seatCrowd(); };
+document.addEventListener("arenatheme", dressArena);
+
+/// Paints the arena with fans of these teams, [{ faction, theme }]; with none, all eight colours turn out.
+/// drawTrack leaves this to the caller, so a race's arena is painted once, when its teams are known.
+export function seatFans(teams = []) {
+  if (!drawn) return;
+  const key = teams.map((t) => `${t.faction}:${t.theme ?? ""}`).sort().join();
+  if (drawn.key === key) return;
+  Object.assign(drawn, { key, teams });
+  drawn.svg.querySelectorAll(".painting, #start-yard, .crowd").forEach((old) => old.remove());
+  dressArena();
+}
 
 export function drawTrack(svg, track) {
   svg.replaceChildren();
@@ -206,7 +227,6 @@ export function drawTrack(svg, track) {
   const grain = track.squares.filter((s) => !s.isStart && s.coincident == null);
   const raked = el("path", { d: grain.flatMap((s) => [0.35, 0.65].map((f) => rake(s.shape, f))).join(""), class: "rake" });
   svg.append(squares, raked, labels, startBoxes, startLabels);
-  layRealistic();
 
   const homeStart = track.squares.filter((s) => s.segment === "home" && s.index === 0 && s.shape.rect);
   if (homeStart.length) svg.append(crossLine(homeStart, homeStart[0].shape.rect.origin.x, "start-line"));

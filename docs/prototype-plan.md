@@ -128,9 +128,10 @@ iPhone Safari and Chrome, both ways up. Audit and what's left: [mobile-audit.md]
 
 Decision (2026-12-15, ttt): the **Realistic** arena is the default board, replacing Sunlit sand (2026-12-09), with faction emblems.
 
-- Raked sand lanes, marble spina with turning posts in the rounded ends, a mid-wall obelisk and statues on columns, a low stone wall round the course, and plain stone seating tiers that follow its outline (ttt turned down a dotted crowd). The start boxes are a walled yard cut into the stands. Original art.
+- Raked sand lanes, marble spina with turning posts in the rounded ends, a mid-wall obelisk and statues on columns, a low stone wall round the course, and stone seating tiers that follow its outline. The start boxes are a walled yard cut into the stands. Original art.
 - Each faction has an emblem (yellow sun, red flame, blue wave, green laurel, purple grapes, black crescent, brown horns, white star), so factions stay distinct without colour. It appears on the car counter and on every faction swatch (`Public/js/emblems.js`).
 - Realistic (`Public/js/realtrack.js`): an aerial view with worn sand, wheel ruts, stone stands, pools on the oval's spina, and shadows. It is painted in the browser into one image under the squares, so the grid, numbers and highlights stay crisp on top.
+- The crowd (ttt, 2026-12-22, replacing empty stands): each block between two stairs backs one team in the race, about 72% in its colour, dressed for its theme (`Public/js/fans.js`, one entry per theme). Teams take turns round the arena. Before the race starts, all eight colours turn out in plain clothes. `Public/js/crowd.js` places the people. The Realistic arena paints them into its image; the flat arenas draw shoulders and heads as strokes. They don't move. The seats beside the start boxes stay empty for the lane names.
 - The home and about pages and the winner scene use stills painted by the same code (`Public/img/arena-*.webp`), with live chariot art on top. The winner scene stays flat for a player on a flat arena.
 - Each player can switch to Sunlit sand or Evening arena in Settings (openshark/circvs#13). New track layouts are a separate item (Release plan, Later).
 

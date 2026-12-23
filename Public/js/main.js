@@ -1,5 +1,5 @@
 import { api, SOCKETS_FULL, socketRetry, socketsFull } from "./api.js";
-import { drawTrack, setStartPhase } from "./track.js";
+import { drawTrack, seatFans, setStartPhase } from "./track.js";
 import { drawChariots, drawWrecks, drawCombat, markClash, drawHistory, drawLapMarkers, renderRoster, ordinal, nextTags, speedBreakdown } from "./chariots.js";
 import { MovePlotter } from "./plotter.js";
 import { FootPlotter } from "./footplotter.js";
@@ -10,7 +10,7 @@ import { playDice, initDicePreview, markPlayed } from "./dice.js";
 import { canJoin, renderHome, renderLobby, renderSetup, esc } from "./lobby.js";
 import { renderUserMenu } from "./account.js";
 import { raceLogo, setRaceLogos } from "./logos.js";
-import { setTeams, teamName, teamTheme } from "./botcard.js";
+import { setTeams, teamName, teamTheme, themeOf } from "./botcard.js";
 import { loadThemes } from "./themes.js";
 import { replaySteps, replay, openAttack, PLACED } from "./rewind.js";
 import { renderSeasons, renderSeason } from "./season.js";
@@ -787,6 +787,8 @@ function closeIn(view) {
   }
 }
 
+const teamsIn = (view) => view.chariots.map((c) => ({ faction: c.faction, theme: themeOf(c.owner)?.id }));
+
 async function refresh(view, instant = false) {
   view ??= await api.race();
   // An action's reply holds only the events it made. Attacking mid-plot commits the path first and keeps only the
@@ -794,6 +796,7 @@ async function refresh(view, instant = false) {
   if (online() && seen != null && view.eventCount - view.events.length > seen) view = (await api.room(seen)).race ?? view;
   setChariotNames(view.chariots, names);
   await useTrack(view.trackID);
+  seatFans(teamsIn(view));
   latest = view;
   if (online()) announce(...waitingOnMe(view));
   rewindBar.hidden = !online() || replayMode;
@@ -1114,6 +1117,7 @@ async function startReplay(code) {
   setRaceLogos(room);
   setTeams(room.members);
   await useTrack(room.trackID);
+  seatFans(room.race ? teamsIn(room.race) : []);
   if (room.race?.stage?.kind !== "over") {
     status.textContent = `Race ${room.code}`;
     panel.innerHTML = `<div class="controls"><h2>Not finished yet</h2><p class="hint">A replay opens once the race is over.</p>
@@ -1392,7 +1396,10 @@ async function drawRoom() {
   drawTimer();
   syncOnTimeout();
   await useTrack(fresh.trackID);
-  if (fresh.phase !== "racing") await loadThemes();
+  if (fresh.phase !== "racing") {
+    seatFans();
+    await loadThemes();
+  }
   names = Object.fromEntries(fresh.members.map((m) => [m.id, m.name]));
   setRaceLogos(fresh);
   setTeams(fresh.members);
@@ -1434,6 +1441,7 @@ try {
   zoom.reset();
   const newRace = document.getElementById("new-race");
   const path = location.pathname;
+  if (path !== "/demo" && !path.startsWith("/r/")) seatFans();
   const code = path.match(/^\/r\/([A-Za-z0-9]+)/)?.[1]?.toUpperCase();
   if (path === "/demo") {
     newRace.addEventListener("click", () => {
