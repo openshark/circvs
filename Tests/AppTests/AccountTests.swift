@@ -279,6 +279,18 @@ struct FakeAuthenticator {
         #expect(!Admins.seeds("openshark.com", others: [login], at: "openshark.com"), "a second login there doesn't undo a demotion")
     }
 
+    @Test func aGoogleAccountOutsideTheWorkspaceNeverCountsAsTheAdminDomain() {
+        func domain(_ email: String, _ hosted: String?, verified: Bool = true) -> String? {
+            Admins.googleDomain(of: email, verified: verified, hosted: hosted, adminDomain: "openshark.com")
+        }
+        #expect(domain("ann@openshark.com", "openshark.com") == "openshark.com")
+        #expect(domain("ann@openshark.com", nil) == nil)
+        #expect(domain("ann@openshark.com", "example.com") == nil)
+        #expect(domain("ann@openshark.com", "openshark.com", verified: false) == nil)
+        #expect(domain("ann@example.com", "openshark.com") == "example.com")
+        #expect(domain("ann@gmail.com", nil) == "gmail.com")
+    }
+
     @Test func aNewLoginAtTheDomainMakesAnAdminOnlyOnce() async throws {
         try await withApp { app in
             // The credential stands for the Google account, then the domain Google vouches for.

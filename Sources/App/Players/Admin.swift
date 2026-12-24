@@ -14,6 +14,13 @@ enum Admins {
         return domain.isEmpty ? nil : domain
     }
 
+    /// As above, for a Google login. A personal Google account can carry an address at the admin domain that it no longer
+    /// owns, so there only an account in the domain's own Workspace (`hosted`) counts.
+    static func googleDomain(of email: String?, verified: Bool, hosted: String?, adminDomain: String) -> String? {
+        let domain = Self.domain(of: email, verified: verified)
+        return domain == adminDomain && hosted?.lowercased() != adminDomain ? nil : domain
+    }
+
     static func isAdmin(_ player: Player, on db: any Database) async throws -> Bool {
         guard player.role == .admin else { return false }
         return try await isClaimed(player.requireID(), on: db)
