@@ -97,8 +97,8 @@ struct Setting: Sendable {
         delay(.betTimerTurns, .server, "Betting timer", "As a multiple of the race's turn timer.", 3, 1...20, unit: .times),
         delay(.betTimerMin, .server, "Shortest betting timer", "Betting gets at least this long, whatever the turn timer.", 60, 0...1800),
         delay(.abandonAfter, .server, "Taken to have left after", "How long a timed race waits on one player before it goes on without them.", 5, 1...120, unit: .minutes),
-        delay(.pauseLength, .server, "Length of a pause", "A player's pause ends by itself after this.", 10, 1...240, unit: .minutes),
-        delay(.pausesPerPlayer, .server, "Pauses per player", "In each race. 0 stops players pausing.", 2, 0...20, unit: .pauses),
+        delay(.pauseLength, .server, "Length of a pause", "A player's pause ends by itself after this. Not when they race alone against bots.", 10, 1...240, unit: .minutes),
+        delay(.pausesPerPlayer, .server, "Pauses per player", "In each race. 0 stops players pausing. No limit for one player alone against bots.", 2, 0...20, unit: .pauses),
         delay(.hostGrace, .server, "Quiet season host", "After a season race ends, or once its lobby opens, only the host can start it for this long.", 10, 0...1440, unit: .minutes),
         delay(.firstRaceGrace, .server, "Quiet season host, first race", "The same, before a season's first race.", 24, 0...336, unit: .hours),
 

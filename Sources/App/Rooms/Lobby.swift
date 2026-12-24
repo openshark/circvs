@@ -198,7 +198,7 @@ struct PastRace: Content {
 
 /// One of the viewer's own races, and what it waits on from them.
 struct YourRace: Content, Equatable {
-    enum Need: String, Codable { case build, bets, orders, move }
+    enum Need: String, Codable { case build, bets, orders, move, next }
     var code: String
     var track: String
     var hosting: Bool

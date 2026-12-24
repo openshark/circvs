@@ -175,7 +175,9 @@ function playbackFrames(before, view, { events, dice }) {
   const frames = [];
   const roundPause = (room?.rules?.roundPause ?? 0) * 1000;
   const moved = (i) => events.slice(0, i).some((e) => e.phaseEnded);
-  const endOfTurn = (to) => { if (roundPause) frames.push({ round: true, from: to, to, cardFrom: to, turn, hold: roundPause }); };
+  // Racing alone, the finished turn stays up until the player goes on.
+  const ownPace = !!room?.solo && !room.playOut && !watching();
+  const endOfTurn = (to) => { if (roundPause) frames.push({ round: true, from: to, to, cardFrom: to, turn, hold: ownPace ? Infinity : roundPause }); };
   let from = 0, turn = before.turn;
   // Runs before this batch, plus chariots that flipped in it: their team runs on from their next move.
   const runaway = (f, at) => before.chariots.find((c) => c.faction === f)?.status === "runaway"
@@ -227,7 +229,7 @@ function playbackFrames(before, view, { events, dice }) {
   // A runaway's last frame followed straight away by another runaway's: barely a pause between them.
   frames.forEach((fr, k) => { if (fr.runaway && frames[k + 1]?.runaway && fr.chained != null) fr.hold = Math.min(fr.hold, fr.chained); });
   // The draw comes once every Turn Speed is in, so a batch that ends a turn ends on the orders stage.
-  if (view.stage.kind === "orders" && moved(events.length)) endOfTurn(events.length);
+  if (view.stage.kind === "orders" && moved(events.length) && !waitsForNext(view)) endOfTurn(events.length);
   return frames;
 }
 
@@ -293,7 +295,8 @@ function drawFrame(before, view, { events, dice, prior, id, attack: earlier }, f
   if (fr.round) {
     const ended = { id: `${id}-${fr.to}`, events: events.slice(turnAt + 1, fr.to), dice: dice.slice(turnAt + 1, fr.to), attack: lastAttack(events.slice(0, turnAt + 1)) ?? earlier };
     panel.innerHTML = `<div class="live-info">${turnCards(turnAt < 0 ? [...prior, ended] : [ended])}</div><div class="controls"><h2>End of turn ${fr.turn}</h2>
-    <p class="hint" role="timer">Turn ${fr.turn + 1} starts in <b data-round-left>${roundLeft(fr.hold)}</b>.</p><p><button type="button" class="primary" data-next-turn title="Don't wait for the countdown: go to turn ${fr.turn + 1} now, on your screen only">Skip the wait</button></p></div>`;
+    ${fr.hold === Infinity ? `<p class="hint">Take your time. Turn ${fr.turn + 1} starts when you're ready.</p><p><button type="button" class="primary" data-next-turn>Next turn</button></p>`
+      : `<p class="hint" role="timer">Turn ${fr.turn + 1} starts in <b data-round-left>${roundLeft(fr.hold)}</b>.</p><p><button type="button" class="primary" data-next-turn title="Don't wait for the countdown: go to turn ${fr.turn + 1} now, on your screen only">Skip the wait</button></p>`}</div>`;
     return;
   }
   const shown = resultCard(events.slice(fr.cardFrom, fr.to), fr.card, dice.slice(fr.cardFrom, fr.to), { acked: true, attack: lastAttack(events.slice(0, fr.cardFrom)) ?? earlier });
@@ -338,7 +341,7 @@ async function holdFrame(run, ms, round) {
     }
     const start = Date.now();
     run.endsAt = start + left;
-    await new Promise((resolve) => { run.wake = resolve; setTimeout(resolve, left); });
+    await new Promise((resolve) => { run.wake = resolve; if (left !== Infinity) setTimeout(resolve, left); });
     left -= Date.now() - start;
   }
 }
@@ -526,7 +529,34 @@ function ordersNotes(view) {
 const resting = (view) => online() && !replayMode && view.awaitingOrders.length > 0
   && view.awaitingOrders.every((f) => { const m = room.members.find((x) => x.id === ownerOf(view, f)); return m?.away || m?.bot; });
 
+/// One player against bots, their chariot out: the server holds each new turn until they go on. Returns that player.
+function waitsForNext(view) {
+  if (!room?.solo || room.playOut || replayMode || view.stage.kind !== "orders") return null;
+  if (view.wreckRam || view.cutLoose || view.footMoves?.length) return null;
+  const player = room.members.find((m) => !m.bot);
+  return player && !player.away && !view.chariots.some((c) => c.owner === player.id && c.status === "racing") ? player : null;
+}
+
+function renderNextTurn(view, player) {
+  if (player.id !== me.id) {
+    panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Turn ${view.turn}</h2>
+      <p class="hint">${esc(player.name)}'s chariot is out. Waiting for them to go on.</p></div>`;
+    return;
+  }
+  panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Turn ${view.turn}</h2>
+    <p>Your chariot is out, so the race waits for you. Look around for as long as you like.</p>
+    <div class="actions"><button type="button" class="primary" data-go-on="turn">Next turn</button>
+      <button type="button" data-go-on="finish" title="Play every turn left without stopping">Play to the finish</button></div></div>`;
+  const buttons = panel.querySelectorAll("[data-go-on]");
+  buttons.forEach((b) => b.addEventListener("click", () => {
+    buttons.forEach((x) => { x.disabled = true; });
+    api.nextTurn(view.turn, b.dataset.goOn === "finish").then(() => loadRoom()).catch(fail);
+  }));
+}
+
 function renderOrders(view) {
+  const alone = waitsForNext(view);
+  if (alone) return renderNextTurn(view, alone);
   if (resting(view)) {
     panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Turn ${view.turn}</h2>
       <p class="hint">Everyone is away, so their stand-ins drive. This turn starts by itself in a moment.</p></div>`;
@@ -1378,6 +1408,12 @@ function drawPause() {
     pauseBanner.querySelector(".resume").hidden = !(me && (me.id === p.by || me.id === room.host));
   }
   pauseButton.hidden = !!p || room?.pausesLeft == null || room.pausesLeft <= 0;
+  if (room?.solo) {
+    pauseButton.textContent = "Pause";
+    pauseButton.ariaLabel = null;
+    pauseButton.title = "Stop the race for as long as you like. There's no limit when you race alone.";
+    return;
+  }
   const pauses = room?.pausesLeft ?? 0;
   pauseButton.innerHTML = `Pause <span class="count">${pauses}</span>`;
   pauseButton.ariaLabel = `Pause, ${pauses} left`;
@@ -1483,7 +1519,7 @@ async function drawRoom() {
   if (!fresh.timerHeld?.includes(me?.id)) readyFor = null;
   timerEnds = fresh.timerLeft == null || fresh.pause ? null : Date.now() + fresh.timerLeft * 1000;
   setPresence(fresh);
-  showAway(fresh, me);
+  showAway(fresh, me, !!fresh.race && waitsForNext(fresh.race));
   if (skipsWait()) wakePlayback();
   drawPause();
   drawTimer();

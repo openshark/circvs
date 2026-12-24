@@ -144,11 +144,11 @@ export function initAway({ panel, onAway, onBack }) {
     else if (e.target.closest("[data-away-back]")) onBack();
   });
 
-  /// `room` null hides the box.
-  return function show(room, me) {
+  /// `room` null hides the box; so does `idle`, when this player has nothing left to drive.
+  return function show(room, me, idle = false) {
     const mine = room?.members.find((m) => m.id === me?.id && !m.bot);
     const race = room?.phase === "racing" && room.race?.stage?.kind !== "over" ? room.race : null;
-    if (!mine || !race) {
+    if (!mine || !race || (idle && !mine.away)) {
       shown = false;
       draw("");
       return attach();
