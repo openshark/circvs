@@ -232,6 +232,10 @@ struct RoomView: Content {
     var solo: Bool?
     /// Solo: the player asked for the rest of the race to play out.
     var playOut: Bool?
+    /// Solo: the turn a mulligan would go back to the start of; nil when the viewer can't take one.
+    var mulligan: Int?
+    /// Mulligans taken; with any, the race doesn't count.
+    var mulligans: Int?
     /// A private race's invite token, for its players only: the link to share is /r/<code>?invite=<token>.
     var invite: String?
 }
@@ -274,6 +278,8 @@ actor Room {
         var builds: [Faction: Preparation]?
         var invite: String?
         var playOut: Bool?
+        var turnStarts: [TurnCheckpoint]?
+        var mulligans: Int?
     }
 
     struct StablePick: Codable, Sendable, Hashable {
@@ -333,6 +339,9 @@ actor Room {
     private var openTurn: Int?
     /// Solo: with their own chariot out, the player asked for the rest of the race to play out.
     private var playOut: Bool?
+    /// Solo: the start of each turn so far, for a mulligan to go back to.
+    private var turnStarts: [TurnCheckpoint] = []
+    private var mulligans = 0
     private let settings: SiteSettings
     /// A private race's invite token; the host may replace it before the start.
     private(set) var invite: String?
@@ -388,6 +397,8 @@ actor Room {
         pauses = saved.pauses ?? []
         builds = saved.builds ?? [:]
         playOut = saved.playOut
+        turnStarts = saved.turnStarts ?? []
+        mulligans = saved.mulligans ?? 0
         // A private race saved without its token gets a new one, so it never opens to everyone.
         invite = rules.isPrivate && rules.season == nil ? saved.invite ?? Self.newInvite() : nil
         self.store = store
@@ -398,7 +409,8 @@ actor Room {
                  version: version, created: created, rules: rules, rematch: rematch, updated: updated,
                  stablePicks: stablePicks.isEmpty ? nil : stablePicks, stableFactions: stableFactions.isEmpty ? nil : stableFactions,
                  book: book, pause: pause, pauses: pauses.isEmpty ? nil : pauses, builds: builds.isEmpty ? nil : builds,
-                 invite: invite, playOut: playOut)
+                 invite: invite, playOut: playOut, turnStarts: turnStarts.isEmpty ? nil : turnStarts,
+                 mulligans: mulligans == 0 ? nil : mulligans)
     }
 
     var status: Status {
@@ -433,7 +445,8 @@ actor Room {
                            players: members.map(\.name), entrants: members.map(\.entrant), status: status, turn: turn,
                            created: created, winner: winner, winnerEntrant: winnerEntrant, rules: rules, results: results,
                            bets: results == nil ? nil : book?.bets, sideBets: results == nil ? nil : book?.acceptedSideBets,
-                           plots: results == nil ? nil : book?.plots, paused: pause == nil ? nil : true)
+                           plots: results == nil ? nil : book?.plots, paused: pause == nil ? nil : true,
+                           mulligans: mulligans == 0 ? nil : mulligans)
     }
 
     func isMember(_ player: PlayerID) -> Bool {
@@ -533,7 +546,10 @@ actor Room {
     var watched: Bool { !listeners.isEmpty }
 
     private func changed() {
-        if case .racing(let race) = phase { book?.follow(race) }
+        if case .racing(let race) = phase {
+            book?.follow(race)
+            if race.stage == .over { turnStarts = [] }
+        }
         scheduleTimer()
         scheduleRest()
         trackIdle()
@@ -872,6 +888,52 @@ actor Room {
         changed()
     }
 
+    // MARK: Mulligans
+
+    /// ttt (2026-12-24): racing alone, a player may take back even what is final, by going back to the start of a turn.
+    /// It goes with undo, so never by the book; and never in a season or with stable chariots, which carry over.
+    private var mulliganer: Member? {
+        guard rules.undo, rules.season == nil, !rules.stableEntries else { return nil }
+        return soloPlayer
+    }
+
+    /// Before the bots write their Turn Speeds, so a mulligan has them choose again.
+    private func markTurnStart(_ race: Race) {
+        guard mulliganer != nil, race.atTurnStart, turnStarts.last?.turn != race.turn else { return }
+        turnStarts.append(race.checkpoint)
+    }
+
+    /// This turn, or the one before while the player has done nothing in it.
+    private func mulliganTurn(_ race: Race) -> Int? {
+        guard let me = mulliganer, me.away != true, me.left != true, race.stage != .over, let last = turnStarts.last else { return nil }
+        let untouched = last.turn == race.turn && last.events == race.events.count && race.orders(visibleTo: me.id).isEmpty
+        return untouched ? turnStarts.dropLast().last?.turn : last.turn
+    }
+
+    /// `turn` is the one the player was offered, so a double click goes back once, not twice.
+    func mulligan(to turn: Int, by player: PlayerID) throws {
+        try requireRunning()
+        guard mulliganer?.id == player else {
+            throw Abort(.forbidden, reason: "Mulligans are only for a player alone against bots, in a casual race with undo on")
+        }
+        guard case .racing(let now) = phase, mulliganTurn(now) == turn, let i = turnStarts.lastIndex(where: { $0.turn == turn }) else {
+            throw Abort(.conflict, reason: "There's no mulligan to take back to turn \(turn)")
+        }
+        var race = now.restored(to: turnStarts[i])
+        turnStarts.removeSubrange(i...)
+        // The old dice would roll the same again, and the player has seen them.
+        dice = SeededDice(seed: .random(in: 1 ... .max))
+        mulligans += 1
+        playOut = nil
+        openTurn = nil
+        undoable = []
+        let end = race.events.count
+        autoPlayed = autoPlayed.compactMap { $0[0] < end ? [$0[0], min($0[1], end)] : nil }
+        playBots(&race)
+        phase = .racing(race)
+        changed()
+    }
+
     // MARK: Pace with everyone away
 
     /// ttt (2026-12-22): with everyone away, each turn waits until the last could be watched, so "I'm back" still finds a race.
@@ -1177,6 +1239,7 @@ actor Room {
             for _ in 0..<5_000 {
                 book?.follow(race)
                 botsBet(&race)
+                markTurnStart(race)
                 if resting(race) || waitsForNext(race) { break }
                 guard try runRunaway(&race) || race.play(bots: bots, dice: &dice, limit: 1) else { break }
                 undoable = []
@@ -1764,6 +1827,7 @@ actor Room {
         if canPause(player) { view.pausesLeft = max(settings.int(.pausesPerPlayer) - pausesUsed(by: player), solo ? 1 : 0) }
         view.solo = solo ? true : nil
         view.playOut = playOut
+        view.mulligans = mulligans == 0 ? nil : mulligans
         switch phase {
         case .lobby:
             view.othersStartIn = othersStartIn()
@@ -1783,6 +1847,7 @@ actor Room {
             view.phase = .racing
             view.race = RaceView(race, since: since)
             view.race?.canUndo = !undoable.isEmpty
+            if mulliganer?.id == player { view.mulligan = mulliganTurn(race) }
             let from = race.events.count - (view.race?.events.count ?? 0)
             view.race?.auto = autoPlayed.filter { $0[1] > from }
         }

@@ -1597,6 +1597,46 @@ public struct Race: Codable, Sendable {
     }
 }
 
+/// The race as it stood when a turn began, to go back to. The logs only ever grow, so it keeps their lengths, not the logs.
+public struct TurnCheckpoint: Codable, Sendable {
+    fileprivate var race: Race
+    public let events: Int
+    fileprivate let snapshots: Int
+    fileprivate let declared: Int
+    public var turn: Int { race.turn }
+}
+
+extension Race {
+    /// A new turn is open: nothing is left over from the last one, and nobody has written a Turn Speed.
+    public var atTurnStart: Bool {
+        stage == .orders && orders.isEmpty && turnDue != true && fallingWrecks.isEmpty && footMovesDue == nil
+            && pendingWreckRam == nil && !awaitingDriverChoice
+    }
+
+    public var checkpoint: TurnCheckpoint {
+        var bare = self
+        bare.events = []
+        bare.eventDice = []
+        bare.snapshots = []
+        bare.declared = []
+        bare.lineUp = [:]
+        return TurnCheckpoint(race: bare, events: events.count, snapshots: snapshots.count, declared: declared.count)
+    }
+
+    /// This race taken back to one of its own checkpoints.
+    public func restored(to point: TurnCheckpoint) -> Race {
+        var race = point.race
+        race.events = Array(events.prefix(point.events))
+        // Setting `events` files the pending dice under them.
+        race.eventDice = Array(eventDice.prefix(point.events))
+        race.pendingDice = point.race.pendingDice
+        race.snapshots = Array(snapshots.prefix(point.snapshots))
+        race.declared = Array(declared.prefix(point.declared))
+        race.lineUp = lineUp
+        return race
+    }
+}
+
 extension Race {
     /// Every race roll goes through here, so its faces reach `eventDice`.
     mutating func roll(_ count: Int, _ dice: inout some Dice) -> Int {

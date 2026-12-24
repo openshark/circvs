@@ -77,7 +77,8 @@ function heroHTML({ room, view, recap, season }, track, live) {
   return `<header class="results-hero">
     <div><p class="kicker">${title} · Results</p>
       <h1>${headline(recap, view.standings[0]).replace(/<br>.*$/s, "").replace(/\.$/, "")}</h1>
-      <p class="hint">${meta}</p></div>
+      <p class="hint">${meta}</p>
+      ${room.mulligans ? `<p class="uncounted">This race does not count: a mulligan was taken. It's left out of history and the leaderboard.</p>` : ""}</div>
     <p class="results-actions">${watch} ${back} ${next} ${home} <button type="button" data-results-share>Copy results link</button></p>
   </header>`;
 }

@@ -32,6 +32,10 @@ struct NextTurnRequest: Content {
     var finish: Bool?
 }
 
+struct MulliganRequest: Content {
+    var turn: Int
+}
+
 struct JoinRequest: Content {
     /// A private race's invite token, from the invite link.
     var invite: String?
@@ -289,6 +293,12 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
         try await handle(req) { room, me in
             let body = try req.content.decode(NextTurnRequest.self)
             try await room.nextTurn(body.turn, finish: body.finish ?? false, by: me)
+            return await room.view(for: me, since: nil)
+        }
+    }
+    room.post("mulligan") { req in
+        try await handle(req) { room, me in
+            try await room.mulligan(to: try req.content.decode(MulliganRequest.self).turn, by: me)
             return await room.view(for: me, since: nil)
         }
     }

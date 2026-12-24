@@ -22,6 +22,7 @@ import { initTabs } from "./tabs.js";
 import { initCoach, ahead } from "./coach.js";
 import { announce } from "./alerts.js";
 import { setPresence, initAway } from "./presence.js";
+import { initMulligan, UNCOUNTED, UNCOUNTED_WATCHING } from "./mulligan.js";
 import { raceInfo } from "./raceinfo.js";
 import { setConditions, skyBadge, conditionsSection, setCornerSpeeds, weatherBanner, drawSkyBoard, skyStrip } from "./conditions.js";
 import { report, reportContext } from "./report.js";
@@ -83,6 +84,8 @@ let rewind = null;
 let latest = null;
 /// The view the board last showed in full: where playback starts from.
 let drawn = null;
+/// Mulligans this browser has caught up with; nil until the race first loads.
+let mulligans = null;
 /// The weather as last shown, for the banner when it changes.
 /// Set while other chariots' moves play back; Skip or Esc ends it.
 let playback = null;
@@ -810,6 +813,7 @@ function renderOver(view) {
       <span class="swatch" title="${c.faction}"></span>${raceLogo(c.owner)}<span class="name">${c.stats?.name ? `${esc(c.stats.name)} · ` : ""}${teamName(c.owner, esc(c.ownerName))}${teamTheme(c.owner)}</span><span class="note">${note}</span></li>`;
   }).join("");
   panel.innerHTML = `<div class="live-info">${card}</div><div class="controls"><h2>Race over</h2>
+    ${room?.mulligans ? `<p class="uncounted">${ownerIsMe() ? UNCOUNTED : UNCOUNTED_WATCHING}</p>` : ""}
     <ol class="standings">${rows}</ol>
     <p class="hint">Finishers by MFs left at the line, then draw order; the running by the fewest MFs they still needed, ties inner lane first. <a href="/rules#finish" target="_blank" rel="noopener">The finish</a></p>
     ${recapHTML(view.recap, view.standings[0], { replay: online() })}
@@ -819,6 +823,9 @@ function renderOver(view) {
   panel.querySelector("#rematch")?.addEventListener("click", () =>
     api.rematch().then((next) => { location.href = `/r/${next.code}`; }).catch(fail));
 }
+
+/// Only a race with one player can have a mulligan.
+const ownerIsMe = () => room.members.some((m) => m.id === me?.id && !m.bot);
 
 const replayURL = () => `${location.origin}/r/${room.code}/replay`;
 
@@ -973,7 +980,7 @@ async function refresh(view, instant = false) {
   const state = raceState(view);
   status.replaceChildren(replayMode ? "Replay · " : watching() ? "Watching · " : "",
     span("roomy", `${room ? `Race ${room.code} · ` : ""}${track.name} · `), `turn ${view.turn}`,
-    span("roomy", ` · ${state}`), span("tight", ` · ${state}`.replace(/(\d) of (\d) half laps led$/, "$1/$2 half laps")));
+    span("roomy", ` · ${state}${room?.mulligans ? " · doesn't count" : ""}`), span("tight", ` · ${state}`.replace(/(\d) of (\d) half laps led$/, "$1/$2 half laps")));
   // The weather leads the status line, so a narrow screen clips the rest, not it; it opens Conditions in Race info.
   const sky = skyBadge(view.conditions);
   if (sky) status.prepend(sky);
@@ -1496,6 +1503,23 @@ awayBanner.querySelector(".back").addEventListener("click", () => {
 });
 pauseButton.addEventListener("click", () => api.pause().then(() => loadRoom()).catch(fail));
 pauseBanner.querySelector(".resume").addEventListener("click", () => api.resume().then(() => loadRoom()).catch(fail));
+const showMulligan = initMulligan({ panel, onTake: (turn) => api.mulligan(turn).then(() => loadRoom()).catch(fail) });
+/// A mulligan took the race back: what this browser replayed and remembered since is gone, so it starts over from there.
+function startOver() {
+  skipPlayback();
+  plotter?.stop();
+  plotter = null;
+  rewind = null;
+  rewindBar.classList.remove("looking", "behind");
+  rewindBar.querySelector(".where").textContent = "";
+  seen = null;
+  drawn = null;
+  declaredAttack = null;
+  announcedShowdown = null;
+  stack = [];
+  card = "";
+  lockedIn = { turn: 0, speeds: {} };
+}
 const showAway = initAway({
   panel,
   onAway: (kind) => api.away(kind).then(() => loadRoom()).catch(fail),
@@ -1519,6 +1543,11 @@ async function loadRoom() {
 
 async function drawRoom() {
   const fresh = await api.room(seen ?? undefined);
+  const taken = fresh.mulligans ?? 0;
+  // An answer from before the mulligan, overtaken on the way.
+  if (mulligans != null && taken < mulligans) return;
+  if (mulligans != null && taken > mulligans) startOver();
+  mulligans = taken;
   room = fresh;
   // A first-time visitor only gets a player of their own on joining.
   if (me && fresh.you !== me.id) showPlayer(await api.me());
@@ -1526,6 +1555,7 @@ async function drawRoom() {
   if (!fresh.timerHeld?.includes(me?.id)) readyFor = null;
   timerEnds = fresh.timerLeft == null || fresh.pause ? null : Date.now() + fresh.timerLeft * 1000;
   setPresence(fresh);
+  showMulligan(fresh);
   showAway(fresh, me, !!fresh.race && waitsForNext(fresh.race));
   if (skipsWait()) wakePlayback();
   drawPause();

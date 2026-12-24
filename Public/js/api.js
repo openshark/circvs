@@ -91,6 +91,7 @@ export const api = {
   ready: (key) => call("POST", `${base}/ready`, { key }),
   pause: () => call("POST", `${base}/pause`, {}),
   nextTurn: (turn, finish) => call("POST", `${base}/next`, { turn, finish }),
+  mulligan: (turn) => call("POST", `${base}/mulligan`, { turn }),
   resume: () => call("POST", `${base}/resume`, {}),
   stopRace: (code) => call("POST", `/api/rooms/${code}/stop`, {}),
   start: () => call("POST", `${base}/start`, {}),

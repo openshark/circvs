@@ -26,6 +26,8 @@ final class RaceRecord: Model, @unchecked Sendable {
     @OptionalField(key: "ruleset") var ruleset: Ruleset?
     @OptionalField(key: "optionals") var optionals: [String]?
     @OptionalField(key: "by_the_book") var byTheBook: Bool?
+    /// A mulligan was taken: the race has no result rows and is left out of the lobby's recent races.
+    @OptionalField(key: "mulligan") var mulligan: Bool?
 
     init() {}
 }
@@ -136,6 +138,16 @@ struct AddRaceKind: AsyncMigration {
     }
 }
 
+struct AddRaceMulligan: AsyncMigration {
+    func prepare(on db: Database) async throws {
+        try await db.schema(RaceRecord.schema).field("mulligan", .bool).update()
+    }
+
+    func revert(on db: Database) async throws {
+        try await db.schema(RaceRecord.schema).deleteField("mulligan").update()
+    }
+}
+
 struct RaceSummary: Content, Equatable {
     var code: String
     var host: String
@@ -156,6 +168,8 @@ struct RaceSummary: Content, Equatable {
     var sideBets: [SideBet]? = nil
     var plots: [PlayerID: Plot]? = nil
     var paused: Bool? = nil
+    /// Mulligans taken; with any, the race doesn't count.
+    var mulligans: Int? = nil
 }
 
 struct Placing: Content, Equatable {
@@ -264,6 +278,7 @@ struct RaceDirectory: Sendable {
         let ended = [Room.Status.finished, .stopped].map(\.rawValue)
         let rows = try await RaceRecord.query(on: db).filter(\.$status ~~ ended)
             .group(.or) { $0.filter(\.$isPrivate == nil).filter(\.$isPrivate == false) }
+            .group(.or) { $0.filter(\.$mulligan == nil).filter(\.$mulligan == false) }
             .sort(\.$endedAt, .descending).limit(limit).all()
         let names = try await names(of: Set(rows.flatMap { $0.players ?? [] }))
         let winners = try await winners(of: rows.compactMap { $0.winner == nil ? nil : $0.id })
@@ -368,7 +383,10 @@ struct RaceDirectory: Sendable {
         row.ruleset = summary.rules.ruleset
         row.optionals = summary.rules.optionals.map(\.rawValue).sorted()
         row.byTheBook = summary.rules.byTheBook
-        let settling = summary.status == .finished && old != .finished
+        // ttt (2026-12-24): a race with a mulligan stays out of history and standings, which are read from the result rows.
+        let counts = summary.mulligans == nil
+        row.mulligan = counts ? nil : true
+        let settling = counts && summary.status == .finished && old != .finished
         row.status = (settling ? Room.Status.racing : summary.status).rawValue
         row.players = summary.entrants
         row.winner = summary.winnerEntrant
@@ -376,7 +394,7 @@ struct RaceDirectory: Sendable {
         if summary.status.started, row.startedAt == nil { row.startedAt = Date() }
         if summary.status.ended, row.endedAt == nil { row.endedAt = Date() }
         try await row.save(on: db)
-        if summary.status == .finished, let results = summary.results {
+        if counts, summary.status == .finished, let results = summary.results {
             // A finished race is recorded again when its summary changes; its chariots raced once.
             if try await RaceResult.query(on: db).filter(\.$race == summary.code).count() == 0 {
                 try await Stables.writeBack(results, on: db)
