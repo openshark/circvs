@@ -222,11 +222,12 @@ Modeled on guts2's working setup (`openshark/guts2`: `fly.toml`, `Dockerfile`, `
 
 To cut a release:
 
-1. Set the new number in `VERSION`.
-2. Add an entry at the top of the list in `Public/news.html`, with the same number, the release date and a one-sentence `teaser`, which the home page's What's new strip shows. A test fails if the newest entry and `VERSION` differ.
-3. Check that `Public/rulings.html` lists every ruling and house option added since the last release (compare `docs/rulings.md`), and mention new ones in the News entry.
-4. Merge to `main`, then deploy with `scripts/deploy.sh`, which waits for the GitHub tests first and checks the live site after.
-5. Tag the deployed commit: `git tag "v$(cat VERSION)" && git push origin "v$(cat VERSION)"`.
+1. Before building anything, ask ttt to check the known issues list in `Public/feedback.html` (`/feedback`), and wait for the answer. ttt keeps it by hand (ttt, 2026-12-23): show what it says now, and point out anything the release fixes or adds.
+2. Set the new number in `VERSION`.
+3. Add an entry at the top of the list in `Public/news.html`, with the same number, the release date and a one-sentence `teaser`, which the home page's What's new strip shows. A test fails if the newest entry and `VERSION` differ.
+4. Check that `Public/rulings.html` lists every ruling and house option added since the last release (compare `docs/rulings.md`), and mention new ones in the News entry.
+5. Merge to `main`, then deploy with `scripts/deploy.sh`, which waits for the GitHub tests first and checks the live site after.
+6. Tag the deployed commit: `git tag "v$(cat VERSION)" && git push origin "v$(cat VERSION)"`.
 
 The What's new strip is a general slot (`Public/js/slot.js`): its height is fixed for each layout, so it can carry something else, such as a featured race, without moving the cards below.
 
@@ -247,7 +248,9 @@ The rules are split into pages (ttt, 2026-12-18): `/rules` (the race), `/rules/c
 
 ### Problem reports
 
-"Report a problem" (`problem.js`: lobby footer, player menu, Race info, News) opens the GitHub form in `.github/ISSUE_TEMPLATE/bug_report.yml`. It fills the form's `race`, `turn`, `version` and `browser` fields by their ids, so keep the two in step. Reports are public: send a short browser name, never the full user agent, and nothing about the player.
+`/feedback` (`Public/feedback.html`) holds the known issues and every way to give feedback. The home page footer, player menu, Race info, News, About and the colophon link to it.
+
+"Report a problem" (`problem.js`: lobby footer, player menu, Race info, News, Feedback) opens the GitHub form in `.github/ISSUE_TEMPLATE/bug_report.yml`. It fills the form's `race`, `turn`, `version` and `browser` fields by their ids, so keep the two in step. Reports are public: send a short browser name, never the full user agent, and nothing about the player.
 
 ### Abuse limits
 

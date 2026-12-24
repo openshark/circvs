@@ -30,7 +30,8 @@ const mailURL = (href) => `${href.split("?")[0]}?subject=${encodeURIComponent("c
   `What happened?\n\n\n\n${details().map(([key, value]) => `${key}: ${value}`).join("\n")}`)}`;
 
 export const reportLink = (text = "Report a problem") => `<a href="${FORM}" target="_blank" rel="noopener" data-report="form">${text}</a>`;
-export const otherWays = `<a href="/colophon#code" target="_blank" rel="noopener">other ways</a>`;
+export const otherWays = `<a href="/feedback#tell-us" target="_blank" rel="noopener">other ways</a>`;
+export const knownIssues = `<a href="/feedback#known-issues" target="_blank" rel="noopener">Known issues</a>`;
 
 /// Filled in as the link is used, so the turn is the one on screen.
 function fill(e) {

@@ -22,7 +22,7 @@ for try in {1..12}; do
 done
 if [[ "$health" == "$want"* ]]; then ok "/health: $health"; else bad "/health says '$health', expected '$want'"; fi
 
-for path in /lobby /rules /about /news /colophon /js/main.js /css/style.css /api/version /api/health /api/tracks /api/lobby /api/seasons; do
+for path in /lobby /rules /about /news /feedback /colophon /js/main.js /css/style.css /api/version /api/health /api/tracks /api/lobby /api/seasons; do
   code="$(get -o /dev/null -w '%{http_code}' "$site$path")"
   if [[ "$code" == 200 ]]; then ok "$path"; else bad "$path answered $code"; fi
 done

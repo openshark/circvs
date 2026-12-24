@@ -2,7 +2,7 @@ import { BOTS, PRESET_BOTS, WALK_AWAY } from "./bots.js";
 import { api, inviteInLink, SOCKETS_FULL, socketRetry, socketsFull } from "./api.js";
 import { heroArt } from "./home.js";
 import { showVersion } from "./version.js";
-import { reportLink } from "./problem.js";
+import { knownIssues, reportLink } from "./problem.js";
 import { fillSlot, latestNews, slotHTML } from "./slot.js";
 import { raceKind, renderHostSetup, TEAMS, TIMERS } from "./hostsetup.js";
 import { setupCharts, setupRanges } from "./events.js";
@@ -75,7 +75,7 @@ export function renderHome(panel, me, { onError }) {
       </div>
     </div>
     <footer class="site-foot"><span>circvs is an independent fan project. <a class="version" href="/news"></a></span>
-      <nav><a href="/about">About</a> <a href="/rules">Rules</a> <a href="/news">News</a> <a href="/leaderboard">Leaderboard</a> <a href="/privacy">Privacy</a> <a href="https://github.com/openshark/circvs" rel="noopener">Source code (AGPL)</a> ${reportLink()} <a href="mailto:circvs@openshark.com">Feedback</a></nav></footer></div>`;
+      <nav><a href="/about">About</a> <a href="/rules">Rules</a> <a href="/news">News</a> <a href="/leaderboard">Leaderboard</a> <a href="/privacy">Privacy</a> <a href="https://github.com/openshark/circvs" rel="noopener">Source code (AGPL)</a> ${reportLink()} ${knownIssues} <a href="/feedback#tell-us">Feedback</a></nav></footer></div>`;
   latestNews().then((news) => fillSlot(panel.querySelector('[data-slot="lobby-top"]'), news)).catch(() => {});
   showVersion(panel.querySelector(".site-foot .version"));
   panel.querySelector("#open-charts").addEventListener("click", () => document.querySelector("#charts-button")?.click());

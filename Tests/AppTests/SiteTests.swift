@@ -137,6 +137,16 @@ import VaporTesting
         }
     }
 
+    @Test func theFeedbackPageHoldsTheKnownIssues() async throws {
+        try await withApp { app async throws in
+            let feedback = try await send(app, .GET, "feedback")
+            #expect(feedback.status == .ok)
+            #expect(feedback.body.string.contains("id=\"known-issues\""))
+            #expect(feedback.body.string.contains("id=\"tell-us\""))
+            #expect(try await send(app, .GET, "news").body.string.contains("href=\"/feedback#known-issues\""))
+        }
+    }
+
     @Test func theRulingsPageIsLinkedFromRulesAndNews() async throws {
         try await withApp { app async throws in
             let rulings = try await send(app, .GET, "rules/rulings")
