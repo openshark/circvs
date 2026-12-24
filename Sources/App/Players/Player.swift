@@ -17,6 +17,8 @@ final class Player: Model, Content, @unchecked Sendable {
     @OptionalField(key: "bot") var bot: BotKind?
     @OptionalField(key: "bot_temper") var botTemper: BotTemper?
     @OptionalField(key: "theme") var theme: String?
+    /// Their default, for the first chariot in each new race or stable.
+    @OptionalField(key: "chariot_name") var chariotName: String?
     /// Counts only with a login: ask `Admins.isAdmin`, not this.
     @Field(key: "role") var role: Role
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
@@ -32,6 +34,14 @@ final class Player: Model, Content, @unchecked Sendable {
     static func checkedName(_ typed: String) throws -> String {
         let name = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name.fits(24) else { throw Abort(.badRequest, reason: "Names are 1 to 24 characters") }
+        try Theme.requireUnmarked(name)
+        return name
+    }
+
+    /// Blank clears the default.
+    static func checkedChariotName(_ typed: String?) throws -> String? {
+        guard let name = typed?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
+        guard name.fits(Preparation.maxNameLength) else { throw Abort(.badRequest, reason: "Chariot names are up to \(Preparation.maxNameLength) characters") }
         try Theme.requireUnmarked(name)
         return name
     }
@@ -99,6 +109,16 @@ struct CreatePlayers: AsyncMigration {
         try await db.schema(Identity.schema).delete()
         try await db.enum("identity_kind").delete()
         try await db.schema(Player.schema).delete()
+    }
+}
+
+struct AddPlayerChariotName: AsyncMigration {
+    func prepare(on db: Database) async throws {
+        try await db.schema(Player.schema).field("chariot_name", .string).update()
+    }
+
+    func revert(on db: Database) async throws {
+        try await db.schema(Player.schema).deleteField("chariot_name").update()
     }
 }
 

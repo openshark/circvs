@@ -27,7 +27,7 @@ enum AccountDeletion {
             try await Identity.query(on: db).filter(\.$player.$id == id).delete()
             try await RecoveryLink.query(on: db).filter(\.$player.$id == id).delete()
             try await AdminAction.forget(id, on: db)
-            try await Player.query(on: db).filter(\.$id == id).set(\.$name, to: name).set(\.$theme, to: nil).set(\.$role, to: .regular).update()
+            try await Player.query(on: db).filter(\.$id == id).set(\.$name, to: name).set(\.$theme, to: nil).set(\.$chariotName, to: nil).set(\.$role, to: .regular).update()
         }
     }
 

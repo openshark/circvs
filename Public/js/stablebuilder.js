@@ -22,7 +22,7 @@ const shuffle = (xs) => { const a = [...xs]; for (let i = a.length - 1; i > 0; i
 const options = (values, current, label = String) => values.map((v) => `<option value="${v}"${v === current ? " selected" : ""}>${label(v)}</option>`).join("");
 
 /// 20.1: five chariots of four Preparation Points each (3.6), rolled by the server when confirmed.
-export async function renderStableBuilder(card, season, stable, { onError, onDone, onCancel }) {
+export async function renderStableBuilder(card, season, stable, { chariotName, onError, onDone, onCancel }) {
   PRESETS ??= {
     ...QUICK,
     Stayer: { driver: 1, car: "light", teamSpeed: 1, endurance: 2 },
@@ -36,6 +36,15 @@ export async function renderStableBuilder(card, season, stable, { onError, onDon
   let stableName = stable.name, theme = stable.theme?.id ?? null;
   // Names the player didn't type, so a change of theme may replace them.
   const filled = new Set(DEFAULT_NAMES);
+
+  // Defaults set since the server named this stable. Names from a theme or the player stay.
+  const names = slots.map((p) => p.name), plain = names.findIndex((n) => filled.has(n));
+  if (chariotName && plain >= 0 && !names.includes(chariotName)) names[plain] = chariotName;
+  if (theme) rename(names, null, theme, { defaults: DEFAULT_NAMES.filter((n) => n !== chariotName) }).forEach((n, i) => { names[i] = n; });
+  names.forEach((n, i) => {
+    if (n !== slots[i].name && n !== chariotName) filled.add(n);
+    slots[i].name = n;
+  });
 
   const preview = (p) => ranges
     ? `${ranges.hits[p.driver]} hits · speed ${ranges.speed[p.teamSpeed]} · end. ${ranges.endurance[p.endurance]}` : "";
@@ -92,9 +101,9 @@ export async function renderStableBuilder(card, season, stable, { onError, onDon
     const team = e.target.closest("[data-team]")?.dataset.team;
     if (team) return applyTeam(TEAMS[team]);
     if (e.target.closest("[data-auto]")) {
-      const names = [];
+      const names = chariotName ? [chariotName] : [];
       while (names.length < SLOTS) names.push(nameFrom(theme, names));
-      names.forEach((n) => filled.add(n));
+      names.filter((n) => n !== chariotName).forEach((n) => filled.add(n));
       slots = shuffle(Object.keys(PRESETS)).slice(0, SLOTS).map((k, i) => ({ name: names[i], ...PRESETS[k] }));
       return draw();
     }

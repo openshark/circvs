@@ -78,7 +78,7 @@ extension MeResponse {
         let google = logins.first { $0.kind == .google }
         let races = try await directory?.races(of: id.uuidString) ?? []
         let passkeys = try await Passkey.query(on: req.db).filter(\.$player.$id == id).count()
-        self.init(id: id.uuidString, name: player.name, theme: Themes[player.theme]?.tag, race: races.first, races: races,
+        self.init(id: id.uuidString, name: player.name, theme: Themes[player.theme]?.tag, chariotName: player.chariotName, race: races.first, races: races,
                   passkeys: passkeys,
                   google: google != nil, googleClientID: req.application.googleSignIn?.clientID,
                   googlePicture: google?.picture.flatMap(Logos.googleURL)?.string,

@@ -248,7 +248,13 @@ enum Stables {
         guard name.fits(24) else { throw Abort(.badRequest, reason: "Stable names are up to 24 characters") }
         if player.bot == nil { for given in [name] + builds.compactMap(\.name) { try Theme.requireUnmarked(given) } }
         var dice = SeededDice(seed: .random(in: 1 ... .max))
-        let pool = theme.map { dice.shuffled($0.allNames.filter { !builds.compactMap(\.name).contains($0) }) } ?? entryNames
+        let given = builds.compactMap(\.name)
+        var pool = theme.map { dice.shuffled($0.allNames.filter { !given.contains($0) }) } ?? entryNames
+        let unnamed = builds.firstIndex { $0.name == nil } ?? builds.count
+        if let own = player.chariotName, !given.contains(own), unnamed < Stable.startingSize {
+            pool.removeAll { $0 == own }
+            pool.insert(own, at: unnamed)
+        }
         return (name, (0..<Stable.startingSize).map { i in
             let build = i < builds.count ? builds[i] : defaultBuild
             return (build.name ?? pool[i], build.roll(for: .yellow, dice: &dice), build)

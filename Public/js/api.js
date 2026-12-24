@@ -34,6 +34,9 @@ export const api = {
   me: () => call("GET", "/api/me"),
   rename: (name) => call("PATCH", "/api/me", { name }),
   setDefaultTheme: (theme) => call("PUT", "/api/me/theme", { theme }),
+  setDefaultChariotName: (name) => call("PUT", "/api/me/chariot-name", { name }),
+  /// The name goes first: the server may refuse it, and then neither changes.
+  setDefaults: async (theme, name) => { await api.setDefaultChariotName(name); return api.setDefaultTheme(theme); },
   logo: (of) => call("GET", `/api/logo?${of}`),
   setLogo: (of, body) => call("PUT", `/api/logo?${of}`, body),
   clearLogo: (of) => call("DELETE", `/api/logo?${of}`),

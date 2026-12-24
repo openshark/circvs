@@ -229,6 +229,33 @@ import VaporTesting
         }
     }
 
+    @Test func aDefaultChariotNameIsKeptAndNamesOneChariotOfANewStable() async throws {
+        try await withApp { app in
+            let guest = Client(app)
+            let set = try #require(try await guest.call(.PUT, "api/me/chariot-name", ChariotNameRequest(name: "  Lupa "), as: MeResponse.self))
+            #expect(set.chariotName == "Lupa")
+            try await guest.call(.PUT, "api/me/chariot-name", ChariotNameRequest(name: "*Loki"), as: MeResponse.self, status: .badRequest)
+            try await guest.call(.PUT, "api/me/chariot-name", ChariotNameRequest(name: String(repeating: "x", count: 25)), as: MeResponse.self, status: .badRequest)
+            #expect(try await guest.call(.GET, "api/me", as: MeResponse.self)?.chariotName == "Lupa")
+            let cleared = try #require(try await guest.call(.PUT, "api/me/chariot-name", ChariotNameRequest(name: " "), as: MeResponse.self))
+            #expect(cleared.chariotName == nil)
+
+            let ann = try await Client(app).signedUp()
+            try await ann.call(.PUT, "api/me/chariot-name", ChariotNameRequest(name: "Lupa"), as: MeResponse.self)
+            try await ann.call(.PUT, "api/me/theme", ThemeRequest(theme: "sharks"), as: MeResponse.self)
+            let season = try #require(try await ann.call(.POST, "api/seasons", CreateSeasonRequest(races: 1, bots: 0), as: SeasonView.self))
+            let path = "api/stable?season=\(season.id)"
+            let names = try #require(try await ann.call(.GET, path, as: StableView.self)).entries.map(\.name)
+            #expect(Set(names).count == 5 && names.count { $0 == "Lupa" } == 1)
+            #expect(Set(names).subtracting(["Lupa"]).isSubset(of: Set(Themes["sharks"]!.allNames)))
+
+            // Named builds keep their names; the default takes the first one left open.
+            let build = { Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1, name: $0) }
+            let mixed = try #require(try await ann.call(.PUT, path, CreateStableRequest(builds: [build("Vesper"), build(nil)]), as: StableView.self))
+            #expect(Set(mixed.entries.map(\.name)).isSuperset(of: ["Vesper", "Lupa"]) && Set(mixed.entries.map(\.name)).count == 5)
+        }
+    }
+
     @Test func aSeasonRaceTakesItsThemeFromTheStable() async throws {
         let room = Room(code: "SEASON", track: Tracks.oval, host: Member(id: "ann", name: "Ann"), seats: 2,
                         rules: RaceRules(teams: .oneEach, stableEntries: true, season: UUID()), seed: 5, store: nil)
