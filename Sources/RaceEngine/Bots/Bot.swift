@@ -55,7 +55,7 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
 
     public var summary: String {
         switch self {
-        case .steady: "Light car, heads for lane 6 when the way is clear and stays 1 under corner safe speeds. Doesn't whip or attack before its last two moves. Extra careful in the wet."
+        case .steady: "Light car, heads for lane 6 when the way is clear and stays 2 under corner safe speeds. Doesn't whip or attack before its last two moves. Extra careful in the wet."
         case .brawler: "Heavy car, keeps its lane unless blocked, takes corners up to 2 over the safe speed, whips only within that or when it has no speed left, and attacks any driver it draws level with."
         case .veteran: "Light car, whips when no corner is in reach, and takes corners up to 2 over the safe speed. Lashes rivals' horses into corners they are about to take near the limit, otherwise rams horses on the straights and lashes drivers in the corners."
         case .daredevil: "Normal car, flat out and whipping, takes corners up to 3 over the safe speed, and cuts to the inside lane in corners. Ignores the weather."
@@ -69,7 +69,7 @@ public enum BotKind: String, Codable, Sendable, CaseIterable {
         switch self {
         // Tuned for even wins with `SimRun probe`, oval and Figure 8; a change to one preset moves them all.
         case .steady:
-            StyleBot(build: Preparation(driver: 2, car: .light, teamSpeed: 2, endurance: 0), lane: 6, wetMargin: 2, dryMargin: 1,
+            StyleBot(build: Preparation(driver: 2, car: .light, teamSpeed: 2, endurance: 0), lane: 6, wetMargin: 3, dryMargin: 2,
                      spec: Spec(horses: [6, 5, 5, 6], driver: 1, hits: 8, whip: .none, leftWheel: 8, rightWheel: 8, endurance: 20), wheelCaution: 4,
                      courage: 40)
         case .brawler:
@@ -333,6 +333,7 @@ public struct StyleBot: BotDriver {
         guard let risk = nerve?.points else { return .steps(legal) }
         let calm = legal.filter { strainPoints(race, $0) <= risk }
         var steps = calm + legal.filter { !calm.contains($0) }
+        if calm.allSatisfy(\.isBrake), let strain = beatsBraking(race, faction, legal) { steps = [strain] + steps.filter { $0 != strain } }
         if sprints, c.onLastLeg { steps = shortestWay(race, faction, steps, points: risk) }
         return .steps(avoidsTraffic ? pullingOut(race, faction, steps, risk: risk) : steps)
     }
@@ -393,15 +394,44 @@ public struct StyleBot: BotDriver {
     /// The corner strain it risks is no likelier to go wrong, or to flip it, than running over a wreck (14.3).
     private func beatsWreck(_ race: Race, _ faction: Faction, _ step: MoveAction) -> Bool {
         let c = race.chariot(faction)
-        guard c.stats.team.endurance >= Self.reserve, let phase = race.currentPhase, let to = race.landed(step) else { return false }
-        let now = strainPoints(race, step), ahead = phase.remaining - race.track.cost(of: step, to: to.team)
-        guard now <= 6, let later = (0...6).first(where: { isSafe(race, to.chariot, at: phase.strainSpeed - $0, ahead: ahead) }) else { return false }
-        let points = max(now, later)
+        guard c.stats.team.endurance >= Self.reserve, let points = strainAhead(race, step) else { return false }
         guard points > 0 else { return true }
-        let modifier = c.stats.driver.currentModifier
-        let strain = CornerStrainChart.odds(points: points, modifier: modifier - race.strainRollBonus(c) + (ignoresWeather ? race.strainWeather(c) : 0))
-        let wreck = RunningOverWrecksChart.odds(modifier: modifier)
+        let strain = strainOdds(race, c, points: points)
+        let wreck = RunningOverWrecksChart.odds(modifier: c.stats.driver.currentModifier)
         return strain[.none] ?? 0 >= wreck[.none] ?? 0 && strain[.flip] ?? 0 <= wreck[.flip] ?? 0
+    }
+
+    /// The worst corner strain of a step and of driving straight on after it, 6 points at most; nil if it is more, or the step can't be taken.
+    private func strainAhead(_ race: Race, _ step: MoveAction) -> Int? {
+        guard let phase = race.currentPhase, let to = race.landed(step) else { return nil }
+        let now = strainPoints(race, step), ahead = phase.remaining - race.track.cost(of: step, to: to.team)
+        guard now <= 6, let later = (0...6).first(where: { isSafe(race, to.chariot, at: phase.strainSpeed - $0, ahead: ahead) }) else { return nil }
+        return max(now, later)
+    }
+
+    private func strainOdds(_ race: Race, _ c: RaceChariot, points: Int) -> [CornerStrainResult: Double] {
+        CornerStrainChart.odds(points: points, modifier: c.stats.driver.currentModifier - race.strainRollBonus(c) + (ignoresWeather ? race.strainWeather(c) : 0))
+    }
+
+    /// The safest strain worth taking when only braking is calm (ttt, 2026-12-23): it saves at least twice the endurance it costs,
+    /// and is as likely as not to do nothing. A team too tired to brake every MF would flip in the corner (8.4.1), so it takes the best there is.
+    private func beatsBraking(_ race: Race, _ faction: Faction, _ legal: [MoveAction]) -> MoveAction? {
+        guard !byTheBook, let phase = race.currentPhase else { return nil }
+        let c = race.chariot(faction), endurance = c.stats.team.endurance
+        let doomed = endurance < phase.remaining
+        let wheels = (1 - Self.wheelLossOdds(c.stats.car.leftWheelDamage)) * (1 - Self.wheelLossOdds(c.stats.car.rightWheelDamage))
+        var best: (step: MoveAction, calm: Double)?
+        for step in legal where !step.isBrake {
+            guard let points = strainAhead(race, step), points > 0, points < endurance, let to = race.landed(step) else { continue }
+            let calm = wheels * (strainOdds(race, c, points: points)[.none] ?? 0)
+            if !doomed {
+                let cost = race.track.cost(of: step, to: to.team)
+                let saved = cost + race.clearSquares(ahead: to.chariot, upTo: phase.remaining - cost)
+                guard calm >= 0.5, saved >= 2 * points, !to.blocked || saved == phase.remaining else { continue }
+            }
+            if calm > best?.calm ?? -1 { best = (step, calm) }
+        }
+        return best?.step
     }
 
     /// Bought weapons go at the driver: a spear whenever it reaches, dust and the knife (from two squares) once.

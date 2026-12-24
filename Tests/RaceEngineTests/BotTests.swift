@@ -177,7 +177,7 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         }
         let dry = Weather(), rain = Weather(raining: true), mud = Weather(raining: true, mud: true)
         // Lane 4 is safe at 15, or 12 in mud.
-        #expect([dry, rain, mud].map { speed(.steady, $0) } == [14, 13, 10])
+        #expect([dry, rain, mud].map { speed(.steady, $0) } == [13, 12, 9])
         for kind in [BotKind.brawler, .veteran] { #expect([dry, rain, mud].map { speed(kind, $0) } == [17, 15, 12], "\(kind)") }
         #expect([dry, rain, mud].map { speed(.daredevil, $0) } == [18, 18, 18])
     }
@@ -188,8 +188,10 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         #expect(StyleBot.tolerated(2, modifier: 0, rougher: 4) == 0)
     }
 
-    @Test func steadyNeverStrainsBeforeItsLastTwoMoves() throws {
-        let race = try botRace(Tracks.oval, kinds: Array(repeating: .steady, count: 4), seed: 11)
+    /// Alone, since a chariot in its way can leave it only braking or a small strain.
+    @Test(arguments: [UInt64(11), 12, 13])
+    func steadyNeverStrainsBeforeItsLastTwoMoves(seed: UInt64) throws {
+        let race = try botRace(Tracks.oval, kinds: [.steady], seed: seed)
         #expect(race.stage == .over)
         // It judges the end two turns off, and can be a turn early.
         let ending = race.events.lastIndex { if case .turnStarted(race.turn - 2, _) = $0 { true } else { false } }!
@@ -583,5 +585,57 @@ private func botRace(_ track: Track, kinds: [BotKind], ruleset: Ruleset = .stand
         let (steps, _) = try drive(BotKind.steady.driver, speed: 15, red: four[n - 6], others: [(.green, four[n - 3]), (.blue, five[n - 5])])
         #expect(steps.first == .forward)
         #expect(!steps.contains(.laneChange(.inside)))
+    }
+}
+
+/// ttt, 2026-12-23: *Robert Peel braked 16 MFs away in race WTP3FZ, turn 12, rather than risk a small corner strain.
+@Suite struct BotBrakingTests {
+    private let track = Tracks.figureEight
+
+    /// Purple as an evasion left it: on square 612 in lane 4, with evasion MFs counting towards its corner speed.
+    private func evaded(speed: Int = 16, evasion: Int = 4, modifier: Int = 2, endurance: Int = 17, barred: Bool = false) -> Race {
+        var c = RaceChariot(faction: .purple, owner: "purple",
+                            stats: Chariot(faction: .purple, driver: Driver(modifier: 2, hits: 7), car: Car(type: .light),
+                                           team: Team(speeds: [7, 4, 4, 4], endurance: endurance)),
+                            team: 612, car: 611)
+        c.stats.driver.currentModifier = modifier
+        c.cornersEntered = 4
+        if barred { c.noStrainThroughTurn = 12 }
+        var race = Race(track: track, chariots: [c], turn: 12)
+        race.stage = .moving(MovementPhase(faction: .purple, turnSpeed: speed, remaining: speed, path: [612], evasionCarried: evasion))
+        return race
+    }
+
+    private func firstStep(_ race: Race, _ bot: any BotDriver = BotKind.steady.driver) -> MoveAction? {
+        guard case .steps(let steps) = bot.move(race, for: .purple) else { return nil }
+        return steps.first { race.check($0) == nil }
+    }
+
+    @Test(arguments: BotKind.presets)
+    func aSmallStrainBeatsBrakingAWholeMoveAway(_ kind: BotKind) throws {
+        var race = evaded()
+        #expect(race.strainPoints(.forward) == 5 && race.strainPoints(.laneChange(.outside)) == 3)
+        #expect(firstStep(race, kind.driver) == .laneChange(.outside))
+        var dice = SeededDice(seed: 1)
+        while race.currentPhase != nil { try race.decide(kind.driver, .purple, .move, dice: &dice) }
+        #expect(!race.events.contains { if case .moved(_, .brake, _, _) = $0 { true } else { false } })
+        #expect(race.chariot(.purple).stats.team.endurance >= 12)
+    }
+
+    @Test func aBarredBotStillBrakes() {
+        #expect(firstStep(evaded(barred: true)) == .brake(1))
+    }
+
+    @Test func aDangerousStrainIsWorseThanBraking() {
+        #expect(firstStep(evaded(evasion: 6, modifier: 0)) == .brake(1))
+    }
+
+    @Test func aFewMFsAreCheaperToBrake() {
+        #expect(firstStep(evaded(speed: 5, evasion: 15)) == .brake(1))
+    }
+
+    /// Braking would run it out of endurance with MFs left, and an exhausted team flips in the corner (8.4.1).
+    @Test func aTeamThatCannotBrakeItAllAwayStrains() {
+        #expect(firstStep(evaded(modifier: 0, endurance: 10)) == .laneChange(.outside))
     }
 }
