@@ -73,8 +73,8 @@ function nearestOption(board, e) {
 /// Builds a path one step at a time against server previews, then commits it (plan: Move input).
 /// Strict (by the book): each step commits as it is taken (11.2), with no previews (11.4).
 export class MovePlotter {
-  constructor({ board, panel, track, view, show, top, onCommitted, onError, strict = false, reachable = !strict }) {
-    Object.assign(this, { board, panel, track, show, top, onCommitted, onError, strict });
+  constructor({ board, panel, track, view, show, top, onCommitted, onError, strict = false, reachable = !strict, mulligan = null, replot = null }) {
+    Object.assign(this, { board, panel, track, show, top, onCommitted, onError, strict, mulligan });
     // The reachability map goes with undo: off by the book (11.4) and where the host turned undo off.
     this.reachable = reachable && !strict;
     this.reach = new Map();
@@ -95,7 +95,9 @@ export class MovePlotter {
     document.addEventListener("keydown", this.onKey);
     document.addEventListener("reachchange", this.onReachSetting);
     this.render();
-    if (this.reachable) this.onReachSetting();
+    // A move taken back is plotted again, so undo goes on a step at a time.
+    if (replot?.length) this.replot(replot);
+    else if (this.reachable) this.onReachSetting();
   }
 
   get showReach() {
@@ -216,13 +218,20 @@ export class MovePlotter {
     return this.start.canUndo && settings.allowUndo;
   }
 
-  /// Past the plotted path, takes back the last committed steps that only moved the chariot.
+  /// Only a mulligan can take back what comes next.
+  get needsMulligan() {
+    return !this.strict && !this.canUndo && !!this.mulligan?.label();
+  }
+
+  /// Past the plotted path, takes back the last committed step, or offers a mulligan where that is final.
   async undo() {
     if (this.strict) return;
     if (this.path.length) return this.setPath(this.path.slice(0, -1));
+    if (this.needsMulligan) return this.mulligan.press();
     if (!this.committedUndo) return;
     try {
-      this.onCommitted(await api.undoCommit());
+      const view = await api.undoCommit();
+      this.onCommitted(view);
     } catch (err) {
       this.onError(err);
     }
@@ -299,13 +308,27 @@ export class MovePlotter {
     } else if (e.key.toLowerCase() === "r" && this.reachable && !e.metaKey && !e.ctrlKey && !e.altKey) {
       saveSetting("showReach", !settings.showReach);
     } else if (e.key === "Backspace") {
-      this.serial(() => this.undo());
+      // Held down, it stops at a final event.
+      if (!(e.repeat && this.needsMulligan)) this.serial(() => this.undo());
     } else if (e.key === "Enter") {
       this.serial(() => this.commit());
     } else {
       return;
     }
     e.preventDefault();
+  }
+
+  replot(path) {
+    this.serial(() => { if (path.length && !this.path.length && !this.done) return this.setPath(path); });
+  }
+
+  /// The offer can change while a move is being plotted.
+  syncUndo() {
+    const button = this.panel.querySelector("#undo");
+    if (!button) return;
+    button.textContent = this.needsMulligan ? this.mulligan.label() : "Undo";
+    button.title = this.needsMulligan ? this.mulligan.title() : "";
+    button.disabled = !this.canUndo && !this.needsMulligan;
   }
 
   clearMarks() {
@@ -394,7 +417,7 @@ export class MovePlotter {
       ${weaponButtons ? `<div class="actions attacks"><span class="hint">Weapons:</span> ${weaponButtons}</div>` : ""}
       <div class="actions">
         ${extras.map((o, i) => `<button type="button" data-extra="${i}">${label(this.track, o.action, o.team)} (${cost(this.track, o.action, o.team)})</button>`).join("")}
-        <button type="button" id="undo" ${this.canUndo ? "" : "disabled"}${this.strict ? " hidden" : ""}>Undo</button>
+        <button type="button" id="undo"${this.strict ? " hidden" : ""}>Undo</button>
         <button type="button" id="commit" ${this.done || this.path.length ? "" : "disabled"}${this.strict ? " hidden" : ""}>${finishing ? `Finish (${spare} MF spare)` : this.done ? "End move" : "Move so far"}</button>
       </div></div>`;
     this.panel.querySelectorAll("[data-extra]").forEach((b) =>
@@ -403,6 +426,7 @@ export class MovePlotter {
       b.addEventListener("click", () => this.serial(() => this.attack(attacks[Number(b.dataset.attack)], b.dataset.kind))));
     this.panel.querySelectorAll("[data-weapon]").forEach((b) =>
       b.addEventListener("click", () => this.serial(() => this.weapon(weapons[Number(b.dataset.weapon)]))));
+    this.syncUndo();
     this.panel.querySelector("#undo").addEventListener("click", () => this.serial(() => this.undo()));
     const commit = this.panel.querySelector("#commit");
     commit.addEventListener("click", () => {

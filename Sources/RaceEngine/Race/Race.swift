@@ -1597,8 +1597,8 @@ public struct Race: Codable, Sendable {
     }
 }
 
-/// The race as it stood when a turn began, to go back to. The logs only ever grow, so it keeps their lengths, not the logs.
-public struct TurnCheckpoint: Codable, Sendable {
+/// The race as it stood at some point, to go back to. The logs only ever grow, so it keeps their lengths, not the logs.
+public struct RaceCheckpoint: Codable, Sendable {
     fileprivate var race: Race
     public let events: Int
     fileprivate let snapshots: Int
@@ -1613,18 +1613,18 @@ extension Race {
             && pendingWreckRam == nil && !awaitingDriverChoice
     }
 
-    public var checkpoint: TurnCheckpoint {
+    public var checkpoint: RaceCheckpoint {
         var bare = self
         bare.events = []
         bare.eventDice = []
         bare.snapshots = []
         bare.declared = []
         bare.lineUp = [:]
-        return TurnCheckpoint(race: bare, events: events.count, snapshots: snapshots.count, declared: declared.count)
+        return RaceCheckpoint(race: bare, events: events.count, snapshots: snapshots.count, declared: declared.count)
     }
 
     /// This race taken back to one of its own checkpoints.
-    public func restored(to point: TurnCheckpoint) -> Race {
+    public func restored(to point: RaceCheckpoint) -> Race {
         var race = point.race
         race.events = Array(events.prefix(point.events))
         // Setting `events` files the pending dice under them.

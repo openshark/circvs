@@ -48,7 +48,7 @@
         <p class="tldr-title">Moving, in short</p>
         <ol>
           <li><b>Click</b> a highlighted square, or any shaded square further on, or press <kbd>↑</kbd> <kbd>←</kbd> <kbd>→</kbd>.</li>
-          <li><b>Changed your mind?</b> Click your team, or <kbd>Backspace</kbd>. Take back any steps (undo) until something happens: a dice roll, an attack, or the end of your move. <a href="#undo">Undo, in full</a></li>
+          <li><b>Changed your mind?</b> Click your team, or <kbd>Backspace</kbd>. Take back any steps (undo) until something happens: a dice roll, an attack, or the end of your move. Racing alone, a <a href="#mulligan">mulligan</a> goes further. <a href="#undo">Undo, in full</a></li>
           <li><b>Done?</b> Click <b>End move</b>, or <kbd>Enter</kbd>.</li>
         </ol>
         <p class="tldr-note">That's it. The game counts the movement factors, finds the route, flags risky corners and rolls the dice. The rest of this section is for when you want the details.</p>
@@ -78,6 +78,7 @@
           <tr><td>Plot several steps</td><td data-label="Mouse">Click a square further ahead: the cheapest route there in MF is filled in. Hover first to see it on the <a href="#reachability">reachability map</a></td><td data-label="Keys">Repeat the arrows, in the order you choose</td><td data-label="Touch">Tap a square further ahead</td></tr>
           <tr><td>Show or hide the reachability map</td><td data-label="Mouse">Settings, Reachability map</td><td data-label="Keys"><kbd>R</kbd></td><td data-label="Touch">Settings, Reachability map</td></tr>
           <tr><td>Take back a step</td><td data-label="Mouse">Click your team, or Undo</td><td data-label="Keys"><kbd>Backspace</kbd></td><td data-label="Touch">Tap your team, or Undo</td></tr>
+          <tr><td>Take back something final, <a href="#mulligan">racing alone</a></td><td data-label="Mouse">The same Undo, now called Mulligan</td><td data-label="Keys"><kbd>Backspace</kbd></td><td data-label="Touch">The same Undo, now called Mulligan</td></tr>
           <tr><td>Send the move</td><td data-label="Mouse">Move so far, End move or Finish</td><td data-label="Keys"><kbd>Enter</kbd></td><td data-label="Touch">Tap Move so far, End move or Finish, then tap it again to confirm</td></tr>
           <tr><td>Brake, sideslip, attack</td><td colspan="3">Buttons in the Move panel, shown only when they are possible</td></tr>
           <tr><td>Zoom</td><td data-label="Mouse">Ctrl or ⌘ with the wheel, or pinch on a trackpad</td><td data-label="Keys"><kbd>+</kbd> <kbd>−</kbd></td><td data-label="Touch">Pinch the board, double-tap to close in, or the + and − buttons</td></tr>
@@ -115,7 +116,7 @@
       <h3 id="undo">Undo</h3>
       <ul>
         <li><b>Plotted steps can always be taken back.</b> Until you press Move so far, End move or <kbd>Enter</kbd>, the steps are only a plan. Corner risks shown while plotting are forecasts, and no dice are rolled.</li>
-        <li><b>Steps already sent with Move so far can be taken back too</b>, one send at a time, but only while all of these hold:
+        <li><b>Steps already sent with Move so far can be taken back too</b>, but only while all of these hold:
           <ul>
             <li>the host left <b>Allow undo and reachability map</b> on when creating the race (Race info shows it),</li>
             <li>your own <b>Undo plain moves</b> setting is on (in Settings; greyed out when the race has undo off),</li>
@@ -126,10 +127,11 @@
         <li>A safe habit: plot up to a risky corner or attack, send that with Move so far, then decide.</li>
       </ul>
       <h3 id="mulligan">Mulligan</h3>
-      <p>As in golf, a mulligan is a second try that doesn't count. Undo works until an event is final; a mulligan goes back further, to the start of the turn. It's only for <a href="#solo">racing alone</a> against bots.</p>
+      <p>As in golf, a mulligan is a second try that doesn't count. Undo works until an event is final; a mulligan goes back further, one event at a time. It's only for <a href="#solo">racing alone</a> against bots.</p>
       <ul>
-        <li><b>Take one</b> with <b>Mulligan: back to turn…</b> at the foot of the pane with your decisions. It goes back to before Turn Speeds were locked in. Take another before doing anything else to go back one more turn, as far as turn 1.</li>
-        <li><b>The dice are new,</b> and the bots choose again, so the turn can go quite differently.</li>
+        <li><b>It's the same Undo.</b> Keep undoing. When the next thing to take back is final, the button says so, such as <b>Mulligan: undo move</b>. When you're not moving, it's at the foot of the pane.</li>
+        <li><b>One event at a time.</b> Each press takes back your last decision and what came of it: a Turn Speed, the start or end of a move, an attack, a defence. What the bots did since goes with it. A finished move comes back as you plotted it, so ordinary undo then goes on step by step. You can go back as far as turn 1.</li>
+        <li><b>The dice are new,</b> so the same choice can go quite differently. Take back your Turn Speed and the bots choose theirs again too.</li>
         <li><b>The race no longer counts.</b> You're asked to confirm the first time. From then on the race says it does not count, and it stays out of your history, the leaderboard and the lobby's recent results, for the bots in it too. You can still open its results and replay from its link. A rematch counts as usual.</li>
         <li><b>When you can't:</b> by the book, in a season, with another player in the race (even one who has left), when the host turned undo off, while you're away or the race is paused, and once the race is over. If your chariot is out, you still can until then.</li>
       </ul>
@@ -144,7 +146,7 @@
         <li><b>Pause freely.</b> Pause as often as you like. It lasts until you resume.</li>
         <li><b>Turns end when you say.</b> The finished turn stays up until you press <b>Next turn</b>. With the <b>End-of-turn pause</b> off or replays on Instant, the next turn starts at once.</li>
         <li><b>The race never runs to the end by itself.</b> If your chariot is out, each turn waits for <b>Next turn</b>. <b>Play to the finish</b> plays the rest without stopping, and so does stepping away, at its normal pace.</li>
-        <li><b>Try a turn again.</b> A <a href="#mulligan">mulligan</a> goes back to the start of a turn, but the race then doesn't count.</li>
+        <li><b>Undo anything.</b> A <a href="#mulligan">mulligan</a> takes back even what is final, one event at a time, but the race then doesn't count.</li>
       </ul>
       <p>To practise against the clock, race <b>by the book</b>: its timers, penalties and limits on pauses all stay, even alone. A second player also brings back the usual timers and pauses, even if they leave during the race. In a season, so does any other player who has joined it.</p>
       <h3 id="away">Stepping away</h3>

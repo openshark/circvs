@@ -990,7 +990,7 @@ async function refresh(view, instant = false) {
   else if (view.footMoves?.length) {
     const ask = view.footMoves.find((a) => mine(view, a.faction));
     if (!ask) renderFootWaiting(view);
-    else plotter = new FootPlotter({ board, panel, track, view, ask, top, onCommitted: refresh, onError: fail });
+    else plotter = new FootPlotter({ board, panel, track, view, ask, top, onCommitted: refresh, onError: fail, mulligan });
   }
   else if (view.stage.kind === "orders") renderOrders(view);
   else if (view.stage.kind === "awaitingStart") renderAwaitingStart(view);
@@ -998,8 +998,11 @@ async function refresh(view, instant = false) {
   else if (view.phase.pendingAttack) renderDefence(view, view.phase.pendingAttack);
   else if (!mine(view, view.stage.faction)) waiting(view, view.stage.faction, "moving");
   else {
+    // An undone "Move so far" comes back less its last step.
+    const steps = replot ?? view.undone?.slice(0, -1);
+    replot = null;
     plotter = new MovePlotter({ board, panel, track, view, show, top, onCommitted: refresh, onError: fail, strict: !!room?.rules?.byTheBook,
-      reachable: !room?.rules?.byTheBook && room?.rules?.undo !== false });
+      reachable: !room?.rules?.byTheBook && room?.rules?.undo !== false, mulligan, replot: steps });
   }
   if (phone.matches) closeIn(view);
   if (room?.book && !replayMode) {
@@ -1503,7 +1506,24 @@ awayBanner.querySelector(".back").addEventListener("click", () => {
 });
 pauseButton.addEventListener("click", () => api.pause().then(() => loadRoom()).catch(fail));
 pauseBanner.querySelector(".resume").addEventListener("click", () => api.resume().then(() => loadRoom()).catch(fail));
-const showMulligan = initMulligan({ panel, onTake: (turn) => api.mulligan(turn).then(() => loadRoom()).catch(fail) });
+/// The steps of the move just taken back, for the next plotter.
+let replot = null;
+const mulligan = initMulligan({
+  panel,
+  onTake: async (step) => {
+    try {
+      replot = (await api.mulligan(step)).undone ?? null;
+      await loadRoom();
+      // The socket may have brought the race back, and a new plotter, before the reply.
+      if (replot) plotter?.replot?.(replot);
+    } catch (err) {
+      fail(err);
+    } finally {
+      replot = null;
+    }
+  },
+  onChange: () => plotter?.syncUndo?.(),
+});
 /// A mulligan took the race back: what this browser replayed and remembered since is gone, so it starts over from there.
 function startOver() {
   skipPlayback();
@@ -1555,7 +1575,7 @@ async function drawRoom() {
   if (!fresh.timerHeld?.includes(me?.id)) readyFor = null;
   timerEnds = fresh.timerLeft == null || fresh.pause ? null : Date.now() + fresh.timerLeft * 1000;
   setPresence(fresh);
-  showMulligan(fresh);
+  mulligan.show(fresh);
   showAway(fresh, me, !!fresh.race && waitsForNext(fresh.race));
   if (skipsWait()) wakePlayback();
   drawPause();

@@ -74,6 +74,8 @@ struct RaceView: Content {
     var outcome: CommitOutcome?
     /// The mover may take back committed steps of this move.
     var canUndo = false
+    /// The steps an undo just took back, to plot again.
+    var undone: [MoveAction]?
     var recap: RaceRecap?
     var auto: [[Int]] = []
 

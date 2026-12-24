@@ -8,8 +8,8 @@ const CLASSES = ["option", "foot-climb", "path-step", "path-head"];
 /// One square per two unmarked hit boxes, any direction but not diagonally; a step along an edge lane's wall
 /// rolls a die to climb it (17.3), and once he starts along a wall he can't turn back.
 export class FootPlotter {
-  constructor({ board, panel, track, view, ask, top, onCommitted, onError }) {
-    Object.assign(this, { board, panel, track, view, ask, top, onCommitted, onError });
+  constructor({ board, panel, track, view, ask, top, onCommitted, onError, mulligan = null }) {
+    Object.assign(this, { board, panel, track, view, ask, top, onCommitted, onError, mulligan });
     this.path = [];
     this.options = ask.options;
     this.queue = Promise.resolve();
@@ -83,9 +83,9 @@ export class FootPlotter {
       e.preventDefault();
       const o = pick();
       if (o) this.serial(() => this.to([...this.path, o.square]));
-    } else if (e.key === "Backspace" && this.path.length) {
+    } else if (e.key === "Backspace") {
       e.preventDefault();
-      this.serial(() => this.to(this.path.slice(0, -1)));
+      if (this.path.length || !e.repeat) this.serial(() => this.undo());
     } else if (e.key === "Enter" && !e.target.closest?.("button")) {
       e.preventDefault();
       this.serial(() => this.send());
@@ -103,6 +103,21 @@ export class FootPlotter {
   async send() {
     this.stop();
     this.onCommitted(await api.foot(this.ask.faction, this.path));
+  }
+
+  /// With no step left, a mulligan takes back what came before.
+  undo() {
+    return this.path.length ? this.to(this.path.slice(0, -1)) : this.mulligan?.press();
+  }
+
+  /// The offer can change while a run is being plotted.
+  syncUndo() {
+    const button = this.panel.querySelector("#foot-undo");
+    if (!button) return;
+    const label = this.path.length ? null : this.mulligan?.label();
+    button.textContent = label ?? "Undo step";
+    button.title = label ? this.mulligan.title() : "";
+    button.disabled = !this.path.length && !label;
   }
 
   render() {
@@ -123,11 +138,12 @@ export class FootPlotter {
       <p class="written">${this.path.length ? `${this.path.length} of ${this.ask.steps} squares${climbs ? `, ${climbs} climb roll${climbs === 1 ? "" : "s"}` : ""}` : "Standing still"}${isAuto && auto.length ? " (run for the wall)" : ""}</p>
       <div class="actions">
         <button type="button" id="foot-auto" ${isAuto ? "disabled" : ""} title="Sideways to the nearer wall, then on along it">Run for the wall</button>
-        <button type="button" id="foot-undo" ${this.path.length ? "" : "disabled"}>Undo step</button>
+        <button type="button" id="foot-undo">Undo step</button>
         <button type="button" id="foot-send">${this.path.length ? "Go" : "Stay put"}</button>
       </div></div>`;
     this.panel.querySelector("#foot-auto").addEventListener("click", () => this.serial(() => this.to([...auto])));
-    this.panel.querySelector("#foot-undo").addEventListener("click", () => this.serial(() => this.to(this.path.slice(0, -1))));
+    this.syncUndo();
+    this.panel.querySelector("#foot-undo").addEventListener("click", () => this.serial(() => this.undo()));
     this.panel.querySelector("#foot-send").addEventListener("click", () => this.serial(() => this.send()));
   }
 

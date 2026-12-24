@@ -33,7 +33,7 @@ struct NextTurnRequest: Content {
 }
 
 struct MulliganRequest: Content {
-    var turn: Int
+    var step: Int
 }
 
 struct JoinRequest: Content {
@@ -298,8 +298,10 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     }
     room.post("mulligan") { req in
         try await handle(req) { room, me in
-            try await room.mulligan(to: try req.content.decode(MulliganRequest.self).turn, by: me)
-            return await room.view(for: me, since: nil)
+            let undone = try await room.mulligan(try req.content.decode(MulliganRequest.self).step, by: me)
+            var view = await room.view(for: me, since: nil)
+            view.undone = undone
+            return view
         }
     }
     room.post("ready") { req in

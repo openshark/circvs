@@ -5,7 +5,7 @@ import Foundation
 import Testing
 import VaporTesting
 
-/// ttt (2026-12-24, issue 349): alone against bots, a player may go back to the start of a turn, and the race then doesn't count.
+/// ttt (2026-12-24, issue 349): alone against bots, undo goes on past a final event, one at a time, and the race then doesn't count.
 @Suite struct MulliganTests {
     private let prep = Preparation(driver: 1, car: .normal, teamSpeed: 1, endurance: 1)
 
@@ -31,7 +31,7 @@ import VaporTesting
     /// Locks in a slow Turn Speed, answers whatever comes up and drives straight on until the next turn opens.
     private func playTurn(_ room: Room) async throws {
         let turn = try await race(room).turn
-        try await room.orders([mine(race(room)).faction.rawValue: 3], by: "p1")
+        _ = try await room.orders([mine(race(room)).faction.rawValue: 3], by: "p1")
         for _ in 0..<200 {
             let now = try await race(room)
             if now.turn != turn || now.stage == .over { return }
@@ -46,58 +46,116 @@ import VaporTesting
         Issue.record("the turn never ended")
     }
 
-    private func offered(_ room: Room, _ player: PlayerID = "p1") async -> Int? { await room.view(for: player, since: nil).mulligan }
+    private func offered(_ room: Room, _ player: PlayerID = "p1") async -> MulliganOffer? { await room.view(for: player, since: nil).mulligan }
 
-    @Test func itGoesBackToTheStartOfTheTurnAndThenATurnAtATime() async throws {
+    @discardableResult
+    private func mulligan(_ room: Room) async throws -> [MoveAction]? {
+        try await room.mulligan(try #require(await offered(room)).step, by: "p1")
+    }
+
+    private func same(_ a: Race, _ b: Race) -> Bool {
+        a.turn == b.turn && a.stage == b.stage && a.events == b.events && a.eventDice == b.eventDice && a.chariots == b.chariots
+            && a.markers == b.markers && a.lineUp == b.lineUp && a.snapshots.count == b.snapshots.count && a.declared.count == b.declared.count
+    }
+
+    /// Every decision of two turns, taken back one at a time to the first.
+    @Test func itTakesBackOneDecisionAtATime() async throws {
         let room = try await racing()
         #expect(await offered(room) == nil, "nothing to take back yet")
-        let first = try await race(room)
-        try await playTurn(room)
-        let second = try await race(room)
-        #expect(second.turn == 2)
-        #expect(await offered(room) == 1)
-        try await playTurn(room)
-        #expect(try await race(room).turn == 3)
-
-        // Turn 3 is untouched, so the offer is turn 2, exactly as it opened.
-        #expect(await offered(room) == 2)
-        try await room.mulligan(to: 2, by: "p1")
-        var back = try await race(room)
-        #expect(back.turn == 2 && back.events == second.events && back.eventDice == second.eventDice)
-        #expect(back.chariots == second.chariots && back.markers == second.markers && back.lineUp == second.lineUp)
-        #expect(back.snapshots.count == second.snapshots.count && back.declared.count == second.declared.count)
-        #expect(back.awaitingOrders == [mine(back).faction], "the bots have written theirs again")
-
-        // A double click doesn't go back twice.
-        await #expect(throws: Abort.self) { try await room.mulligan(to: 2, by: "p1") }
-        #expect(await offered(room) == 1)
-        try await room.mulligan(to: 1, by: "p1")
-        back = try await race(room)
-        #expect(back.turn == 1 && back.events == first.events && back.chariots == first.chariots)
+        let me = try await mine(race(room)).faction
+        var before: [(Race, Decision)] = []
+        while try await race(room).turn < 3 {
+            let now = try await race(room)
+            if now.stage == .orders {
+                before.append((now, .speed))
+                _ = try await room.orders([me.rawValue: 3], by: "p1")
+            } else if case .awaitingStart = now.stage {
+                before.append((now, .start))
+                _ = try await room.begin(strain: false, boost: false, by: "p1")
+            } else if case .moving(let p) = now.stage, p.pendingAttack != nil {
+                before.append((now, .defence))
+                _ = try await room.defend(DefendRequest(defence: .hold), by: "p1")
+            } else if case .moving(let p) = now.stage {
+                before.append((now, .move))
+                _ = try await room.commit(p.remaining > 0 ? [.forward] : [], by: "p1")
+            }
+        }
+        var taken = 0
+        while let (then, decision) = before.popLast() {
+            if let offer = await offered(room) {
+                #expect(offer.decision == decision)
+                _ = try await room.mulligan(offer.step, by: "p1")
+                taken += 1
+                // A double click doesn't take back two.
+                await #expect(throws: Abort.self) { try await room.mulligan(offer.step, by: "p1") }
+            } else {
+                #expect(await room.view(for: "p1", since: nil).race?.canUndo == true)
+                _ = try await room.undo(by: "p1")
+            }
+            #expect(try await same(race(room), then), "\(decision)")
+        }
         #expect(await offered(room) == nil)
-        #expect(await room.view(for: "p1", since: nil).mulligans == 2)
+        #expect(await room.view(for: "p1", since: nil).race?.canUndo == false)
+        #expect(await room.view(for: "p1", since: nil).mulligans == taken)
+        #expect(taken >= 4, "each turn's speed and finished move at least")
         try await playTurn(room)
         #expect(try await race(room).turn == 2)
     }
 
+    /// Undo stays plain, and the race counts, until something final is next.
+    @Test func plainStepsNeedNoMulligan() async throws {
+        let room = try await racing()
+        try await playTurn(room)
+        let me = try await mine(race(room)).faction
+        _ = try await room.orders([me.rawValue: 3], by: "p1")
+        while case .moving(let p) = try await race(room).stage, p.pendingAttack != nil { _ = try await room.defend(DefendRequest(defence: .hold), by: "p1") }
+        guard case .awaitingStart = try await race(room).stage else { Issue.record("not my move"); return }
+        _ = try await room.begin(strain: false, boost: false, by: "p1")
+        #expect(try await room.commit([.forward], by: "p1").canUndo)
+        #expect(await offered(room) == nil)
+        await #expect(throws: Abort.self) { try await room.mulligan(3, by: "p1") }
+        let back = try await room.undo(by: "p1")
+        #expect(back.undone == [.forward] && back.canUndo, "starting a move that rolled nothing is plain too")
+        #expect(try await room.undo(by: "p1").canUndo == false)
+        guard case .awaitingStart = try await race(room).stage else { Issue.record("the start wasn't taken back"); return }
+        #expect(await room.view(for: "p1", since: nil).mulligans == nil)
+        #expect(await offered(room)?.decision == .speed)
+        await #expect(throws: Abort.self) { try await room.undo(by: "p1") }
+    }
+
+    @Test func aFinishedMoveComesBackWithItsSteps() async throws {
+        let room = try await racing()
+        try await playTurn(room)
+        let me = try await mine(race(room)).faction
+        _ = try await room.orders([me.rawValue: 3], by: "p1")
+        while case .moving(let p) = try await race(room).stage, p.pendingAttack != nil { _ = try await room.defend(DefendRequest(defence: .hold), by: "p1") }
+        _ = try await room.begin(strain: false, boost: false, by: "p1")
+        let path = [MoveAction.forward, .forward, .forward]
+        _ = try await room.commit(path, by: "p1")
+        guard await offered(room)?.decision == .move else { return }
+        #expect(try await mulligan(room) == path)
+        guard case .moving(let p) = try await race(room).stage else { Issue.record("not moving again"); return }
+        #expect(p.faction == me && p.remaining == 3)
+    }
+
     @Test func aLockedInTurnSpeedCanBeTakenBack() async throws {
         let room = try await racing()
-        try await room.orders([mine(race(room)).faction.rawValue: 3], by: "p1")
-        #expect(await offered(room) == 1)
-        try await room.mulligan(to: 1, by: "p1")
+        _ = try await room.orders([mine(race(room)).faction.rawValue: 3], by: "p1")
+        #expect(await offered(room)?.decision == .speed)
+        try await mulligan(room)
         #expect(try await race(room).stage == .orders)
         #expect(try await race(room).orders(visibleTo: "p1").isEmpty)
+        #expect(try await race(room).awaitingOrders == [mine(race(room)).faction], "the bots have written theirs again")
     }
 
     @Test func theDiceAreNew() async throws {
         let room = try await racing()
-        let before = await room.snapshot.dice.state
-        try await room.orders([mine(race(room)).faction.rawValue: 3], by: "p1")
-        var seen: Set<UInt64> = [before]
+        var seen: Set<UInt64> = [await room.snapshot.dice.state]
+        _ = try await room.orders([mine(race(room)).faction.rawValue: 3], by: "p1")
         for _ in 0..<3 {
-            try await room.mulligan(to: 1, by: "p1")
+            try await mulligan(room)
             #expect(seen.insert(await room.snapshot.dice.state).inserted)
-            try await room.orders([mine(race(room)).faction.rawValue: 3], by: "p1")
+            _ = try await room.orders([mine(race(room)).faction.rawValue: 3], by: "p1")
         }
     }
 
@@ -109,11 +167,10 @@ import VaporTesting
         }
         try await room.nextTurn(2, finish: false, by: "p1")
         #expect(try await race(room).turn == 3)
-        #expect(await offered(room) == 2)
-        // The rigged wreck came after turn 2 opened, so turn 2 still has the chariot.
-        try await room.mulligan(to: 2, by: "p1")
+        // Back to the last thing they decided, in turn 1.
+        try await mulligan(room)
+        #expect(try await race(room).turn == 1)
         #expect(try await mine(race(room)).status == .racing)
-        #expect(await room.entry(for: "p1").need == .orders)
     }
 
     @Test func itSurvivesARestartWithoutSavingWholeRaces() async throws {
@@ -121,13 +178,14 @@ import VaporTesting
         for _ in 0..<3 { try await playTurn(room) }
         let data = try JSONEncoder().encode(await room.snapshot)
         let saved = try SnapshotFormat.decode(Room.Snapshot.self, from: data)
-        let points = try #require(saved.turnStarts)
-        #expect(points.map(\.turn) == [1, 2, 3, 4])
-        let logs = try JSONSerialization.jsonObject(with: JSONEncoder().encode(points)) as? [[String: Any]]
+        let steps = try #require(saved.undoable)
+        let points = try JSONEncoder().encode(steps.map(\.point))
+        #expect(points.count / steps.count < 12_000, "bytes a step: \(points.count / steps.count), of \(data.count) saved")
+        let logs = try JSONSerialization.jsonObject(with: points) as? [[String: Any]]
         #expect(logs?.allSatisfy { ($0["race"] as? [String: Any]).map { ($0["events"] as? [Any])?.isEmpty == true } == true } == true)
         let restored = try Room(saved, store: nil, clock: ManualClock())
-        #expect(await offered(restored) == 3)
-        try await restored.mulligan(to: 3, by: "p1")
+        #expect(await offered(restored) == offered(room))
+        try await mulligan(restored)
         #expect(try await race(restored).turn == 3)
         #expect(await restored.snapshot.mulligans == 1)
     }
@@ -135,17 +193,17 @@ import VaporTesting
     @Test func onlyAloneCasualAndWithUndoOn() async throws {
         let book = RaceRules(teams: .oneEach, byTheBook: true), off = RaceRules(undo: false, teams: .oneEach)
         for room in [try await racing(rules: book), try await racing(rules: off), try await racing(guest: true)] {
-            try await room.orders([mine(race(room)).faction.rawValue: 3], by: "p1")
+            _ = try await room.orders([mine(race(room)).faction.rawValue: 3], by: "p1")
             #expect(await offered(room) == nil)
-            #expect(await room.snapshot.turnStarts == nil)
-            await #expect(throws: Abort.self) { try await room.mulligan(to: 1, by: "p1") }
+            #expect(await room.snapshot.undoable == nil && room.snapshot.turnStart == nil)
+            await #expect(throws: Abort.self) { try await room.mulligan(1, by: "p1") }
         }
         let room = try await racing()
-        try await room.orders([mine(race(room)).faction.rawValue: 3], by: "p1")
+        _ = try await room.orders([mine(race(room)).faction.rawValue: 3], by: "p1")
         #expect(await offered(room, "watcher") == nil)
-        await #expect(throws: Abort.self) { try await room.mulligan(to: 1, by: "watcher") }
+        await #expect(throws: Abort.self) { try await room.mulligan(1, by: "watcher") }
         try await room.pause(by: "p1")
-        await #expect(throws: Abort.self) { try await room.mulligan(to: 1, by: "p1") }
+        await #expect(throws: Abort.self) { try await room.mulligan(1, by: "p1") }
     }
 
     /// Two finished races, one with a mulligan: only the other reaches history, the leaderboard and recent results.
@@ -169,8 +227,8 @@ import VaporTesting
                 }
                 let faction = try #require(await room.view(for: id, since: nil).race?.chariots.first { $0.owner == id }?.faction)
                 if mulligan {
-                    try await room.orders([faction.rawValue: 3], by: id)
-                    try await room.mulligan(to: 1, by: id)
+                    _ = try await room.orders([faction.rawValue: 3], by: id)
+                    try await room.mulligan(1, by: id)
                 }
                 var saved = await room.snapshot
                 guard case .racing(var race) = saved.phase else { Issue.record("not racing"); return }
