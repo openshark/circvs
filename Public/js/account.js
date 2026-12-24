@@ -130,6 +130,14 @@ export function openAccount() {
   menu.scrollIntoView({ block: "nearest" });
 }
 
+export function openDefaults() {
+  openAccount();
+  const defaults = document.querySelector("#user-menu .defaults-menu");
+  if (!defaults) return;
+  defaults.open = true;
+  defaults.scrollIntoView({ block: "nearest" });
+}
+
 /// The header's player menu: name, record and logins, on every online page.
 export function renderUserMenu(header, me, { onError }) {
   const menu = Object.assign(document.createElement("details"), { id: "user-menu" });
@@ -144,8 +152,12 @@ export function renderUserMenu(header, me, { onError }) {
     <section class="record"><h3>Record</h3></section>
     <section><details class="logo-menu"><summary><h3>Team logo</h3></summary>
       <p class="hint">Other players see it beside your name.</p><div class="logo-picker"></div></details></section>
-    <section><details class="logo-menu theme-menu"><summary><h3>Team theme</h3></summary>
-      <p class="hint">Where your new races and stables start. You can change it in each one.</p><div class="theme-slot"></div></details></section>
+    <section><details class="logo-menu defaults-menu"><summary><h3>Race defaults</h3></summary>
+      <p class="hint">Your new races and stables start with these. You can change them in each one.</p>
+      <form class="defaults"><div class="theme-slot"></div>
+        <label>Chariot name <input name="chariotName" maxlength="24" value="${esc(me.chariotName ?? "")}" placeholder="None" autocomplete="off"></label>
+        <p class="hint">For your first chariot. Any others are named from your theme.</p>
+        <button type="submit">Save</button></form></details></section>
     <section class="logins"></section>
     <footer class="foot"></footer>
     <nav class="site-links">${me.admin ? `<a href="/admin">Admin</a> ` : ""}<a href="/about" target="_blank" rel="noopener">About</a> <a href="/rules" target="_blank" rel="noopener">Rules</a> <a href="/news" target="_blank" rel="noopener">News</a> <a href="/history" target="_blank" rel="noopener">Race history</a> <a href="/leaderboard" target="_blank" rel="noopener">Leaderboard</a> <a href="/privacy" target="_blank" rel="noopener">Privacy</a> ${knownIssues}
@@ -163,11 +175,20 @@ export function renderUserMenu(header, me, { onError }) {
   const pickLogo = () => renderLogoPicker(picker, me, { onError, onChange: () => location.reload() }).catch(onError);
   menu.querySelector(".logo-menu").addEventListener("toggle", (e) => { if (e.target.open && !picker.children.length) pickLogo(); });
   const themeSlot = menu.querySelector(".theme-slot");
-  menu.querySelector(".theme-menu").addEventListener("toggle", async (e) => {
+  let theme = me.theme?.id ?? null;
+  const drawTheme = () => {
+    themeSlot.innerHTML = themePicker(theme);
+    wireThemePicker(themeSlot, (id) => { theme = id; drawTheme(); });
+  };
+  menu.querySelector(".defaults-menu").addEventListener("toggle", async (e) => {
     if (!e.target.open || themeSlot.children.length) return;
     await loadThemes();
-    themeSlot.innerHTML = themePicker(me.theme?.id);
-    wireThemePicker(themeSlot, (id) => api.setDefaultTheme(id).then(() => location.reload()).catch(onError));
+    drawTheme();
+    e.target.scrollIntoView({ block: "nearest" });
+  });
+  menu.querySelector("form.defaults").addEventListener("submit", (e) => {
+    e.preventDefault();
+    api.setDefaults(theme, e.target.elements.chariotName.value).then(() => location.reload()).catch(onError);
   });
   const form = menu.querySelector(".rename");
   menu.querySelector('[data-act="rename"]').addEventListener("click", () => {

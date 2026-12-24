@@ -66,6 +66,8 @@ struct MeResponse: Content {
     var name: String
     /// Their default, for races and stables that don't set another.
     var theme: ThemeTag?
+    /// Their default for the first chariot in each new race or stable.
+    var chariotName: String?
     /// The oldest of `races`.
     var race: String?
     var races: [String]
@@ -79,6 +81,11 @@ struct MeResponse: Content {
     var appleSignIn: Bool
     /// May open the admin page, end any race and hand over its chariots.
     var admin: Bool
+}
+
+struct ChariotNameRequest: Content {
+    /// nil or blank: no default.
+    var name: String?
 }
 
 struct RenameRequest: Content {
@@ -103,6 +110,13 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     api.put("me", "theme") { req -> MeResponse in
         let p = try req.player, theme = try Themes.chosen(try req.content.decode(ThemeRequest.self).theme)
         p.theme = Themes[theme]?.id
+        try await p.save(on: req.db)
+        return try await MeResponse(p, on: req, directory: registry.directory)
+    }
+
+    api.put("me", "chariot-name") { req -> MeResponse in
+        let p = try req.player
+        p.chariotName = try Player.checkedChariotName(try req.content.decode(ChariotNameRequest.self).name)
         try await p.save(on: req.db)
         return try await MeResponse(p, on: req, directory: registry.directory)
     }

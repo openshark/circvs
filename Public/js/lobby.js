@@ -317,7 +317,7 @@ function showBudget(form, spent, total, { problems = [], note }) {
 }
 
 /// 3.6: each of your factions spends four preparation points, secretly.
-export function renderSetup(panel, room, me, names, { onError, onChange, onTheme = api.setTheme }) {
+export function renderSetup(panel, room, me, names, { onError, onChange, onTheme = api.setTheme, onDefaults }) {
   const setup = room.setup;
   // Another player's submit re-renders this screen; keep what is half chosen.
   const kept = Object.fromEntries([...panel.querySelectorAll("form.prep")].map((f) => [f.dataset.faction, Object.fromEntries(new FormData(f))]));
@@ -365,6 +365,7 @@ export function renderSetup(panel, room, me, names, { onError, onChange, onTheme
     <p class="hint">${detailed ? `Spend up to 32 points on each chariot off the ${spec.chart("spec", "Specification Chart")}. Nothing is rolled: you race what you buy.` : "Spend exactly 4 points on each chariot."} Others see your choices only once everyone is ready.
       ${others.length ? (waiting.length ? `Still choosing: ${waiting.join(", ")}.` : "Everyone else is ready.") : ""}</p>
     ${pending.length && !room.rules?.season ? themePicker(theme) : ""}
+    ${pending.length && onDefaults ? `<p class="save-defaults"><button type="button" data-save-defaults title="Start your new races and stables with this theme and chariot name"></button></p>` : ""}
     <div class="prep-tabs" role="tablist">${tabs}</div>
     <div class="setup-cards">${cards}</div>
     ${pending.length ? "" : `<p>Your chariots are ready. ${waiting.length ? `Waiting for ${waiting.join(", ")}.` : ""}</p>`}</div>`;
@@ -382,12 +383,32 @@ export function renderSetup(panel, room, me, names, { onError, onChange, onTheme
       if (form.elements[key]) form.elements[key].value = value;
     }
   }
-  if (named.race !== room.code) named = { race: room.code, theme: null };
+  if (named.race !== room.code) {
+    named = { race: room.code, theme: null };
+    // One chariot goes by the player's default name; a theme names the rest.
+    if (me.chariotName && forms.length && pending.length === mine.length) forms[0].elements.name.value ||= me.chariotName;
+  }
   if (named.theme !== theme) {
     const inputs = forms.map((f) => f.elements.name);
     const taken = Object.values(setup.yours ?? {}).map((p) => p?.name).filter(Boolean);
     rename(inputs.map((i) => i.value), named.theme, theme, { blank: true, taken }).forEach((n, i) => { inputs[i].value = n; });
     named.theme = theme;
+  }
+  const saver = panel.querySelector("[data-save-defaults]");
+  if (saver) {
+    const shownName = () => forms.find((f) => !f.hidden)?.elements.name.value.trim() ?? "";
+    const sync = () => {
+      const saved = theme === (me.theme?.id ?? null) && shownName() === (me.chariotName ?? "");
+      saver.disabled = saved;
+      saver.textContent = saved ? "These are your defaults" : "Make these my defaults";
+    };
+    saver.addEventListener("click", () => {
+      saver.disabled = true;
+      onDefaults(theme, shownName()).then(onChange).catch((err) => { sync(); onError(err); });
+    });
+    for (const form of forms) form.elements.name.addEventListener("input", sync);
+    for (const tab of panel.querySelectorAll(".prep-tab:not(.done)")) tab.addEventListener("click", sync);
+    sync();
   }
   const ranges = setupRanges();
   for (const form of forms) {

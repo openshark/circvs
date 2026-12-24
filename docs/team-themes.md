@@ -172,7 +172,7 @@ Per the standing rule, the same work updates:
 - **Rulings and variants page**: no entry, since themes change no rule. Say so in the PR.
 - **Host setup text** (`Public/js/hostsetup.js`): the help line on filling empty lanes. There is no setting for bot themes.
 - **Stable builder and setup help text**: the theme picker.
-- **Player menu**: default theme next to the default logo.
+- **Player menu**: default theme, with the default chariot name, under Race defaults.
 - **Walkthrough** (issue 51): the setup step shows the theme picker.
 - **Privacy page**: user themes are stored with the account and deleted with it; for AI generation, what is sent to the provider.
 - **News**: a release note.

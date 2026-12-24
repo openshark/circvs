@@ -8,7 +8,7 @@ import { moveFacts, moveCard } from "./movecard.js";
 import { raceLog } from "./racelog.js";
 import { playDice, initDicePreview, markPlayed } from "./dice.js";
 import { canJoin, renderHome, renderLobby, renderSetup, esc } from "./lobby.js";
-import { renderUserMenu } from "./account.js";
+import { openDefaults, renderUserMenu } from "./account.js";
 import { raceLogo, setRaceLogos } from "./logos.js";
 import { setTeams, teamName, teamTheme, themeOf } from "./botcard.js";
 import { loadThemes } from "./themes.js";
@@ -38,6 +38,13 @@ const settingsMenu = document.getElementById("settings");
 initSettings(settingsMenu);
 document.addEventListener("click", (e) => { if (settingsMenu.open && !settingsMenu.contains(e.target)) settingsMenu.open = false; });
 initDicePreview(settingsMenu);
+const defaultsButton = settingsMenu.querySelector("[data-race-defaults]");
+defaultsButton.addEventListener("click", (e) => {
+  // Else the click also counts as one outside the player menu, and shuts it.
+  e.stopPropagation();
+  settingsMenu.open = false;
+  openDefaults();
+});
 
 const header = document.querySelector("body > header");
 const menuButton = document.getElementById("menu-button");
@@ -1388,7 +1395,7 @@ document.addEventListener("keydown", (e) => {
 reportContext(() => ({ race: room?.code, version: room?.version }));
 problemContext(() => ({ race: room?.code ?? (latest ? "Hot-seat demo" : undefined), turn: latest?.turn }));
 
-const handlers = { onError: fail, onChange: () => loadRoom() };
+const handlers = { onError: fail, onChange: () => loadRoom(), onDefaults: async (theme, name) => showPlayer(await api.setDefaults(theme, name)) };
 
 /// Rule 11 countdown for whoever the race waits on, and the way back for a player marked away.
 const turnTimer = document.getElementById("turn-timer");
@@ -1549,6 +1556,7 @@ function showPlayer(player) {
   me = player;
   document.getElementById("user-menu")?.remove();
   renderUserMenu(header, me, handlers);
+  defaultsButton.hidden = false;
 }
 
 function listen(code) {

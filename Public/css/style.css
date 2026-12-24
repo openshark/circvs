@@ -744,6 +744,7 @@ body.arena-real #panel .prep-art { background: url("/img/arena-sand.webp") 0 0 /
 .chariot-name { font-weight: 600; }
 .theme-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; margin: 0.6rem 0; }
 .theme-picker label { display: inline-flex; align-items: center; gap: 0.4rem; }
+#panel .save-defaults { margin: 0 0 0.6rem; }
 .theme-name { color: var(--muted); font-size: 0.8rem; font-weight: 400; }
 .bot-name { display: inline; min-height: 0; padding: 0; background: none; border: 0; border-radius: 2px; color: inherit; font: inherit; text-align: left; white-space: inherit;
   text-decoration: underline dotted; text-underline-offset: 0.2em; }
@@ -867,6 +868,11 @@ body.motion-low #panel .host-setup .switch::after { transition: none; }
 #user-menu .rename { display: flex; gap: 0.4rem; }
 #user-menu .rename[hidden] { display: none; }
 #user-menu .rename input { flex: 1; min-width: 0; }
+/* Room for the record above, which loads later and pushes this down. */
+#user-menu .defaults-menu { scroll-margin-bottom: 5rem; }
+#user-menu .defaults { display: grid; gap: 0.5rem; justify-items: start; }
+#user-menu .defaults .theme-picker { margin: 0.4rem 0 0; }
+#user-menu .defaults input { width: 100%; }
 #user-menu .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; margin: 0; }
 #user-menu .tiles div { display: grid; gap: 0.15rem; justify-items: center; padding: 0.45rem 0.2rem; border-radius: 6px; background: #ffffff0a; }
 #user-menu .tiles dt { order: 2; font-size: 0.65rem; color: var(--muted); white-space: nowrap; }
