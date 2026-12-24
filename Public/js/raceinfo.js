@@ -4,7 +4,7 @@ import { TEAMS, OPTIONALS, TIMERS, PAUSES } from "./hostsetup.js";
 import { esc } from "./lobby.js";
 import { WALK_AWAY } from "./bots.js";
 import { presence } from "./presence.js";
-import { otherWays, reportLink } from "./problem.js";
+import { knownIssues, otherWays, reportLink } from "./problem.js";
 
 const row = (name, value, what) => `<tr><th scope="row">${name}</th><td><strong>${value}</strong>${what ? `<span class="what">${what}</span>` : ""}</td></tr>`;
 
@@ -51,7 +51,7 @@ export function raceInfo(track, room, names, me) {
     <li>Wreckus Maximus</li>
   </ul>
   ${room ? `<p class="hint">The host fixed these when creating the race; they cannot change mid-race. Your own Settings menu only changes how this browser shows the race.</p>` : ""}
-  <p class="hint">Something wrong? ${reportLink()} on GitHub: the race code, turn and version are filled in for you. No GitHub account? There are ${otherWays}.</p>`;
+  <p class="hint">Something wrong? ${reportLink()} on GitHub: the race code, turn and version are filled in for you. No GitHub account? There are ${otherWays}. ${knownIssues} lists what we already know about.</p>`;
 }
 
 const count = (n, what) => `${n} ${what}${n === 1 ? "" : "s"}`;
