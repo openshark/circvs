@@ -109,7 +109,7 @@ import Vapor
         try await room.stepAway(.steady, by: "p1")
         let first = try await turn(room)
         #expect(await stage(room) == "orders")
-        await clock.advance(by: 120)
+        await clock.advance(by: 30)
         let later = try await turn(room)
         #expect(later > first)
 
