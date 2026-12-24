@@ -1,6 +1,6 @@
 # circvs
 
-An online chariot race for 2 to 8 players, in the browser. Lock in your speed in secret, take the corners, and ram or lash anyone in your way. Race friends or bots, or run a stable through a season of up to ten races.
+An online chariot race for 2 to 8 players, in the browser. Lock in your speed in secret, take the corners, and ram or lash anyone in your way. Race friends or bots, or run a stable through a season of up to ten races. The rules from the classic AH game have all been implemented - play "By the book" or select additional online options.  
 
 **Play it at [circvs.openshark.com](https://circvs.openshark.com).** No sign-up needed.
 
@@ -9,6 +9,8 @@ circvs is in beta. Expect the odd rough edge, changes between releases, and data
 ## An independent fan project
 
 circvs is not affiliated with or endorsed by the publishers or rights holders of *Circus Maximus* or its variants. Its rules follow that game, designed by Michael Matheny, first published by Battleline in 1979 and developed by Don Greenwood for Avalon Hill's 1980 edition. Its art and code are its own. [More about where it comes from](https://circvs.openshark.com/about).
+
+circvs started as a vibe coding side project I started in mid-December as a test of what I could do with no manually written code. Its pretty much all Claude. It's also another Swift/Vapor project that helps grow that terrific community.
 
 ## Report a problem
 
@@ -19,7 +21,7 @@ circvs is not affiliated with or endorsed by the publishers or rights holders of
 
 ## Run it locally
 
-You need Swift 6, on macOS 13 or later or on Linux. There is no other setup: players and races go in a local SQLite file, and you play as a guest.
+You need Swift 6, on macOS 13 or later or on Linux. There is no other setup: players and races go in a local SQLite file, and you play as a guest. (I'm primarily an IOS guy these days, thus Swift/Vapor).
 
 ```bash
 swift run App serve --hostname 127.0.0.1 --port 8080
