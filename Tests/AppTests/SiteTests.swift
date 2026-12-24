@@ -137,6 +137,21 @@ import VaporTesting
         }
     }
 
+    @Test func everyScreenshotIsThereAndNewsLinksToRealOnes() async throws {
+        try await withApp { app async throws in
+            let page = try await send(app, .GET, "screenshots")
+            #expect(page.status == .ok)
+            let files = Set(page.body.string.matches(of: /\/img\/screenshots\/[a-z0-9-]+\.jpg/).map { String($0.output) })
+            #expect(!files.isEmpty)
+            for file in files { #expect(try await send(app, .GET, String(file.dropFirst())).status == .ok, "\(file)") }
+            let news = try await send(app, .GET, "news").body.string
+            #expect(news.contains("href=\"/screenshots\""))
+            for link in news.matches(of: /\/screenshots#([a-z0-9-]+)/) {
+                #expect(page.body.string.contains("id=\"\(link.output.1)\""), "\(link.output.1)")
+            }
+        }
+    }
+
     @Test func theFeedbackPageHoldsTheKnownIssues() async throws {
         try await withApp { app async throws in
             let feedback = try await send(app, .GET, "feedback")
