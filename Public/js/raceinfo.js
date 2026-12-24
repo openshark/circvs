@@ -32,11 +32,11 @@ export function raceInfo(track, room, names, me) {
     ${rules.byTheBook ? row("Play", "By the book", "countdowns (the turn timer below; the book says 5 s) with the book's penalties, no limit on defences; steps are final and moves can't be plotted ahead") : ""}
     ${row("Teams", teams, cited(TEAMS[rules.teams]))}
     ${room && rules.fillLanes ? row("Empty lanes", "Filled with bots", "each lane the teams left empty gets a bot with its own theme; every type races before any type races twice, and bots of one type get different tempers") : ""}
-    ${room ? row("Turn timer", rules.turnTimer ? (TIMERS[rules.turnTimer] ?? `${rules.turnTimer} s`) : "Off", rules.turnTimer
+    ${room ? row("Turn timer", room.solo ? "Off" : rules.turnTimer ? (TIMERS[rules.turnTimer] ?? `${rules.turnTimer} s`) : "Off", room.solo ? "one player against bots: nothing is timed, pauses have no limit, and once your chariot is out each turn waits for you" : rules.turnTimer
       ? rules.byTheBook ? "for each Turn Speed, start and step; a missed Turn Speed repeats the last one, a missed move runs straight ahead with no attacks. Two in a row marks the player away; so does stepping away on purpose"
         : "for each Turn Speed, start, step and defence, starting once replays are over; then the player's chosen behaviour decides (Settings). Two in a row marks the player away, and their decisions are made at once. A player can also step away and pick who drives for this race" : "") : ""}
-    ${room ? row("End-of-turn pause", rules.roundPause ? (PAUSES[rules.roundPause] ?? `${rules.roundPause} s`) : "Off",
-      rules.roundPause ? "replays hold on each finished turn before the next, counting down; no one's timer runs until their replay and this pause are over" : "") : ""}
+    ${room ? row("End-of-turn pause", rules.roundPause && room.solo ? "Until you go on" : rules.roundPause ? (PAUSES[rules.roundPause] ?? `${rules.roundPause} s`) : "Off",
+      rules.roundPause && room.solo ? "replays hold on each finished turn until you press Next turn" : rules.roundPause ? "replays hold on each finished turn before the next, counting down; no one's timer runs until their replay and this pause are over" : "") : ""}
     ${room ? row("If a player leaves", (WALK_AWAY[rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[0], cited(WALK_AWAY[rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)) : ""}
     ${room ? row("Undo and reachability map", rules.undo ? "Allowed" : "Off", rules.undo
       ? "the mover may take back steps that rolled no dice, until their move ends, and sees every square the move can reach"

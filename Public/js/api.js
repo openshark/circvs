@@ -87,6 +87,7 @@ export const api = {
   back: () => call("POST", `${base}/back`, {}),
   ready: (key) => call("POST", `${base}/ready`, { key }),
   pause: () => call("POST", `${base}/pause`, {}),
+  nextTurn: (turn, finish) => call("POST", `${base}/next`, { turn, finish }),
   resume: () => call("POST", `${base}/resume`, {}),
   stopRace: (code) => call("POST", `/api/rooms/${code}/stop`, {}),
   start: () => call("POST", `${base}/start`, {}),

@@ -1587,7 +1587,7 @@ body.results-open { display: block !important; }
 body.results-open > main { display: none !important; }
 #results { padding: 0 1.25rem 2rem; }
 #results .hint, #panel .replay-links .hint { color: var(--muted); font-size: 0.82rem; }
-#panel :is(.replay-links, .away-box) button.primary, #panel button.primary[data-next-turn], #results :is(button, .button).primary { background: var(--label); border-color: var(--label); color: #1b1206; font-weight: 700; }
+#panel :is(.replay-links, .away-box) button.primary, #panel button.primary:is([data-next-turn], [data-go-on]), #results :is(button, .button).primary { background: var(--label); border-color: var(--label); color: #1b1206; font-weight: 700; }
 .results-page { max-width: 80rem; margin: 0 auto; }
 .results-hero { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1.5rem; padding: 1.25rem 1.5rem; border-radius: 10px;
   background: linear-gradient(90deg, rgb(29 31 36 / 0.94) 0%, rgb(29 31 36 / 0.75) 55%, rgb(29 31 36 / 0.35) 100%), #6b5638 url("/img/arena-finish.webp") 70% 60% / cover; border: 1px solid #3a3d44; }

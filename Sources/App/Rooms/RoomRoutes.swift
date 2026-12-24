@@ -26,6 +26,12 @@ struct ReadyRequest: Content {
     var key: String
 }
 
+struct NextTurnRequest: Content {
+    var turn: Int
+    /// Play the race out instead of stopping at each turn.
+    var finish: Bool?
+}
+
 struct JoinRequest: Content {
     /// A private race's invite token, from the invite link.
     var invite: String?
@@ -262,6 +268,13 @@ func roomRoutes(_ app: Application, registry: RoomRegistry) {
     room.post("resume") { req in
         try await handle(req) { room, me in
             try await room.resume(by: me)
+            return await room.view(for: me, since: nil)
+        }
+    }
+    room.post("next") { req in
+        try await handle(req) { room, me in
+            let body = try req.content.decode(NextTurnRequest.self)
+            try await room.nextTurn(body.turn, finish: body.finish ?? false, by: me)
             return await room.view(for: me, since: nil)
         }
     }

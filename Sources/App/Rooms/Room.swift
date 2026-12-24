@@ -226,8 +226,12 @@ struct RoomView: Content {
     var othersStartIn: Double?
     var pause: Pause?
     var pauses: [Pause]?
-    /// Pauses the viewer may still call; nil when they can't pause this race.
+    /// Pauses the viewer may still call; nil when they can't pause this race. At least 1 in a solo race, which has no limit.
     var pausesLeft: Int?
+    /// One player against bots, not by the book: no timers, pauses without limit, and each turn waits for them.
+    var solo: Bool?
+    /// Solo: the player asked for the rest of the race to play out.
+    var playOut: Bool?
     /// A private race's invite token, for its players only: the link to share is /r/<code>?invite=<token>.
     var invite: String?
 }
@@ -269,6 +273,7 @@ actor Room {
         var pauses: [Pause]?
         var builds: [Faction: Preparation]?
         var invite: String?
+        var playOut: Bool?
     }
 
     struct StablePick: Codable, Sendable, Hashable {
@@ -324,8 +329,10 @@ actor Room {
     private var abandonCheck: UUID?
     /// The turn everyone away is waiting to see start.
     private var rest: (turn: Int, id: UUID)?
-    /// The last turn let past `resting`.
+    /// The last turn let past `resting` or `waitsForNext`.
     private var openTurn: Int?
+    /// Solo: with their own chariot out, the player asked for the rest of the race to play out.
+    private var playOut: Bool?
     private let settings: SiteSettings
     /// A private race's invite token; the host may replace it before the start.
     private(set) var invite: String?
@@ -380,6 +387,7 @@ actor Room {
         pause = saved.pause
         pauses = saved.pauses ?? []
         builds = saved.builds ?? [:]
+        playOut = saved.playOut
         // A private race saved without its token gets a new one, so it never opens to everyone.
         invite = rules.isPrivate && rules.season == nil ? saved.invite ?? Self.newInvite() : nil
         self.store = store
@@ -390,7 +398,7 @@ actor Room {
                  version: version, created: created, rules: rules, rematch: rematch, updated: updated,
                  stablePicks: stablePicks.isEmpty ? nil : stablePicks, stableFactions: stableFactions.isEmpty ? nil : stableFactions,
                  book: book, pause: pause, pauses: pauses.isEmpty ? nil : pauses, builds: builds.isEmpty ? nil : builds,
-                 invite: invite)
+                 invite: invite, playOut: playOut)
     }
 
     var status: Status {
@@ -471,6 +479,7 @@ actor Room {
             return setup.entrants.contains { $0.owner == player && setup.waitingFor.contains($0.faction) } ? .build : nil
         case .racing(let race):
             if book?.window == .pre, book?.waitingFor(racers: racers(race)).contains(player) == true { return .bets }
+            if waitsForNext(race), soloPlayer?.id == player { return .next }
             guard let (faction, decision) = race.nextDecision else { return nil }
             if case .footMove = decision {
                 return race.awaitingFootMoves.contains { race.chariot($0).owner == player } ? .move : nil
@@ -750,7 +759,7 @@ actor Room {
     }
 
     private func scheduleTimer() {
-        let turn = rules.turnTimer ?? 0
+        let turn = turnTimer
         guard turn > 0, pause == nil, let (key, players) = timedDecision() else {
             timer = nil
             held = nil
@@ -824,12 +833,53 @@ actor Room {
         trackIdle()
     }
 
+    // MARK: Solo races
+
+    /// ttt (2026-12-24): one player against bots holds nobody up, so unless they race by the book nothing hurries them.
+    /// Fixed once the race starts, as nobody can join after that. A player who left may still come back, so they count,
+    /// and so do a season's other players, who bet on the race.
+    private var soloPlayer: Member? {
+        if rules.byTheBook { return nil }
+        if case .lobby = phase { return nil }
+        let people = members.filter { !$0.isBot }
+        guard people.count == 1, let me = people.first else { return nil }
+        return book?.bettors.contains { $0.bot != true && $0.id != me.id } == true ? nil : me
+    }
+
+    /// Seconds per decision as played: a solo race has no timer, whatever the host's option says.
+    private var turnTimer: Int { soloPlayer == nil ? rules.turnTimer ?? 0 : 0 }
+
+    private func outOfRace(_ player: PlayerID, _ race: Race) -> Bool {
+        !race.chariots.contains { $0.owner == player && $0.status == .racing }
+    }
+
+    /// Solo, with the player's own chariot out: each new turn waits for them, so the race never runs to the end unasked.
+    private func waitsForNext(_ race: Race) -> Bool {
+        guard playOut != true, openTurn != race.turn, race.stage == .orders, race.pendingWreckRam == nil, !race.awaitingDriverChoice,
+              let me = soloPlayer, me.left != true, me.away != true else { return false }
+        return outOfRace(me.id, race)
+    }
+
+    /// `turn` is the one the player saw waiting, so a double click plays one turn, not two.
+    func nextTurn(_ turn: Int, finish: Bool, by player: PlayerID) throws {
+        try requireRunning()
+        guard case .racing(let race) = phase, race.turn == turn, soloPlayer?.id == player, waitsForNext(race) else {
+            throw Abort(.conflict, reason: "The race isn't waiting for you to go on")
+        }
+        if finish { playOut = true }
+        openTurn = turn
+        playOn()
+        changed()
+    }
+
     // MARK: Pace with everyone away
 
     /// ttt (2026-12-22): with everyone away, each turn waits until the last could be watched, so "I'm back" still finds a race.
     private func resting(_ race: Race) -> Bool {
         guard openTurn != race.turn, book?.window != .pre, let (_, decision) = race.nextDecision, decision == .orders else { return false }
         let waiting = Set(race.awaitingOrders.map { race.chariot($0).owner })
+        // A solo player who stepped away still finds the race on its way, even with their chariot out.
+        if let me = soloPlayer, me.away == true, playOut != true, outOfRace(me.id, race) { return true }
         let people = members.filter { $0.bot == nil && waiting.contains($0.id) }
         return !people.isEmpty && people.allSatisfy { $0.away == true }
     }
@@ -953,14 +1003,15 @@ actor Room {
         (pauses + (pause.map { [$0] } ?? [])).filter { $0.by == player }.count
     }
 
-    /// A nil player is the admin page: no limit and no auto-resume.
+    /// A nil player is the admin page: no limit and no auto-resume. Nor has a solo race's player.
     func pause(by player: PlayerID?) throws {
         guard pausable else { throw Abort(.conflict, reason: "Only a race under way can be paused") }
         guard pause == nil else { throw Abort(.conflict, reason: "The race is already paused") }
+        let solo = soloPlayer != nil
         if let player {
             guard canPause(player) else { throw Abort(.forbidden, reason: "Only someone racing can pause") }
             let allowed = settings.int(.pausesPerPlayer)
-            guard pausesUsed(by: player) < allowed else {
+            guard solo || pausesUsed(by: player) < allowed else {
                 throw Abort(.conflict, reason: allowed == 0 ? "Players can't pause races at the moment"
                     : "You've used your \(allowed == 1 ? "one pause" : "\(allowed) pauses") in this race")
             }
@@ -969,7 +1020,7 @@ actor Room {
         if case .racing(let race) = phase { turn = race.turn }
         let now = clock.now
         let next = Pause(by: player, name: player.flatMap { p in members.first { $0.id == p }?.name } ?? "The admin", at: now,
-                         until: player == nil ? nil : now.addingTimeInterval(settings.seconds(.pauseLength)), turn: turn,
+                         until: player == nil || solo ? nil : now.addingTimeInterval(settings.seconds(.pauseLength)), turn: turn,
                          timerKey: timer?.key, timerLeft: timer.map { max($0.deadline.timeIntervalSince(now), 0) })
         pause = next
         timer = nil
@@ -1041,7 +1092,7 @@ actor Room {
     }
 
     private func trackIdle() {
-        guard pause == nil, (rules.turnTimer ?? 0) > 0, status != .finished else { abandonCheck = nil; return }
+        guard pause == nil, turnTimer > 0, status != .finished else { abandonCheck = nil; return }
         let now = clock.now, waiting = needed
         for i in members.indices {
             if waiting.contains(members[i].id) {
@@ -1126,7 +1177,7 @@ actor Room {
             for _ in 0..<5_000 {
                 book?.follow(race)
                 botsBet(&race)
-                if resting(race) { break }
+                if resting(race) || waitsForNext(race) { break }
                 guard try runRunaway(&race) || race.play(bots: bots, dice: &dice, limit: 1) else { break }
                 undoable = []
             }
@@ -1676,6 +1727,7 @@ actor Room {
             switch race.stage {
             case .over: return "nothing; finished"
             case .orders:
+                if waitsForNext(race), let me = soloPlayer { return "\(me.name) to go on to turn \(race.turn)" }
                 let owners = Set(race.chariots.filter { race.awaitingOrders.contains($0.faction) }.map(\.owner))
                 return "Turn Speeds from " + names(owners)
             case .awaitingStart(let f): return "\(f.rawValue) to start moving"
@@ -1708,7 +1760,10 @@ actor Room {
         if pause == nil, let held, !held.players.isEmpty { view.timerHeld = held.players }
         view.pause = pause
         view.pauses = pauses.isEmpty ? nil : pauses
-        if canPause(player) { view.pausesLeft = max(settings.int(.pausesPerPlayer) - pausesUsed(by: player), 0) }
+        let solo = soloPlayer != nil
+        if canPause(player) { view.pausesLeft = max(settings.int(.pausesPerPlayer) - pausesUsed(by: player), solo ? 1 : 0) }
+        view.solo = solo ? true : nil
+        view.playOut = playOut
         switch phase {
         case .lobby:
             view.othersStartIn = othersStartIn()

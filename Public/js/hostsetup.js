@@ -68,7 +68,7 @@ export function renderHostSetup(host, { onError }) {
     </section>
     <section class="setup-block"><h3>Race options</h3>
     <label class="book-switch quick-switch"><input type="checkbox" name="quick" role="switch"><span class="switch" aria-hidden="true"></span>
-      <span><b>Quick race</b><small>One team per player and bots in every other lane. No player count to set: start whenever you like, even alone.</small></span></label>
+      <span><b>Quick race</b><small>One team per player and bots in every other lane. No player count to set: start whenever you like. Alone against bots there's no turn timer.</small></span></label>
     <div class="players"><label class="seats">Players <select name="seats">${[2, 3, 4, 5, 6, 7, 8].map((n) => `<option>${n}</option>`).join("")}</select></label>
       <span class="chips">${FIELDS.map(([name, n]) => `<button type="button" class="chip" data-seats="${n}">${name} ${n}</button>`).join("")}</span></div>
     <label class="book-switch private-switch"><input type="checkbox" name="isPrivate" role="switch"><span class="switch" aria-hidden="true"></span>
@@ -79,9 +79,9 @@ export function renderHostSetup(host, { onError }) {
     <details class="house setup-block"><summary>House options<span class="set hint"></span></summary><div class="row">
       <label class="lockable">Teams <select name="teams">${Object.entries(TEAMS).map(([k, [name, what]]) =>
         `<option value="${k}" title="${what}">${name}</option>`).join("")}</select></label>
-      <label class="timer" title="Time to lock in a Turn Speed, start a move, take each step or defend; then the player's chosen behaviour decides">Turn timer <select name="turnTimer">
+      <label class="timer" title="Time to lock in a Turn Speed, start a move, take each step or defend; then the player's chosen behaviour decides. Off for a player alone against bots, except by the book">Turn timer <select name="turnTimer">
         ${TIMER_OPTIONS.map(([k, name]) => `<option value="${k}"${k === DEFAULT_TIMER ? " selected" : ""}>${name}</option>`).join("")}</select></label>
-      <label title="Replays hold on the finished turn this long, counting down, to read the results before the next turn's Turn Speeds. Timers wait until it is over">End-of-turn pause <select name="roundPause">
+      <label title="Replays hold on the finished turn this long, counting down, to read the results before the next turn's Turn Speeds. Timers wait until it is over. Alone against bots, it lasts until you press Next turn">End-of-turn pause <select name="roundPause">
         ${PAUSE_OPTIONS.map(([k, name]) => `<option value="${k}"${k === DEFAULT_ROUND_PAUSE ? " selected" : ""}>${name}</option>`).join("")}</select></label>
       <label class="lockable fill-lanes" title="Each lane the teams leave empty gets a bot with its own team theme. Bots are dealt so every type races before any races twice, each with its own temper"><input type="checkbox" name="fillLanes" checked> Fill empty lanes with bots</label>
       <label class="lockable" title="Players may take back steps that only moved their own chariot, and see the reachability map of every square their move can reach"><input type="checkbox" name="undo"> Allow undo and reachability map</label>
