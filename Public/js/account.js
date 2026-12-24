@@ -67,7 +67,7 @@ export function renderLogins(el, me, { onError }) {
     <p class="hint">${claimed
       ? `Use ${logins.length > 2 ? "any of them" : logins.length > 1 ? "either" : "it"} to play as ${esc(me.name)} on another device.`
       : "Add a login so a cleared browser or another device still plays as you."}</p>
-    <div class="stack">${offerGoogle ? `<span id="google-button"></span>` : ""}
+    <div class="stack">${offerGoogle ? `<span id="google-button"></span><small class="google-note">openshark.com accounts only for now</small>` : ""}
       ${offerApple ? `<a class="apple-button" href="/api/apple/start?from=${encodeURIComponent(location.pathname + location.search)}">${APPLE_LOGO}Sign in with Apple</a>` : ""}
       ${passkeys ? `<button type="button" data-act="add">${me.passkeys ? "Add another passkey" : "Add a passkey"}</button>` : ""}</div>
 `;
