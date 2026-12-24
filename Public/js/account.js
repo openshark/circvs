@@ -184,6 +184,7 @@ export function renderUserMenu(header, me, { onError }) {
     if (!e.target.open || themeSlot.children.length) return;
     await loadThemes();
     drawTheme();
+    e.target.scrollIntoView({ block: "nearest" });
   });
   menu.querySelector("form.defaults").addEventListener("submit", (e) => {
     e.preventDefault();
