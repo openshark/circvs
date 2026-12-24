@@ -132,7 +132,7 @@ import VaporTesting
         _ = try await room.begin(strain: false, boost: false, by: "p1")
         let path = [MoveAction.forward, .forward, .forward]
         _ = try await room.commit(path, by: "p1")
-        guard await offered(room)?.decision == .move else { return }
+        #expect(await offered(room)?.decision == .move)
         #expect(try await mulligan(room) == path)
         guard case .moving(let p) = try await race(room).stage else { Issue.record("not moving again"); return }
         #expect(p.faction == me && p.remaining == 3)
