@@ -137,6 +137,17 @@ import VaporTesting
         }
     }
 
+    /// Google's sign-in review reads the home page as served, so the links must not wait for lobby.js.
+    @Test func theHomePageItselfLinksToPrivacyAndTerms() async throws {
+        try await withApp { app async throws in
+            let terms = try await send(app, .GET, "tos")
+            #expect(terms.status == .ok)
+            #expect(terms.body.string.contains("href=\"/privacy\""))
+            let home = try await send(app, .GET, "lobby").body.string
+            for link in ["/privacy", "/tos"] { #expect(home.contains("href=\"\(link)\""), "\(link)") }
+        }
+    }
+
     @Test func everyScreenshotIsThereAndNewsLinksToRealOnes() async throws {
         try await withApp { app async throws in
             let page = try await send(app, .GET, "screenshots")

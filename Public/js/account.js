@@ -160,7 +160,7 @@ export function renderUserMenu(header, me, { onError }) {
         <button type="submit">Save</button></form></details></section>
     <section class="logins"></section>
     <footer class="foot"></footer>
-    <nav class="site-links">${me.admin ? `<a href="/admin">Admin</a> ` : ""}<a href="/about" target="_blank" rel="noopener">About</a> <a href="/rules" target="_blank" rel="noopener">Rules</a> <a href="/news" target="_blank" rel="noopener">News</a> <a href="/history" target="_blank" rel="noopener">Race history</a> <a href="/leaderboard" target="_blank" rel="noopener">Leaderboard</a> <a href="/privacy" target="_blank" rel="noopener">Privacy</a> ${knownIssues}
+    <nav class="site-links">${me.admin ? `<a href="/admin">Admin</a> ` : ""}<a href="/about" target="_blank" rel="noopener">About</a> <a href="/rules" target="_blank" rel="noopener">Rules</a> <a href="/news" target="_blank" rel="noopener">News</a> <a href="/history" target="_blank" rel="noopener">Race history</a> <a href="/leaderboard" target="_blank" rel="noopener">Leaderboard</a> <a href="/privacy" target="_blank" rel="noopener">Privacy</a> <a href="/tos" target="_blank" rel="noopener">Terms</a> ${knownIssues}
       <span>${reportLink()} or ${otherWays}</span></nav>
     <p class="delete"></p></div>`;
   (header.querySelector("#tools") ?? header).append(menu);

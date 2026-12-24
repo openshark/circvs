@@ -78,7 +78,11 @@
       <button type="button" role="tab" data-tab="log" aria-selected="false">Log</button>
       <button type="button" role="tab" data-tab="chariots" aria-selected="false">Chariots</button>
     </nav>
-    <section id="panel" aria-live="polite"></section>
+    <section id="panel" aria-live="polite">
+      <!-- Replaced as soon as the page's script runs. Sign-in providers check the home page's own HTML for these links. -->
+      <footer class="site-foot"><span>circvs is a free online chariot racing game for 2 to 8 players.</span>
+        <nav><a href="/about">About</a> <a href="/privacy">Privacy policy</a> <a href="/tos">Terms of service</a></nav></footer>
+    </section>
     <table id="roster" aria-label="Chariots"></table>
   </main>
   <section id="results" aria-label="Race results" hidden></section>
