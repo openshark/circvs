@@ -195,7 +195,8 @@ import VaporTesting
         for room in [try await racing(rules: book), try await racing(rules: off), try await racing(guest: true)] {
             _ = try await room.orders([mine(race(room)).faction.rawValue: 3], by: "p1")
             #expect(await offered(room) == nil)
-            #expect(await room.snapshot.undoable == nil && room.snapshot.turnStart == nil)
+            let saved = await room.snapshot
+            #expect(saved.undoable == nil && saved.turnStart == nil)
             await #expect(throws: Abort.self) { try await room.mulligan(1, by: "p1") }
         }
         let room = try await racing()
