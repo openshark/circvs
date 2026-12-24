@@ -882,7 +882,6 @@ body.motion-low #panel .host-setup .switch::after { transition: none; }
 #user-menu .logins .hint { margin-bottom: 0.7rem; }
 #user-menu .stack { display: grid; gap: 0.5rem; }
 #user-menu .stack button { width: 100%; }
-.google-note { margin-top: -0.25rem; color: var(--muted); font-size: 0.72rem; text-align: center; }
 #user-menu .apple-button { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 16rem; max-width: 100%; height: 40px;
   box-sizing: border-box; border-radius: 4px; background: #fff; color: #000; font: 500 1rem -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; text-decoration: none; }
 #user-menu .apple-button:hover { background: #f0f0f0; }

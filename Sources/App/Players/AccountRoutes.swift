@@ -53,7 +53,8 @@ struct GoogleSignIn: Sendable {
         self.verify = verify ?? { req, token in
             let token = try await req.jwt.google.verify(token, applicationIdentifier: clientID)
             return GoogleProfile(subject: token.subject.value, picture: token.picture,
-                                 verifiedDomain: Admins.domain(of: token.email, verified: token.emailVerified?.value == true))
+                                 verifiedDomain: Admins.googleDomain(of: token.email, verified: token.emailVerified?.value == true,
+                                                                     hosted: token.hostedDomain?.value, adminDomain: req.application.adminDomain))
         }
     }
 }
