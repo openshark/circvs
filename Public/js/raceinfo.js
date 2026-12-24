@@ -41,6 +41,8 @@ export function raceInfo(track, room, names, me) {
     ${room ? row("Undo and reachability map", rules.undo ? "Allowed" : "Off", rules.undo
       ? "the mover may take back steps that rolled no dice, until their move ends, and sees every square the move can reach"
       : "every step is final, and there is no reachability map") : ""}
+    ${room?.mulligans ? row("Mulligans", room.mulligans, "this race does not count: it stays out of history and the leaderboard")
+      : room?.solo && rules.undo && !rules.season && !rules.stableEntries ? row("Mulligans", "Allowed", "undo past a final event, one at a time, with new dice; the race then stops counting") : ""}
   </table>
   ${room ? players(room, me) : ""}
   <h3>Not in play</h3>

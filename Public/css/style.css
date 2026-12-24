@@ -994,6 +994,12 @@ body.paused .controls .away-box :is(button, input) { pointer-events: auto; opaci
 #panel .away-box .ask { font-size: 1.05rem; font-weight: 700; }
 #panel .controls:has(.away-box form) p:has(> [data-next-turn]) { display: none; }
 #panel .away-box .go { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+#panel .mulligan-box { margin-top: 0.75rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
+#panel .mulligan-box p { margin: 0 0 0.5rem; }
+#panel .mulligan-box .ask { font-size: 1.05rem; font-weight: 700; }
+#panel .mulligan-box .go { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+#panel .mulligan-box + .away-box { border-top: 0; padding-top: 0; }
+.uncounted { color: var(--label); font-weight: 600; }
 .presence-tag { margin-left: 0.4rem; padding: 0.05rem 0.4rem; border: 1px solid currentColor; border-radius: 999px; font-size: 0.92em; white-space: nowrap; }
 .presence-tag.away { color: var(--label); }
 .presence-tag.left { color: var(--muted); }
@@ -1459,7 +1465,7 @@ body.coached #board { max-height: 56vh; }
   #panel form#orders label.speed .tags { grid-column: 2 / -1; white-space: normal; }
   #panel form#orders label.speed .tags:empty { display: none; }
   #panel form#orders input[type="number"] { width: 100%; text-align: center; }
-  #panel .controls > .actions:is(:last-child, :has(+ .away-box)) { position: sticky; bottom: -0.5rem; background: var(--bg); padding: 0.4rem 0 0.5rem; }
+  #panel .controls > .actions:is(:last-child, :has(+ :is(.away-box, .mulligan-box))) { position: sticky; bottom: -0.5rem; background: var(--bg); padding: 0.4rem 0 0.5rem; }
   #panel .steps { display: flex; flex-wrap: wrap; gap: 0.15rem 0.9rem; list-style: none; margin: 0.3rem 0; padding: 0; }
   #panel .steps .cost { float: none; }
 
@@ -1593,7 +1599,7 @@ body.results-open { display: block !important; }
 body.results-open > main { display: none !important; }
 #results { padding: 0 1.25rem 2rem; }
 #results .hint, #panel .replay-links .hint { color: var(--muted); font-size: 0.82rem; }
-#panel :is(.replay-links, .away-box) button.primary, #panel button.primary:is([data-next-turn], [data-go-on]), #results :is(button, .button).primary { background: var(--label); border-color: var(--label); color: #1b1206; font-weight: 700; }
+#panel :is(.replay-links, .away-box, .mulligan-box) button.primary, #panel button.primary:is([data-next-turn], [data-go-on]), #results :is(button, .button).primary { background: var(--label); border-color: var(--label); color: #1b1206; font-weight: 700; }
 .results-page { max-width: 80rem; margin: 0 auto; }
 .results-hero { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1.5rem; padding: 1.25rem 1.5rem; border-radius: 10px;
   background: linear-gradient(90deg, rgb(29 31 36 / 0.94) 0%, rgb(29 31 36 / 0.75) 55%, rgb(29 31 36 / 0.35) 100%), #6b5638 url("/img/arena-finish.webp") 70% 60% / cover; border: 1px solid #3a3d44; }

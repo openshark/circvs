@@ -96,10 +96,10 @@ export function renderHome(panel, me, { onError }) {
     guided.at(-1).hidden = busy;
   };
   api.stats().then((s) => {
-    newcomer = s.races === 0;
+    newcomer = s.races === 0 && !s.uncounted;
     offerFirstRace();
     const record = panel.querySelector("#record");
-    record.innerHTML = s.races === 0 ? "No finished races yet. Your record builds as you race."
+    record.innerHTML = s.races === 0 ? `${s.uncounted ? "No finished races that count yet." : "No finished races yet."} Your record builds as you race.`
       : `<a href="/history">${[`${s.races} ${s.races === 1 ? "race" : "races"}`, `${s.wins} ${s.wins === 1 ? "win" : "wins"}`,
         s.averageFinish != null ? `average finish ${s.averageFinish.toFixed(1).replace(/\.0$/, "")}` : null,
         s.favouriteFaction ? `favourite faction ${s.favouriteFaction}` : null].filter(Boolean).join(" · ")}</a>`;
@@ -210,7 +210,7 @@ export function renderLobby(panel, room, me, { onError, onChange }) {
       <span class="hint bot-what"></span></form>` : ""}
     <p class="hint">${quick ? `${room.members.length} in, room for ${room.seats - room.members.length} more.` : `${room.members.length} of ${room.seats} players.`} ${room.rules.byTheBook ? "By the book. " : ""}${room.rules.ruleset === "advanced" ? `Advanced game${room.rules.optionals?.length ? ` with ${room.rules.optionals.length} optional rule${room.rules.optionals.length === 1 ? "" : "s"}` : ""}` : "Standard game"}. ${teams}Undo is ${room.rules.undo ? "allowed" : "off"}. ${room.rules.fillLanes && !quick ? "Empty lanes fill with bots. " : ""}${room.rules.turnTimer ? `Turn timer: ${TIMERS[room.rules.turnTimer] ?? `${room.rules.turnTimer} s`}. ` : ""}If a player leaves: ${(WALK_AWAY[room.rules.walkAway ?? "bot"] ?? WALK_AWAY.bot)[0].toLowerCase()}.</p>
     ${isHost && !room.rules.season && !room.rules.byTheBook && fewest === 1 && room.members.filter((m) => !m.bot).length === 1
-      ? `<p class="hint"><b>Start alone and take your time:</b> no turn timer, and pause as often and as long as you like. <a href="/rules/controls#solo" target="_blank" rel="noopener">Racing alone</a></p>` : ""}
+      ? `<p class="hint"><b>Start alone and take your time:</b> no turn timer, and pause as often and as long as you like.${room.rules.undo && !room.rules.stableEntries ? " Regret something final? Undo becomes a mulligan and takes it back, but the race then doesn't count." : ""} <a href="/rules/controls#solo" target="_blank" rel="noopener">Racing alone</a></p>` : ""}
     ${room.rules.season ? `<p class="hint">A <a href="/s/${room.rules.season}">season</a> race.</p>` : ""}
     ${joined && room.rules.stableEntries ? `<div id="stable-picks"></div>` : ""}
     ${joined && !room.rules.season ? themePicker(room.members.find((m) => m.id === me.id).theme?.id) : ""}

@@ -23,6 +23,7 @@
       <a class="sub" href="#tablet">On a tablet or in a narrow window</a>
       <a class="sub" href="#phone">On a phone</a>
       <a class="sub" href="#undo">Undo</a>
+      <a class="sub" href="#mulligan">Mulligan</a>
       <a class="sub" href="#timers">Timers and replays</a>
       <a class="sub" href="#solo">Racing alone</a>
       <a class="sub" href="#away">Stepping away</a>
@@ -47,7 +48,7 @@
         <p class="tldr-title">Moving, in short</p>
         <ol>
           <li><b>Click</b> a highlighted square, or any shaded square further on, or press <kbd>↑</kbd> <kbd>←</kbd> <kbd>→</kbd>.</li>
-          <li><b>Changed your mind?</b> Click your team, or <kbd>Backspace</kbd>. Take back any steps (undo) until something happens: a dice roll, an attack, or the end of your move. <a href="#undo">Undo, in full</a></li>
+          <li><b>Changed your mind?</b> Click your team, or <kbd>Backspace</kbd>. Take back any steps (undo) until something happens: a dice roll, an attack, or the end of your move. Racing alone, a <a href="#mulligan">mulligan</a> goes further. <a href="#undo">Undo, in full</a></li>
           <li><b>Done?</b> Click <b>End move</b>, or <kbd>Enter</kbd>.</li>
         </ol>
         <p class="tldr-note">That's it. The game counts the movement factors, finds the route, flags risky corners and rolls the dice. The rest of this section is for when you want the details.</p>
@@ -77,6 +78,7 @@
           <tr><td>Plot several steps</td><td data-label="Mouse">Click a square further ahead: the cheapest route there in MF is filled in. Hover first to see it on the <a href="#reachability">reachability map</a></td><td data-label="Keys">Repeat the arrows, in the order you choose</td><td data-label="Touch">Tap a square further ahead</td></tr>
           <tr><td>Show or hide the reachability map</td><td data-label="Mouse">Settings, Reachability map</td><td data-label="Keys"><kbd>R</kbd></td><td data-label="Touch">Settings, Reachability map</td></tr>
           <tr><td>Take back a step</td><td data-label="Mouse">Click your team, or Undo</td><td data-label="Keys"><kbd>Backspace</kbd></td><td data-label="Touch">Tap your team, or Undo</td></tr>
+          <tr><td>Take back something final, <a href="#mulligan">racing alone</a></td><td data-label="Mouse">The same Undo, now called Mulligan</td><td data-label="Keys"><kbd>Backspace</kbd></td><td data-label="Touch">The same Undo, now called Mulligan</td></tr>
           <tr><td>Send the move</td><td data-label="Mouse">Move so far, End move or Finish</td><td data-label="Keys"><kbd>Enter</kbd></td><td data-label="Touch">Tap Move so far, End move or Finish, then tap it again to confirm</td></tr>
           <tr><td>Brake, sideslip, attack</td><td colspan="3">Buttons in the Move panel, shown only when they are possible</td></tr>
           <tr><td>Zoom</td><td data-label="Mouse">Ctrl or ⌘ with the wheel, or pinch on a trackpad</td><td data-label="Keys"><kbd>+</kbd> <kbd>−</kbd></td><td data-label="Touch">Pinch the board, double-tap to close in, or the + and − buttons</td></tr>
@@ -114,15 +116,24 @@
       <h3 id="undo">Undo</h3>
       <ul>
         <li><b>Plotted steps can always be taken back.</b> Until you press Move so far, End move or <kbd>Enter</kbd>, the steps are only a plan. Corner risks shown while plotting are forecasts, and no dice are rolled.</li>
-        <li><b>Steps already sent with Move so far can be taken back too</b>, one send at a time, but only while all of these hold:
+        <li><b>Steps already sent with Move so far can be taken back too</b>, but only while all of these hold:
           <ul>
             <li>the host left <b>Allow undo and reachability map</b> on when creating the race (Race info shows it),</li>
             <li>your own <b>Undo plain moves</b> setting is on (in Settings; greyed out when the race has undo off),</li>
-            <li>those steps only moved your chariot: no dice were rolled, so no corner strain, wheel check or other roll,</li>
+            <li>those steps only moved your chariot: no dice were rolled, so no corner strain, wheel check or other roll, and no lap marker was taken,</li>
             <li>and your move has not ended.</li>
           </ul></li>
-        <li><b>Nothing before it can be undone once something happens.</b> A roll, an attack, a weapon or the end of your move makes everything sent so far final.</li>
+        <li><b>Undo works until an event is final.</b> A roll, an attack, a weapon, a lap marker or the end of your move is final, and so is everything sent before it.</li>
         <li>A safe habit: plot up to a risky corner or attack, send that with Move so far, then decide.</li>
+      </ul>
+      <h3 id="mulligan">Mulligan</h3>
+      <p>As in golf, a mulligan is a second try that doesn't count. Undo works until an event is final; a mulligan goes back further, one event at a time. It's only for <a href="#solo">racing alone</a> against bots.</p>
+      <ul>
+        <li><b>It's the same Undo.</b> Keep undoing. When the next thing to take back is final, the button says so, such as <b>Mulligan: undo move</b>. When you're not moving, it's at the foot of the pane.</li>
+        <li><b>One event at a time.</b> Each press takes back your last decision and what came of it: a Turn Speed, the start or end of a move, an attack, a defence. What the bots did since goes with it. A finished move comes back as you plotted it, so ordinary undo then goes on step by step. You can go back as far as turn 1.</li>
+        <li><b>The dice are new,</b> so the same choice can go quite differently. Take back your Turn Speed and the bots choose theirs again too.</li>
+        <li><b>The race no longer counts.</b> You're asked to confirm the first time. From then on the race says it does not count, and it stays out of your history, the leaderboard and the lobby's recent results, for the bots in it too. You can still open its results and replay from its link. A rematch counts as usual. It still counts as having raced: finish it, and the lobby's <b>New here?</b> offer goes away.</li>
+        <li><b>When you can't:</b> by the book, in a season, with another player in the race (even one who has left), when the host turned undo off, while you're away or the race is paused, and once the race is over. If your chariot is out, you still can until then.</li>
       </ul>
       <h3 id="timers">Timers and replays</h3>
       <p>With a turn timer, each decision has its own countdown. It doesn't run while your screen is still replaying the other chariots' moves or showing the field before the first turn, or during the end-of-turn pause, which counts down to the next turn. It starts in full once the decision is in front of you, so the replay and the pause never use up your time or count as a missed countdown. Skipping the replay (<kbd>Esc</kbd>) or pressing <b>Skip the wait</b> at the end of a turn starts it sooner. Both change only your own screen. If a browser stops answering, its countdown starts anyway after <span data-site="holdLimit" data-unit="second">60 seconds</span>, plus the end-of-turn pause.</p>
@@ -135,6 +146,7 @@
         <li><b>Pause freely.</b> Pause as often as you like. It lasts until you resume.</li>
         <li><b>Turns end when you say.</b> The finished turn stays up until you press <b>Next turn</b>. With the <b>End-of-turn pause</b> off or replays on Instant, the next turn starts at once.</li>
         <li><b>The race never runs to the end by itself.</b> If your chariot is out, each turn waits for <b>Next turn</b>. <b>Play to the finish</b> plays the rest without stopping, and so does stepping away, at its normal pace.</li>
+        <li><b>Undo anything.</b> A <a href="#mulligan">mulligan</a> takes back even what is final, one event at a time, but the race then doesn't count.</li>
       </ul>
       <p>To practise against the clock, race <b>by the book</b>: its timers, penalties and limits on pauses all stay, even alone. A second player also brings back the usual timers and pauses, even if they leave during the race. In a season, so does any other player who has joined it.</p>
       <h3 id="away">Stepping away</h3>
@@ -217,7 +229,7 @@
           <tr><td>Dragged drivers and drivers on foot</td><td colspan="2">You choose whether a dragged driver tries to cut free, and plot where a driver on foot goes, as the book says. If time runs out, he tries to cut free, or runs for the nearer wall.</td></tr>
           <tr><td>Two timeouts in a row</td><td colspan="2">You're marked away, and your decisions are made at once, in the same way, until you come back.</td></tr>
           <tr><td>You <a href="#away">step away</a></td><td data-label="Casual">By the book or a bot drives, as you pick, until you're back or the race ends.</td><td data-label="Book">Your chariots miss every countdown until you're back, but never stay parked at 0.</td></tr>
-          <tr><td>Undo and reachability map</td><td data-label="Casual">On unless the host turns them off: take back steps that only moved your chariot, and see every square your move can reach. Click ahead and the cheapest route fills in, with its strain odds.</td><td data-label="Book">Off. Each step is sent as you take it and is final. No Move so far, no plotting ahead and no route or strain forecast, because squares may not be counted out ahead.</td></tr>
+          <tr><td>Undo and reachability map</td><td data-label="Casual">On unless the host turns them off: take back steps that only moved your chariot, and see every square your move can reach. Click ahead and the cheapest route fills in, with its strain odds. Racing alone, <a href="#mulligan">mulligans</a> too.</td><td data-label="Book">Off. Each step is sent as you take it and is final. No Move so far, no plotting ahead and no route or strain forecast, because squares may not be counted out ahead.</td></tr>
           <tr><td>Empty lanes</td><td data-label="Casual">The host picks the teams: one each, equal teams, or the book's share. Spare lanes stay empty unless the host fills them with bots; a Quick race always does. Host setup starts on a Quick race.</td><td data-label="Book">None: every lane is filled, and a roll-off decides who gets the extra teams.</td></tr>
           <tr><td>A player who leaves</td><td data-label="Casual">The host's choice under <b>If a player leaves</b>: a Steady bot takes over (the default), hold speed, coast, or retire.</td><td data-label="Book">Their chariots miss every countdown, as above, but never stay parked at 0.</td></tr>
           <tr><td>A player who stops answering</td><td data-label="Casual">In a timed race, after <span data-site="abandonAfter" data-unit="minute">5 minutes</span> of waiting on them, they count as gone, and the host's choice for a player who leaves applies: a bot (the one picked in their Settings, or Steady), Hold speed, Coast or Retire.</td><td data-label="Book">The same <span data-site="abandonAfter" data-unit="minute">5 minutes</span>, then their chariots miss every countdown.</td></tr>

@@ -196,6 +196,17 @@ struct Pause: Content, Equatable {
     var resumedBy: String?
 }
 
+/// A decision of a player's own.
+enum Decision: String, Codable, Sendable {
+    case speed, start, move, attack, weapon, defence, swerve, cutLoose, foot
+}
+
+struct MulliganOffer: Content, Equatable {
+    /// To send back with the request.
+    var step: Int
+    var decision: Decision
+}
+
 struct RoomView: Content {
     enum Phase: String, Content {
         case lobby, setup, racing
@@ -232,6 +243,12 @@ struct RoomView: Content {
     var solo: Bool?
     /// Solo: the player asked for the rest of the race to play out.
     var playOut: Bool?
+    /// Solo: what the next undo takes back when that needs a mulligan; nil when it doesn't, or the viewer can't take one.
+    var mulligan: MulliganOffer?
+    /// Mulligans taken; with any, the race doesn't count.
+    var mulligans: Int?
+    /// The steps of a move a mulligan just took back, to plot again.
+    var undone: [MoveAction]?
     /// A private race's invite token, for its players only: the link to share is /r/<code>?invite=<token>.
     var invite: String?
 }
@@ -274,6 +291,20 @@ actor Room {
         var builds: [Faction: Preparation]?
         var invite: String?
         var playOut: Bool?
+        var undoable: [UndoStep]?
+        var turnStart: RaceCheckpoint?
+        var mulligans: Int?
+    }
+
+    /// One decision to take back, with everything it led to.
+    struct UndoStep: Codable, Sendable {
+        /// The race before it.
+        var point: RaceCheckpoint
+        var decision: Decision
+        /// The steps of a move, to plot again.
+        var path: [MoveAction]?
+        /// Only a mulligan takes it back.
+        var final = false
     }
 
     struct StablePick: Codable, Sendable, Hashable {
@@ -293,8 +324,9 @@ actor Room {
     private(set) var members: [Member] = []
     private var phase = Phase.lobby
     private var dice: SeededDice
-    /// States before each commit of the current move that only moved the chariot; any other effect clears it.
-    private var undoable: [(race: Race, dice: SeededDice)] = []
+    /// What can be taken back, oldest first: commits of the current move that only moved the chariot. Anything else clears it,
+    /// except in a race that allows mulligans, where it holds every decision of the player.
+    private var undoable: [UndoStep] = []
     private(set) var version = 0
     private(set) var updated: Date
     private(set) var rematch: String?
@@ -333,6 +365,9 @@ actor Room {
     private var openTurn: Int?
     /// Solo: with their own chariot out, the player asked for the rest of the race to play out.
     private var playOut: Bool?
+    /// Solo: this turn before anyone wrote a Turn Speed.
+    private var turnStart: RaceCheckpoint?
+    private var mulligans = 0
     private let settings: SiteSettings
     /// A private race's invite token; the host may replace it before the start.
     private(set) var invite: String?
@@ -388,6 +423,9 @@ actor Room {
         pauses = saved.pauses ?? []
         builds = saved.builds ?? [:]
         playOut = saved.playOut
+        undoable = saved.undoable ?? []
+        turnStart = saved.turnStart
+        mulligans = saved.mulligans ?? 0
         // A private race saved without its token gets a new one, so it never opens to everyone.
         invite = rules.isPrivate && rules.season == nil ? saved.invite ?? Self.newInvite() : nil
         self.store = store
@@ -398,7 +436,8 @@ actor Room {
                  version: version, created: created, rules: rules, rematch: rematch, updated: updated,
                  stablePicks: stablePicks.isEmpty ? nil : stablePicks, stableFactions: stableFactions.isEmpty ? nil : stableFactions,
                  book: book, pause: pause, pauses: pauses.isEmpty ? nil : pauses, builds: builds.isEmpty ? nil : builds,
-                 invite: invite, playOut: playOut)
+                 invite: invite, playOut: playOut, undoable: undoable.isEmpty ? nil : undoable, turnStart: turnStart,
+                 mulligans: mulligans == 0 ? nil : mulligans)
     }
 
     var status: Status {
@@ -433,7 +472,8 @@ actor Room {
                            players: members.map(\.name), entrants: members.map(\.entrant), status: status, turn: turn,
                            created: created, winner: winner, winnerEntrant: winnerEntrant, rules: rules, results: results,
                            bets: results == nil ? nil : book?.bets, sideBets: results == nil ? nil : book?.acceptedSideBets,
-                           plots: results == nil ? nil : book?.plots, paused: pause == nil ? nil : true)
+                           plots: results == nil ? nil : book?.plots, paused: pause == nil ? nil : true,
+                           mulligans: mulligans == 0 ? nil : mulligans)
     }
 
     func isMember(_ player: PlayerID) -> Bool {
@@ -533,7 +573,13 @@ actor Room {
     var watched: Bool { !listeners.isEmpty }
 
     private func changed() {
-        if case .racing(let race) = phase { book?.follow(race) }
+        if case .racing(let race) = phase {
+            book?.follow(race)
+            if race.stage == .over {
+                undoable = []
+                turnStart = nil
+            }
+        }
         scheduleTimer()
         scheduleRest()
         trackIdle()
@@ -872,6 +918,68 @@ actor Room {
         changed()
     }
 
+    // MARK: Undo and mulligans
+
+    /// ttt (2026-12-24): racing alone, a player may take back even what is final, one event at a time, but the race then
+    /// doesn't count. It goes with undo, so never by the book; and never in a season or with stable chariots, which carry over.
+    private var mulliganer: Member? {
+        guard rules.undo, rules.season == nil, !rules.stableEntries else { return nil }
+        return soloPlayer
+    }
+
+    /// Before the bots write their Turn Speeds, so taking back a Turn Speed has them choose again.
+    private func markTurnStart(_ race: Race) {
+        guard mulliganer != nil, race.atTurnStart, turnStart?.turn != race.turn else { return }
+        turnStart = race.checkpoint
+    }
+
+    /// Something the last step can't be taken back from without a mulligan has happened.
+    private func seal() {
+        if mulliganer == nil { undoable = [] } else if let i = undoable.indices.last { undoable[i].final = true }
+    }
+
+    /// Nobody rolled, no one else acted and nothing but the chariot moved, so taking it back changes nothing for anyone.
+    private func isPlain(_ after: Race, since before: Race, rolled: SeededDice) -> Bool {
+        guard rules.undo, dice.state == rolled.state, case .moving(let p) = after.stage else { return false }
+        switch before.stage {
+        case .moving(let q): guard q.faction == p.faction else { return false }
+        // Alone, starting a move that rolled nothing is no more final than a step.
+        case .awaitingStart(let f): guard f == p.faction, mulliganer != nil else { return false }
+        default: return false
+        }
+        return p.pendingAttack == nil && after.events[before.events.count...].allSatisfy { if case .moved = $0 { true } else { false } }
+    }
+
+    private func mulliganOffer(_ race: Race) -> MulliganOffer? {
+        guard let me = mulliganer, me.away != true, me.left != true, race.stage != .over, let last = undoable.last, last.final else { return nil }
+        return MulliganOffer(step: undoable.count, decision: last.decision)
+    }
+
+    /// `step` is the one the player was offered, so a double click takes back one, not two. Returns the steps of a move taken back.
+    @discardableResult
+    func mulligan(_ step: Int, by player: PlayerID) throws -> [MoveAction]? {
+        try requireRunning()
+        guard mulliganer?.id == player else {
+            throw Abort(.forbidden, reason: "Mulligans are only for a player alone against bots, in a casual race with undo on")
+        }
+        guard case .racing(let now) = phase, mulliganOffer(now)?.step == step, let last = undoable.popLast() else {
+            throw Abort(.conflict, reason: "There's no such mulligan to take")
+        }
+        var race = now.restored(to: last.point)
+        // The old dice would roll the same again, and the player has seen them.
+        dice = SeededDice(seed: .random(in: 1 ... .max))
+        mulligans += 1
+        playOut = nil
+        openTurn = nil
+        turnStart = nil
+        let end = race.events.count
+        autoPlayed = autoPlayed.compactMap { $0[0] < end ? [$0[0], min($0[1], end)] : nil }
+        playBots(&race)
+        phase = .racing(race)
+        changed()
+        return last.path
+    }
+
     // MARK: Pace with everyone away
 
     /// ttt (2026-12-22): with everyone away, each turn waits until the last could be watched, so "I'm back" still finds a race.
@@ -974,8 +1082,8 @@ actor Room {
         }
         race.landFallingWrecks(dice: &dice)
         markAuto(from: start, race)
+        seal()
         playBots(&race)
-        undoable = []
         phase = .racing(race)
         changed()
     }
@@ -1177,9 +1285,10 @@ actor Room {
             for _ in 0..<5_000 {
                 book?.follow(race)
                 botsBet(&race)
+                markTurnStart(race)
                 if resting(race) || waitsForNext(race) { break }
                 guard try runRunaway(&race) || race.play(bots: bots, dice: &dice, limit: 1) else { break }
-                undoable = []
+                seal()
             }
         } catch {
             Logger(label: "circvs.bots").error("Room \(code): \(error)")
@@ -1523,24 +1632,30 @@ actor Room {
         }
     }
 
-    private func act(_ body: (inout Race) throws -> CommitOutcome?) throws -> RaceView {
+    private func act(_ decision: Decision? = nil, path: [MoveAction]? = nil, _ body: (inout Race) throws -> CommitOutcome?) throws -> RaceView {
         var race = try race()
-        let before = race.events.count
+        let old = race, rolled = dice, before = race.events.count
         let outcome = try body(&race)
         race.landFallingWrecks(dice: &dice)
+        // Turn Speeds written one chariot at a time are taken back together.
+        if let decision, decision != .speed || undoable.last?.decision != .speed || undoable.last?.point.turn != old.turn {
+            let start = decision == .speed && turnStart?.turn == old.turn ? turnStart : nil
+            undoable.append(UndoStep(point: start ?? old.checkpoint, decision: decision, path: path))
+        }
         playBots(&race)
-        undoable = []
+        if !isPlain(race, since: old, rolled: rolled) { seal() }
         phase = .racing(race)
         changed()
         var view = RaceView(race, since: before, outcome: outcome)
         view.auto = autoPlayed.filter { $0[1] > before }
+        view.canUndo = undoable.last?.final == false
         return view
     }
 
     func orders(_ speeds: [String: Int], strain: [String] = [], by player: PlayerID) throws -> RaceView {
         try requireRunning()
         present(player)
-        return try act { race in
+        return try act(.speed) { race in
             for (name, speed) in speeds {
                 guard let faction = Faction(rawValue: name) else { throw Abort(.badRequest, reason: "Unknown faction \(name)") }
                 try race.submitTurnSpeed(speed, for: faction, by: player, strain: strain.contains(name))
@@ -1555,7 +1670,7 @@ actor Room {
         present(player)
         let race = try race()
         try requireOwner(mover, player, race)
-        return try act { race in
+        return try act(.start) { race in
             try race.beginMove(strain: strain, boost: boost, dice: &dice)
             return nil
         }
@@ -1602,20 +1717,8 @@ actor Room {
         try requireRunning()
         if rules.byTheBook, path.count > 1 { throw Abort(.forbidden, reason: "By the book: one step at a time") }
         present(player)
-        let before = try race()
-        let faction = mover
-        try requireOwner(faction, player, before)
-        let saved = undoable + [(before, dice)]
-        var view = try act { race in try race.commit(path, dice: &dice) }
-        let after = try race()
-        let onlyMoved = after.events[before.events.count...].allSatisfy {
-            if case .moved = $0 { true } else { false }
-        }
-        if rules.undo, onlyMoved, case .moving(let p) = after.stage, p.faction == faction, case .moving = before.stage {
-            undoable = saved
-            view.canUndo = true
-        }
-        return view
+        try requireOwner(mover, player, try race())
+        return try act(.move, path: path) { race in try race.commit(path, dice: &dice) }
     }
 
     func undo(by player: PlayerID) throws -> RaceView {
@@ -1623,14 +1726,16 @@ actor Room {
         let race = try race()
         try requireOwner(mover, player, race)
         guard rules.undo else { throw Abort(.forbidden, reason: "Undo is off for this race") }
-        guard let last = undoable.popLast() else { throw Abort(.conflict, reason: "Nothing to undo") }
+        guard undoable.last?.final == false, let last = undoable.popLast() else { throw Abort(.conflict, reason: "Nothing to undo") }
         present(player)
-        phase = .racing(last.race)
-        dice = last.dice
+        // It rolled nothing, so the dice stay as they are.
+        let back = race.restored(to: last.point)
+        phase = .racing(back)
         timer = nil
         changed()
-        var view = RaceView(last.race, since: last.race.events.count)
-        view.canUndo = !undoable.isEmpty
+        var view = RaceView(back, since: back.events.count)
+        view.canUndo = undoable.last?.final == false
+        view.undone = last.path
         return view
     }
 
@@ -1639,7 +1744,7 @@ actor Room {
         present(player)
         let race = try race()
         try requireOwner(mover, player, race)
-        return try act { race in
+        return try act(.attack) { race in
             try race.attack(request.defender, kind: request.kind, target: request.target, approach: request.approach)
             return nil
         }
@@ -1650,7 +1755,7 @@ actor Room {
         present(player)
         let race = try race()
         try requireOwner(mover, player, race)
-        return try act { race in
+        return try act(.weapon) { race in
             try race.useWeapon(request.weapon, at: request.defender, target: request.target, dice: &dice)
             return nil
         }
@@ -1661,7 +1766,7 @@ actor Room {
         present(player)
         let race = try race()
         try requireOwner(race.currentPhase?.pendingAttack?.defender ?? race.pendingWreckRam?.defender, player, race)
-        return try act { race in
+        return try act(.defence) { race in
             try race.defend(request.defence, side: request.side, horse: request.horse, rearDamage: request.rearDamage, dice: &dice)
             return nil
         }
@@ -1671,7 +1776,7 @@ actor Room {
     func swerve(_ request: SwerveRequest, by player: PlayerID) throws -> RaceView {
         try requireRunning()
         present(player)
-        return try act { race in
+        return try act(.swerve) { race in
             try race.pickSwerve(request.pick, for: request.faction, by: player, dice: &dice)
             return nil
         }
@@ -1683,7 +1788,7 @@ actor Room {
         present(player)
         let race = try race()
         try requireOwner(race.awaitingCutLoose, player, race)
-        return try act { race in
+        return try act(.cutLoose) { race in
             try race.chooseCutLoose(request.cut, for: request.faction, by: player, dice: &dice)
             return nil
         }
@@ -1703,7 +1808,7 @@ actor Room {
     func sendOnFoot(_ request: FootRequest, by player: PlayerID) throws -> RaceView {
         try requireRunning()
         present(player)
-        return try act { race in
+        return try act(.foot) { race in
             try race.sendOnFoot(request.path, for: request.faction, by: player, dice: &dice)
             return nil
         }
@@ -1764,6 +1869,7 @@ actor Room {
         if canPause(player) { view.pausesLeft = max(settings.int(.pausesPerPlayer) - pausesUsed(by: player), solo ? 1 : 0) }
         view.solo = solo ? true : nil
         view.playOut = playOut
+        view.mulligans = mulligans == 0 ? nil : mulligans
         switch phase {
         case .lobby:
             view.othersStartIn = othersStartIn()
@@ -1782,7 +1888,8 @@ actor Room {
         case .racing(let race):
             view.phase = .racing
             view.race = RaceView(race, since: since)
-            view.race?.canUndo = !undoable.isEmpty
+            view.race?.canUndo = undoable.last?.final == false
+            if mulliganer?.id == player { view.mulligan = mulliganOffer(race) }
             let from = race.events.count - (view.race?.events.count ?? 0)
             view.race?.auto = autoPlayed.filter { $0[1] > from }
         }

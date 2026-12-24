@@ -102,7 +102,7 @@ export function renderAccount(el, me, { onError }) {
     ? `<button type="button" class="link" data-act="delete">${claimed ? "Delete my account" : "Delete this player"}</button>` : "";
   api.stats().then((s) => {
     const tile = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
-    el.querySelector(".record").innerHTML = `<h3>Record</h3>` + (s.races === 0 ? `<p class="hint">No finished races yet.</p>`
+    el.querySelector(".record").innerHTML = `<h3>Record</h3>` + (s.races === 0 ? `<p class="hint">No finished races${s.uncounted ? " that count" : ""} yet.</p>`
       : `<dl class="tiles">${tile(s.races === 1 ? "Race" : "Races", s.races)}${tile(s.wins === 1 ? "Win" : "Wins", s.wins)}
         ${s.averageFinish != null ? tile("Avg finish", place(s.averageFinish)) : ""}
         ${s.favouriteFaction ? tile("Favourite", `<span class="swatch faction-${s.favouriteFaction}" title="${s.favouriteFaction}"></span>`) : ""}</dl>`);

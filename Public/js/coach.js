@@ -182,10 +182,10 @@ export function initCoach({ panel, zoom, state }) {
       return draw({ title: "That's your first race", button: close,
         text: "Full results shows how the whole race went. " + (left.length ? `These didn't come up this time: ${left.map((l) => l.title.toLowerCase()).join(", ")}. They're in ${rules}.` : "You've seen every lesson. Start a race from the lobby when you want another.") });
     }
-    if (s.view && s.mine?.status !== "racing") return draw({ title: "Your chariot is out", text: "The others race on without you, a turn at a time: press <b>Next turn</b> to watch, or <b>Play to the finish</b>. Or go back to the lobby and start another.", button: close });
+    if (s.view && s.mine?.status !== "racing") return draw({ title: "Your chariot is out", text: "The others race on without you, a turn at a time: press <b>Next turn</b> to watch, or <b>Play to the finish</b>. " + (s.room.mulligan != null ? "Or keep pressing <b>Mulligan</b> to undo your way back and try again; the race then doesn't count." : "Or go back to the lobby and start another."), button: close });
     if (!left.length) return draw({ title: "That's every lesson", text: `Finish the race, and good luck. The rest is in ${rules}.`, button: close });
     draw(s.busy ? { title: "The others are moving", text: "Watch them race: the glow shows whose turn it is, and in an attack the attacker glows gold and its target red. You'll get the next lesson when you need it." }
-      : { title: "Keep racing", text: `Still to come, when the moment arises: ${left.map((l) => l.title.toLowerCase()).join(", ")}. Need a break? <b>Pause</b> stops the race; <b>Step away</b>, under your decision, picks a driver to race on without you.` });
+      : { title: "Keep racing", text: `Still to come, when the moment arises: ${left.map((l) => l.title.toLowerCase()).join(", ")}. ${s.room.mulligan != null ? "Regret something final? <b>Undo</b> turns into a <b>Mulligan</b> and takes it back, but the race then doesn't count. " : ""}Need a break? <b>Pause</b> stops the race; <b>Step away</b>, under your decision, picks a driver to race on without you.` });
   }
 
   function update() {

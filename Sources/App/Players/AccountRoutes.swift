@@ -13,6 +13,8 @@ struct ProfileStats: Content, Equatable {
     /// Mean of the best place per race, over races with a chariot that finished.
     var averageFinish: Double?
     var favouriteFaction: Faction?
+    /// Nothing on the record, but a race finished with a mulligan: the player isn't new.
+    var uncounted: Bool? = nil
 }
 
 /// Ceremony challenges live in memory for a few minutes, keyed by the asking guest.
@@ -302,13 +304,24 @@ private func absorb(_ guest: Player, into account: Player, on req: Request, dire
     try await SavedRace.query(on: req.db).filter(\.$id == from.uuidString).filter(\.$kind == .demo).delete()
 }
 
+private func finishedWithMulligan(_ player: UUID, on db: any Database) async throws -> Bool {
+    let races = try await RaceMembership.query(on: db).filter(\.$player == player).all().map(\.race)
+    guard !races.isEmpty else { return false }
+    // Someone who left before the start keeps a membership but isn't among the players.
+    return try await RaceRecord.query(on: db).filter(\.$id ~~ races).filter(\.$mulligan == true)
+        .filter(\.$status == Room.Status.finished.rawValue).all()
+        .contains { $0.players?.contains(player.uuidString) == true }
+}
+
 func stats(for player: UUID, on db: any Database) async throws -> ProfileStats {
     let rows = try await RaceResult.query(on: db).filter(\.$player == player).all()
     let byRace = Dictionary(grouping: rows, by: \.race)
     let best = byRace.values.compactMap { $0.compactMap(\.place).min() }
     let factions = Dictionary(grouping: rows.compactMap { Faction(rawValue: $0.faction) }, by: { $0 }).mapValues(\.count)
+    let uncounted = byRace.isEmpty ? try await finishedWithMulligan(player, on: db) : false
     return ProfileStats(
         races: byRace.count, wins: best.filter { $0 == 1 }.count,
         averageFinish: best.isEmpty ? nil : Double(best.reduce(0, +)) / Double(best.count),
-        favouriteFaction: factions.max { a, b in a.value != b.value ? a.value < b.value : a.key > b.key }?.key)
+        favouriteFaction: factions.max { a, b in a.value != b.value ? a.value < b.value : a.key > b.key }?.key,
+        uncounted: uncounted ? true : nil)
 }
