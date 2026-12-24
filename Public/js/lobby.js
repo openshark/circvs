@@ -96,10 +96,10 @@ export function renderHome(panel, me, { onError }) {
     guided.at(-1).hidden = busy;
   };
   api.stats().then((s) => {
-    newcomer = s.races === 0;
+    newcomer = s.races === 0 && !s.uncounted;
     offerFirstRace();
     const record = panel.querySelector("#record");
-    record.innerHTML = s.races === 0 ? "No finished races yet. Your record builds as you race."
+    record.innerHTML = s.races === 0 ? `${s.uncounted ? "No finished races that count yet." : "No finished races yet."} Your record builds as you race.`
       : `<a href="/history">${[`${s.races} ${s.races === 1 ? "race" : "races"}`, `${s.wins} ${s.wins === 1 ? "win" : "wins"}`,
         s.averageFinish != null ? `average finish ${s.averageFinish.toFixed(1).replace(/\.0$/, "")}` : null,
         s.favouriteFaction ? `favourite faction ${s.favouriteFaction}` : null].filter(Boolean).join(" · ")}</a>`;

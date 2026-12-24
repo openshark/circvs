@@ -207,6 +207,37 @@ import VaporTesting
         await #expect(throws: Abort.self) { try await room.mulligan(1, by: "p1") }
     }
 
+    /// ttt (2026-12-24): it hides the first-race offer like any finished race.
+    @Test func aRaceWithAMulliganStillMeansYouHaveRaced() async throws {
+        let app = try await Application.make(.testing)
+        do {
+            try await configure(app)
+            let ann = Player(name: "Ann"), bo = Player(name: "Bo")
+            for p in [ann, bo] { try await p.create(on: app.db) }
+            let me = ann.id!
+            let row = RaceRecord()
+            row.id = "MULL02"
+            row.host = me
+            row.track = Tracks.oval.id
+            row.seats = 2
+            row.status = Room.Status.racing.rawValue
+            row.players = [me.uuidString, "bot:steady"]
+            row.mulligan = true
+            try await row.create(on: app.db)
+            for p in [ann, bo] { try await RaceMembership(race: "MULL02", player: p.id!).create(on: app.db) }
+            #expect(try await stats(for: me, on: app.db).uncounted == nil, "not finished yet")
+            row.status = Room.Status.finished.rawValue
+            try await row.update(on: app.db)
+            let mine = try await stats(for: me, on: app.db)
+            #expect(mine.races == 0 && mine.uncounted == true)
+            #expect(try await stats(for: bo.id!, on: app.db).uncounted == nil, "left before the start")
+        } catch {
+            try await app.asyncShutdown()
+            throw error
+        }
+        try await app.asyncShutdown()
+    }
+
     /// Two finished races, one with a mulligan: only the other reaches history, the leaderboard and recent results.
     @Test func aRaceWithAMulliganDoesNotCount() async throws {
         let app = try await Application.make(.testing)
