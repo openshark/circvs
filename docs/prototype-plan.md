@@ -228,12 +228,26 @@ To cut a release:
 2. Set the new number in `VERSION`.
 3. Add an entry at the top of the list in `Public/news.html`, with the same number, the release date and a one-sentence `teaser`, which the home page's What's new strip shows. A test fails if the newest entry and `VERSION` differ.
 4. Check that `Public/rulings.html` lists every ruling and house option added since the last release (compare `docs/rulings.md`), and mention new ones in the News entry.
-5. Merge to `main`, then deploy with `scripts/deploy.sh`, which waits for the GitHub tests first and checks the live site after.
-6. Tag the deployed commit: `git tag "v$(cat VERSION)" && git push origin "v$(cat VERSION)"`.
+5. Suggest which of the release's features merit a screenshot, usually none to two, and ask ttt yes or no for each. Take the ones ttt wants and link them from their News lines ([Screenshots](#screenshots)).
+6. Merge to `main`, then deploy with `scripts/deploy.sh`, which waits for the GitHub tests first and checks the live site after.
+7. Tag the deployed commit: `git tag "v$(cat VERSION)" && git push origin "v$(cat VERSION)"`.
 
 The What's new strip is a general slot (`Public/js/slot.js`): its height is fixed for each layout, so it can carry something else, such as a featured race, without moving the cards below.
 
 Make every deploy that changes the site a release. If one has to go out without a new number, the commit tells the two apart. The first release is 0.1.0; its tag, `v0.1.0-alpha`, is from before versions lost their suffix.
+
+### Screenshots
+
+Decision (ttt, 2026-12-24): `/screenshots` (`Public/screenshots.html`) holds promotional pictures for racing and wargaming sites, free to use with credit to circvs. The files are in `Public/img/screenshots/`. News links to the page, and a feature's News line links to its own picture (`/screenshots#<file name without .jpg>`).
+
+- A feature merits a picture when it looks like something: a new track, scene, board art or page. Rule tweaks, bot changes and fixes don't.
+- 1920 × 1080 JPEG. A smaller 16:9 window at a higher pixel ratio (1440 × 810 at 4/3) keeps the text readable. Nothing drawn on top or retouched. `link-preview.jpg` is 1200 × 630, cropped from the best gameplay one.
+- Shoot a local server running the build that will be live when the picture is published, never one with features still to come.
+- On the board, zoom in to a half or a quarter of the track where something is happening; the whole oval is too much (ttt, 2026-12-24).
+- Plot a sensible line: no heavy voluntary strain, especially in corners (ttt, 2026-12-24).
+- Stage the race with bots and made-up names: no real players, emails or test accounts. Captions don't name the original game or its publisher.
+- ttt sees the pictures before they are merged.
+- Keep a published file's name, because other sites link to it. Replace a picture under the same name when the look of the game changes.
 
 ### Keeping the docs in step
 
