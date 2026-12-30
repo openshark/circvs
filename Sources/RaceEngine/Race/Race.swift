@@ -292,6 +292,9 @@ public struct MovementPhase: Codable, Sendable, Hashable {
     public var totalSpeed: Int { turnSpeed + strainAdded + lashAdded }
     public var remaining: Int
     public var used = 0
+    /// Where the starting MFs came from, and what each one has gone on since. Nil in races saved before these were kept.
+    public var sources: [MFSource]?
+    public var ledger: [MFSpend]?
     public var path: [SquareID]
     /// Lowest corner safe speed already checked this phase (7.2.1, 7.2.2).
     public var checkedSafeSpeed: Int?
@@ -728,13 +731,17 @@ public struct Race: Codable, Sendable {
         // 9.5.1, 9.4.3: injuries since the order was written cap it.
         let written = min(orders[faction]!, chariots[i].stats.maximumTurnSpeed)
         var phase = MovementPhase(faction: faction, turnSpeed: written, remaining: 0, path: [chariots[i].team])
+        phase.book(.turnSpeed, now: orders[faction]!)
+        phase.book(.injuries, now: written)
         let next = chariots[i].next
         chariots[i].next = NextPhase()
         phase.evasionCarried = next.evaded
         if next.speedLoss > 0 {
             phase.turnSpeed = min(phase.turnSpeed, max(chariots[i].stats.maximumTurnSpeed - next.speedLoss, 0))
+            phase.book(.owed, now: phase.turnSpeed)
         }
         if blind, let fixed = chariots[i].stats.driver.daze?.blindSpeed { phase.turnSpeed = min(fixed, chariots[i].stats.maximumTurnSpeed) }
+        phase.book(.blinded, now: phase.turnSpeed)
 
         // Ruling: the standing-start die comes off the written Turn Speed, not below zero.
         if turn == 1, has(.firstTurnAcceleration) {
@@ -750,9 +757,11 @@ public struct Race: Codable, Sendable {
             phase.turnSpeed = max(phase.turnSpeed - roll, 0)
             events.append(.standingStart(faction, roll: roll))
         }
+        phase.book(.standingStart, now: phase.turnSpeed)
         // 12.4: read before a carcass can join it in the team's square.
         let fallen = landedOn.remove(faction) != nil ? wreckUnderfoot(chariots[i]) : nil
         if cutting { cutFree(i, phase: &phase, dice: &dice) }
+        phase.book(.cutFree, now: phase.turnSpeed)
         if chariots[i].stats.team.horses.isEmpty {
             stage = .moving(phase)
             chariots[i].status = .flipped
@@ -767,6 +776,7 @@ public struct Race: Codable, Sendable {
             let added = min(roll, chariots[i].stats.team.endurance)
             phase.strainRoll = roll
             phase.strainAdded = added
+            phase.book(.whip, now: phase.totalSpeed)
             events.append(.strained(faction, roll: roll, added: added))
             loseEndurance(i, added)
         }
@@ -774,6 +784,7 @@ public struct Race: Codable, Sendable {
             phase.lashAdded = next.forcedBoost + (boost ? next.optionalBoost : 0)
             if boost, next.optionalBoost > 0, declared.last?.faction == faction { declared[declared.count - 1].optionalMFs = next.optionalBoost }
         }
+        phase.book(.lash, now: phase.totalSpeed)
         phase.remaining = phase.totalSpeed
         stage = .moving(phase)
         // 12.4: a wreck that fell onto this chariot is jumped before it moves.
@@ -1166,6 +1177,7 @@ public struct Race: Codable, Sendable {
         let cost = track.cost(of: action, to: team)
         phase.remaining -= cost
         phase.used += cost
+        phase.record(MFSpend(cost, action: action, square: team))
         if team != phase.path.last { phase.path.append(team) }
         stage = .moving(phase)
         events.append(.moved(phase.faction, action, team: team, car: car))
@@ -1276,12 +1288,14 @@ public struct Race: Codable, Sendable {
         events.append(.jostled(chariots[i].faction, modifier: chariots[i].stats.driver.currentModifier))
         guard let phase = currentPhase, phase.faction == chariots[i].faction else { return }
         // 7.3.3, 7.3.5.3: whip MFs and MFs over the new maximum are lost unless already used; their endurance stays paid.
-        capSpeed(i, to: min(chariots[i].stats.maximumTurnSpeed, phase.turnSpeed + phase.lashAdded))
+        capSpeed(i, to: min(chariots[i].stats.maximumTurnSpeed, phase.turnSpeed + phase.lashAdded), for: .jostle)
     }
 
-    mutating func capSpeed(_ i: Int, to maximum: Int) {
+    mutating func capSpeed(_ i: Int, to maximum: Int, for reason: MFLoss) {
         guard var phase = currentPhase, phase.faction == chariots[i].faction else { return }
-        phase.remaining = min(phase.remaining, max(maximum - phase.used, 0))
+        let left = min(phase.remaining, max(maximum - phase.used, 0))
+        phase.record(MFSpend(phase.remaining - left, lost: reason))
+        phase.remaining = left
         stage = .moving(phase)
     }
 
@@ -1383,7 +1397,7 @@ public struct Race: Codable, Sendable {
             // Ruling: the last horse takes all the endurance left.
             let fraction = [4, 3, 2, 1][min(chariots[i].stats.team.horsesLost, 4) - 1]
             lost = max(chariots[i].stats.team.endurance, 0) / fraction
-            capSpeed(i, to: 0)
+            capSpeed(i, to: 0, for: .horseInjury)
         }
         if announce || dead {
             events.append(.horseInjured(chariots[i].faction, horse: horse + 1, roll: roll, points: points, dead: dead, enduranceLost: lost,
@@ -1396,7 +1410,7 @@ public struct Race: Codable, Sendable {
             if phase.turnSpeed > cap {
                 phase.turnSpeed = cap
                 stage = .moving(phase)
-                capSpeed(i, to: cap + phase.strainAdded)
+                capSpeed(i, to: cap + phase.strainAdded, for: .horseInjury)
             }
         }
     }
@@ -1476,6 +1490,7 @@ public struct Race: Codable, Sendable {
             let lost = phase.cuttingFree ? 0 : max(chariots[i].stats.team.endurance, 0)
             events.append(.stuck(phase.faction, enduranceLost: lost))
             loseEndurance(i, lost)
+            phase.record(MFSpend(phase.remaining, lost: .stuck))
             phase.remaining = 0
             stage = .moving(phase)
             if !phase.cuttingFree, let ahead = occupant(track.square(chariots[i].team).next, ignoring: phase.faction),

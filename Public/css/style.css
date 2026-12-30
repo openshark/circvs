@@ -305,7 +305,11 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 .move-facts dd { margin: 0; }
 #panel .mf strong { font-size: 1.6rem; color: var(--label); }
 #panel .steps { padding-left: 1.2rem; font-size: 0.85rem; }
-#panel .steps .cost { color: var(--muted); float: right; }
+#panel :is(.steps, .spent) .cost { color: var(--muted); float: right; }
+#panel .steps { margin-bottom: 0; }
+#panel .steps .sent { color: var(--muted); }
+#panel .spent { margin: 0.2rem 0 0.8rem; padding: 0.2rem 0 0 1.2rem; border-top: 1px solid var(--line); font-size: 0.85rem; }
+#panel .spent .cost { color: var(--text); }
 #panel .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 #panel .actions + .actions { margin-top: 0.5rem; }
 #panel .actions > .hint { flex-basis: 100%; }
@@ -1472,7 +1476,8 @@ body.coached #board { max-height: 56vh; }
   #panel form#orders input[type="number"] { width: 100%; text-align: center; }
   #panel .controls > .actions:is(:last-child, :has(+ :is(.away-box, .mulligan-box))) { position: sticky; bottom: -0.5rem; background: var(--bg); padding: 0.4rem 0 0.5rem; }
   #panel .steps { display: flex; flex-wrap: wrap; gap: 0.15rem 0.9rem; list-style: none; margin: 0.3rem 0; padding: 0; }
-  #panel .steps .cost { float: none; }
+  #panel :is(.steps, .spent) .cost { float: none; }
+  #panel .controls > .spent { margin: 0 0 0.4rem; padding-left: 0; }
 
   #panel .race-log { gap: 0.5rem 1rem; font-size: 0.95rem; padding: 0.6rem 0.75rem; }
   .race-log .horse { min-width: 2em; }
