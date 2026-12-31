@@ -19,10 +19,10 @@ const DECISIONS = {
   foot: ["run", "your driver's run"],
 };
 
-/// Undo past a final event, when racing alone. There is one Undo: the plotter's own button while a move is plotted, else the one
-/// at the foot of the pane. Either says "Mulligan" when that is what it takes. The first in a race asks, because the race
-/// stops counting; from then on the pane says so.
-export function initMulligan({ panel, onTake, onChange }) {
+/// Undo past a final event, when racing alone. ttt (2026-12-31): a last-ditch save, not a prompt, so it's a quiet link at the foot of the pane,
+/// there once plain undo has nothing left. It stays away while other chariots' moves play back. `isWrecked` says when it becomes a real button.
+/// The first in a race asks, because the race stops counting; from then on the pane says so, and Backspace goes straight on past a final event.
+export function initMulligan({ panel, onTake, onChange, isWrecked, isReplaying }) {
   const box = document.createElement("div");
   box.className = "mulligan-box";
   box.setAttribute("aria-live", "off");
@@ -36,7 +36,9 @@ export function initMulligan({ panel, onTake, onChange }) {
   const asking = () => !!box.querySelector(".ask");
   const label = () => (offer ? `Mulligan: undo ${DECISIONS[offer.decision][0]}` : null);
   const title = () => (offer ? `Takes back ${DECISIONS[offer.decision][1]} and what came of it, with new dice` : "");
+  /// A plotter is up, and handles Backspace itself.
   const plotting = () => !!panel.querySelector("#undo:not([hidden]), #foot-undo");
+  const canUndo = () => !!panel.querySelector(":is(#undo, #foot-undo):not([hidden], [disabled])");
 
   /// Every redraw of the pane drops the box.
   function attach() {
@@ -56,14 +58,14 @@ export function initMulligan({ panel, onTake, onChange }) {
     box.innerHTML = html;
   }
 
-  const button = () => (offer && !plotting() ? `<button type="button" data-mulligan-open title="${title()}">${label()}</button>` : "");
+  const button = () => (offer && !canUndo() && (isWrecked() || !isReplaying()) ? `<button type="button"${isWrecked() ? "" : ` class="link"`} data-mulligan-open title="${title()}">${label()}</button>` : "");
   const closed = () => `${taken ? `<p class="uncounted">${UNCOUNTED}</p>` : ""}${button()}`;
 
   function shut() {
     changed = performance.now();
     draw(closed());
     attach();
-    (box.querySelector("button") ?? panel.querySelector("#undo, #foot-undo"))?.focus({ preventScroll: true });
+    box.querySelector("button")?.focus({ preventScroll: true });
   }
 
   function ask() {
@@ -90,11 +92,13 @@ export function initMulligan({ panel, onTake, onChange }) {
     });
   }
 
-  /// Undo was pressed with only a mulligan left to take.
   function press() {
     if (!offer || busy || asking() || performance.now() - changed < SETTLE_MS) return;
     return taken ? take() : ask();
   }
+
+  /// Backspace with nothing left to undo: stops there until the race has stopped counting.
+  const again = () => { if (taken) press(); };
 
   box.addEventListener("click", (e) => {
     if (e.target.closest("[data-mulligan-open]")) return press();
@@ -107,11 +111,11 @@ export function initMulligan({ panel, onTake, onChange }) {
     if (e.key !== "Backspace" || e.repeat || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
     if (plotting() || !box.isConnected || !box.querySelector("[data-mulligan-open]") || e.target.closest?.("input, textarea, select, dialog, .scene")) return;
     e.preventDefault();
-    press();
+    again();
   });
 
   return {
-    label, title, press,
+    again,
     show(room) {
       const over = room.race?.stage?.kind === "over";
       const mine = room.solo && room.members.some((m) => m.id === room.you && !m.bot);
@@ -119,10 +123,10 @@ export function initMulligan({ panel, onTake, onChange }) {
       const same = next?.step === offer?.step && next?.decision === offer?.decision;
       offer = next;
       taken = mine && !over ? room.mulligans ?? 0 : 0;
+      onChange();
       // A refresh mustn't close a question about the same event.
       if (!asking() || !same) draw(closed());
       attach();
-      onChange();
     },
   };
 }
