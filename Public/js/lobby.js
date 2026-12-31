@@ -102,7 +102,7 @@ export function renderHome(panel, me, { onError }) {
     record.innerHTML = s.races === 0 ? `${s.uncounted ? "No finished races that count yet." : "No finished races yet."} Your record builds as you race.`
       : `<a href="/history">${[`${s.races} ${s.races === 1 ? "race" : "races"}`, `${s.wins} ${s.wins === 1 ? "win" : "wins"}`,
         s.averageFinish != null ? `average finish ${s.averageFinish.toFixed(1).replace(/\.0$/, "")}` : null,
-        s.favouriteFaction ? `favourite faction ${s.favouriteFaction}` : null].filter(Boolean).join(" · ")}</a>`;
+        s.favouriteTheme ? `favourite theme ${esc(s.favouriteTheme.title)}` : null].filter(Boolean).join(" · ")}</a>`;
   }).catch(onError);
   renderHostSetup(panel.querySelector("#host"), { onError });
   panel.querySelector("#join").addEventListener("submit", (e) => {

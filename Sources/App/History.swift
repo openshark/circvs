@@ -7,6 +7,7 @@ struct HistoryView: Content, Equatable {
     struct Chariot: Content, Equatable {
         var name: String
         var faction: String
+        var theme: ThemeTag?
         var place: Int?
         var fate: ChariotOutcome.Fate
         var buildCode: String?
@@ -120,7 +121,7 @@ enum History {
                 season: first.season, seasonName: first.season.flatMap { seasonNames[$0] }, seasonRace: numbers[code],
                 field: field.count, turns: record?.lastTurn,
                 mine: rows.sorted { ($0.place ?? .max, $0.name) < ($1.place ?? .max, $1.name) }
-                    .map { .init(name: $0.name, faction: $0.faction, place: $0.place, fate: $0.fate, buildCode: $0.buildCode,
+                    .map { .init(name: $0.name, faction: $0.faction, theme: Themes[$0.theme]?.tag, place: $0.place, fate: $0.fate, buildCode: $0.buildCode,
                                  mfToFinish: $0.mfToFinish, finalOrder: $0.finalOrder) },
                 place: place, won: place == 1,
                 winner: winner?.name,

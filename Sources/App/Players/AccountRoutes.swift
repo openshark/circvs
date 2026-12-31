@@ -12,7 +12,8 @@ struct ProfileStats: Content, Equatable {
     var wins: Int
     /// Mean of the best place per race, over races with a chariot that finished.
     var averageFinish: Double?
-    var favouriteFaction: Faction?
+    /// The theme raced most; nil when every race was without one.
+    var favouriteTheme: ThemeTag?
     /// Nothing on the record, but a race finished with a mulligan: the player isn't new.
     var uncounted: Bool? = nil
 }
@@ -318,11 +319,12 @@ func stats(for player: UUID, on db: any Database) async throws -> ProfileStats {
     let rows = try await RaceResult.query(on: db).filter(\.$player == player).all()
     let byRace = Dictionary(grouping: rows, by: \.race)
     let best = byRace.values.compactMap { $0.compactMap(\.place).min() }
-    let factions = Dictionary(grouping: rows.compactMap { Faction(rawValue: $0.faction) }, by: { $0 }).mapValues(\.count)
+    // Once per race, however many chariots ran in it.
+    let themes = Dictionary(grouping: byRace.values.flatMap { Set($0.compactMap { Themes[$0.theme]?.tag }) }, by: { $0 }).mapValues(\.count)
     let uncounted = byRace.isEmpty ? try await finishedWithMulligan(player, on: db) : false
     return ProfileStats(
         races: byRace.count, wins: best.filter { $0 == 1 }.count,
         averageFinish: best.isEmpty ? nil : Double(best.reduce(0, +)) / Double(best.count),
-        favouriteFaction: factions.max { a, b in a.value != b.value ? a.value < b.value : a.key > b.key }?.key,
+        favouriteTheme: themes.max { a, b in a.value != b.value ? a.value < b.value : a.key.title > b.key.title }?.key,
         uncounted: uncounted ? true : nil)
 }
