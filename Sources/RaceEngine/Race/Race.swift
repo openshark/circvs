@@ -1619,6 +1619,7 @@ public struct RaceCheckpoint: Codable, Sendable {
     fileprivate let snapshots: Int
     fileprivate let declared: Int
     public var turn: Int { race.turn }
+    public var stage: Race.Stage { race.stage }
 }
 
 extension Race {

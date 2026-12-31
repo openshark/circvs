@@ -413,6 +413,7 @@ struct Empty: Encodable {}
             }
             let two = try #require(try await owner.call(.POST, "\(base)/commit", PathRequest(path: [.forward]), as: RaceView.self))
             #expect(one.canUndo && two.canUndo)
+            #expect(begun.finalSpends == nil && one.finalSpends == 0 && two.finalSpends == 0)
             let back = try #require(try await owner.call(.POST, "\(base)/undo", Empty(), as: RaceView.self))
             #expect(square(back) == square(one) && back.canUndo)
             let first = try #require(try await owner.call(.POST, "\(base)/undo", Empty(), as: RaceView.self))

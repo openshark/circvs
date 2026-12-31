@@ -950,6 +950,17 @@ actor Room {
         return p.pendingAttack == nil && after.events[before.events.count...].allSatisfy { if case .moved = $0 { true } else { false } }
     }
 
+    /// Whether undo can take back what was last sent, and which lines of the move's MF list it can't reach.
+    private func showUndo(in view: inout RaceView) {
+        let open = undoable.reversed().prefix { !$0.final }
+        view.canUndo = !open.isEmpty
+        view.finalSpends = open.last.map { step in
+            // Alone, undo may reach back to before the move started.
+            guard case .moving(let phase) = step.point.stage else { return 0 }
+            return phase.ledger?.count ?? 0
+        }
+    }
+
     private func mulliganOffer(_ race: Race) -> MulliganOffer? {
         guard let me = mulliganer, me.away != true, me.left != true, race.stage != .over, let last = undoable.last, last.final else { return nil }
         return MulliganOffer(step: undoable.count, decision: last.decision)
@@ -1648,7 +1659,7 @@ actor Room {
         changed()
         var view = RaceView(race, since: before, outcome: outcome)
         view.auto = autoPlayed.filter { $0[1] > before }
-        view.canUndo = undoable.last?.final == false
+        showUndo(in: &view)
         return view
     }
 
@@ -1734,7 +1745,7 @@ actor Room {
         timer = nil
         changed()
         var view = RaceView(back, since: back.events.count)
-        view.canUndo = undoable.last?.final == false
+        showUndo(in: &view)
         view.undone = last.path
         return view
     }
@@ -1888,7 +1899,7 @@ actor Room {
         case .racing(let race):
             view.phase = .racing
             view.race = RaceView(race, since: since)
-            view.race?.canUndo = undoable.last?.final == false
+            view.race.map { var shown = $0; showUndo(in: &shown); view.race = shown }
             if mulliganer?.id == player { view.mulligan = mulliganOffer(race) }
             let from = race.events.count - (view.race?.events.count ?? 0)
             view.race?.auto = autoPlayed.filter { $0[1] > from }

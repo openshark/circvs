@@ -40,7 +40,8 @@ function grouped(lines) {
 }
 
 /// `steps`: each action with the square it lands on.
-const runs = (track, steps) => grouped(steps.map(({ action, square }) => ({ label: label(track, action, square), cost: cost(track, action, square) })));
+const priced = (track, steps) => steps.map(({ action, square }) => ({ label: label(track, action, square), cost: cost(track, action, square) }));
+const runs = (track, steps) => grouped(priced(track, steps));
 
 const ARM = { dust: "Throw dust at", knife: "Throw knife at", smallKnife: "Throw small knife at", spear: "Spear" };
 const attackLabel = (kind, defender, target, approach, dragged = false) =>
@@ -56,13 +57,13 @@ const LOST = {
 };
 
 /// What the MFs of the part already sent went on (MFSpend in the engine).
-const spent = (track, ledger) => grouped(ledger.map((e) => ({
+const spent = (track, ledger) => ledger.map((e) => ({
   cost: e.mfs,
   label: e.lost ? LOST[e.lost]
     : e.weapon ? weaponLabel(e.weapon, e.defender, e.target)
     : e.attack ? attackLabel(e.attack, e.defender, e.target, e.approach)
     : label(track, e.action, e.square),
-})));
+}));
 
 const SOURCE = {
   turnSpeed: "Turn Speed", injuries: "injuries", owed: "owed from last turn", blinded: "blinded",
@@ -425,12 +426,17 @@ export class MovePlotter {
     // Everything this move's MFs went on: what is already sent, then the steps plotted since.
     const began = this.start.phase;
     const total = began.sources?.reduce((n, s) => n + s.mfs, 0) ?? began.turnSpeed + began.strainAdded + began.lashAdded;
-    const plotted = runs(this.track, landed(this.path, squares));
-    const lines = [...spent(this.track, began.ledger ?? []).map((l) => ({ ...l, sent: true })), ...plotted];
+    const sent = spent(this.track, began.ledger ?? []), plotted = priced(this.track, landed(this.path, squares));
+    // The point of no undo: a roll, an attack and the like make everything sent before them final.
+    const fixed = this.committedUndo ? this.start.finalSpends ?? sent.length : sent.length;
+    const open = [...sent.slice(fixed), ...plotted];
     // A plotted move that ends early, stuck or flipped, leaves MFs no step accounts for.
-    const unspent = final && !finishing ? began.remaining - plotted.reduce((n, l) => n + l.cost * l.n, 0) : 0;
-    if (unspent > 0) lines.push({ label: "Lost: the move ends here", cost: unspent, n: 1 });
-    const used = lines.reduce((n, l) => n + l.cost * l.n, 0);
+    const unspent = final && !finishing ? began.remaining - plotted.reduce((n, l) => n + l.cost, 0) : 0;
+    if (unspent > 0) open.push({ label: "Lost: the move ends here", cost: unspent });
+    const used = [...sent.slice(0, fixed), ...open].reduce((n, l) => n + l.cost, 0);
+    const settled = grouped(sent.slice(0, fixed)), free = grouped(open);
+    const list = (lines, from, cls = "") => (lines.length ? `<ol class="steps${cls}" start="${from}">${lines.map(({ label, cost, n }) =>
+      `<li>${label}${n > 1 ? ` ×${n}` : ""} <span class="cost">${cost * n}</span></li>`).join("")}</ol>` : "");
     const extras = this.done ? [] : this.preview.options.filter((o) => o.action.type === "sideslip" || same(o.action, { type: "brake", count: 1 }));
     const boxedIn = !this.done && left > 0 && this.preview.options.every((o) => o.action.type === "brake");
     const slipEarly = !this.done && this.preview.options.some((o) => o.action.type === "sideslip") && this.preview.options.some((o) => o.action.type === "forward");
@@ -440,9 +446,10 @@ export class MovePlotter {
       <p class="mf">${finishing ? `<strong>${spare}</strong> of ${total} MF to spare`
         : `<strong>${left}</strong> of ${total} movement factors left`}</p>
       ${makeUp(began.sources ?? []) ? `<p class="hint">${makeUp(began.sources)}</p>` : ""}
-      ${lines.length ? `<ol class="steps">${lines.map(({ label, cost, n, sent }) =>
-        `<li${sent ? ` class="sent"` : ""}>${label}${n > 1 ? ` ×${n}` : ""} <span class="cost">${cost * n}</span></li>`).join("")}</ol>
-      <p class="spent">Spent <span class="cost">${used}</span></p>` : ""}
+      ${list(settled, 1, " final")}
+      ${settled.length && !this.strict ? `<p class="no-undo" title="Undo can't take back what is above this line"><span>Point of no undo</span></p>` : ""}
+      ${list(free, settled.length + 1)}
+      ${used ? `<p class="spent">Spent <span class="cost">${used}</span></p>` : ""}
       ${risk ? `<ul class="risk">${risk}<li><a href="/rules#corners" target="_blank" rel="noopener">How corners work</a></li></ul>` : ""}
       ${this.strict ? `<p class="hint">By the book: each step is final and there is no plotting ahead. Out of time, the team runs straight ahead at its Turn Speed.</p>` : ""}
       ${finishing ? `<p class="hint">Across the finish line with ${spare} MF to spare. Spare MFs count for placing: more is better. ${coarse.matches ? "Tap Finish" : "Press Finish or Enter"} to make the move, or undo a step.</p>`
