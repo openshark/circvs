@@ -10,6 +10,7 @@ import { playDice, initDicePreview, markPlayed } from "./dice.js";
 import { canJoin, renderHome, renderLobby, renderSetup, esc } from "./lobby.js";
 import { openDefaults, renderUserMenu } from "./account.js";
 import { raceLogo, setRaceLogos } from "./logos.js";
+import { speedDetail } from "./speedtip.js";
 import { setTeams, teamName, teamTheme, themeOf } from "./botcard.js";
 import { loadThemes } from "./themes.js";
 import { replaySteps, replay, openAttack, PLACED } from "./rewind.js";
@@ -592,12 +593,13 @@ function renderOrders(view) {
     <p class="hint">${online() ? "Secret until everyone has locked theirs in" : "Hot seat: each faction's speed"}: 0 up to team speed plus driver modifier. <a href="/rules#turn" target="_blank" rel="noopener">How a turn works</a></p>
     ${ordersNotes(view)}
     <form id="orders">${due.map((c) => {
-      const { max, title } = speedBreakdown(c.stats);
+      const breakdown = speedBreakdown(c.stats);
+      const { max } = breakdown;
       const tags = nextTags(c.next).map((t) => `<span class="next-tag ${t.cls}" title="${t.title}">${t.text}</span>`).join(" ");
       const s = writeS ? `<label class="strain-s" title="Tick for an S: strain at the start of this move. Without it, no voluntary strain this turn">
         <input type="checkbox" data-strain="${c.faction}"> Strain (S)</label>` : "";
       return `<label class="speed faction-${c.faction}"><span class="swatch"></span><span class="name" title="${who(c.faction)}">${who(c.faction)}</span>
-        <input type="number" name="${c.faction}" min="0" max="${max}" value="${max}"><span class="max calc" title="${title}">/ ${max}</span>${s}<span class="tags">${tags}</span></label>`;
+        <input type="number" name="${c.faction}" min="0" max="${max}" value="${max}">${speedDetail(`orders ${c.faction}`, `/ ${max}`, breakdown, "max")}${s}<span class="tags">${tags}</span></label>`;
     }).join("")}<button type="submit">Lock in Speed</button></form></div>`;
   panel.querySelector("form").addEventListener("submit", async (e) => {
     e.preventDefault();

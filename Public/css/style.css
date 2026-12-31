@@ -577,7 +577,14 @@ button.attack { border-color: #ff6b5b; }
 .mod { color: var(--text); }
 #board .laps-done { pointer-events: none; }
 #board .laps-done circle { fill: var(--faction); stroke: #1b1206; stroke-width: 0.03; }
-.calc { cursor: help; text-decoration: underline dotted var(--muted); text-underline-offset: 2px; }
+button.calc, #panel button.calc { display: inline; grid-column: auto; width: auto; min-width: 0; min-height: 0; padding: 0; background: none; border: 0; border-radius: 2px; color: inherit; font: inherit; text-align: inherit;
+  cursor: help; text-decoration: underline dotted var(--muted); text-underline-offset: 2px; }
+#speed-tip { position: fixed; z-index: 30; width: max-content; max-width: calc(100vw - 8px); padding: 0.4rem 0.6rem; border-radius: 6px;
+  background: rgb(29 26 20 / 0.96); color: #f4ead6; font-size: 0.8rem; line-height: 1.35; box-shadow: 0 2px 8px rgb(0 0 0 / 0.35); }
+#speed-tip[hidden] { display: none; }
+#speed-tip dl { display: grid; grid-template-columns: auto auto; column-gap: 1rem; margin: 0; }
+#speed-tip dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+#speed-tip .sum { font-weight: 700; }
 #board .history { pointer-events: none; }
 #board .trail polyline { fill: none; stroke: var(--faction); stroke-width: 0.16; stroke-opacity: 0.55; stroke-linecap: round; stroke-linejoin: round; }
 #board .trail circle { fill: var(--faction); fill-opacity: 0.7; }
