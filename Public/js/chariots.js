@@ -401,6 +401,10 @@ export function driverCell(d) {
 
 export const ordinal = (n) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : Math.min(n % 10, 4) % 4] ?? "th"}`;
 
+/// A finisher's place, in a laurel wreath's company.
+const WREATH = `<svg viewBox="0 0 16 16" aria-hidden="true"><ellipse cx="9.5" cy="13.5" rx="1" ry="2" transform="rotate(40 9.5 13.5)"/><ellipse cx="6.5" cy="13.5" rx="1" ry="2" transform="rotate(-40 6.5 13.5)"/><ellipse cx="12.0" cy="12.0" rx="1" ry="2" transform="rotate(10 12.0 12.0)"/><ellipse cx="4.0" cy="12.0" rx="1" ry="2" transform="rotate(-10 4.0 12.0)"/><ellipse cx="13.5" cy="9.5" rx="1" ry="2" transform="rotate(-20 13.5 9.5)"/><ellipse cx="2.5" cy="9.5" rx="1" ry="2" transform="rotate(20 2.5 9.5)"/><ellipse cx="13.5" cy="6.5" rx="1" ry="2" transform="rotate(-50 13.5 6.5)"/><ellipse cx="2.5" cy="6.5" rx="1" ry="2" transform="rotate(50 2.5 6.5)"/><ellipse cx="12.0" cy="4.0" rx="1" ry="2" transform="rotate(-80 12.0 4.0)"/><ellipse cx="4.0" cy="4.0" rx="1" ry="2" transform="rotate(80 4.0 4.0)"/></svg>`;
+const award = (place) => `<span class="award">${WREATH} ${place ? ordinal(place) : "home"}</span>`;
+
 export const CAR_LETTER = { light: "L", normal: "N", heavy: "H" };
 
 // Ln, Draw, Spd, TS, End, Whl.
@@ -424,7 +428,7 @@ export function renderRoster(table, entrants) {
       e.written ?? "",
       c ? enduranceCell(c.team) : "–",
       c ? wheelsCell(c.car) : "–",
-      e.status === "finished" ? (e.place ? ordinal(e.place) : "home") : out ? "out"
+      e.status === "finished" ? award(e.place) : out ? "out"
         : nextTags(e.next).map((t) => `<span class="next-tag ${t.cls}" title="${t.title}">${t.text}</span>`).join(" "),
     ];
     return `<tr class="faction-${e.faction} ${e.status === "finished" ? "home" : out ? "out" : ""}${e.active ? " active" : ""}">${cells.map((v, i) =>

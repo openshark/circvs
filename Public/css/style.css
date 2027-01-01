@@ -498,8 +498,11 @@ button.attack { border-color: #ff6b5b; }
 .moments .turn { min-width: 2.2em; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 :is(#panel, #results) .moments button.link { flex: none; min-width: var(--link, 0); min-height: var(--link, 0); margin-left: auto; padding: 0; justify-content: flex-end; border: 0; background: none; color: var(--label); font-size: 0.85rem; }
 :is(#panel, #results) .moments button.link:hover { text-decoration: underline; }
-#roster tr.home td { color: var(--muted); }
-#roster tr.home td:last-child { color: #6fcf8a; font-weight: 600; }
+/* Finishers: a laurel-green row and a gold wreath. The gold row stays with whoever is moving. */
+#roster tr.home:not(.active) td { background: rgb(111 207 138 / 0.13); }
+#roster tr.home:not(.active) td:first-child { box-shadow: inset 2px 0 0 #6fcf8a; }
+.award { color: var(--label); font-weight: 700; white-space: nowrap; }
+.award svg { width: 1.5em; height: 1.5em; margin-block: -0.4em; vertical-align: middle; fill: currentColor; }
 
 /* Online: home, lobby and setup forms */
 #panel .home form, #panel form.prep, #panel form#name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0 0 0.75rem; }
@@ -1490,7 +1493,9 @@ body.coached #board { max-height: 56vh; }
   #roster tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.9rem; padding: 0.5rem 0.6rem; border-left: 3px solid var(--faction); border-radius: 4px; background: #24262c; }
   #roster tr.active { outline: 1px solid var(--label); }
   #roster tr.out { text-decoration: none; }
-  #roster tr td, #roster tr.active td { padding: 0; border: 0; text-align: left; background: none; box-shadow: none; }
+  #roster tr.home:not(.active) { background: #2a3a34; outline: 1px solid #6fcf8a; }
+  #roster tr.home td:last-child { order: -1; }
+  #roster tr td, #roster tr.active td, #roster tr.home:not(.active) td:nth-child(n) { padding: 0; border: 0; text-align: left; background: none; box-shadow: none; }
   #roster td:empty { display: none; }
   #roster td[data-label]::before { content: attr(data-label) " "; color: var(--muted); }
   #roster td.player { order: -1; flex: 1 1 60%; min-width: 0; font-size: 0.95rem; }
