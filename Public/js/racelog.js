@@ -1,4 +1,5 @@
 import { driverCell, whipKind, CAR_LETTER, enduranceCell, wheelsCell, speedBreakdown } from "./chariots.js";
+import { speedDetail } from "./speedtip.js";
 import { health } from "./health.js";
 import { who } from "./names.js";
 import { conditions, strainTerms, roughStrain, skidText } from "./conditions.js";
@@ -14,7 +15,7 @@ export function raceLog(c, phase, turn, written) {
   if ((c.noStrainThroughTurn ?? 0) >= turn || s.driver.currentModifier < 0) bans.push("no straining");
   if ((c.noInsideThroughTurn ?? 0) >= turn) bans.push("no moving in");
   const rows = [
-    ["Team speed", (({ speed, max, title }) => `<span class="calc" title="${title}">${speed} (max Turn Speed ${max})</span>${
+    ["Team speed", ((b) => `${speedDetail(`log ${c.faction}`, `${b.speed} (max Turn Speed ${b.max})`, b)}${
       s.team.weather ? ` <small class="sky-term">−${s.team.weather} ${s.team.weather > 1 ? "mud" : "rain"}</small>` : ""}`)(speedBreakdown(s))],
     ["Turn speed", phase ? `${phase.turnSpeed}${phase.strainAdded ? ` + ${phase.strainAdded} whip` : ""}` : written != null ? `${written} locked in` : "–"],
     ["Endurance", `${enduranceCell(s.team)}${c.exhausted ? " (spent)" : ""}`],

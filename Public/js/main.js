@@ -10,6 +10,7 @@ import { playDice, initDicePreview, markPlayed } from "./dice.js";
 import { canJoin, renderHome, renderLobby, renderSetup, esc } from "./lobby.js";
 import { openDefaults, renderUserMenu } from "./account.js";
 import { raceLogo, setRaceLogos } from "./logos.js";
+import { speedDetail } from "./speedtip.js";
 import { setTeams, teamName, teamTheme, themeOf } from "./botcard.js";
 import { loadThemes } from "./themes.js";
 import { replaySteps, replay, openAttack, PLACED } from "./rewind.js";
@@ -89,6 +90,8 @@ let mulligans = null;
 /// The weather as last shown, for the banner when it changes.
 /// Set while other chariots' moves play back; Skip or Esc ends it.
 let playback = null;
+/// The chariots as the board shows them now, so a mulligan offered during a replay doesn't give it away.
+let onBoard = null;
 /// Set while a chicken interlude has the screen; a refresh that comes in meanwhile waits for it, as for playback.
 let interlude = false;
 /// The head-on ram whose announcement this browser has shown.
@@ -288,6 +291,7 @@ function drawFrame(before, view, { events, dice, prior, id, attack: earlier }, f
   const chariots = before.chariots.map((c) => ({ ...c, ...loose(c), team: at[c.faction].team, car: at[c.faction].car,
     status: c.status === "racing" ? at[c.faction].status : c.status,
     finishRemaining: at[c.faction].finishRemaining ?? c.finishRemaining, active: c.faction === fr.faction }));
+  onBoard = chariots;
   const attack = fr.round ? null : openAttack(events, fr.to, before.phase?.pendingAttack);
   markClash(chariots, attack);
   if (markers) drawLapMarkers(board, track, markers);
@@ -441,6 +445,7 @@ function zoomToAttack(chariots, attack) {
 }
 
 function show(view) {
+  onBoard = view.chariots;
   const attack = view.phase?.pendingAttack ?? view.wreckRam;
   const active = view.showdown?.waiting[0] ?? attack?.defender ?? view.stage.faction;
   for (const c of view.chariots) {
@@ -588,12 +593,13 @@ function renderOrders(view) {
     <p class="hint">${online() ? "Secret until everyone has locked theirs in" : "Hot seat: each faction's speed"}: 0 up to team speed plus driver modifier. <a href="/rules#turn" target="_blank" rel="noopener">How a turn works</a></p>
     ${ordersNotes(view)}
     <form id="orders">${due.map((c) => {
-      const { max, title } = speedBreakdown(c.stats);
+      const breakdown = speedBreakdown(c.stats);
+      const { max } = breakdown;
       const tags = nextTags(c.next).map((t) => `<span class="next-tag ${t.cls}" title="${t.title}">${t.text}</span>`).join(" ");
       const s = writeS ? `<label class="strain-s" title="Tick for an S: strain at the start of this move. Without it, no voluntary strain this turn">
         <input type="checkbox" data-strain="${c.faction}"> Strain (S)</label>` : "";
       return `<label class="speed faction-${c.faction}"><span class="swatch"></span><span class="name" title="${who(c.faction)}">${who(c.faction)}</span>
-        <input type="number" name="${c.faction}" min="0" max="${max}" value="${max}"><span class="max calc" title="${title}">/ ${max}</span>${s}<span class="tags">${tags}</span></label>`;
+        <input type="number" name="${c.faction}" min="0" max="${max}" value="${max}">${speedDetail(`orders ${c.faction}`, `/ ${max}`, breakdown, "max")}${s}<span class="tags">${tags}</span></label>`;
     }).join("")}<button type="submit">Lock in Speed</button></form></div>`;
   panel.querySelector("form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1506,6 +1512,11 @@ awayBanner.querySelector(".back").addEventListener("click", () => {
 });
 pauseButton.addEventListener("click", () => api.pause().then(() => loadRoom()).catch(fail));
 pauseBanner.querySelector(".resume").addEventListener("click", () => api.resume().then(() => loadRoom()).catch(fail));
+/// The player's chariots are out, and not all by finishing.
+function isWrecked() {
+  const own = onBoard?.filter((c) => c.owner === me?.id) ?? [];
+  return own.every((c) => c.status !== "racing") && own.some((c) => c.status !== "finished");
+}
 /// The steps of the move just taken back, for the next plotter.
 let replot = null;
 const mulligan = initMulligan({
@@ -1523,6 +1534,8 @@ const mulligan = initMulligan({
     }
   },
   onChange: () => plotter?.syncUndo?.(),
+  isWrecked,
+  isReplaying: () => playback != null && !panel.querySelector("[data-next-turn]"),
 });
 /// A mulligan took the race back: what this browser replayed and remembered since is gone, so it starts over from there.
 function startOver() {
@@ -1534,6 +1547,7 @@ function startOver() {
   rewindBar.querySelector(".where").textContent = "";
   seen = null;
   drawn = null;
+  onBoard = null;
   declaredAttack = null;
   announcedShowdown = null;
   stack = [];

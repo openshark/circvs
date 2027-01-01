@@ -6,7 +6,6 @@ const ordinal = (n) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 <
 const plural = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : "–");
 const coins = (n) => (n > 0 ? `+${n.toLocaleString()}` : n.toLocaleString());
-const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const FATES = { finished: "Finished", retired: "Retired", driverKilled: "Driver killed", flipped: "Flipped", wrecked: "Wrecked", running: "Running at the end" };
 const rulesLabel = (r) => `${r.ruleset === "advanced" ? "Advanced" : "Basic"}${r.byTheBook ? ", by the book" : ""}`;
 const PAGE = 25;
@@ -73,14 +72,14 @@ function drawSplits(races) {
     for (const r of races) for (const k of key(r)) { if (!map.has(k.id)) map.set(k.id, { ...k, races: [] }); map.get(k.id).races.push(r); }
     return [...map.values()].sort((a, b) => b.races.length - a.races.length);
   };
-  // Faction and build count the race once each, and win when that chariot won.
-  const perChariot = (field, label, link) => {
+  // Theme and build count the race once each, and win when that chariot won.
+  const perChariot = (idOf, label, link) => {
     const map = new Map();
     for (const r of races) {
       for (const c of r.mine) {
-        const id = c[field];
-        if (!id) continue;
-        const g = map.get(id) ?? { id, label: label(id), link: link?.(id), races: new Set(), wins: new Set(), podiums: new Set() };
+        const id = idOf(c);
+        if (id == null) continue;
+        const g = map.get(id) ?? { id, label: label(id, c), link: link?.(id), races: new Set(), wins: new Set(), podiums: new Set() };
         g.races.add(r.code);
         if (c.place === 1) g.wins.add(r.code);
         if (c.place != null && c.place <= 3) g.podiums.add(r.code);
@@ -95,8 +94,10 @@ function drawSplits(races) {
     table("Track", asRows(groups((r) => [{ id: r.trackID ?? r.track, label: esc(r.track) }]))),
     table("Rules", asRows(groups((r) => [{ id: rulesLabel(r), label: rulesLabel(r) }]))),
     table("Kind", asRows(groups((r) => [r.season ? { id: "s", label: "Season" } : { id: "c", label: "Casual" }]))),
-    table("Faction", perChariot("faction", (f) => `<span class="dot faction-${esc(f)}"></span>${cap(esc(f))}`)),
-    table("Team build", perChariot("buildCode", (b) => `<span class="build-code" title="${esc(buildLabel(b))}">${esc(b)}</span>`, (b) => `/leaderboard?build=${encodeURIComponent(b)}`)),
+    // Only worth a table once a theme has been raced; older results have none.
+    races.some((r) => r.mine.some((c) => c.theme)) ? table("Theme", perChariot((c) => c.theme?.id ?? "", (id, c) => id
+      ? `<img class="logo" src="/api/logos/${encodeURIComponent(`theme:${id}`)}" alt="">${esc(c.theme.title)}` : "No theme")) : "",
+    table("Team build", perChariot((c) => c.buildCode, (b) => `<span class="build-code" title="${esc(buildLabel(b))}">${esc(b)}</span>`, (b) => `/leaderboard?build=${encodeURIComponent(b)}`)),
   ].join("") : "";
 }
 

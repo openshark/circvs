@@ -7,6 +7,7 @@ import { badge } from "./emblems.js";
 import { health } from "./health.js";
 import { raceLogo } from "./logos.js";
 import { teamName, teamTheme, themeOf } from "./botcard.js";
+import { speedDetail } from "./speedtip.js";
 import { presenceSlot, fillPresence } from "./presence.js";
 import { whoText } from "./names.js";
 import { strainTerms, roughStrain, skidText } from "./conditions.js";
@@ -64,18 +65,18 @@ export function nextTags(next) {
 /// Team speed and maximum Turn Speed, term by term (6.1.2, 8.4.3).
 export function speedBreakdown(stats) {
   const { team, driver } = stats;
-  const lines = team.horses.map((h, i) => `Horse ${i + 1}: ${h.speed}${h.damage ? ` − ${h.damage} injured = ${Math.max(h.speed - h.damage, 0)}` : ""}`);
+  const lines = team.horses.map((h, i) => [`Horse ${i + 1}`, `${h.speed}${h.damage ? ` − ${h.damage} injured = ${Math.max(h.speed - h.damage, 0)}` : ""}`]);
   const horses = team.horses.reduce((t, h) => t + Math.max(h.speed - h.damage, 0), 0);
   const tired = team.fatigue ?? 0;
   const wet = team.weather ?? 0;
   const speed = Math.max(horses - tired - wet, 0);
   const mod = driver.currentModifier ?? driver.modifier;
   const max = Math.max(speed + mod, 0);
-  lines.push(`Horses total ${horses}`);
-  if (tired) lines.push(`Tired (endurance gone): −${tired}`);
-  if (wet) lines.push(`${wet > 1 ? "Mud" : "Rain"}: −${wet}`);
-  lines.push(`Team speed ${speed}`, `Driver modifier ${signed(mod)}`, `Maximum Turn Speed ${max}`);
-  return { speed, max, title: lines.join("\n") };
+  if (tired || wet) lines.push(["Horses total", horses, "sum"]);
+  if (tired) lines.push(["Tired (endurance gone)", `−${tired}`]);
+  if (wet) lines.push([wet > 1 ? "Mud" : "Rain", `−${wet}`]);
+  lines.push(["Team speed", speed, "sum"], ["Driver modifier", signed(mod)], ["Maximum Turn Speed", max, "sum"]);
+  return { speed, max, lines, title: lines.map(([k, v]) => `${k}: ${v}`).join("\n") };
 }
 
 /// What a counter shows, from the chariot's stats (counters.js, chits.js).
@@ -401,6 +402,10 @@ export function driverCell(d) {
 
 export const ordinal = (n) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : Math.min(n % 10, 4) % 4] ?? "th"}`;
 
+/// A finisher's place, in a laurel wreath's company.
+const WREATH = `<svg viewBox="0 0 16 16" aria-hidden="true"><ellipse cx="9.5" cy="13.5" rx="1" ry="2" transform="rotate(40 9.5 13.5)"/><ellipse cx="6.5" cy="13.5" rx="1" ry="2" transform="rotate(-40 6.5 13.5)"/><ellipse cx="12.0" cy="12.0" rx="1" ry="2" transform="rotate(10 12.0 12.0)"/><ellipse cx="4.0" cy="12.0" rx="1" ry="2" transform="rotate(-10 4.0 12.0)"/><ellipse cx="13.5" cy="9.5" rx="1" ry="2" transform="rotate(-20 13.5 9.5)"/><ellipse cx="2.5" cy="9.5" rx="1" ry="2" transform="rotate(20 2.5 9.5)"/><ellipse cx="13.5" cy="6.5" rx="1" ry="2" transform="rotate(-50 13.5 6.5)"/><ellipse cx="2.5" cy="6.5" rx="1" ry="2" transform="rotate(50 2.5 6.5)"/><ellipse cx="12.0" cy="4.0" rx="1" ry="2" transform="rotate(-80 12.0 4.0)"/><ellipse cx="4.0" cy="4.0" rx="1" ry="2" transform="rotate(80 4.0 4.0)"/></svg>`;
+const award = (place) => `<span class="award">${WREATH} ${place ? ordinal(place) : "home"}</span>`;
+
 export const CAR_LETTER = { light: "L", normal: "N", heavy: "H" };
 
 // Ln, Draw, Spd, TS, End, Whl.
@@ -420,11 +425,11 @@ export function renderRoster(table, entrants) {
       c ? driverCell(c.driver) : "–",
       c ? `<span class="car-type car-${c.car.type}" title="${c.car.type}">${CAR_LETTER[c.car.type]}</span>` : "–",
       c ? horsesCell(c.team) : "–",
-      c ? (({ speed, title }) => `<span class="calc" title="${title}">${speed}</span>`)(speedBreakdown(c)) : "–",
+      c ? ((b) => speedDetail(`table ${e.faction}`, b.speed, b))(speedBreakdown(c)) : "–",
       e.written ?? "",
       c ? enduranceCell(c.team) : "–",
       c ? wheelsCell(c.car) : "–",
-      e.status === "finished" ? (e.place ? ordinal(e.place) : "home") : out ? "out"
+      e.status === "finished" ? award(e.place) : out ? "out"
         : nextTags(e.next).map((t) => `<span class="next-tag ${t.cls}" title="${t.title}">${t.text}</span>`).join(" "),
     ];
     return `<tr class="faction-${e.faction} ${e.status === "finished" ? "home" : out ? "out" : ""}${e.active ? " active" : ""}">${cells.map((v, i) =>

@@ -79,13 +79,14 @@
           <tr><td>Plot several steps</td><td data-label="Mouse">Click a square further ahead: the cheapest route there in MF is filled in. Hover first to see it on the <a href="#reachability">reachability map</a></td><td data-label="Keys">Repeat the arrows, in the order you choose</td><td data-label="Touch">Tap a square further ahead</td></tr>
           <tr><td>Show or hide the reachability map</td><td data-label="Mouse">Settings, Reachability map</td><td data-label="Keys"><kbd>R</kbd></td><td data-label="Touch">Settings, Reachability map</td></tr>
           <tr><td>Take back a step</td><td data-label="Mouse">Click your team, or Undo</td><td data-label="Keys"><kbd>Backspace</kbd></td><td data-label="Touch">Tap your team, or Undo</td></tr>
-          <tr><td>Take back something final, <a href="#mulligan">racing alone</a></td><td data-label="Mouse">The same Undo, now called Mulligan</td><td data-label="Keys"><kbd>Backspace</kbd></td><td data-label="Touch">The same Undo, now called Mulligan</td></tr>
+          <tr><td>Take back something final, <a href="#mulligan">racing alone</a></td><td data-label="Mouse">The Mulligan link at the foot of the pane</td><td data-label="Keys"><kbd>Backspace</kbd>, after the first one</td><td data-label="Touch">The Mulligan link at the foot of the pane</td></tr>
           <tr><td>Send the move</td><td data-label="Mouse">Move so far, End move or Finish</td><td data-label="Keys"><kbd>Enter</kbd></td><td data-label="Touch">Tap Move so far, End move or Finish, then tap it again to confirm</td></tr>
           <tr><td>Brake, sideslip, attack</td><td colspan="3">Buttons in the Move panel, shown only when they are possible</td></tr>
           <tr><td>Zoom</td><td data-label="Mouse">Ctrl or ⌘ with the wheel, or pinch on a trackpad</td><td data-label="Keys"><kbd>+</kbd> <kbd>−</kbd></td><td data-label="Touch">Pinch the board, double-tap to close in, or the + and − buttons</td></tr>
           <tr><td>See the whole track</td><td data-label="Mouse">Fit button</td><td data-label="Keys"><kbd>0</kbd></td><td data-label="Touch">Fit button, or double-tap while zoomed in</td></tr>
           <tr><td>Pan</td><td data-label="Mouse">Drag the board while zoomed in</td><td data-label="Keys">None</td><td data-label="Touch">Drag with one finger while zoomed in</td></tr>
           <tr><td>Find the mover</td><td data-label="Mouse">Mover button</td><td data-label="Keys"><kbd>F</kbd></td><td data-label="Touch">Mover button</td></tr>
+          <tr><td>See how a team speed adds up</td><td data-label="Mouse">Point at the underlined number; click to keep it open</td><td data-label="Keys"><kbd>Tab</kbd> to the number, then <kbd>Enter</kbd></td><td data-label="Touch">Tap the underlined number</td></tr>
           <tr><td>Close Charts or Race info</td><td data-label="Mouse">Close</td><td data-label="Keys"><kbd>Esc</kbd></td><td data-label="Touch">Close</td></tr>
         </tbody>
       </table>
@@ -130,7 +131,8 @@
       <h3 id="mulligan">Mulligan</h3>
       <p>As in golf, a mulligan is a second try that doesn't count. Undo works until an event is final; a mulligan goes back further, one event at a time. It's only for <a href="#solo">racing alone</a> against bots.</p>
       <ul>
-        <li><b>It's the same Undo.</b> Keep undoing. When the next thing to take back is final, the button says so, such as <b>Mulligan: undo move</b>. When you're not moving, it's at the foot of the pane.</li>
+        <li><b>A last-ditch save.</b> When Undo has nothing left to take back, it greys out, and a small link at the foot of the pane offers the next step back, such as <b>Mulligan: undo move</b>. It stays out of the way while the bots' moves play back. If your chariot is wrecked, the link becomes a button.</li>
+        <li><b>Trying out several lines?</b> There's no limit. Once you've taken a mulligan, <kbd>Backspace</kbd> does both: it undoes, then goes on with mulligans without asking.</li>
         <li><b>One event at a time.</b> Each press takes back your last decision and what came of it: a Turn Speed, the start or end of a move, an attack, a defence. What the bots did since goes with it. A finished move comes back as you plotted it, so ordinary undo then goes on step by step. You can go back as far as turn 1.</li>
         <li><b>The dice are new,</b> so the same choice can go quite differently. Take back your Turn Speed and the bots choose theirs again too.</li>
         <li><b>The race no longer counts.</b> You're asked to confirm the first time. From then on the race says it does not count, and it stays out of your history, the leaderboard and the lobby's recent results, for the bots in it too. You can still open its results and replay from its link. A rematch counts as usual. It still counts as having raced: finish it, and the lobby's <b>New here?</b> offer goes away.</li>

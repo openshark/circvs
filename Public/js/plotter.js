@@ -257,17 +257,11 @@ export class MovePlotter {
     return this.start.canUndo && settings.allowUndo;
   }
 
-  /// Only a mulligan can take back what comes next.
-  get needsMulligan() {
-    return !this.strict && !this.canUndo && !!this.mulligan?.label();
-  }
-
-  /// Past the plotted path, takes back the last committed step, or offers a mulligan where that is final.
+  /// Past the plotted path, takes back the last committed step, or what is final once a mulligan has been taken.
   async undo() {
     if (this.strict) return;
     if (this.path.length) return this.setPath(this.path.slice(0, -1));
-    if (this.needsMulligan) return this.mulligan.press();
-    if (!this.committedUndo) return;
+    if (!this.committedUndo) return this.mulligan?.again();
     try {
       const view = await api.undoCommit();
       this.onCommitted(view);
@@ -348,7 +342,7 @@ export class MovePlotter {
       saveSetting("showReach", !settings.showReach);
     } else if (e.key === "Backspace") {
       // Held down, it stops at a final event.
-      if (!(e.repeat && this.needsMulligan)) this.serial(() => this.undo());
+      if (!e.repeat || this.canUndo) this.serial(() => this.undo());
     } else if (e.key === "Enter") {
       this.serial(() => this.commit());
     } else {
@@ -361,13 +355,10 @@ export class MovePlotter {
     this.serial(() => { if (path.length && !this.path.length && !this.done) return this.setPath(path); });
   }
 
-  /// The offer can change while a move is being plotted.
+  /// What can be undone can change while a move is being plotted.
   syncUndo() {
     const button = this.panel.querySelector("#undo");
-    if (!button) return;
-    button.textContent = this.needsMulligan ? this.mulligan.label() : "Undo";
-    button.title = this.needsMulligan ? this.mulligan.title() : "";
-    button.disabled = !this.canUndo && !this.needsMulligan;
+    if (button) button.disabled = !this.canUndo;
   }
 
   clearMarks() {

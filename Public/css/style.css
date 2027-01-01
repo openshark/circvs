@@ -508,8 +508,11 @@ button.attack { border-color: #ff6b5b; }
 .moments .turn { min-width: 2.2em; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 :is(#panel, #results) .moments button.link { flex: none; min-width: var(--link, 0); min-height: var(--link, 0); margin-left: auto; padding: 0; justify-content: flex-end; border: 0; background: none; color: var(--label); font-size: 0.85rem; }
 :is(#panel, #results) .moments button.link:hover { text-decoration: underline; }
-#roster tr.home td { color: var(--muted); }
-#roster tr.home td:last-child { color: #6fcf8a; font-weight: 600; }
+/* Finishers: a laurel-green row and a gold wreath. The gold row stays with whoever is moving. */
+#roster tr.home:not(.active) td { background: rgb(111 207 138 / 0.13); }
+#roster tr.home:not(.active) td:first-child { box-shadow: inset 2px 0 0 #6fcf8a; }
+.award { color: var(--label); font-weight: 700; white-space: nowrap; }
+.award svg { width: 1.5em; height: 1.5em; margin-block: -0.4em; vertical-align: middle; fill: currentColor; }
 
 /* Online: home, lobby and setup forms */
 #panel .home form, #panel form.prep, #panel form#name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0 0 0.75rem; }
@@ -587,7 +590,14 @@ button.attack { border-color: #ff6b5b; }
 .mod { color: var(--text); }
 #board .laps-done { pointer-events: none; }
 #board .laps-done circle { fill: var(--faction); stroke: #1b1206; stroke-width: 0.03; }
-.calc { cursor: help; text-decoration: underline dotted var(--muted); text-underline-offset: 2px; }
+button.calc, #panel button.calc { display: inline; grid-column: auto; width: auto; min-width: 0; min-height: 0; padding: 0; background: none; border: 0; border-radius: 2px; color: inherit; font: inherit; text-align: inherit;
+  cursor: help; text-decoration: underline dotted var(--muted); text-underline-offset: 2px; }
+#speed-tip { position: fixed; z-index: 30; width: max-content; max-width: calc(100vw - 8px); padding: 0.4rem 0.6rem; border-radius: 6px;
+  background: rgb(29 26 20 / 0.96); color: #f4ead6; font-size: 0.8rem; line-height: 1.35; box-shadow: 0 2px 8px rgb(0 0 0 / 0.35); }
+#speed-tip[hidden] { display: none; }
+#speed-tip dl { display: grid; grid-template-columns: auto auto; column-gap: 1rem; margin: 0; }
+#speed-tip dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+#speed-tip .sum { font-weight: 700; }
 #board .history { pointer-events: none; }
 #board .trail polyline { fill: none; stroke: var(--faction); stroke-width: 0.16; stroke-opacity: 0.55; stroke-linecap: round; stroke-linejoin: round; }
 #board .trail circle { fill: var(--faction); fill-opacity: 0.7; }
@@ -887,7 +897,7 @@ body.motion-low #panel .host-setup .switch::after { transition: none; }
 #user-menu .tiles div { display: grid; gap: 0.15rem; justify-items: center; padding: 0.45rem 0.2rem; border-radius: 6px; background: #ffffff0a; }
 #user-menu .tiles dt { order: 2; font-size: 0.65rem; color: var(--muted); white-space: nowrap; }
 #user-menu .tiles dd { margin: 0; font-size: 1.05rem; font-weight: 600; line-height: 1.2rem; }
-#user-menu .tiles .swatch { margin: 0; }
+#user-menu .tiles .logo { margin: 0; width: 1.2rem; height: 1.2rem; vertical-align: top; }
 #user-menu .foot a { color: var(--label); }
 #user-menu .logins .hint { margin-bottom: 0.7rem; }
 #user-menu .stack { display: grid; gap: 0.5rem; }
@@ -1007,7 +1017,14 @@ body.paused .controls .away-box :is(button, input) { pointer-events: auto; opaci
 #panel .mulligan-box p { margin: 0 0 0.5rem; }
 #panel .mulligan-box .ask { font-size: 1.05rem; font-weight: 700; }
 #panel .mulligan-box .go { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-#panel .mulligan-box + .away-box { border-top: 0; padding-top: 0; }
+#panel .mulligan-box:not(:has(> .link)) + .away-box { border-top: 0; padding-top: 0; }
+/* A quiet link, on Step away's line where there is room. */
+#panel .mulligan-box:has(> .link) { float: left; max-width: 100%; border-top-color: transparent; }
+#panel .mulligan-box > .link { min-width: var(--link, 0); min-height: var(--control); padding: 0; border: 0; background: none; color: var(--muted); font-size: 0.85rem; }
+#panel .mulligan-box > .link:is(:hover, :focus-visible) { color: var(--text); text-decoration: underline; }
+#panel .controls:has(> .mulligan-box) { display: flow-root; }
+#panel .mulligan-box:has(> .link) + .away-box form { clear: both; }
+#panel .mulligan-box > .uncounted { color: var(--muted); font-size: 0.85rem; font-weight: 400; }
 .uncounted { color: var(--label); font-weight: 600; }
 .presence-tag { margin-left: 0.4rem; padding: 0.05rem 0.4rem; border: 1px solid currentColor; border-radius: 999px; font-size: 0.92em; white-space: nowrap; }
 .presence-tag.away { color: var(--label); }
@@ -1495,7 +1512,9 @@ body.coached #board { max-height: 56vh; }
   #roster tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.9rem; padding: 0.5rem 0.6rem; border-left: 3px solid var(--faction); border-radius: 4px; background: #24262c; }
   #roster tr.active { outline: 1px solid var(--label); }
   #roster tr.out { text-decoration: none; }
-  #roster tr td, #roster tr.active td { padding: 0; border: 0; text-align: left; background: none; box-shadow: none; }
+  #roster tr.home:not(.active) { background: #2a3a34; outline: 1px solid #6fcf8a; }
+  #roster tr.home td:last-child { order: -1; }
+  #roster tr td, #roster tr.active td, #roster tr.home:not(.active) td:nth-child(n) { padding: 0; border: 0; text-align: left; background: none; box-shadow: none; }
   #roster td:empty { display: none; }
   #roster td[data-label]::before { content: attr(data-label) " "; color: var(--muted); }
   #roster td.player { order: -1; flex: 1 1 60%; min-width: 0; font-size: 0.95rem; }
