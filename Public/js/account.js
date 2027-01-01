@@ -105,7 +105,7 @@ export function renderAccount(el, me, { onError }) {
     el.querySelector(".record").innerHTML = `<h3>Record</h3>` + (s.races === 0 ? `<p class="hint">No finished races${s.uncounted ? " that count" : ""} yet.</p>`
       : `<dl class="tiles">${tile(s.races === 1 ? "Race" : "Races", s.races)}${tile(s.wins === 1 ? "Win" : "Wins", s.wins)}
         ${s.averageFinish != null ? tile("Avg finish", place(s.averageFinish)) : ""}
-        ${s.favouriteFaction ? tile("Favourite", `<span class="swatch faction-${s.favouriteFaction}" title="${s.favouriteFaction}"></span>`) : ""}</dl>`);
+        ${s.favouriteTheme ? tile("Top theme", `<img class="logo" src="/api/logos/${encodeURIComponent(`theme:${s.favouriteTheme.id}`)}" alt="${esc(s.favouriteTheme.title)}" title="${esc(s.favouriteTheme.title)}">`) : ""}</dl>`);
   }).catch(onError);
   const run = runner(onError);
   el.querySelector('[data-act="signin"]')?.addEventListener("click", run(signIn));

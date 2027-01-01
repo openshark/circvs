@@ -877,7 +877,7 @@ body.motion-low #panel .host-setup .switch::after { transition: none; }
 #user-menu .tiles div { display: grid; gap: 0.15rem; justify-items: center; padding: 0.45rem 0.2rem; border-radius: 6px; background: #ffffff0a; }
 #user-menu .tiles dt { order: 2; font-size: 0.65rem; color: var(--muted); white-space: nowrap; }
 #user-menu .tiles dd { margin: 0; font-size: 1.05rem; font-weight: 600; line-height: 1.2rem; }
-#user-menu .tiles .swatch { margin: 0; }
+#user-menu .tiles .logo { margin: 0; width: 1.2rem; height: 1.2rem; vertical-align: top; }
 #user-menu .foot a { color: var(--label); }
 #user-menu .logins .hint { margin-bottom: 0.7rem; }
 #user-menu .stack { display: grid; gap: 0.5rem; }
