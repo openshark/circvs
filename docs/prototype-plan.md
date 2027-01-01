@@ -97,6 +97,7 @@ Decision (2026-12-09, ttt): top-down figures in faction colour (style A). Art in
 - The rules page has the key ("Reading the counters"), drawn with the same art; keep it in step with `counters.js`.
 - Numbers hide when a square is under 15 screen pixels (a phone showing the whole board) and return on zooming in.
 - Hovering a chariot shows its full race log; phones have the Chariots tab instead.
+- Team speeds (chariots table, race log) and the "/ max" beside a Turn Speed are underlined: hover, click or tap shows how the number adds up (`Public/js/speedtip.js`). An open tip follows its number through redraws. The browser's own `title` tooltip was too slow to find and absent on touch, so don't hang underlined detail on it.
 - Eggs and dolphins on stands along the spina.
 - Each counter fills one square and turns to face from car to team, so it follows the corners.
 - Wrecks keep their car's type and dead horses their team art; both are in the rules key.
