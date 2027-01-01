@@ -70,6 +70,10 @@ const SOURCE = {
   standingStart: "standing start", cutFree: "cutting a horse free", whip: "whipped", lash: "lashed",
 };
 
+/// The small bone die on the line undo can't go past.
+const CAST_DIE = `<svg viewBox="0 0 18 18" aria-hidden="true"><g transform="rotate(-14 9 9)"><rect x="2.5" y="2.5" width="13" height="13" rx="2.6"/>${
+  [[5.5, 5.5], [12.5, 5.5], [9, 9], [5.5, 12.5], [12.5, 12.5]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.25"/>`).join("")}</g></svg>`;
+
 /// How the starting MFs came about, when they aren't just the Turn Speed written.
 const makeUp = (sources) => (sources.length < 2 ? "" : `${sources.map((s, i) =>
   `${SOURCE[s.reason]} ${i ? (s.mfs < 0 ? "−" : "+") : ""}${Math.abs(s.mfs)}`).join(", ")} = ${sources.reduce((n, s) => n + s.mfs, 0)} MF`);
@@ -427,7 +431,7 @@ export class MovePlotter {
     const began = this.start.phase;
     const total = began.sources?.reduce((n, s) => n + s.mfs, 0) ?? began.turnSpeed + began.strainAdded + began.lashAdded;
     const sent = spent(this.track, began.ledger ?? []), plotted = priced(this.track, landed(this.path, squares));
-    // The point of no undo: a roll, an attack and the like make everything sent before them final.
+    // The die is cast: a roll, an attack and the like make everything sent before them final.
     const fixed = this.committedUndo ? this.start.finalSpends ?? sent.length : sent.length;
     const open = [...sent.slice(fixed), ...plotted];
     // A plotted move that ends early, stuck or flipped, leaves MFs no step accounts for.
@@ -447,7 +451,7 @@ export class MovePlotter {
         : `<strong>${left}</strong> of ${total} movement factors left`}</p>
       ${makeUp(began.sources ?? []) ? `<p class="hint">${makeUp(began.sources)}</p>` : ""}
       ${list(settled, 1, " final")}
-      ${settled.length && !this.strict ? `<p class="no-undo" title="Undo can't take back what is above this line"><span>Point of no undo</span></p>` : ""}
+      ${settled.length && !this.strict ? `<p class="no-undo" title="Undo can't take back what is above this line">${CAST_DIE}<span>The die is cast</span></p>` : ""}
       ${list(free, settled.length + 1)}
       ${used ? `<p class="spent">Spent <span class="cost">${used}</span></p>` : ""}
       ${risk ? `<ul class="risk">${risk}<li><a href="/rules#corners" target="_blank" rel="noopener">How corners work</a></li></ul>` : ""}
