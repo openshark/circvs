@@ -74,6 +74,7 @@ extension Race {
         let ai = index(of: phase.faction), di = index(of: defender)
         phase.remaining -= weapon.cost
         phase.used += weapon.cost
+        phase.record(MFSpend(weapon.cost, weapon: weapon, defender: defender, target: target))
         stage = .moving(phase)
         var arms = chariots[ai].stats.driver.arms ?? Arms()
         let modifier = chariots[ai].stats.driver.currentModifier

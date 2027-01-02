@@ -53,7 +53,7 @@ extension Race {
             phase.pendingAttack = nil
             stage = .moving(phase)
         }
-        if device == .slow { capSpeed(i, to: min(chariots[i].stats.maximumTurnSpeed, phase.turnSpeed + phase.strainAdded)) }
+        if device == .slow { capSpeed(i, to: min(chariots[i].stats.maximumTurnSpeed, phase.turnSpeed + phase.strainAdded), for: .bribe) }
     }
 
     /// 24.4.2: an injury point for each full 500 over security, on the drugger's horses in turn.

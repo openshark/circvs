@@ -419,6 +419,7 @@ extension Race {
         let roll = roll(1, &dice)
         let now = min(roll, phase.remaining)
         phase.remaining -= now
+        phase.record(MFSpend(now, lost: .ranDown))
         stage = .moving(phase)
         chariots[index(of: phase.faction)].next.speedLoss += roll - now
         events.append(.runDownLoss(phase.faction, roll: roll, now: now))

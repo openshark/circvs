@@ -102,6 +102,33 @@ import VaporTesting
         #expect(try await race(room).turn == 2)
     }
 
+    /// The Move panel's line: undoing as far as undo goes leaves exactly the lines above it.
+    @Test func thePointOfNoUndoIsWhereUndoStops() async throws {
+        let room = try await racing()
+        let me = try await mine(race(room)).faction
+        for _ in 0..<400 {
+            let now = try await race(room)
+            if now.stage == .orders {
+                _ = try await room.orders([me.rawValue: 13], by: "p1")
+            } else if case .awaitingStart = now.stage {
+                _ = try await room.begin(strain: false, boost: false, by: "p1")
+            } else if case .moving(let p) = now.stage, p.pendingAttack != nil {
+                _ = try await room.defend(DefendRequest(defence: .hold), by: "p1")
+            } else if case .moving(let p) = now.stage, p.ledger != nil, let o = now.attackOptions().first {
+                _ = try await room.attack(AttackRequest(defender: o.defender, kind: .ram, target: o.target, approach: o.approach), by: "p1")
+            } else if case .moving = now.stage {
+                let step = now.legalActions().contains(.forward) ? MoveAction.forward : now.legalActions()[0]
+                var view = try await room.commit([step], by: "p1")
+                guard view.canUndo, let line = view.finalSpends, line > 0 else { continue }
+                #expect(line < view.phase?.ledger?.count ?? 0)
+                while view.canUndo { view = try await room.undo(by: "p1") }
+                #expect(view.phase?.ledger?.count == line)
+                return
+            }
+        }
+        Issue.record("no plain step after a final one: turn \(try await race(room).turn), \(try await race(room).stage), \(try await race(room).chariot(me).status)")
+    }
+
     /// Undo stays plain, and the race counts, until something final is next.
     @Test func plainStepsNeedNoMulligan() async throws {
         let room = try await racing()

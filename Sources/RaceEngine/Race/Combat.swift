@@ -109,6 +109,7 @@ extension Race {
         phase.attackedFrom.append(a.car)
         let attack = Attack(attacker: a.faction, defender: defender, kind: kind, target: target, side: option.side,
                             fromAhead: approach == .front, approach: approach)
+        phase.record(MFSpend(1, attack: attack))
         phase.pendingAttack = attack
         swerves = [:]
         stage = .moving(phase)

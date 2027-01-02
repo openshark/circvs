@@ -74,6 +74,8 @@ struct RaceView: Content {
     var outcome: CommitOutcome?
     /// The mover may take back committed steps of this move.
     var canUndo = false
+    /// How many lines of this move's MF ledger undo can't take back; nil where nothing sent can be.
+    var finalSpends: Int?
     /// The steps an undo just took back, to plot again.
     var undone: [MoveAction]?
     var recap: RaceRecap?

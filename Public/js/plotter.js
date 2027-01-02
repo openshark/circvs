@@ -28,16 +28,55 @@ function cost(track, a, square) {
 // Field-wise: the server's JSON key order is not stable on Linux.
 const same = (a, b) => a.type === b.type && a.count === b.count && a.side === b.side;
 
-/// Consecutive identical steps as one line each. `steps`: each action with the square it lands on.
-function runs(track, steps) {
+/// Consecutive identical lines as one, counted.
+function grouped(lines) {
   const out = [];
-  for (const { action, square } of steps) {
-    const line = { label: label(track, action, square), cost: cost(track, action, square), n: 1 }, last = out.at(-1);
+  for (const line of lines) {
+    const last = out.at(-1);
     if (last && last.label === line.label && last.cost === line.cost) last.n += 1;
-    else out.push(line);
+    else out.push({ ...line, n: 1 });
   }
   return out;
 }
+
+/// `steps`: each action with the square it lands on.
+const priced = (track, steps) => steps.map(({ action, square }) => ({ label: label(track, action, square), cost: cost(track, action, square) }));
+const runs = (track, steps) => grouped(priced(track, steps));
+
+const ARM = { dust: "Throw dust at", knife: "Throw knife at", smallKnife: "Throw small knife at", spear: "Spear" };
+const attackLabel = (kind, defender, target, approach, dragged = false) =>
+  `${kind === "lash" ? "Lash" : "Ram"} ${who(defender)}'s ${dragged ? "dragged driver" : kind === "lash" && target === "car" ? "driver" : TARGET[target]}${APPROACH[approach] ?? ""}`;
+const weaponLabel = (weapon, defender, target) => `${ARM[weapon]} ${who(defender)}'s ${target === "car" ? "driver" : "team"}`;
+
+const LOST = {
+  jostle: "Lost: jostled",
+  horseInjury: "Lost: horse hurt",
+  ranDown: "Lost: ran down a driver",
+  bribe: "Lost: bribed to go slow",
+  stuck: "Lost: stuck",
+};
+
+/// What the MFs of the part already sent went on (MFSpend in the engine).
+const spent = (track, ledger) => ledger.map((e) => ({
+  cost: e.mfs,
+  label: e.lost ? LOST[e.lost]
+    : e.weapon ? weaponLabel(e.weapon, e.defender, e.target)
+    : e.attack ? attackLabel(e.attack, e.defender, e.target, e.approach)
+    : label(track, e.action, e.square),
+}));
+
+const SOURCE = {
+  turnSpeed: "Turn Speed", injuries: "injuries", owed: "owed from last turn", blinded: "blinded",
+  standingStart: "standing start", cutFree: "cutting a horse free", whip: "whipped", lash: "lashed",
+};
+
+/// The small bone die on the line undo can't go past.
+const CAST_DIE = `<svg viewBox="0 0 18 18" aria-hidden="true"><g transform="rotate(-14 9 9)"><rect x="2.5" y="2.5" width="13" height="13" rx="2.6"/>${
+  [[5.5, 5.5], [12.5, 5.5], [9, 9], [5.5, 12.5], [12.5, 12.5]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.25"/>`).join("")}</g></svg>`;
+
+/// How the starting MFs came about, when they aren't just the Turn Speed written.
+const makeUp = (sources) => (sources.length < 2 ? "" : `${sources.map((s, i) =>
+  `${SOURCE[s.reason]} ${i ? (s.mfs < 0 ? "−" : "+") : ""}${Math.abs(s.mfs)}`).join(", ")} = ${sources.reduce((n, s) => n + s.mfs, 0)} MF`);
 
 /// The plotted steps with their landing squares: the last of the move's `squares`, as a brake stays put.
 function landed(path, squares) {
@@ -370,29 +409,42 @@ export class MovePlotter {
     const dragged = (o) => o.target === "car" && this.preview.chariots.find((c) => c.faction === o.defender)?.status === "runaway";
     const attackButtons = attacks.flatMap((o) => o.kinds.map((k) =>
       `<button type="button" class="attack" data-attack="${attacks.indexOf(o)}" data-kind="${k}">
-        ${k === "lash" ? "Lash" : "Ram"} ${who(o.defender)}'s ${dragged(o) ? "dragged driver" : k === "lash" && o.target === "car" ? "driver" : TARGET[o.target]}${APPROACH[o.approach] ?? ""}</button>`)).join("");
+        ${attackLabel(k, o.defender, o.target, o.approach, dragged(o))}</button>`)).join("");
 
     const weapons = this.done ? [] : this.preview.weaponOptions ?? [];
-    const ARM = { dust: "Throw dust at", knife: "Throw knife at", smallKnife: "Throw small knife at", spear: "Spear" };
-    const weaponButtons = weapons.map((o, i) => `<button type="button" class="attack" data-weapon="${i}">${ARM[o.weapon]} ${who(o.defender)}'s ${o.target === "car" ? "driver" : "team"}${o.range ? ` (range ${o.range})` : ""} · ${o.weapon === "spear" ? 2 : 1} MF</button>`).join("");
+    const weaponButtons = weapons.map((o, i) => `<button type="button" class="attack" data-weapon="${i}">${weaponLabel(o.weapon, o.defender, o.target)}${o.range ? ` (range ${o.range})` : ""} · ${o.weapon === "spear" ? 2 : 1} MF</button>`).join("");
     const phase = this.preview.phase ?? this.start.phase;
     const left = this.done ? 0 : phase.remaining;
     const finishing = this.finishing;
     const spare = finishing ? this.preview.chariots.find((c) => c.faction === this.faction).finishRemaining ?? 0 : 0;
     const f = this.faction;
+    // Everything this move's MFs went on: what is already sent, then the steps plotted since.
+    const began = this.start.phase;
+    const total = began.sources?.reduce((n, s) => n + s.mfs, 0) ?? began.turnSpeed + began.strainAdded + began.lashAdded;
+    const sent = spent(this.track, began.ledger ?? []), plotted = priced(this.track, landed(this.path, squares));
+    // The die is cast: a roll, an attack and the like make everything sent before them final.
+    const fixed = this.committedUndo ? this.start.finalSpends ?? sent.length : sent.length;
+    const open = [...sent.slice(fixed), ...plotted];
+    // A plotted move that ends early, stuck or flipped, leaves MFs no step accounts for.
+    const unspent = final && !finishing ? began.remaining - plotted.reduce((n, l) => n + l.cost, 0) : 0;
+    if (unspent > 0) open.push({ label: "Lost: the move ends here", cost: unspent });
+    const used = [...sent.slice(0, fixed), ...open].reduce((n, l) => n + l.cost, 0);
+    const settled = grouped(sent.slice(0, fixed)), free = grouped(open);
+    const list = (lines, from, cls = "") => (lines.length ? `<ol class="steps${cls}" start="${from}">${lines.map(({ label, cost, n }) =>
+      `<li>${label}${n > 1 ? ` ×${n}` : ""} <span class="cost">${cost * n}</span></li>`).join("")}</ol>` : "");
     const extras = this.done ? [] : this.preview.options.filter((o) => o.action.type === "sideslip" || same(o.action, { type: "brake", count: 1 }));
     const boxedIn = !this.done && left > 0 && this.preview.options.every((o) => o.action.type === "brake");
     const slipEarly = !this.done && this.preview.options.some((o) => o.action.type === "sideslip") && this.preview.options.some((o) => o.action.type === "forward");
     const brakeAll = boxedIn && this.preview.options.find((o) => same(o.action, { type: "brake", count: left }));
     if (brakeAll && left > 1) extras.push(brakeAll);
     this.panel.innerHTML = this.top(view, f) + `<div class="controls"><h2 class="faction-${f}"><span class="swatch"></span><span class="cap">${who(f)}</span> moving</h2>
-      <p class="mf">${finishing ? `<strong>${spare}</strong> MF to spare`
-        : `<strong>${left}</strong> of ${this.start.phase.turnSpeed + this.start.phase.strainAdded + this.start.phase.lashAdded} movement factors left`}</p>
-      ${this.start.phase.lashAdded ? `<p class="hint">Lashed: +${this.start.phase.lashAdded}</p>` : ""}
-      ${this.start.phase.standingStartRoll ? `<p class="hint">Standing start: −${this.start.phase.standingStartRoll}</p>` : ""}
-      ${this.start.phase.strainRoll ? `<p class="hint">Whipped: +${this.start.phase.strainAdded}</p>` : ""}
-      <ol class="steps">${runs(this.track, landed(this.path, squares)).map(({ label, cost, n }) =>
-        `<li>${label}${n > 1 ? ` ×${n}` : ""} <span class="cost">${cost * n}</span></li>`).join("")}</ol>
+      <p class="mf">${finishing ? `<strong>${spare}</strong> of ${total} MF to spare`
+        : `<strong>${left}</strong> of ${total} movement factors left`}</p>
+      ${makeUp(began.sources ?? []) ? `<p class="hint">${makeUp(began.sources)}</p>` : ""}
+      ${list(settled, 1, " final")}
+      ${settled.length && !this.strict ? `<p class="no-undo" title="Undo can't take back what is above this line">${CAST_DIE}<span>The die is cast</span></p>` : ""}
+      ${list(free, settled.length + 1)}
+      ${used ? `<p class="spent">Spent <span class="cost">${used}</span></p>` : ""}
       ${risk ? `<ul class="risk">${risk}<li><a href="/rules#corners" target="_blank" rel="noopener">How corners work</a></li></ul>` : ""}
       ${this.strict ? `<p class="hint">By the book: each step is final and there is no plotting ahead. Out of time, the team runs straight ahead at its Turn Speed.</p>` : ""}
       ${finishing ? `<p class="hint">Across the finish line with ${spare} MF to spare. Spare MFs count for placing: more is better. ${coarse.matches ? "Tap Finish" : "Press Finish or Enter"} to make the move, or undo a step.</p>`
