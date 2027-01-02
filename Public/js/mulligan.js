@@ -73,7 +73,7 @@ export function initMulligan({ panel, onTake, onChange, isWrecked, isReplaying }
     draw(`<p class="ask">Take a mulligan?</p>
       <p>A plain undo stops here, because the next thing to take back is final. A mulligan takes back ${DECISIONS[offer.decision][1]} and what came of it. The dice will be new.</p>
       <p><b>This race will not count.</b> It stays out of your history and the leaderboard, however it ends.</p>
-      <div class="go"><button type="button" class="primary" data-mulligan-take>Take the mulligan</button> <button type="button" data-mulligan-shut>Keep playing</button></div>`);
+      <div class="go"><button type="button" class="primary" data-mulligan-take>Take the mulligan</button> <button type="button" data-mulligan-shut>Never mind</button></div>`);
     attach();
     box.querySelector("[data-mulligan-take]").focus({ preventScroll: true });
     box.scrollIntoView({ block: "nearest" });
